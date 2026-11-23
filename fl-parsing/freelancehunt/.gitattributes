@@ -1,0 +1,2 @@
+# Preserve the actual saved HTML response, including its native whitespace.
+tests/data/category-cards.html -whitespace

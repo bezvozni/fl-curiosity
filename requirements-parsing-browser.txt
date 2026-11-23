@@ -1,0 +1,5 @@
+-r requirements-parsing.txt
+# Versions used in the modular recovery acceptance on 2026-11-23.
+playwright==1.61.0
+yt-dlp==2026.8.19
+openpyxl==3.1.5

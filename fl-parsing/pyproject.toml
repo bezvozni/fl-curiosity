@@ -1,0 +1,5 @@
+[tool.black]
+required-version = "26.10.1"
+target-version = ["py310"]
+line-length = 100
+force-exclude = '/(state|fixtures|raw-web|runs|scraperapi-probes|gig-audits|category-runs|search-runs)/'
