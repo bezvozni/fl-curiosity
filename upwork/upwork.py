@@ -66,15 +66,16 @@ def run_browser(cmd, provider, runtime=None):
 def known_ids(catalogue):
     ids = {j["job_id"] for j in catalogue.jobs() if j["latest_detail"]}
     # Exclude previously read legacy IDs without relabelling their provenance as DOM.
-    for folder in ("raw-web", "fixtures"):
-        for f in (ROOT / folder).glob("*.web.json"):
+    fixtures = ROOT.parent / "tests" / "fixtures" / "upwork"
+    for folder in (fixtures / "raw-web", fixtures):
+        for f in folder.glob("*.web.json"):
             d = load(f)
             if d.get("status") == "error":
                 continue
             m = re.search(r"~(0\d+)", d.get("url", ""))
             if m:
                 ids.add("~" + m[1])
-    evidence = ROOT / "access-probe/search-interface-evidence-20260925.json"
+    evidence = fixtures / "access-probe/search-interface-evidence-20260925.json"
     if evidence.exists():
         m = re.search(r"~(0\d+)", load(evidence)["detail_comparison"]["card"]["url"])
         if m:

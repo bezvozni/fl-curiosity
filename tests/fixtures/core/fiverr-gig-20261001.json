@@ -1,0 +1,565 @@
+{
+  "general": {
+    "gigId": 284708838,
+    "gigTitle": "be your tiktok reels and youtube shorts video editor",
+    "sellerId": 134083684,
+    "categoryId": 20,
+    "categoryName": "Video & Animation",
+    "subCategoryId": 99,
+    "subCategoryName": "Video Editing"
+  },
+  "description": {
+    "content": "<p>Looking for a video editor for TikTok, Instagram Reels or YouTube Shorts?</p><p><br></p><p>I edit high-retention short-form videos designed to grab attention, keep viewers watching and make your content feel native to each platform.</p><p><br></p><p>Every video focuses on strong hooks, fast pacing and clean storytelling without unnecessary effects.</p><p><br></p><p>What you get:</p><ul><li>Strong hooks and engaging first 13 seconds</li><li>Fast, natural cuts and smooth pacing</li><li>Native-style captions and text animations</li><li>Sound effects and music synced to the edit</li><li>Subtle motion graphics and transitions</li><li>Color correction and professional finishing</li><li>9:16 videos optimized for TikTok, Reels and Shorts</li><li>Editing based on your footage, references and preferred style</li></ul><p><br></p><p>Perfect for creators, personal brands, businesses and social media content.</p><p><br></p><p>I work in Adobe Premiere Pro and After Effects and adapt my editing style to match your content and references.</p><p><br></p><p>Send me your footage and references, and lets create short-form videos built for retention.</p>",
+    "metadataAttributes": [
+      {
+        "name": "service_type",
+        "options": [
+          {
+            "value": "shorts_reels",
+            "label": "Shorts & reels"
+          }
+        ],
+        "metadata": {
+          "name": "service_type",
+          "alias": "Type",
+          "translationKey": "metadata.category_99.service_type.title",
+          "visibility": "marketplace",
+          "order": 10,
+          "metadataOptions": {
+            "ads_social_media_videos": {
+              "name": "ads_social_media_videos",
+              "alias": "Ads & social",
+              "translationKey": "metadata.category_99.service_type.options.ads_social_media_videos",
+              "order": 10
+            },
+            "youtube_videos": {
+              "name": "youtube_videos",
+              "alias": "YouTube videos",
+              "translationKey": "metadata.category_99.service_type.options.youtube_videos",
+              "order": 20
+            },
+            "family_videos": {
+              "name": "family_videos",
+              "alias": "Family & travel",
+              "translationKey": "metadata.category_99.service_type.options.family_videos",
+              "order": 30
+            },
+            "gaming_videos": {
+              "name": "gaming_videos",
+              "alias": "Gaming videos",
+              "translationKey": "metadata.category_99.service_type.options.gaming_videos",
+              "order": 40
+            },
+            "explainer_videos": {
+              "name": "explainer_videos",
+              "alias": "Explainer videos",
+              "translationKey": "metadata.category_99.service_type.options.explainer_videos",
+              "order": 50
+            },
+            "corporate_videos": {
+              "name": "corporate_videos",
+              "alias": "Corporate videos",
+              "translationKey": "metadata.category_99.service_type.options.corporate_videos",
+              "order": 60
+            },
+            "music_videos": {
+              "name": "music_videos",
+              "alias": "Music videos",
+              "translationKey": "metadata.category_99.service_type.options.music_videos",
+              "order": 70
+            },
+            "event_videos": {
+              "name": "event_videos",
+              "alias": "Weddings & events",
+              "translationKey": "metadata.category_99.service_type.options.event_videos",
+              "order": 80
+            },
+            "shorts_reels": {
+              "name": "shorts_reels",
+              "alias": "Shorts & reels",
+              "translationKey": "metadata.category_99.service_type.options.shorts_reels",
+              "order": 90
+            },
+            "fiction_films": {
+              "name": "fiction_films",
+              "alias": "Fiction films",
+              "translationKey": "metadata.category_99.service_type.options.fiction_films",
+              "order": 100
+            },
+            "showreels": {
+              "name": "showreels",
+              "alias": "Showreels",
+              "translationKey": "metadata.category_99.service_type.options.showreels",
+              "order": 110
+            },
+            "elearning": {
+              "name": "elearning",
+              "alias": "E-learning",
+              "translationKey": "metadata.category_99.service_type.options.elearning",
+              "order": 120
+            },
+            "vr_360_video": {
+              "name": "vr_360_video",
+              "alias": "VR & 360",
+              "translationKey": "metadata.category_99.service_type.options.vr_360_video",
+              "order": 130
+            },
+            "movie_trailers": {
+              "name": "movie_trailers",
+              "alias": "Movie trailers",
+              "translationKey": "metadata.category_99.service_type.options.movie_trailers",
+              "order": 140
+            },
+            "sports_videos": {
+              "name": "sports_videos",
+              "alias": "Sports videos",
+              "translationKey": "metadata.category_99.service_type.options.sports_videos",
+              "order": 150
+            },
+            "documentaries": {
+              "name": "documentaries",
+              "alias": "Documentaries",
+              "translationKey": "metadata.category_99.service_type.options.documentaries",
+              "order": 160
+            },
+            "tiktoks": {
+              "name": "tiktoks",
+              "alias": "TikToks",
+              "translationKey": "metadata.category_99.service_type.options.tiktoks",
+              "order": 170
+            },
+            "short_drama": {
+              "name": "short_drama",
+              "alias": "Short drama",
+              "translationKey": "metadata.category_99.service_type.options.short_drama",
+              "order": 180
+            },
+            "podcast": {
+              "name": "podcast",
+              "alias": "Podcast",
+              "translationKey": "metadata.category_99.service_type.options.podcast",
+              "order": 190
+            },
+            "montages": {
+              "name": "montages",
+              "alias": "Montages",
+              "translationKey": "metadata.category_99.service_type.options.montages",
+              "order": 200
+            },
+            "anima_edits": {
+              "name": "anima_edits",
+              "alias": "Anime edits",
+              "translationKey": "metadata.category_99.service_type.options.anima_edits",
+              "order": 210
+            },
+            "wedding": {
+              "name": "wedding",
+              "alias": "Wedding",
+              "translationKey": "metadata.category_99.service_type.options.wedding",
+              "order": 220
+            },
+            "podcasts": {
+              "name": "podcasts",
+              "alias": "Podcasts",
+              "translationKey": "metadata.category_99.service_type.options.podcasts",
+              "order": 230
+            },
+            "other": {
+              "name": "other",
+              "alias": "Other",
+              "translationKey": "metadata.category_99.service_type.options.other",
+              "order": 240
+            }
+          },
+          "label": "Type"
+        }
+      }
+    ]
+  },
+  "packages": {
+    "packageList": [
+      {
+        "id": 1,
+        "title": "TikTok or Reels",
+        "description": "1 short-form video, basic edits, color correction, aspect ratio for platform.",
+        "price": 2000,
+        "duration": 48,
+        "maxNumWordsPerOneMoreDay": null,
+        "maxNumWordsPerPackageDuration": null,
+        "revisions": {
+          "id": 284710078,
+          "name": "modifications",
+          "included": true,
+          "value": 2,
+          "price": 0,
+          "extra": 2
+        },
+        "extraFast": null,
+        "features": [
+          {
+            "id": 284710070,
+            "name": "footage_length",
+            "duration": 0,
+            "included": true,
+            "label": "Footage provided by buyer (minutes)",
+            "value": 30,
+            "extra": 30,
+            "price": 0,
+            "serviceId": null,
+            "type": "NUMERIC",
+            "isPopular": false
+          },
+          {
+            "id": 284710071,
+            "name": "second_count_drop_down",
+            "duration": 0,
+            "included": true,
+            "label": "Running time (in minutes)",
+            "value": 1,
+            "extra": 1,
+            "price": 0,
+            "serviceId": null,
+            "type": "NUMERIC",
+            "isPopular": false
+          },
+          {
+            "id": 284710073,
+            "name": "mixing",
+            "duration": 0,
+            "included": true,
+            "label": "Sound design & mixing",
+            "value": 0,
+            "extra": 0,
+            "price": 0,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          },
+          {
+            "id": 284710075,
+            "name": "subtitling",
+            "duration": 0,
+            "included": true,
+            "label": "Subtitles",
+            "value": 0,
+            "extra": 0,
+            "price": 0,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          },
+          {
+            "id": 284710074,
+            "name": "special_effects",
+            "duration": 48,
+            "included": false,
+            "label": "Motion graphics",
+            "value": 0,
+            "extra": 0,
+            "price": 4000,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          },
+          {
+            "id": 284710080,
+            "name": "additional_modifications",
+            "duration": 24,
+            "included": false,
+            "label": "Additional revision",
+            "value": 0,
+            "extra": 0,
+            "price": 1000,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          }
+        ],
+        "calculators": [],
+        "customExtras": []
+      },
+      {
+        "id": 2,
+        "title": "Viral Shorts Video",
+        "description": "1 video up to 60 sec, advanced editing, captions, transitions for TikTok, Instagram Reels, Shorts.",
+        "price": 5000,
+        "duration": 48,
+        "maxNumWordsPerOneMoreDay": null,
+        "maxNumWordsPerPackageDuration": null,
+        "revisions": {
+          "id": 284710078,
+          "name": "modifications",
+          "included": true,
+          "value": 3,
+          "price": 0,
+          "extra": 3
+        },
+        "extraFast": {
+          "id": 284710079,
+          "name": "extra_fast",
+          "included": false,
+          "duration": 24,
+          "value": 0,
+          "price": 2500,
+          "isPopular": false
+        },
+        "features": [
+          {
+            "id": 284710070,
+            "name": "footage_length",
+            "duration": 0,
+            "included": true,
+            "label": "Footage provided by buyer (minutes)",
+            "value": 60,
+            "extra": 60,
+            "price": 0,
+            "serviceId": null,
+            "type": "NUMERIC",
+            "isPopular": false
+          },
+          {
+            "id": 284710071,
+            "name": "second_count_drop_down",
+            "duration": 0,
+            "included": true,
+            "label": "Running time (in minutes)",
+            "value": 1,
+            "extra": 1,
+            "price": 0,
+            "serviceId": null,
+            "type": "NUMERIC",
+            "isPopular": false
+          },
+          {
+            "id": 284710072,
+            "name": "retouching",
+            "duration": 0,
+            "included": true,
+            "label": "Color grading",
+            "value": 0,
+            "extra": 0,
+            "price": 0,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          },
+          {
+            "id": 284710073,
+            "name": "mixing",
+            "duration": 0,
+            "included": true,
+            "label": "Sound design & mixing",
+            "value": 0,
+            "extra": 0,
+            "price": 0,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          },
+          {
+            "id": 284710075,
+            "name": "subtitling",
+            "duration": 0,
+            "included": true,
+            "label": "Subtitles",
+            "value": 0,
+            "extra": 0,
+            "price": 0,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          },
+          {
+            "id": 284710074,
+            "name": "special_effects",
+            "duration": 48,
+            "included": false,
+            "label": "Motion graphics",
+            "value": 0,
+            "extra": 0,
+            "price": 4000,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          },
+          {
+            "id": 284710080,
+            "name": "additional_modifications",
+            "duration": 24,
+            "included": false,
+            "label": "Additional revision",
+            "value": 0,
+            "extra": 0,
+            "price": 1000,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          }
+        ],
+        "calculators": [],
+        "customExtras": []
+      },
+      {
+        "id": 3,
+        "title": "Premium Video Editing",
+        "description": "Up to 2 minutes, cinematic or promo style, advanced SFX, green screen, branding elements, subtitles,",
+        "price": 10000,
+        "duration": 72,
+        "maxNumWordsPerOneMoreDay": null,
+        "maxNumWordsPerPackageDuration": null,
+        "revisions": {
+          "id": 284710078,
+          "name": "modifications",
+          "included": true,
+          "value": 5,
+          "price": 0,
+          "extra": 5
+        },
+        "extraFast": {
+          "id": 284710079,
+          "name": "extra_fast",
+          "included": false,
+          "duration": 24,
+          "value": 0,
+          "price": 5000,
+          "isPopular": false
+        },
+        "features": [
+          {
+            "id": 284710070,
+            "name": "footage_length",
+            "duration": 0,
+            "included": true,
+            "label": "Footage provided by buyer (minutes)",
+            "value": 120,
+            "extra": 120,
+            "price": 0,
+            "serviceId": null,
+            "type": "NUMERIC",
+            "isPopular": false
+          },
+          {
+            "id": 284710071,
+            "name": "second_count_drop_down",
+            "duration": 0,
+            "included": true,
+            "label": "Running time (in minutes)",
+            "value": 1,
+            "extra": 1,
+            "price": 0,
+            "serviceId": null,
+            "type": "NUMERIC",
+            "isPopular": false
+          },
+          {
+            "id": 284710072,
+            "name": "retouching",
+            "duration": 0,
+            "included": true,
+            "label": "Color grading",
+            "value": 0,
+            "extra": 0,
+            "price": 0,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          },
+          {
+            "id": 284710073,
+            "name": "mixing",
+            "duration": 0,
+            "included": true,
+            "label": "Sound design & mixing",
+            "value": 0,
+            "extra": 0,
+            "price": 0,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          },
+          {
+            "id": 284710074,
+            "name": "special_effects",
+            "duration": 0,
+            "included": true,
+            "label": "Motion graphics",
+            "value": 0,
+            "extra": 0,
+            "price": 0,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          },
+          {
+            "id": 284710075,
+            "name": "subtitling",
+            "duration": 0,
+            "included": true,
+            "label": "Subtitles",
+            "value": 0,
+            "extra": 0,
+            "price": 0,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          },
+          {
+            "id": 284710076,
+            "name": "thumbnail",
+            "duration": 0,
+            "included": true,
+            "label": "Thumbnail included",
+            "value": 0,
+            "extra": 0,
+            "price": 0,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          },
+          {
+            "id": 284710077,
+            "name": "include_source_file",
+            "duration": 0,
+            "included": true,
+            "label": "Source file",
+            "value": 0,
+            "extra": 0,
+            "price": 0,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          },
+          {
+            "id": 284710080,
+            "name": "additional_modifications",
+            "duration": 24,
+            "included": false,
+            "label": "Additional revision",
+            "value": 0,
+            "extra": 0,
+            "price": 1000,
+            "serviceId": null,
+            "type": "BOOLEAN",
+            "isPopular": false
+          }
+        ],
+        "calculators": [],
+        "customExtras": []
+      }
+    ],
+    "recurringOptions": [
+      {
+        "id": "688f9526c248d500015be6db",
+        "discountPercentage": 5,
+        "duration": 3,
+        "durationTimeUnit": "time_unit_month"
+      },
+      {
+        "id": "688f9526c248d500015be6dc",
+        "discountPercentage": 10,
+        "duration": 6,
+        "durationTimeUnit": "time_unit_month"
+      }
+    ]
+  }
+}

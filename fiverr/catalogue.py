@@ -23,7 +23,6 @@ from ..transport import HTTPFailure, HubTransport
 from . import fiverr_observations as observations
 from . import parser
 from . import fiverr_resources
-from .captcha_routes import CaptchaOnlyHubClient
 from .campaign import category_urls as campaign_urls, validate_plan
 from .fiverr_contracts import RAW, VERSION, artifact_path, save_artifact
 from .fiverr_gig_writer import save_gig
@@ -886,7 +885,6 @@ class Catalogue:
             self.rankings.sync()
             write_json(self.directory / "campaign-report.json", self.rankings.report())
         extra.setdefault("requests_this_invocation", self.requests_this_invocation)
-        extra.setdefault("route_selection", CaptchaOnlyHubClient.last_decision)
         tasks = {
             row[0]: row[1]
             for row in self.queue.db.execute("SELECT status,COUNT(*) FROM tasks GROUP BY status")

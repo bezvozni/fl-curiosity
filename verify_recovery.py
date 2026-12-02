@@ -39,21 +39,11 @@ def main(argv=None):
     os.environ["TMPDIR"] = str(temporary)
     if args.legacy_root:
         os.environ["PARSER_LEGACY_ROOT"] = str(args.legacy_root.resolve())
-    modules = [
-        "fl_parsing.test_captcha_policy",
-        "fl_parsing.test_core",
-        "fl_parsing.test_maintenance",
-        "fl_parsing.test_managed_transport",
-        "fl_parsing.test_layout",
-        "fl_parsing.test_parallel",
-        "fl_parsing.test_platforms",
-        "fl_parsing.test_legacy_fields",
-        "fl_parsing.test_modular",
-    ]
-    for platform in ("fiverr", "freelancehunt", "upwork"):
+    modules = []
+    for group in ("core", "fiverr", "freelancehunt", "upwork"):
         modules.extend(
-            "fl_parsing." + platform + "." + p.stem
-            for p in sorted((root / platform).glob("test*.py"))
+            f"fl_parsing.tests.{group}.{p.stem}"
+            for p in sorted((root / "tests" / group).glob("test*.py"))
         )
     suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
     checks = dict(CHECKS)
@@ -62,7 +52,7 @@ def main(argv=None):
         checks["check_shot_spec"] = ("check_spec",)
         checks["check_portfolio"] += ("check_page_spec",)
     for module, names in checks.items():
-        loaded = importlib.import_module("fl_parsing.freelancehunt.tests." + module)
+        loaded = importlib.import_module("fl_parsing.tests.freelancehunt.checks." + module)
         for name in names:
             suite.addTest(unittest.FunctionTestCase(getattr(loaded, name)))
     result = unittest.TextTestRunner(verbosity=1).run(suite)
