@@ -21,8 +21,10 @@ from .http import project_catalogue
 from .polite import RETRYABLE_ADMISSION_FAILURES, RETRYABLE_ROUTE_FAILURES
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_STATE = ROOT / "state/project-details"
-DEFAULT_DB = ROOT / "state/new-orders/orders.sqlite"
+from ..paths import UPWORK_DATA
+
+DEFAULT_STATE = UPWORK_DATA / "project-details"
+DEFAULT_DB = UPWORK_DATA / "new-orders/orders.sqlite"
 NOT_FOUND = frozenset({"HTTP 404", "HTTP 410"})
 UNAVAILABLE = NOT_FOUND | {parser.JOB_UNAVAILABLE, parser.JOB_PRIVATE}
 STORAGE_ERRORS = frozenset(

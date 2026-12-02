@@ -10,7 +10,7 @@ from unittest.mock import patch
 from fl_parsing.model import Page, Request
 from fl_parsing.fiverr import parser
 from fl_parsing.fiverr.scope import CategoryScope, ScopedStore, validate_categories
-from fl_parsing.tests.paths import REPO_ROOT
+from fl_parsing.tests.paths import TMP_DIR
 
 CATEGORY_A = "https://www.fiverr.com/categories/video/editing?page=1"
 CATEGORY_B = "https://www.fiverr.com/categories/video/animation?page=1"
@@ -43,7 +43,7 @@ def detail():
 
 class ScopeTests(unittest.TestCase):
     def setUp(self):
-        directory = REPO_ROOT / "state/scope-tests"
+        directory = TMP_DIR / "scope-tests"
         directory.mkdir(parents=True, exist_ok=True)
         self.temporary = tempfile.TemporaryDirectory(dir=directory)
         self.addCleanup(self.temporary.cleanup)

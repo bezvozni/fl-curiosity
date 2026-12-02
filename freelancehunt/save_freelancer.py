@@ -5,7 +5,9 @@ from .shot_freelancer import freelancer_url
 from .save_files import save_work_links
 from .save_receipts import SaveReceipt
 
-DATABASE = Path(__file__).resolve().parent / "state/freelancehunt.sqlite"
+from ..paths import FREELANCEHUNT_DATA
+
+DATABASE = FREELANCEHUNT_DATA / "freelancehunt.sqlite"
 
 
 def save_freelancer(data, database=DATABASE, *, acquisition_id=None):

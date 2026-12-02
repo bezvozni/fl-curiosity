@@ -8,6 +8,7 @@ import secrets
 import sys
 from threading import Event, Lock
 import uuid
+from ..paths import FIVERR_DATA
 from .fiverr_contracts import absolute_path, VERSION, utc, read_json, write_json, emit, cli_error
 from .. import telemetry
 from . import fiverr_search as search
@@ -15,6 +16,7 @@ from . import fiverr_observations as store
 from .fiverr_gig_loader import load_gig
 from .parser import parse_gig
 from .fiverr_gig_writer import save_gig
+from ..paths import FIVERR_DATA
 from .fiverr_contracts import run_lock
 from .fiverr_config import pipeline as validate_pipeline
 
@@ -311,6 +313,7 @@ def run_pipeline(input_path, output_path):
     return absolute_path(output_path)
 
 
+from ..paths import FIVERR_DATA
 from .fiverr_contracts import file_cli_error
 
 
@@ -330,7 +333,7 @@ def main():
     ap.add_argument("--timeout", type=int, default=180)
     ap.add_argument("--country", default="us")
     ap.add_argument("--database", type=Path, default=store.DEFAULT_DATABASE)
-    ap.add_argument("--storage", type=Path, default=BASE / "state/pipeline-runs")
+    ap.add_argument("--storage", type=Path, default=FIVERR_DATA / "pipeline-runs")
     ap.add_argument("--output")
     args = ap.parse_args()
     try:
@@ -383,7 +386,7 @@ def main():
         return file_cli_error(
             "fiverr.pipeline.result",
             exc,
-            args.output or BASE / "state/pipeline-errors" / "error.json",
+            args.output or FIVERR_DATA / "pipeline-errors" / "error.json",
         )
 
 

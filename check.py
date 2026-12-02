@@ -11,7 +11,7 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parent
-SKIP_DIRS = {".git", "state", "__pycache__", "node_modules", ".venv"}
+SKIP_DIRS = {".git", "data", "state", "__pycache__", "node_modules", ".venv"}
 TEXT_SUFFIXES = {".py", ".mjs", ".js", ".json", ".toml", ".yml", ".yaml", ".ps1"}
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "routes", "example.com", "proxy", "hub"}
 

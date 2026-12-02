@@ -9,6 +9,7 @@ import threading
 import time
 import uuid
 
+from ..paths import FIVERR_DATA
 from . import fiverr_observations as store
 from .fiverr_providers import bounded_map, MAX_WORKERS, PROVIDERS, request_page
 from .fiverr_search import canonical_fiverr_url, load_provider_credential, scrub_html, write_json
@@ -259,7 +260,7 @@ def main():
     ap.add_argument("--country", default="us")
     ap.add_argument("--raw-only", action="store_true")
     ap.add_argument("--database", type=Path, default=store.DEFAULT_DATABASE)
-    ap.add_argument("--storage", type=Path, default=BASE / "state/detail-runs")
+    ap.add_argument("--storage", type=Path, default=FIVERR_DATA / "detail-runs")
     ap.add_argument(
         "--source-history",
         default="Список ссылок передан сборщику деталей для исследования структуры гигов и наполнения базы временных наблюдений. Точная история отбора URL отдельно не указана.",

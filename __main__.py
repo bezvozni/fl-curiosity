@@ -10,9 +10,10 @@ from .model import ParseError
 from . import telemetry
 from .runner import collect
 from .store import Store
+from .paths import SHARED_DB
 from .transport import HubTransport, RETRYABLE_CHALLENGES, validate_url
 
-DEFAULT_DB = Path(__file__).resolve().parent / "state/marketplaces.sqlite"
+DEFAULT_DB = SHARED_DB
 
 
 def output(value):

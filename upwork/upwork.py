@@ -10,6 +10,7 @@ import shutil
 import tempfile
 from urllib.parse import urlencode
 from contextlib import contextmanager
+from ..paths import UPWORK_DATA
 from .dom_parser import Catalogue, load
 
 ROOT = Path(__file__).resolve().parent
@@ -20,7 +21,7 @@ def browser_route(provider="auto"):
     from ..gateway import GatewayClient
     from ..network import proxy_options
 
-    directory = ROOT / "state/routes"
+    directory = UPWORK_DATA / "routes"
     directory.mkdir(parents=True, exist_ok=True)
     client = GatewayClient()
     session = client.create_session(
@@ -87,8 +88,8 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("command", choices=["import", "collect", "crawl", "export"])
     p.add_argument("--run", type=Path)
-    p.add_argument("--db", type=Path, default=ROOT / "state/catalogue.sqlite")
-    p.add_argument("--output", type=Path, default=ROOT / "state/view")
+    p.add_argument("--db", type=Path, default=UPWORK_DATA / "catalogue.sqlite")
+    p.add_argument("--output", type=Path, default=UPWORK_DATA / "view")
     p.add_argument("--limit", type=int)
     p.add_argument("--provider", default="auto")
     p.add_argument("--runtime")

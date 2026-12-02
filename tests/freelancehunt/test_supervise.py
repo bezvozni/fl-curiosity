@@ -16,9 +16,9 @@ from fl_parsing.freelancehunt import parser
 from fl_parsing.freelancehunt.supervise import supervise, supervisor_lock, worker_command
 from fl_parsing.tests.freelancehunt.test_watch import project
 from fl_parsing.freelancehunt.watch_store import WatchStore, entity
-from fl_parsing.tests.paths import REPO_ROOT
+from fl_parsing.tests.paths import REPO_ROOT, TMP_DIR
 
-STATE = REPO_ROOT / "state" / "fh-resilience-tests"
+STATE = TMP_DIR / "fh-resilience-tests"
 
 
 class SupervisorTests(unittest.TestCase):

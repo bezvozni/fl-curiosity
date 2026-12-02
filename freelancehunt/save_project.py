@@ -13,7 +13,9 @@ from .project_categories import (
     migrate_project_categories,
 )
 
-DATABASE = Path(__file__).resolve().parent / "state/freelancehunt.sqlite"
+from ..paths import FREELANCEHUNT_DATA
+
+DATABASE = FREELANCEHUNT_DATA / "freelancehunt.sqlite"
 
 
 def profile_url(url, role):

@@ -19,6 +19,7 @@ import warnings
 warnings.filterwarnings("ignore", category=Warning, module="requests")
 import requests
 from .. import telemetry
+from ..paths import FIVERR_DATA
 from .parser import (
     listing_fields,
     canonical_fiverr_url,
@@ -410,11 +411,11 @@ def main():
         "--safety-pages", type=int, default=1000, help="Runaway guard; hitting it means incomplete."
     )
     ap.add_argument("--usd-per-credit", type=float)
-    ap.add_argument("--storage", type=Path, default=BASE / "state/search-runs")
+    ap.add_argument("--storage", type=Path, default=FIVERR_DATA / "search-runs")
     ap.add_argument(
         "--database",
         type=Path,
-        help="Shared SQLite catalogue; defaults to this platform state/observations.sqlite.",
+        help="Shared SQLite catalogue; defaults to data/fiverr/observations.sqlite.",
     )
     ap.add_argument(
         "--resume", type=Path, help="Resume directory, preserving its query and settings."

@@ -45,7 +45,11 @@ class CheckGuardTests(unittest.TestCase):
         self.assertIn("secret_proxy_credentials", rules)
         self.assertIn("secret_github_token", rules)
 
-    def test_state_directory_is_ignored(self):
+    def test_data_and_state_directories_are_ignored(self):
+        self.write(
+            "data/runtime.json",
+            '{"hub": "http://127.0.0.1:18889", "k": "' + "ghp_" + "1" * 24 + '"}\n',
+        )
         self.write(
             "state/runtime.json",
             '{"hub": "http://127.0.0.1:18889", "k": "' + "ghp_" + "1" * 24 + '"}\n',

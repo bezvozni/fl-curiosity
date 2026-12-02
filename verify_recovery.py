@@ -33,7 +33,7 @@ def main(argv=None):
     )
     args = parser.parse_args(argv)
     root = Path(__file__).resolve().parent
-    temporary = root / "state/tests"
+    temporary = root / "data/tmp/tests"
     temporary.mkdir(parents=True, exist_ok=True)
     tempfile.tempdir = str(temporary)
     os.environ["TMPDIR"] = str(temporary)

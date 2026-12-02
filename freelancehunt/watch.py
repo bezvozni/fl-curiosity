@@ -28,7 +28,9 @@ from .http import DOMAINS
 from .shots import shot_pool
 from .watch_store import WatchStore, entity
 
-ROOT = Path(__file__).resolve().parent / "state"
+from ..paths import FREELANCEHUNT_DATA
+
+ROOT = FREELANCEHUNT_DATA
 HTML_LEASE_SECONDS = 3600
 
 

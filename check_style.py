@@ -6,14 +6,14 @@ import sys
 
 def main():
     root = Path(__file__).resolve().parent
-    local_tools = root / "state" / "dev-tools"
+    local_tools = root / "data" / "dev-tools"
     if local_tools.is_dir():
         sys.path.insert(0, str(local_tools))
     try:
         import black
     except ImportError:
         print(
-            "Install fl-parsing/requirements-dev.txt into fl-parsing/state/dev-tools before checking style.",
+            "Install fl-parsing/requirements-dev.txt into fl-parsing/data/dev-tools before checking style.",
             file=sys.stderr,
         )
         return 2

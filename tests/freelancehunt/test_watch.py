@@ -14,7 +14,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from fl_parsing.tests.paths import FREELANCEHUNT_FIXTURES, REPO_ROOT, STATE_TESTS
+from fl_parsing.tests.paths import FREELANCEHUNT_FIXTURES, STATE_TESTS, TMP_DIR
 from fl_parsing.artifacts import run_lock
 from fl_parsing.model import Page
 from fl_parsing.transport import HTTPFailure
@@ -1105,7 +1105,7 @@ class PoolLifecycleTests(unittest.TestCase):
 
             yield collect
 
-        area = REPO_ROOT / "state"
+        area = TMP_DIR
         with tempfile.TemporaryDirectory(dir=area) as tmp:
             folder, database = Path(tmp) / "watch", Path(tmp) / "native.sqlite"
             queue = WatchStore(folder, database)

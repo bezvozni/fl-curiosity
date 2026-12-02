@@ -1,6 +1,6 @@
 param(
     [string]$PythonPath = 'D:/coding-agents/tools/python311/python.exe',
-    [string]$Directory = (Join-Path $PSScriptRoot 'state/catalogue'),
+    [string]$Directory = (Join-Path (Split-Path -Parent $PSScriptRoot) 'data/fiverr/catalogue'),
     [ValidateRange(1, 64)][int]$Workers = 8,
     [ValidateRange(1, 256)][int]$MediaWorkers = 4,
     [ValidateRange(1, 2147483647)][int]$BatchRequests = 32,

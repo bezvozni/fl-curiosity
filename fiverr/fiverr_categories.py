@@ -12,6 +12,7 @@ import uuid
 from datetime import datetime
 from urllib.parse import urlsplit
 from bs4 import BeautifulSoup
+from ..paths import FIVERR_DATA
 from .fiverr_contracts import read_json, write_json, absolute_path, run_lock, utc, file_cli_error
 from .parser import category_path, parse_category
 from .fiverr_category_transport import fetch, target_url
@@ -471,7 +472,7 @@ def collect_file(input_path, output_path):
     }
     validate(config)
     directory = absolute_path(
-        config.get("run_directory") or BASE / "state/category-runs" / config["collection_id"]
+        config.get("run_directory") or FIVERR_DATA / "category-runs" / config["collection_id"]
     )
     config["run_directory"] = str(directory)
     config["database"] = str(absolute_path(config["database"]))

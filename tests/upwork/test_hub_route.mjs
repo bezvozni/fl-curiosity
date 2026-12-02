@@ -5,8 +5,8 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {hubRoute} from '../../upwork/collect.mjs';
 
-const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../upwork');
-const state=path.join(root,'state/tests');fs.mkdirSync(state,{recursive:true});
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../data/upwork');
+const state=path.join(root,'tests');fs.mkdirSync(state,{recursive:true});
 
 test('Hub route requires a project-owned file and a current lease',()=>{
   const directory=fs.mkdtempSync(path.join(state,'route-'));
@@ -15,7 +15,7 @@ test('Hub route requires a project-owned file and a current lease',()=>{
   try {
     fs.writeFileSync(file,JSON.stringify(route));
     assert.equal(hubRoute(file,now).proxy.server,route.proxy.server);
-    assert.throws(()=>hubRoute(path.join(root,'outside.json'),now),/inside Upwork state/);
+    assert.throws(()=>hubRoute(path.join(path.dirname(root),'outside.json'),now),/inside Upwork state/);
     assert.throws(()=>hubRoute(file,now+100000),/expired or too short/);
   } finally {fs.rmSync(directory,{recursive:true,force:true});}
 });

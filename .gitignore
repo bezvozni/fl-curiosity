@@ -4,7 +4,8 @@ __pycache__/
 .pytest_cache/
 node_modules/
 
-# Private runtime state, caches, queues and temporary test directories.
+# Private runtime data, caches, queues and temporary test directories.
+/data/
 **/state/
 tmp*/
 **/tmp*/

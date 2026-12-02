@@ -16,10 +16,10 @@ if (-not $Python) {
     $Python = Join-Path (Split-Path -Parent $workspaceRoot) 'tools/python311/pythonw.exe'
 }
 if (-not $Database) {
-    $Database = Join-Path $PSScriptRoot 'state/new-orders/orders.sqlite'
+    $Database = Join-Path (Split-Path -Parent $PSScriptRoot) 'data/upwork/new-orders/orders.sqlite'
 }
 if (-not $State) {
-    $State = Join-Path $PSScriptRoot 'state/all-orders'
+    $State = Join-Path (Split-Path -Parent $PSScriptRoot) 'data/upwork/all-orders'
 }
 $Python = [IO.Path]::GetFullPath($Python)
 $Database = [IO.Path]::GetFullPath($Database)

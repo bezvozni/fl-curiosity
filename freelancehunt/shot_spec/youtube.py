@@ -80,7 +80,9 @@ def obtain_youtube(url, *, proxy, max_bytes):
             reason = "live_stream"
             return "Live streams are not finite portfolio files"
 
-    directory = Path(__file__).resolve().parents[1] / "state/tmp"
+    from ...paths import FREELANCEHUNT_DATA
+
+    directory = FREELANCEHUNT_DATA / "tmp"
     directory.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix="fh-youtube-", dir=directory) as folder:
         options = {

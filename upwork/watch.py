@@ -42,7 +42,9 @@ from .polite import (
 )
 
 SOURCE = parser.BASE + "/nx/search/jobs/?sort=recency&page=1"
-DEFAULT_STATE = Path(__file__).parent / "state/all-orders"
+from ..paths import UPWORK_DATA
+
+DEFAULT_STATE = UPWORK_DATA / "all-orders"
 PAGINATION_REVISION = 1
 CLAIM_SECONDS = 900
 CLAIM_RENEWAL_MARGIN_SECONDS = 300

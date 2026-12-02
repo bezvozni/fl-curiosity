@@ -225,7 +225,7 @@ async function cli(){
   // A new run must not silently sidestep a known browser challenge in the pilot.
   const prior=path.join(root,'runs/cli-20260925-01/queue.json');
   if(!fs.existsSync(stateFile)&&fs.existsSync(prior)&&read(prior).blocked&&a['resume-blocked']!=='true')throw Error('Prior access challenge unresolved; restore normal access before --resume-blocked');
-  const lock=path.join(root,'state/full-crawl.lock');fs.mkdirSync(path.dirname(lock),{recursive:true});
+  const lock=path.join(root,'../data/upwork/full-crawl.lock');fs.mkdirSync(path.dirname(lock),{recursive:true});
   if(fs.existsSync(lock)){
     const old=read(lock);try{process.kill(old.pid,0);throw Error('Another crawler is active');}catch(e){if(e.code!=='ESRCH')throw e;}
     fs.unlinkSync(lock);

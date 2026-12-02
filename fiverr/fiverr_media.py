@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 
 from ..network import get as hub_get
 from ..transport import HTTPFailure, HubMaintenance
+from ..paths import FIVERR_DATA
 from . import fiverr_observations as store
 from .fiverr_search import write_json
 from .fiverr_contracts import absolute_path, read_json, VERSION, cli_error, file_cli_error
@@ -751,7 +752,7 @@ def main():
     report = download(
         args.database,
         ids,
-        args.output or BASE / "state/media-files",
+        args.output or FIVERR_DATA / "media-files",
         max_files=args.max_files,
         max_bytes=args.max_bytes,
         workers=args.workers,

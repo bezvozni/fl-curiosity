@@ -10,7 +10,9 @@ import time
 import uuid
 
 VERSION = 6
-DEFAULT_DATABASE = Path(__file__).resolve().parent / "state/observations.sqlite"
+from ..paths import FIVERR_DATA
+
+DEFAULT_DATABASE = FIVERR_DATA / "observations.sqlite"
 
 
 def encode(value):

@@ -17,7 +17,7 @@ from fl_parsing.transport import HTTPFailure, HubMaintenance
 from fl_parsing.fiverr import parser
 from fl_parsing.fiverr.catalogue import Catalogue, DIRECTORY, catalogue_transport
 from fl_parsing.fiverr.fiverr_contracts import RAW, VERSION, read_json, save_artifact, write_json
-from fl_parsing.tests.paths import REPO_ROOT
+from fl_parsing.tests.paths import TMP_DIR
 
 URL = "https://www.fiverr.com/editor/edit-video"
 CDN = "https://fiverr-res.cloudinary.com/video/upload/movie.mp4"
@@ -780,7 +780,7 @@ class CatalogueTests(unittest.TestCase):
             catalogue.close()
 
     def setUp(self):
-        root = REPO_ROOT / "state/catalogue-tests"
+        root = TMP_DIR / "catalogue-tests"
         root.mkdir(parents=True, exist_ok=True)
         self.temporary = tempfile.TemporaryDirectory(dir=root)
         self.root = Path(self.temporary.name)

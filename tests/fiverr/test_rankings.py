@@ -12,7 +12,7 @@ from fl_parsing.runner import acquire_task, save_task
 from fl_parsing.fiverr.campaign import build_plan
 from fl_parsing.fiverr.catalogue import Catalogue
 from fl_parsing.fiverr.rankings import CampaignParser, RankingStore
-from fl_parsing.tests.paths import REPO_ROOT
+from fl_parsing.tests.paths import TMP_DIR
 
 PATH = "/categories/video-animation/video-art/ai-video-art"
 
@@ -47,7 +47,7 @@ def listing(row, number, ids, total, more=False):
 
 class RankingTests(unittest.TestCase):
     def setUp(self):
-        directory = REPO_ROOT / "state/ranking-tests"
+        directory = TMP_DIR / "ranking-tests"
         directory.mkdir(parents=True, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(dir=directory)
         self.addCleanup(temporary.cleanup)

@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {read,immutable,immutableGzip} from '../../upwork/collect.mjs';
 import {initialState,searchUrl,commitSearch,recoverCrawl,coverage,runCrawl} from '../../upwork/crawl.mjs';
 const repoRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
-const stateRoot=path.join(repoRoot,'state/tests');fs.mkdirSync(stateRoot,{recursive:true});
+const stateRoot=path.join(repoRoot,'data/tmp/tests');fs.mkdirSync(stateRoot,{recursive:true});
 const scope=read(path.join(repoRoot,'upwork/collection-scope.json'));
 const pilot=read(path.join(repoRoot,'tests/fixtures/upwork/runs/slow-2026-09-25T14-56-44-126Z/queue.json'));
 const cards=pilot.items.slice(0,3);
