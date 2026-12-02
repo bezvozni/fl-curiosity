@@ -158,7 +158,12 @@ class MediaLeases:
     def _transport(self):
         transport = getattr(self.local, "transport", None)
         if transport is None:
-            transport = MediaTransport(tuple(ALLOWED_HOSTS), max_body_bytes=self.max_bytes)
+            transport = MediaTransport(
+                tuple(ALLOWED_HOSTS),
+                site="fiverr",
+                use_session=True,
+                max_body_bytes=self.max_bytes,
+            )
             transport.maintenance_wait_seconds = 0
             self.local.transport = transport
             with self.lock:

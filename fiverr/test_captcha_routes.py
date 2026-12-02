@@ -8,13 +8,8 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from ..gateway import (
-    RouteClient as VPNHubClient,
-    RouteMaintenanceTimeout as VPNHubMaintenanceTimeout,
-)
-
 from ..transport import HTTPFailure, HubMaintenance, HubTransport
-from .captcha_routes import CaptchaOnlyHubClient
+from .captcha_routes import CaptchaOnlyHubClient, VPNHubClient, VPNHubMaintenanceTimeout
 
 
 def provider(name="checked", address="192.0.2.1", **changes):

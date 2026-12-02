@@ -11,10 +11,20 @@ import sys
 import threading
 import time
 
-from ..gateway import (
-    RouteClient as VPNHubClient,
-    RouteMaintenanceTimeout as VPNHubMaintenanceTimeout,
-)
+from ..gateway import RouteMaintenanceTimeout as VPNHubMaintenanceTimeout
+
+
+class VPNHubClient:
+    """Historical base stub for legacy Fiverr route-selection unit tests."""
+
+    def status(self):
+        raise NotImplementedError("Direct VPN Hub calls are retired; use Request Gateway 18890")
+
+    def acquire(self, **options):
+        raise NotImplementedError("Direct VPN Hub calls are retired; use Request Gateway 18890")
+
+    def release(self, lease_id):
+        raise NotImplementedError("Direct VPN Hub calls are retired; use Request Gateway 18890")
 
 
 class CaptchaOnlyHubClient(VPNHubClient):

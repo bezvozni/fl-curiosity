@@ -403,7 +403,11 @@ class HttpFetch:
 @contextmanager
 def fetch_session(*, transport=None, provider="auto", **options):
     """Yield the old fetch seam; close its one transport when this worker ends."""
-    owner = transport if transport is not None else HubTransport(DOMAINS, provider=provider)
+    owner = (
+        transport
+        if transport is not None
+        else HubTransport(DOMAINS, provider=provider, use_session=True)
+    )
     try:
         yield HttpFetch(owner, **options)
     finally:

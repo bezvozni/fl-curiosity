@@ -17,16 +17,22 @@ ROOT = Path(__file__).resolve().parent
 
 @contextmanager
 def browser_route(provider="auto"):
-    from ..gateway import RouteClient as VPNHubClient
+    from ..gateway import GatewayClient
     from ..network import proxy_options
 
     directory = ROOT / "state/routes"
     directory.mkdir(parents=True, exist_ok=True)
-    with VPNHubClient().session(
-        provider=provider,
+    client = GatewayClient()
+    session = client.create_session(
+        "upwork",
         ttl_seconds=3600,
-        allowed_domains=("upwork.com", "upworkcdn.com", "cloudflare.com"),
-    ) as route:
+        domains=("upworkcdn.com", "cloudflare.com"),
+    )
+    route = {
+        "local_proxy_url": session["proxy_url"],
+        "expires_at": session["expires_at"],
+    }
+    try:
         with tempfile.NamedTemporaryFile(
             mode="w", encoding="utf-8", suffix=".json", dir=directory, delete=False
         ) as stream:
@@ -36,6 +42,8 @@ def browser_route(provider="auto"):
             yield path
         finally:
             path.unlink(missing_ok=True)
+    finally:
+        client.close_session(session["session_id"])
 
 
 def run_browser(cmd, provider, runtime=None):

@@ -243,7 +243,11 @@ class WatchTests(unittest.TestCase):
         with (
             patch("fl_parsing.transport.requests.Session", return_value=http),
             PoliteTransport(
-                ("www.upwork.com",), gate=gate, gateway=gateway, solve_challenges=True
+                ("www.upwork.com",),
+                gate=gate,
+                gateway=gateway,
+                use_session=True,
+                solve_challenges=True,
             ) as transport,
         ):
             with self.assertRaises(HubLeaseUnavailable) as caught:
@@ -648,7 +652,11 @@ class WatchTests(unittest.TestCase):
         with (
             patch("fl_parsing.transport.requests.Session", return_value=http),
             PoliteTransport(
-                ("www.upwork.com",), gate=gate, gateway=gateway, solve_challenges=True
+                ("www.upwork.com",),
+                gate=gate,
+                gateway=gateway,
+                use_session=True,
+                solve_challenges=True,
             ) as transport,
         ):
             with self.assertRaisesRegex(HTTPFailure, "^Upwork target network failure$"):
@@ -2570,7 +2578,11 @@ finally:
                 ]
             )
             transport = PoliteTransport(
-                ("www.upwork.com",), gate=gate, gateway=gateway, solve_challenges=True
+                ("www.upwork.com",),
+                gate=gate,
+                gateway=gateway,
+                use_session=True,
+                solve_challenges=True,
             )
             route = dict(lease_id="s1", session_report=dict(exit_ip="192.0.2.1"))
             transport.route = route

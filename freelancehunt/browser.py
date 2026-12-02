@@ -16,7 +16,7 @@ def browser_session(
 ):
     """One project-owned Chrome profile bound to one expiring Hub lease."""
     from playwright.sync_api import sync_playwright
-    from ..gateway import RouteClient as VPNHubClient
+    from ..gateway import GatewayClient, extra_domains_for_site
     from ..network import proxy_options
     from ..transport import HubTransport
     from ..model import BlockedError
@@ -24,7 +24,7 @@ def browser_session(
 
     slot = select_profile(profile_id=profile_id)
     slot["path"].parent.mkdir(parents=True, exist_ok=True)
-    client = hub or VPNHubClient()
+    client = hub or GatewayClient()
     domains = (
         "freelancehunt.com",
         "content.freelancehunt.com",
@@ -35,7 +35,19 @@ def browser_session(
         "googlevideo.com",
         "ytimg.com",
     )
-    route = client.acquire(provider=provider, ttl_seconds=3600, allowed_domains=domains)
+    if hasattr(client, "create_session"):
+        session = client.create_session(
+            "freelancehunt",
+            ttl_seconds=3600,
+            domains=extra_domains_for_site("freelancehunt", domains),
+        )
+        route = {
+            "lease_id": session["session_id"],
+            "local_proxy_url": session["proxy_url"],
+            "expires_at": session["expires_at"],
+        }
+    else:
+        route = client.acquire(provider=provider, ttl_seconds=3600, allowed_domains=domains)
     try:
         with sync_playwright() as playwright:
             try:
@@ -96,7 +108,10 @@ def browser_session(
             finally:
                 context.close()
     finally:
-        client.release(route["lease_id"])
+        if hasattr(client, "close_session"):
+            client.close_session(route["lease_id"])
+        else:
+            client.release(route["lease_id"])
 
 
 def fetch_page(url, *, open_page, ready, select_request=None, prepare=None):

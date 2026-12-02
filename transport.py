@@ -1,4 +1,4 @@
-"""HTTP transport over Request Gateway (18890) and VPN Hub (18889); never direct fallback."""
+"""HTTP transport over Request Gateway (127.0.0.1:18890); never direct Hub or direct fallback."""
 
 from contextlib import closing
 from html.parser import HTMLParser
@@ -15,8 +15,8 @@ from . import telemetry
 from .gateway import (
     GatewayClient,
     GatewayError,
-    RouteClient,
     RouteMaintenanceTimeout,
+    can_gateway_fetch,
     extra_domains_for_site,
     site_for_domains,
 )
@@ -35,7 +35,7 @@ class HubMaintenance(TimeoutError):
 
     def __init__(self, detail=None):
         super().__init__(self.reason)
-        # The specific pre-resource cause, such as a route-selection outcome; reason stays stable.
+        # The specific pre-resource cause; reason stays stable for queue callers.
         self.detail = detail
 
 
@@ -136,7 +136,7 @@ class _ProtectionHTML(HTMLParser):
 
 
 def classify_protection(body, headers, *, url=None, status=200):
-    """Local fallback classifier for direct route mode (no gateway session)."""
+    """Local classifier for offline checks and injected test doubles."""
     if status in (200, 206) and _binary_media(headers):
         return None
     for name, value in (headers or {}).items():
@@ -210,6 +210,15 @@ def _apply_session_state(http, state):
 
 
 class HubTransport:
+    """Collector HTTP transport backed exclusively by Request Gateway (127.0.0.1:18890).
+
+    By default, plain GET requests on recognized sites use GET /v1/fetch.
+    Callers that need custom request headers (Range, X-Requested-With), extra
+    CDN/media domains, or one pinned session across multiple steps pass
+    ``use_session=True`` to use POST /v1/sessions on the same gateway.
+    An explicit ``hub`` parameter is accepted only for legacy test doubles.
+    """
+
     def __init__(
         self,
         domains,
@@ -218,6 +227,8 @@ class HubTransport:
         timeout=35,
         hub=None,
         gateway=None,
+        site=None,
+        use_session=False,
         solver=None,
         solve_challenges=False,
         max_body_bytes=16 * 1024 * 1024,
@@ -235,11 +246,12 @@ class HubTransport:
         self.last_headers = {}
         self.solver = solver
         self.solve_challenges = bool(solve_challenges or solver is not None)
-        self.site = site_for_domains(self.domains)
-        self.gateway = gateway
-        if self.gateway is None and self.solve_challenges and self.site is not None and hub is None:
-            self.gateway = GatewayClient()
-        self.hub = hub if hub is not None else (None if self.gateway is not None else RouteClient())
+        self.site = site or site_for_domains(self.domains)
+        self.use_session = bool(use_session)
+        self.hub = hub
+        self.gateway = (
+            gateway if gateway is not None else (None if hub is not None else GatewayClient())
+        )
         self.gateway_session = None
         self.route = None
         self.http = None
@@ -292,7 +304,9 @@ class HubTransport:
             self.close()
             raise
 
-    def _open_gateway(self):
+    def _open_gateway_session(self):
+        if self.site is None:
+            raise HTTPFailure("Gateway site unknown for domains", blocked=False, permanent=True)
         headroom = self.timeout + 15
         if (
             self.gateway_session is not None
@@ -331,7 +345,7 @@ class HubTransport:
                 "Hub lease acquisition outcome unknown", blocked=True, permanent=True
             ) from None
 
-    def _open_direct_route(self):
+    def _open_injected_hub(self):
         headroom = self.timeout + 15
         if self.route and self.http is not None and time.monotonic() + headroom < self.deadline:
             return
@@ -409,9 +423,9 @@ class HubTransport:
 
     def _open(self):
         if self.gateway is not None:
-            self._open_gateway()
+            self._open_gateway_session()
         else:
-            self._open_direct_route()
+            self._open_injected_hub()
 
     def _drop_local_gateway_session(self):
         old_http = self.http
@@ -425,7 +439,52 @@ class HubTransport:
             except Exception:
                 pass
 
-    def _get_via_gateway(self, url, *, headers=None):
+    def _get_via_gateway_fetch(self, url):
+        telemetry.stage("запрос через шлюз")
+        try:
+            page = self.gateway.fetch(url)
+        except GatewayError as exc:
+            if exc.code in ("shutting_down", "hub_maintenance"):
+                raise HubMaintenance(exc.code) from None
+            if exc.status in (502, 503) or exc.retryable:
+                raise HubLeaseUnavailable(exc.code) from None
+            raise HTTPFailure(
+                "Gateway fetch error: " + str(exc.code), blocked=False, permanent=True
+            ) from None
+        except URLError as exc:
+            if isinstance(exc.reason, ConnectionRefusedError):
+                raise HubMaintenance("gateway_unavailable") from None
+            raise HubLeaseUnavailable("gateway_network_error") from None
+        except (TimeoutError, HTTPException, OSError):
+            raise HubLeaseUnavailable("gateway_timeout") from None
+        if not isinstance(page, dict) or type(page.get("status")) is not int:
+            raise HubLeaseUnavailable("invalid_gateway_fetch_response")
+        effective = validate_url(page.get("url") or url, self.domains)
+        if "content" in page and isinstance(page["content"], (bytes, bytearray)):
+            body = bytes(page["content"])
+        else:
+            body = (page.get("text") or "").encode("utf-8")
+        if len(body) > self.max_body_bytes:
+            raise HTTPFailure("Response exceeds byte limit", permanent=True)
+        status = page["status"]
+        headers = dict(page.get("headers") or {})
+        self.last_headers = headers
+        self.route = {
+            "lease_id": page.get("route") or "gateway",
+            "provider": page.get("route"),
+            "session_report": {"exit_ip": page.get("exit_ip")},
+            "gateway_fetch": True,
+        }
+        if page.get("solved"):
+            self.solves += 1
+            self.solved = True
+        telemetry.http_response(status, effective, len(body))
+        telemetry.check("http_status", "200..299", status, passed=200 <= status < 300)
+        telemetry.check("browser_challenge", "absent", "absent", markers=[], passed=True)
+        self._validate_status(body, status)
+        return body, status, effective
+
+    def _get_via_gateway_session(self, url, *, headers=None):
         last_capture = (None, 0)
         for _ in range(GATEWAY_MAX_ATTEMPTS):
             telemetry.stage("получение сессии шлюза")
@@ -504,7 +563,9 @@ class HubTransport:
     def get(self, url, *, headers=None):
         validate_url(url, self.domains)
         if self.gateway is not None:
-            return self._get_via_gateway(url, headers=headers)
+            if not self.use_session and headers is None and can_gateway_fetch(url):
+                return self._get_via_gateway_fetch(url)
+            return self._get_via_gateway_session(url, headers=headers)
         telemetry.stage("получение маршрута")
         self._open()
         body, status, effective = self._fetch(url, headers=headers)

@@ -79,7 +79,9 @@ class CaptchaPolicyTests(unittest.TestCase):
 
         with (
             patch("fl_parsing.transport.requests.Session", side_effect=make_http),
-            HubTransport(Solver.domains, gateway=gateway, solve_challenges=True) as transport,
+            HubTransport(
+                Solver.domains, gateway=gateway, use_session=True, solve_challenges=True
+            ) as transport,
         ):
             for index in range(20):
                 with self.subTest(challenge=index + 1):

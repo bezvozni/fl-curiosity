@@ -377,7 +377,7 @@ class CoreTests(unittest.TestCase):
         gateway, http = Gateway(), Session()
         with patch("fl_parsing.transport.requests.Session", return_value=http):
             with HubTransport(
-                ("www.upwork.com",), gateway=gateway, solve_challenges=True
+                ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
             ) as transport:
                 body, _, _ = transport.get("https://www.upwork.com/jobs/~123")
                 self.assertEqual(b"<main>data</main>", body)
@@ -544,57 +544,29 @@ class CoreTests(unittest.TestCase):
         sessions = []
 
         class Gateway:
-            def create_session(self, site, *, ttl_seconds=900, domains=()):
-                identity = str(len(sessions) + 1)
-                events.append(("create", clock[0], identity))
+            def __init__(self):
+                self.calls = 0
+
+            def fetch(self, url, *, key=None):
+                self.calls += 1
+                events.append(("fetch", clock[0], str(self.calls)))
+                if self.calls == 1:
+                    raise HTTPFailure(
+                        "Browser challenge",
+                        body=b"<title>Challenge - Upwork</title>",
+                        status_code=403,
+                        blocked=True,
+                        permanent=True,
+                    )
                 return {
-                    "session_id": identity,
-                    "site": site,
+                    "status": 200,
+                    "url": url,
+                    "headers": {},
+                    "text": "ok",
                     "route": "fixture-provider",
                     "exit_ip": "8.8.8.8",
-                    "expires_at": 1000000 + clock[0] + ttl_seconds,
-                    "proxy_url": f"http://{identity}:p@127.0.0.1:1234",
-                    "cookies": [],
-                    "user_agent": "Fixture Agent",
+                    "solved": True,
                 }
-
-            def check_session(self, session_id, *, url, status, headers=None, body=""):
-                if session_id == "1":
-                    return {"action": "continue", "reason": "solved", "cookies": []}
-                return {"action": "continue", "reason": "clean"}
-
-            def close_session(self, identity):
-                events.append(("close_session", clock[0], identity))
-                return {"closed": True}
-
-        class Response:
-            status_code = 200
-            headers = {}
-
-            def __init__(self, body):
-                self.body = body
-
-            def iter_content(self, **kwargs):
-                yield self.body
-
-            def close(self):
-                pass
-
-        class Session:
-            def __init__(self, **kwargs):
-                self.headers = {}
-                self.cookies = SimpleNamespace(set=lambda *args, **kwargs: None)
-                self.targets = 0
-                sessions.append(self)
-
-            def get(self, url, **kwargs):
-                self.targets += 1
-                return Response(
-                    b"<title>Challenge - Upwork</title>" if len(sessions) == 1 else b"ok"
-                )
-
-            def close(self):
-                events.append(("close_http", clock[0], str(sessions.index(self) + 1)))
 
         def sleep(seconds):
             clock[0] += seconds
@@ -606,9 +578,9 @@ class CoreTests(unittest.TestCase):
             parse=lambda *args: Page([Record("1", "job", "New job", source)], []),
         )
         stdout = io.StringIO()
+        gateway = Gateway()
         with (
-            patch("fl_parsing.transport.GatewayClient", return_value=Gateway()),
-            patch("fl_parsing.transport.requests.Session", Session),
+            patch("fl_parsing.transport.GatewayClient", return_value=gateway),
             patch("time.monotonic", side_effect=lambda: clock[0]),
             patch("time.time", side_effect=lambda: 1000000 + clock[0]),
             patch("time.sleep", side_effect=sleep),
@@ -635,17 +607,7 @@ class CoreTests(unittest.TestCase):
                 ]
             )
         self.assertEqual(0, result)
-        self.assertEqual(
-            [
-                ("create", 1000.0, "1"),
-                ("close_http", 1000.0, "1"),
-                ("close_session", 1000.0, "1"),
-                ("create", 1030.0, "2"),
-                ("close_http", 1030.0, "2"),
-                ("close_session", 1030.0, "2"),
-            ],
-            events,
-        )
+        self.assertEqual([("fetch", 1000.0, "1"), ("fetch", 1030.0, "2")], events)
         results = [json.loads(line) for line in stdout.getvalue().splitlines()]
         summaries = [row for row in results if "requests_this_invocation" in row]
         self.assertEqual(["blocked", "complete"], [row["status"] for row in summaries])
@@ -676,7 +638,7 @@ class CoreTests(unittest.TestCase):
         from .gateway import GatewayError
 
         class Gateway:
-            def create_session(self, *args, **kwargs):
+            def fetch(self, *args, **kwargs):
                 raise GatewayError(400, "unknown_site", retryable=False)
 
         with HubTransport(

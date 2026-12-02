@@ -15,10 +15,6 @@ import unittest
 from unittest.mock import patch
 
 from ..artifacts import run_lock
-from ..gateway import (
-    RouteAcquisitionUnknown as VPNHubAcquisitionUnknown,
-    RouteClient as VPNHubClient,
-)
 from ..model import Page
 from ..transport import HTTPFailure
 from ..store import LostClaim
@@ -68,8 +64,6 @@ from .watch import (
     RequestGate,
     RouteCoolingDown,
     ReleaseUnknown,
-    SolveHubClient,
-    SourceHubClient,
     capture_complete,
     failure_info,
     public_url,
@@ -410,34 +404,6 @@ class WatchTests(unittest.TestCase):
                         queue.store.db.execute("UPDATE tasks SET ready_at=0")
                     self.assertEqual(queue.next_job()["target"], urls[1])
 
-    def test_api_acquire_uncertainty_has_short_budget_and_keeps_same_request_id(self):
-        clock = [0.0]
-        payloads = []
-        hub = SourceHubClient()
-
-        def ambiguous(method, path, payload):
-            self.assertEqual((method, path), ("POST", "/v1/lease-requests"))
-            payloads.append(payload.copy())
-            raise TimeoutError()
-
-        def sleep(seconds):
-            clock[0] += seconds
-
-        with (
-            patch.object(hub, "call", side_effect=ambiguous),
-            patch("time.monotonic", side_effect=lambda: clock[0]),
-            patch("time.sleep", side_effect=sleep),
-        ):
-            with self.assertRaises(VPNHubAcquisitionUnknown) as raised:
-                hub.acquire(
-                    allowed_domains=parser.DOMAINS, wait_seconds=15, maintenance_wait_seconds=0
-                )
-        self.assertEqual(clock[0], 60)
-        self.assertGreater(len(payloads), 1)
-        self.assertEqual({value["request_id"] for value in payloads}, {raised.exception.request_id})
-        self.assertTrue(all(not value["external"] for value in payloads))
-        self.assertTrue(all(value["allowed_domains"] == list(parser.DOMAINS) for value in payloads))
-
     def test_unknown_api_acquire_does_not_block_later_independent_poll(self):
         self.assert_independent_api_poll("watch_acquire_unknown")
 
@@ -556,19 +522,6 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(
             failure_info(wrapped(attempted), self.folder)["reason"], "watch_solver_unresolved"
         )
-
-    def test_solve_leases_exclude_unsolvable_route_families_only(self):
-        calls = []
-        with patch.object(
-            VPNHubClient, "acquire", lambda self, *a, **o: calls.append(o) or {"lease_id": "x"}
-        ):
-            client = SolveHubClient()
-            client.acquire(provider="auto", external=True)
-            client.acquire(provider="auto", external=False)
-            client.acquire(provider="auto", external=True, exclude=("other",))
-        self.assertEqual(calls[0]["exclude"], ("hide-me-switzerland", "proton", "warp"))
-        self.assertNotIn("exclude", calls[1])
-        self.assertEqual(calls[2]["exclude"], ("other",))
 
     def test_changed_http_session_lease_retries_with_new_session(self):
         for message in ("hub_lease_expired", "http_session_lease_changed"):
@@ -1278,8 +1231,8 @@ class PoolLifecycleTests(unittest.TestCase):
 
         class Source:
             def __init__(self, *args, **kwargs):
-                if not isinstance(kwargs["hub"], SourceHubClient):
-                    raise AssertionError("source must use its bounded recovery client")
+                if "hub" in kwargs:
+                    raise AssertionError("source must use Request Gateway, not direct Hub")
 
             def __enter__(self):
                 opened.append(threading.get_ident())
@@ -1441,6 +1394,7 @@ class PoolLifecycleTests(unittest.TestCase):
                 ("freelancehunt.com", "content.freelancehunt.com", "youtube.com"),
                 gate,
                 gateway=gateway,
+                use_session=True,
                 solve_challenges=True,
             ) as transport,
         ):
@@ -1568,7 +1522,7 @@ class PoolLifecycleTests(unittest.TestCase):
             def reject(self, *args, **kwargs):
                 rejected.append((args, kwargs))
 
-        transport = PoliteTransport(("freelancehunt.com",), Gate())
+        transport = PoliteTransport(("freelancehunt.com",), Gate(), hub=object())
         transport.route = {"session_report": {"exit_ip": "192.0.2.1"}}
         for message, status, expected in (
             ("Solver failed: SolverAdmissionBlocked", 403, 0),
@@ -1597,7 +1551,7 @@ class PoolLifecycleTests(unittest.TestCase):
             def reject(self, *args, **kwargs):
                 rejected.append((args, kwargs))
 
-        transport = PoliteTransport(("freelancehunt.com",), Gate())
+        transport = PoliteTransport(("freelancehunt.com",), Gate(), hub=object())
         transport.route = {"session_report": {"exit_ip": "192.0.2.1"}}
         unsolvable = "Solver failed: SolverError: ERROR_CAPTCHA_UNSOLVABLE"
         for message, status, expected in (
@@ -1647,7 +1601,7 @@ class PoolLifecycleTests(unittest.TestCase):
             gate = RequestGate(tmp, threading.Event(), 0, 0)
             fingerprint = sha256(b"192.0.2.1").hexdigest()
             gate.reject(fingerprint, 1800)
-            transport = PoliteTransport(parser.DOMAINS, gate)
+            transport = PoliteTransport(parser.DOMAINS, gate, hub=object())
             transport.route = {"session_report": {"exit_ip": "192.0.2.1"}}
             transport.http, transport.deadline = HTTP(), time.monotonic() + 900
             with patch.object(transport, "_open"):
@@ -1688,7 +1642,7 @@ class PoolLifecycleTests(unittest.TestCase):
                 return replies.pop(0)
 
         replies = [Reply(302, {"Location": "https://freelancehunt.com/other"}), Reply(200, {})]
-        transport = PoliteTransport(("freelancehunt.com",), Gate())
+        transport = PoliteTransport(("freelancehunt.com",), Gate(), hub=object())
         transport.route = {"session_report": {"exit_ip": "192.0.2.1"}}
         transport.deadline, transport.http = time.monotonic() + 900, HTTP()
         with patch.object(transport, "_open"):

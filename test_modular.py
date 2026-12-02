@@ -90,7 +90,9 @@ class ModularTests(unittest.TestCase):
         http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
         with (
             patch("fl_parsing.transport.requests.Session", return_value=http),
-            HubTransport(("www.upwork.com",), gateway=gateway, solve_challenges=True) as transport,
+            HubTransport(
+                ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
+            ) as transport,
         ):
             with self.assertRaises(HubLeaseUnavailable):
                 transport.get(URL)
@@ -119,7 +121,9 @@ class ModularTests(unittest.TestCase):
         http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
         with (
             patch("fl_parsing.transport.requests.Session", return_value=http),
-            HubTransport(("www.upwork.com",), gateway=gateway, solve_challenges=True) as transport,
+            HubTransport(
+                ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
+            ) as transport,
         ):
             with self.assertRaises(HTTPFailure) as caught:
                 transport.get(URL)

@@ -1,6 +1,5 @@
-"""Tests for standalone HTTP gateway/route clients and HubTransport gateway mode."""
+"""Tests for Request Gateway HTTP client and HubTransport fetch/session modes."""
 
-import json
 from pathlib import Path
 import tempfile
 import time
@@ -12,7 +11,7 @@ from .fiverr.catalogue import Catalogue
 from .gateway import (
     GatewayClient,
     GatewayError,
-    RouteClient,
+    can_gateway_fetch,
     extra_domains_for_site,
     relocate_proxy_url,
     site_for_domains,
@@ -51,15 +50,19 @@ class FakeHTTP:
 
 
 class GatewayHelperTests(unittest.TestCase):
-    def test_site_mapping_and_extra_domains(self):
+    def test_site_mapping_fetch_eligibility_and_extra_domains(self):
         self.assertEqual("fiverr", site_for_domains(("www.fiverr.com",)))
         self.assertEqual("upwork", site_for_domains(("www.upwork.com", "upwork.com")))
+        self.assertEqual("freelancehunt", site_for_domains(("api.freelancehunt.com",)))
         self.assertEqual(
             "freelancehunt",
             site_for_domains(("freelancehunt.com", "content.freelancehunt.com", "youtube.com")),
         )
-        self.assertIsNone(site_for_domains(("api.freelancehunt.com",)))
         self.assertIsNone(site_for_domains(("fiverr-res.cloudinary.com",)))
+        self.assertTrue(can_gateway_fetch("https://api.freelancehunt.com/v2/projects"))
+        self.assertTrue(can_gateway_fetch("https://www.upwork.com/jobs/~01"))
+        self.assertTrue(can_gateway_fetch("https://www.fiverr.com/categories"))
+        self.assertFalse(can_gateway_fetch("https://fiverr-res.cloudinary.com/image.webp"))
         self.assertEqual(
             ("youtube.com", "youtu.be"),
             extra_domains_for_site(
@@ -98,14 +101,67 @@ class GatewayTransportTests(unittest.TestCase):
             "solved_at_issue": solved,
         }
 
-    def test_gateway_mode_clean_page_and_close(self):
+    def test_default_gateway_mode_uses_v1_fetch_without_local_http(self):
+        gateway = Mock()
+        gateway.fetch.return_value = {
+            "status": 200,
+            "url": "https://www.upwork.com/jobs/~01",
+            "headers": {"content-type": "text/html"},
+            "text": "<html>ok</html>",
+            "route": "opera-eu",
+            "exit_ip": "1.2.3.4",
+            "solved": True,
+            "replaced": False,
+        }
+        with (
+            patch("fl_parsing.transport.requests.Session") as http_ctor,
+            HubTransport(("www.upwork.com",), gateway=gateway, solve_challenges=True) as transport,
+        ):
+            body, status, effective = transport.get("https://www.upwork.com/jobs/~01")
+            self.assertEqual(b"<html>ok</html>", body)
+            self.assertEqual(200, status)
+            self.assertEqual("https://www.upwork.com/jobs/~01", effective)
+            self.assertEqual(1, transport.solves)
+            self.assertEqual("1.2.3.4", transport.route["session_report"]["exit_ip"])
+            http_ctor.assert_not_called()
+        gateway.fetch.assert_called_once_with("https://www.upwork.com/jobs/~01")
+
+    def test_gateway_fetch_maps_errors_and_403_status(self):
+        gateway = Mock()
+        gateway.fetch.side_effect = GatewayError(503, "shutting_down", retryable=True)
+        with HubTransport(("www.upwork.com",), gateway=gateway) as transport:
+            with self.assertRaises(HubMaintenance):
+                transport.get("https://www.upwork.com/jobs/~01")
+        gateway.fetch.side_effect = GatewayError(
+            503, "solver_local_state_or_result_unknown", retryable=True
+        )
+        with HubTransport(("www.upwork.com",), gateway=gateway) as transport:
+            with self.assertRaises(HubLeaseUnavailable):
+                transport.get("https://www.upwork.com/jobs/~01")
+        gateway.fetch.side_effect = None
+        gateway.fetch.return_value = {
+            "status": 403,
+            "url": "https://www.upwork.com/jobs/~01",
+            "headers": {},
+            "text": "private",
+            "route": "opera-eu",
+            "exit_ip": "1.2.3.4",
+        }
+        with HubTransport(("www.upwork.com",), gateway=gateway) as transport:
+            with self.assertRaises(HTTPFailure) as caught:
+                transport.get("https://www.upwork.com/jobs/~01")
+            self.assertEqual(403, caught.exception.status_code)
+
+    def test_gateway_session_mode_clean_page_and_close(self):
         gateway = Mock()
         gateway.create_session.return_value = self._session("s1", solved=True)
         gateway.check_session.return_value = {"action": "continue", "reason": "clean"}
         http = FakeHTTP([FakeResponse(b"<html>ok</html>", 200)])
         with (
             patch("fl_parsing.transport.requests.Session", return_value=http),
-            HubTransport(("www.upwork.com",), gateway=gateway, solve_challenges=True) as transport,
+            HubTransport(
+                ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
+            ) as transport,
         ):
             body, status, effective = transport.get("https://www.upwork.com/jobs/~01")
             self.assertEqual(b"<html>ok</html>", body)
@@ -116,7 +172,7 @@ class GatewayTransportTests(unittest.TestCase):
             self.assertEqual("ChromeTest", http.headers["User-Agent"])
         gateway.close_session.assert_called_once_with("s1")
 
-    def test_gateway_mode_solves_and_retries_same_session(self):
+    def test_gateway_session_mode_solves_and_retries_same_session(self):
         gateway = Mock()
         gateway.create_session.return_value = self._session("s1", solved=False)
         gateway.check_session.side_effect = [
@@ -136,7 +192,9 @@ class GatewayTransportTests(unittest.TestCase):
         )
         with (
             patch("fl_parsing.transport.requests.Session", return_value=http),
-            HubTransport(("www.upwork.com",), gateway=gateway, solve_challenges=True) as transport,
+            HubTransport(
+                ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
+            ) as transport,
         ):
             body, status, _ = transport.get("https://www.upwork.com/jobs/~01")
             self.assertEqual(b"<html>job</html>", body)
@@ -145,7 +203,7 @@ class GatewayTransportTests(unittest.TestCase):
             self.assertEqual("SolvedUA", http.headers["User-Agent"])
             self.assertEqual("s1", transport.route["lease_id"])
 
-    def test_gateway_mode_replaces_session_and_retries(self):
+    def test_gateway_session_mode_replaces_session_and_retries(self):
         gateway = Mock()
         gateway.create_session.return_value = self._session("s1", exit_ip="1.1.1.1")
         gateway.check_session.side_effect = [
@@ -156,7 +214,9 @@ class GatewayTransportTests(unittest.TestCase):
         http2 = FakeHTTP([FakeResponse(b"ok-new-ip", 200)])
         with (
             patch("fl_parsing.transport.requests.Session", side_effect=[http1, http2]),
-            HubTransport(("www.upwork.com",), gateway=gateway, solve_challenges=True) as transport,
+            HubTransport(
+                ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
+            ) as transport,
         ):
             body, status, _ = transport.get("https://www.upwork.com/jobs/~01")
             self.assertEqual(b"ok-new-ip", body)
@@ -167,33 +227,16 @@ class GatewayTransportTests(unittest.TestCase):
         self.assertEqual(1, http2.closed)
         gateway.close_session.assert_called_once_with("s2")
 
-    def test_gateway_mode_maps_draining_and_unavailable_to_maintenance(self):
-        gateway = Mock()
-        gateway.create_session.side_effect = GatewayError(503, "shutting_down", retryable=True)
-        with HubTransport(("www.upwork.com",), gateway=gateway, solve_challenges=True) as transport:
-            with self.assertRaises(HubMaintenance):
-                transport.get("https://www.upwork.com/jobs/~01")
-        gateway.create_session.side_effect = GatewayError(
-            503, "no_healthy_provider", retryable=True
-        )
-        with HubTransport(("www.upwork.com",), gateway=gateway, solve_challenges=True) as transport:
-            with self.assertRaises(HubLeaseUnavailable):
-                transport.get("https://www.upwork.com/jobs/~01")
-        gateway.create_session.side_effect = urllib.error.URLError(ConnectionRefusedError("down"))
-        with HubTransport(("www.upwork.com",), gateway=gateway, solve_challenges=True) as transport:
-            with self.assertRaises(HubMaintenance):
-                transport.get("https://www.upwork.com/jobs/~01")
-
-    def test_gateway_mode_auto_selected_for_solve_challenges_on_known_sites(self):
-        with HubTransport(("www.fiverr.com",), solve_challenges=True) as transport:
-            self.assertIsInstance(transport.gateway, GatewayClient)
-            self.assertIsNone(transport.hub)
-        with HubTransport(("fiverr-res.cloudinary.com",), solve_challenges=False) as transport:
-            self.assertIsNone(transport.gateway)
-            self.assertIsInstance(transport.hub, RouteClient)
-        with HubTransport(("api.freelancehunt.com",), solve_challenges=False) as transport:
-            self.assertIsNone(transport.gateway)
-            self.assertIsInstance(transport.hub, RouteClient)
+    def test_all_default_transports_use_gateway_client_never_direct_hub(self):
+        for domains, extra in (
+            (("www.fiverr.com",), {"solve_challenges": True}),
+            (("fiverr-res.cloudinary.com",), {"site": "fiverr", "use_session": True}),
+            (("api.freelancehunt.com",), {}),
+            (("www.upwork.com",), {"solve_challenges": True}),
+        ):
+            with HubTransport(domains, **extra) as transport:
+                self.assertIsInstance(transport.gateway, GatewayClient)
+                self.assertIsNone(transport.hub)
 
     def test_fiverr_quarantined_task_pin_keeps_independent_work_admissible(self):
         root = Path(__file__).parent / "state/tests"
@@ -220,7 +263,6 @@ class GatewayTransportTests(unittest.TestCase):
                     }
                 ]
                 self.assertFalse(catalogue.global_error())
-                # Mismatched pin must remain blocking.
                 catalogue.config["quarantined_tasks"][0]["attempts"] = 99
                 self.assertTrue(catalogue.global_error())
             finally:

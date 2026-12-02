@@ -21,7 +21,6 @@ from curl_cffi.requests.exceptions import RequestException
 
 from .. import telemetry
 from ..artifacts import read_json, run_lock, write_json
-from ..gateway import RouteClient as VPNHubClient
 from ..model import BlockedError
 from ..transport import HubMaintenance, HTTPFailure, HubTransport, RETRYABLE_CHALLENGES
 from . import parser
@@ -46,31 +45,8 @@ class ReleaseUnknown(HTTPFailure):
         super().__init__("watch_release_unknown", blocked=True, permanent=True)
 
 
-# Route families whose exits CaptchaAI almost never solved for FH Cloudflare
-# (27–29.11: proton 7/279, warp 4/61, hide-me-switzerland 1/47 ready). They held
-# shared solver slots for minutes. API polls without a solver are unaffected.
+# Historical route-exclusion constant kept for diagnostic reference.
 SOLVE_EXCLUDED_ROUTES = ("hide-me-switzerland", "proton", "warp")
-
-
-class SolveHubClient(VPNHubClient):
-    """FH HTML leases: skip routes that cannot pass the FH challenge."""
-
-    def acquire(self, *args, **options):
-        if options.get("external"):
-            options.setdefault("exclude", SOLVE_EXCLUDED_ROUTES)
-        return super().acquire(*args, **options)
-
-
-class SourceHubClient(VPNHubClient):
-    """Bound API recovery without changing the SDK's same-request-ID protocol."""
-
-    def acquire(self, *args, **options):
-        # The default SDK recovery can occupy this sole source owner for ten
-        # minutes. An uncertain API request may instead remain quarantined while
-        # a later independent read-only poll proceeds. A control call already
-        # in progress still owns its normal SDK timeout and must finish first.
-        options.setdefault("recovery_wait_seconds", 60)
-        return super().acquire(*args, **options)
 
 
 def public_url(url):
@@ -499,21 +475,13 @@ def run(
             return stop.is_set()
 
         def transport_factory(number, selected):
-            if solve_challenges:
-                return PoliteTransport(
-                    DOMAINS,
-                    gate,
-                    provider=selected or provider,
-                    solve_challenges=True,
-                    ttl_seconds=HTML_LEASE_SECONDS,
-                )
             return PoliteTransport(
                 DOMAINS,
                 gate,
                 provider=selected or provider,
-                solve_challenges=False,
+                solve_challenges=solve_challenges,
                 ttl_seconds=HTML_LEASE_SECONDS,
-                hub=SolveHubClient(),
+                use_session=True,
             )
 
         def close_source():
@@ -526,9 +494,7 @@ def run(
         def fetch_source(task):
             nonlocal source_context, source_transport
             if source_context is None:
-                source_context = PoliteTransport(
-                    parser.DOMAINS, gate, provider=provider, hub=SourceHubClient()
-                )
+                source_context = PoliteTransport(parser.DOMAINS, gate, provider=provider)
                 source_transport = source_context.__enter__()
             try:
                 return source_transport.get(task["url"])
