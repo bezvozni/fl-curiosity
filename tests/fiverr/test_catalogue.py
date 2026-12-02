@@ -15,7 +15,8 @@ from curl_cffi.requests.exceptions import RequestException
 from fl_parsing.parallel import execute_queue
 from fl_parsing.transport import HTTPFailure, HubMaintenance
 from fl_parsing.fiverr import gig, parser
-from fl_parsing.fiverr.catalogue import Catalogue, DIRECTORY, catalogue_transport
+from fl_parsing.fiverr.catalogue import Catalogue, DIRECTORY
+from fl_parsing.fiverr.catalogue_transport import catalogue_transport
 from fl_parsing.fiverr.contracts import RAW, VERSION, read_json, save_artifact, write_json
 from fl_parsing.tests.paths import TMP_DIR
 
@@ -251,7 +252,7 @@ class CatalogueTests(unittest.TestCase):
                     catalogue.close()
 
     def test_media_leases_reuse_one_route_per_thread_and_drop_refused_routes(self):
-        from fl_parsing.fiverr.catalogue import MediaLeases
+        from fl_parsing.fiverr.catalogue_transport import MediaLeases
 
         created = []
 
@@ -271,7 +272,7 @@ class CatalogueTests(unittest.TestCase):
             def close(self):
                 self.closed += 1
 
-        with patch("fl_parsing.fiverr.catalogue.MediaTransport", Transport):
+        with patch("fl_parsing.fiverr.catalogue_transport.MediaTransport", Transport):
             leases = MediaLeases(1024)
             for name in ("a", "b", "c"):
                 response = leases.get("https://fiverr-res.cloudinary.com/" + name)
@@ -302,7 +303,7 @@ class CatalogueTests(unittest.TestCase):
             self.assertTrue(all(transport.closed == 1 for transport in created))
 
     def test_media_transport_skips_html_challenge_parse_for_binary_bodies(self):
-        from fl_parsing.fiverr.catalogue import MediaTransport
+        from fl_parsing.fiverr.catalogue_transport import MediaTransport
 
         body = b"\x00\x00\x00\x18ftypmp42<![\x10\xff\x07garbage"
         with patch("fl_parsing.transport.classify_protection") as classify:
@@ -1237,7 +1238,7 @@ class CatalogueTests(unittest.TestCase):
         catalogue = Catalogue(self.root, transport_factory=Factory())
         try:
             # Media reuse one lease per thread, built in the catalogue itself.
-            with patch("fl_parsing.fiverr.catalogue.MediaTransport") as transport_type:
+            with patch("fl_parsing.fiverr.catalogue_transport.MediaTransport") as transport_type:
                 transport = transport_type.return_value
                 transport.get.return_value = (b"abc", 200, CDN)
                 transport.last_headers = MediaResponse.headers
