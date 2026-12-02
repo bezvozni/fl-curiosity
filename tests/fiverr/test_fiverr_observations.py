@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from fl_parsing.fiverr import fiverr_observations as store
 from fl_parsing.fiverr import fiverr_search as search
-from fl_parsing.fiverr.fiverr_sources import record_external_gig
+from fl_parsing.fiverr.fiverr_observations import record_external_gig
 from fl_parsing.tests.fiverr.test_fiverr_search import html
 from fl_parsing.tests.paths import FIVERR_FIXTURES
 

@@ -31,7 +31,7 @@ from .parser import (
     required,
     parse_page,
 )
-from .fiverr_store import DEFAULT_DATABASE, initialize, persist_run, run_identity
+from .fiverr_observations import DEFAULT_DATABASE, initialize, persist_run, run_identity
 from .fiverr_providers import MAX_WORKERS, PROVIDERS, load_decodo, request_page, secret_values
 from ..artifacts import write_json
 

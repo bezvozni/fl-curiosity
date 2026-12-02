@@ -11,20 +11,9 @@ import uuid
 
 VERSION = 6
 from ..paths import FIVERR_DATA
+from .fiverr_contracts import encode, identity, utc
 
 DEFAULT_DATABASE = FIVERR_DATA / "observations.sqlite"
-
-
-def encode(value):
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-
-
-def utc():
-    return datetime.now(timezone.utc).isoformat()
-
-
-def identity(*parts):
-    return hashlib.sha256(encode(parts).encode()).hexdigest()
 
 
 SCHEMA = """
@@ -761,3 +750,49 @@ def import_saved_runs(storage, database=DEFAULT_DATABASE):
             )
         )
     return result
+
+
+def record_external_gig(
+    db,
+    source_id,
+    gig_id,
+    record_key,
+    payload,
+    *,
+    observed_at=None,
+    provider=None,
+    locator=None,
+    context=None,
+):
+    if not isinstance(record_key, str) or not record_key:
+        raise ValueError("Dataset version/batch and row key are required")
+    oid, added = append_observation(
+        db,
+        source_id,
+        "external_record",
+        payload,
+        observed_at=observed_at,
+        source_url=locator,
+        provider=provider,
+        context={
+            **(context or {}),
+            "record_key": record_key,
+            "gig_id": str(gig_id) if gig_id is not None else None,
+        },
+        acquisition_id="external:" + identity(source_id, record_key),
+    )
+    if added:
+        db.execute(
+            "INSERT INTO gigs VALUES(?,?,?,?,?,?,?,?)",
+            (
+                identity(oid, "gig"),
+                oid,
+                str(gig_id) if gig_id is not None else None,
+                None,
+                payload.get("details_url") if isinstance(payload, dict) else None,
+                payload.get("title") if isinstance(payload, dict) else None,
+                None,
+                encode(payload),
+            ),
+        )
+    return oid
