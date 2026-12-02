@@ -52,6 +52,31 @@ class CheckGuardTests(unittest.TestCase):
         )
         self.assertEqual([], check.run_guards(self.root))
 
+    def test_adr_without_index_or_verification_is_rejected(self):
+        self.write("docs/adr/README.md", "# ADR\n")
+        self.write("docs/adr/0001-sample.md", "# ADR-0001\n\n## Decision\nUse X.\n")
+        rules = {v.rule for v in check.run_guards(self.root)}
+        self.assertIn("adr_unindexed", rules)
+        self.assertIn("adr_missing_verification", rules)
+
+    def test_adr_with_broken_verification_path_is_rejected(self):
+        self.write("docs/adr/README.md", "| [ADR-0001](0001-sample.md) |\n")
+        self.write(
+            "docs/adr/0001-sample.md",
+            "# ADR-0001\n\n## Verification\n\n- `tests/core/test_missing.py`\n",
+        )
+        rules = {v.rule for v in check.run_guards(self.root)}
+        self.assertIn("adr_broken_reference", rules)
+
+    def test_adr_with_valid_index_and_existing_test_passes(self):
+        self.write("tests/core/test_ok.py", "import unittest\n")
+        self.write("docs/adr/README.md", "| [ADR-0001](0001-sample.md) |\n")
+        self.write(
+            "docs/adr/0001-sample.md",
+            "# ADR-0001\n\n## Verification\n\n- `tests/core/test_ok.py`\n",
+        )
+        self.assertEqual([], check.run_guards(self.root))
+
 
 if __name__ == "__main__":
     unittest.main()

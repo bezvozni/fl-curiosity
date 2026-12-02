@@ -2,6 +2,29 @@
 
 Рабочий корень — `D:\coding-agents\earnings`. Код восстановлен из файлов `C:\captcha` и истории чатов «Стабилизировать Fiverr и Upwork», «Объяснить парсинг Fiverr». Старый браузерный фреймворк не переносился целиком.
 
+## Тесты, CI и архитектурные решения (ADR)
+
+Все тесты, проверки Freelancehunt и фикстуры находятся в [`tests/`](tests/) (`core/`, `fiverr/`, `freelancehunt/`, `upwork/`, `fixtures/`).
+
+```powershell
+# Быстрая локальная проверка (~5 с): guards + ADR-ссылки + Black + Node-тесты
+python -X utf8 -B check.py --quick
+
+# Полный офлайн-прогон (всё выше + все Python-тесты и проверки Freelancehunt)
+python -X utf8 -B check.py
+```
+
+- **GitHub Actions CI:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) автоматически запускает `check.py --quick` и офлайн Python-набор на каждый `push` в `main` и `pull_request` (без сети, браузера и платных CAPTCHA).
+- **ADR (MADR + Architecture Fitness Functions):** [`docs/adr/README.md`](docs/adr/README.md). Каждый принятый ADR связан с конкретными тестами/guards; `check.py` автоматически проверяет, что все ADR проиндексированы и все указанные в `Verification` файлы существуют.
+
+| ADR | Решение | Проверяется |
+|---|---|---|
+| [ADR-0001](docs/adr/0001-request-gateway-only-network.md) | Строго Request Gateway (`18890`), без прямого Hub (`18889`) и `session_provider` | `check.py`, `tests/core/test_gateway.py` |
+| [ADR-0002](docs/adr/0002-immutable-raw-and-pure-parsing.md) | Неизменяемые raw, чистый `parse()`, раздельные БД | `tests/core/test_core.py`, `tests/core/test_platforms.py`, `tests/upwork/test_collect.mjs` |
+| [ADR-0003](docs/adr/0003-explicit-failure-and-captcha-policy.md) | Явные ошибки доступа/схемы/lease и политика платных CAPTCHA | `tests/core/test_captcha_policy.py`, `tests/core/test_maintenance.py`, `tests/upwork/test_crawl.mjs` |
+| [ADR-0004](docs/adr/0004-unified-tests-and-offline-ci.md) | Единый `tests/`, офлайн `check.py` и GitHub Actions CI | `check.py`, `tests/core/test_check_guards.py`, `.github/workflows/ci.yml` |
+
+
 
 ## Канонический запуск после переименования
 

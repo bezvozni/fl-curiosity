@@ -24,6 +24,8 @@ SECRET_PATTERNS = (
     ("api_secret_key", re.compile(r"\bsk-(?:proj-|live-|ant-)?[A-Za-z0-9_-]{24,}\b")),
 )
 PROXY_CREDS_RE = re.compile(r"https?://[^:@/\s\"'<>]+:[^@/\s\"'<>]+@([^:/\s\"'<>]+)")
+ADR_FILE_RE = re.compile(r"^\d{4}-.+\.md$")
+ADR_PATH_REF_RE = re.compile(r"`([A-Za-z0-9_./-]+\.(?:py|mjs|yml|yaml|toml|json|md))`")
 
 
 @dataclass(frozen=True)
@@ -112,6 +114,77 @@ def run_guards(root: Path = ROOT) -> list[Violation]:
                             f"Embedded non-loopback proxy credentials ({match.group(1)})",
                         )
                     )
+    violations.extend(check_adr_links(root))
+    return violations
+
+
+def check_adr_links(root: Path) -> list[Violation]:
+    adr_dir = root / "docs" / "adr"
+    if not adr_dir.is_dir():
+        return []
+    violations: list[Violation] = []
+    index_path = adr_dir / "README.md"
+    index_text = index_path.read_text(encoding="utf-8") if index_path.is_file() else ""
+    for path in sorted(adr_dir.iterdir()):
+        if (
+            not path.is_file()
+            or not ADR_FILE_RE.match(path.name)
+            or path.name == "0000-template.md"
+        ):
+            continue
+        rel_posix = path.relative_to(root).as_posix()
+        if path.name not in index_text:
+            violations.append(
+                Violation(
+                    "adr_unindexed",
+                    rel_posix,
+                    0,
+                    "ADR must be listed in docs/adr/README.md",
+                )
+            )
+        lines = path.read_text(encoding="utf-8").splitlines()
+        section_lines: list[str] = []
+        in_verification = False
+        for line in lines:
+            if line.startswith("## "):
+                if in_verification:
+                    break
+                if line.strip() == "## Verification":
+                    in_verification = True
+                    continue
+            elif in_verification:
+                section_lines.append(line)
+        if not in_verification:
+            violations.append(
+                Violation(
+                    "adr_missing_verification",
+                    rel_posix,
+                    0,
+                    "ADR must contain a '## Verification' section",
+                )
+            )
+            continue
+        refs = ADR_PATH_REF_RE.findall("\n".join(section_lines))
+        if not refs:
+            violations.append(
+                Violation(
+                    "adr_missing_verification",
+                    rel_posix,
+                    0,
+                    "ADR '## Verification' section must reference at least one test/check file",
+                )
+            )
+            continue
+        for ref in refs:
+            if not (root / ref).is_file():
+                violations.append(
+                    Violation(
+                        "adr_broken_reference",
+                        rel_posix,
+                        0,
+                        f"Verification target does not exist: {ref}",
+                    )
+                )
     return violations
 
 
@@ -128,7 +201,9 @@ def run_step(name: str, fn) -> tuple[str, bool, float]:
 def step_guards(root: Path) -> bool:
     violations = run_guards(root)
     if not violations:
-        print("Guards OK: 0 violations (layout, Gateway-only, no session_provider, no secrets).")
+        print(
+            "Guards OK: 0 violations (layout, Gateway-only, no session_provider, no secrets, ADR links)."
+        )
         return True
     for violation in violations:
         print(violation.format(), file=sys.stderr)
