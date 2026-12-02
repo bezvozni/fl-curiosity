@@ -59,7 +59,7 @@ HTTP-вызовы, успешные операции сохранения, ош�
 python -X utf8 -B fl-parsing/run.py --tests fl_parsing.test_telemetry fl_parsing.test_upwork_telemetry
 ```
 
-Тесты используют собственные БД в `fl-parsing/state/telemetry-tests`, сохранённый
+Тесты используют собственные БД в `fl-parsing/data/telemetry-tests`, сохранённый
 реальный ответ Freelancehunt и подменённый publisher. Рабочая история не засоряется
 искусственными событиями. Сервер, контракт, интерфейс и изолированная проверка
 доставки описаны в [README мониторов](D:/coding-agents/web-monitors/earnings/fl-parsing/parsers/README.md).
@@ -132,7 +132,7 @@ Cookies, авторизация, lease/proxy URL, solver payload и все local
 Новые проверки используют сохранённую реальную категорию Upwork, управляемые
 403/429/challenge и неизвестную/явно пустую страницу. Настоящие track.py и intake
 загружаются отдельными экземплярами с disposable ROOT и SQLite внутри
-`fl-parsing/state/telemetry-tests`; HTTP слушает случайный loopback-порт, без Mercure
+`fl-parsing/data/telemetry-tests`; HTTP слушает случайный loopback-порт, без Mercure
 и production endpoint. Проверяется сохранение истории после повторного открытия
 БД, полей после step/snapshot/wait, неизменность времени шага от heartbeat и
 продолжение парсера при сломанном publisher. Искусственные события в рабочую
@@ -152,7 +152,7 @@ Cookies, авторизация, lease/proxy URL, solver payload и все local
 
 В начале следующего пула/цикла контексты queue:N создаются заново; cycle отличает итерацию, общая последняя ошибка/сохранение сохраняется в collector. Завершение queue:N означает закрытие принадлежащего ему транспорта. При ошибке задания его итог failed; результат пула и полнота очереди берутся отдельно. STOP/ошибка прекращают выдачу новой работы, уже активные операции заканчиваются перед закрытием lease.
 
-Регрессия `fl_parsing.test_parallel.ParallelTests.test_parallel_contexts_persist_through_real_sdk_and_isolated_intake` проверяет два конкурентных публичных объекта через настоящий SDK и отдельный intake с постоянной SQLite в fl-parsing/state/tests, после повторного открытия БД. Production-событий тест не отправляет. Рабочий последовательный процесс автоматически не получает этот контракт; включение нового пула — отдельное эксплуатационное действие после завершения старых solver-сессий.
+Регрессия `fl_parsing.test_parallel.ParallelTests.test_parallel_contexts_persist_through_real_sdk_and_isolated_intake` проверяет два конкурентных публичных объекта через настоящий SDK и отдельный intake с постоянной SQLite в fl-parsing/data/tests, после повторного открытия БД. Production-событий тест не отправляет. Рабочий последовательный процесс автоматически не получает этот контракт; включение нового пула — отдельное эксплуатационное действие после завершения старых solver-сессий.
 
 ## Подробные заказы Upwork
 
@@ -162,7 +162,7 @@ Collector передаёт точные числовые счётчики БД: 
 
 Существующие queue:N/HTTP-работники сохраняют отдельные контексты страницы, проверок, ошибок и сохранения. Проверка job_availability использует действующий детектор parser.py: expected=available_job, actual=no_longer_available, marker=This job is no longer available. У настоящего ответа HTTP200 сохраняется 200; причина upwork_job_no_longer_available не маскируется под HTTP404/410. Это failed acquisition, а не успешный пустой проект. Controller продолжает другие ID, но неизвестная схема и неизвестный исход оплаты остаются основаниями остановки.
 
-События содержат публичные URL/ID, проверки и счётчики, без полных описаний/HTML/solver payload. Истина записи — транзакция в orders.sqlite; Catalogue является идемпотентной проекцией. Runtime PID/пути и реальный принятый пример сохраняются в существующей coordination и приватном fl-parsing/state/details-probe. Новый этап не меняет полномочия монитора: отображение и история, без управления производителем/Hub.
+События содержат публичные URL/ID, проверки и счётчики, без полных описаний/HTML/solver payload. Истина записи — транзакция в orders.sqlite; Catalogue является идемпотентной проекцией. Runtime PID/пути и реальный принятый пример сохраняются в существующей coordination и приватном fl-parsing/data/details-probe. Новый этап не меняет полномочия монитора: отображение и история, без управления производителем/Hub.
 
 
 ## Глобальный Upwork watch
@@ -194,7 +194,7 @@ capped_partitions — неразделённые выявленные огран
 Очереди queue:N продолжают разделять контексты и ошибки. Первая линия — head,
 вторая может читать перекрытие; остальные детали/фон. Внутренние IP, rates.json,
 lease/proxy URL, тела и серверные client/applicant данные в монитор не передаются.
-Реальный пример — fl-parsing/state/global-upwork-probe/bounded-start.log: blocked,
+Реальный пример — fl-parsing/data/global-upwork-probe/bounded-start.log: blocked,
 77 найденных ранее ID, 21 detail, глобальных циклов 0. Это наблюдаемая остановка
 на прежнем unknown guard, не синтетическое событие успешного глобального сбора.
 
