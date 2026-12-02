@@ -472,21 +472,26 @@ class Catalogue:
                 "WHERE status IN (?,?,?) GROUP BY local_path,file_sha256",
                 SUCCESS,
             )
+            files_dir = self.directory / "files"
             for path, digest, size in rows:
                 if self.stopped():
                     return False
                 local = Path(path)
+                if not local.is_file() and local.parent.name == "files":
+                    relocated = files_dir / local.name
+                    if relocated.is_file():
+                        local = relocated
                 if not local.is_file():
                     raise ValueError("catalogue_cache_missing_or_changed")
                 stat = local.stat()
                 if stat.st_size != size:
                     raise ValueError("catalogue_cache_missing_or_changed")
                 entry = [stat.st_size, stat.st_mtime_ns, digest]
-                if known.get(path) != entry:
+                if known.get(path) != entry and known.get(str(local)) != entry:
                     with local.open("rb") as handle:
                         if hashlib.file_digest(handle, "sha256").hexdigest() != digest:
                             raise ValueError("catalogue_cache_missing_or_changed")
-                verified[path] = entry
+                verified[str(local)] = entry
         write_json(
             self.directory / VERIFIED_INDEX,
             {

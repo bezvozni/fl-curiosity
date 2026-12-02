@@ -450,6 +450,10 @@ def download(
                     ).fetchone()
                 if cached:
                     path = Path(cached[1])
+                    if not path.is_file() and path.parent.name == "files":
+                        relocated = output_dir / path.name
+                        if relocated.is_file():
+                            path = relocated
                     if path.is_file() and path.stat().st_size == cached[3]:
                         with path.open("rb") as f:
                             matches = hashlib.file_digest(f, "sha256").hexdigest() == cached[2]
