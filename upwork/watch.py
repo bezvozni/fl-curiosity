@@ -740,11 +740,6 @@ def main(argv=None):
     args = arguments(argv)
     args.state.mkdir(parents=True, exist_ok=True)
     stop = threading.Event()
-    solver_factory = None
-    if args.solve_challenges:
-        from session_provider import create_solver
-
-        solver_factory = lambda: create_solver("upwork")
     code = 1
     outcome = "crashed"
     with (
@@ -768,7 +763,7 @@ def main(argv=None):
                 parser.DOMAINS,
                 provider=args.provider,
                 gate=gate,
-                solver=solver_factory() if solver_factory else None,
+                solve_challenges=args.solve_challenges,
             )
 
         def checkpoint(state, result):

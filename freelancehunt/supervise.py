@@ -45,11 +45,11 @@ def queue_available(folder):
 
 
 def source_commit():
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[1]
     git = Path("D:/coding-agents/tools/git/cmd/git.exe")
     try:
-        paths = ["fl-parsing/freelancehunt", "session_provider"]
-        paths.extend(str(path.relative_to(root)) for path in (root / "fl-parsing").glob("*.py"))
+        paths = ["freelancehunt"]
+        paths.extend(str(path.relative_to(root)) for path in root.glob("*.py"))
         changed = subprocess.run(
             [str(git), "status", "--porcelain", "--untracked-files=all", "--", *paths],
             cwd=root,

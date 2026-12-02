@@ -215,70 +215,51 @@ class WatchTests(unittest.TestCase):
             self.assertEqual(before, gate.state)
         self.assertEqual(["managed-test"], hub.released)
 
-    def test_native_admission_types_keep_retry_contract_through_resource_transport(self):
-        from unittest.mock import patch
-        from session_provider import (
-            SolverAdmissionBlocked,
-            SolverSubmissionWindowTooShort,
-            SolverUnsettled,
-        )
-        from ..test_managed_transport import ADDRESS, HTTP, Hub, Solver
+    def test_gateway_closed_session_keeps_retry_contract_through_polite_transport(self):
+        from unittest.mock import Mock, patch
+        from ..test_managed_transport import ADDRESS, HTTP
+        from ..transport import HubLeaseUnavailable
         from .polite import PoliteTransport
 
-        class RefusingSolver(Solver):
-            def __init__(self, error):
-                super().__init__(error)
-                self.admissions = 0
-
-            def solve(self, url, proxy):
-                self.admissions += 1
-                raise self.error
-
-        cases = (
-            (SolverAdmissionBlocked(), False),
-            (SolverSubmissionWindowTooShort(), False),
-            (SolverUnsettled("fixture_result_unknown"), True),
+        gateway = Mock()
+        gateway.create_session.return_value = {
+            "session_id": "managed-test",
+            "site": "upwork",
+            "route": "fixture-provider",
+            "exit_ip": ADDRESS,
+            "expires_at": time.time() + 900,
+            "proxy_url": "http://managed-test:pw@127.0.0.1:1234",
+            "cookies": [],
+            "user_agent": "Test",
+        }
+        gateway.check_session.return_value = {
+            "action": "closed",
+            "reason": "blocked",
+            "error": "no_healthy_provider",
+            "retryable": True,
+        }
+        http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
+        gate = RateGate(threading.Event(), per_ip=0, global_pause=0)
+        with (
+            patch("fl_parsing.transport.requests.Session", return_value=http),
+            PoliteTransport(
+                ("www.upwork.com",), gate=gate, gateway=gateway, solve_challenges=True
+            ) as transport,
+        ):
+            with self.assertRaises(HubLeaseUnavailable) as caught:
+                transport.get(SOURCE)
+            self.assertEqual(1, http.calls.count(SOURCE))
+        watch = Watch(self.store)
+        role, task = watch.choose(0)
+        acquired = Acquisition()
+        acquired.error = caught.exception
+        watch.accept(role, task, acquired)
+        self.assertFalse(watch.fatal)
+        saved = dict(
+            self.store.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()
         )
-        for native_error, submitted in cases:
-            reason = "Solver failed: " + type(native_error).__name__
-            with self.subTest(reason=reason):
-                hub = Hub()
-                solver = Solver(native_error) if submitted else RefusingSolver(native_error)
-                http = HTTP(hub.route)
-                gate = RateGate(threading.Event(), per_ip=0, global_pause=0)
-                with (
-                    patch("fl_parsing.transport.requests.Session", return_value=http),
-                    PoliteTransport(Solver.domains, gate=gate, hub=hub, solver=solver) as transport,
-                ):
-                    with self.assertRaises(HTTPFailure) as caught:
-                        transport.get(SOURCE)
-                    self.assertEqual(reason, str(caught.exception))
-                    self.assertEqual(1, http.calls.count(SOURCE))
-                    self.assertEqual(int(submitted), gate.state["ips"][ADDRESS]["failures"])
-                    self.assertEqual(int(submitted), len(solver.calls))
-                    if not submitted:
-                        self.assertEqual(1, solver.admissions)
-                        self.assertIs(native_error.submission_attempted, False)
-                    self.assertIs(transport.route, hub.route)
-                    self.assertFalse(hub.released)
-                self.assertEqual([hub.route["lease_id"]], hub.released)
-                watch = Watch(self.store)
-                role, task = watch.choose(0)
-                acquired = Acquisition()
-                acquired.error = caught.exception
-                before = watch.clock()
-                watch.accept(role, task, acquired)
-                self.assertFalse(watch.fatal)
-                saved = dict(
-                    self.store.db.execute(
-                        "SELECT * FROM tasks WHERE id=?", (task["id"],)
-                    ).fetchone()
-                )
-                self.assertEqual(reason, saved["error"])
-                self.assertEqual(task["attempts"], saved["attempts"])
-                self.assertEqual("blocked" if submitted else "pending", saved["status"])
-                if not submitted:
-                    self.assertGreaterEqual(saved["ready_at"], before + 60)
+        self.assertEqual("pending", saved["status"])
+        self.assertEqual(0, saved["attempts"])
 
     def pinned_detail_failure(self, watch, identity="~01", reason="Solver failed: SolverUnsettled"):
         self.head(watch, [identity], next_page=False)
@@ -632,9 +613,9 @@ class WatchTests(unittest.TestCase):
         self.assertFalse(Watch(self.store, watch.state).fatal)
 
     def test_target_error_after_solver_ready_does_not_repeat_solve(self):
-        from unittest.mock import patch
+        from unittest.mock import Mock, patch
         from curl_cffi import requests
-        from ..test_managed_transport import HTTP, Hub, Solver
+        from ..test_managed_transport import ADDRESS, HTTP
         from .polite import PoliteTransport
 
         class TargetNetworkFailure(HTTP):
@@ -646,22 +627,38 @@ class WatchTests(unittest.TestCase):
                 return response
 
         gate = RateGate(threading.Event(), per_ip=0, global_pause=0)
-        hub, solver = Hub(), Solver()
-        route = hub.route
-        http = TargetNetworkFailure(route)
+        gateway = Mock()
+        gateway.create_session.return_value = {
+            "session_id": "managed-test",
+            "site": "upwork",
+            "route": "fixture-provider",
+            "exit_ip": ADDRESS,
+            "expires_at": time.time() + 900,
+            "proxy_url": "http://managed-test:pw@127.0.0.1:1234",
+            "cookies": [],
+            "user_agent": "Test",
+        }
+        gateway.check_session.return_value = {
+            "action": "continue",
+            "reason": "solved",
+            "cookies": [{"name": "cf_clearance", "value": "ok", "domain": ".upwork.com"}],
+            "user_agent": "Solved",
+        }
+        http = TargetNetworkFailure({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
         with (
             patch("fl_parsing.transport.requests.Session", return_value=http),
-            PoliteTransport(Solver.domains, gate=gate, hub=hub, solver=solver) as transport,
+            PoliteTransport(
+                ("www.upwork.com",), gate=gate, gateway=gateway, solve_challenges=True
+            ) as transport,
         ):
             with self.assertRaisesRegex(HTTPFailure, "^Upwork target network failure$"):
                 transport.get(SOURCE)
             self.assertEqual(transport.solves, 1)
-            self.assertEqual(len(solver.calls), 1)
+            self.assertEqual(gateway.check_session.call_count, 1)
             self.assertEqual(http.calls.count(SOURCE), 2)
-            self.assertIs(transport.route, route)
             self.assertEqual(http.closed, 0)
-            self.assertFalse(hub.released)
-        self.assertEqual(hub.released, [route["lease_id"]])
+            gateway.close_session.assert_not_called()
+        gateway.close_session.assert_called_once_with("managed-test")
         self.assertEqual(http.closed, 1)
 
     def test_saved_target_network_failure_does_not_poison_detail_restart(self):
@@ -2550,25 +2547,37 @@ finally:
             responses = iter([first, Response(200, {}, b"body")])
 
             class Session:
+                def __init__(self):
+                    self.headers = {}
+                    self.cookies = SimpleNamespace(set=lambda *a, **k: None)
+
                 def get(self, *args, **kwargs):
                     return next(responses)
 
-            transport = PoliteTransport(
-                ("www.upwork.com",), gate=gate, hub=object(), solver=object()
+                def close(self):
+                    pass
+
+            from types import SimpleNamespace
+            from unittest.mock import Mock
+
+            gateway = Mock()
+            gateway.check_session.side_effect = (
+                [{"action": "continue", "reason": "clean"}]
+                if first.status_code == 302
+                else [
+                    {"action": "continue", "reason": "solved", "cookies": []},
+                    {"action": "continue", "reason": "clean"},
+                ]
             )
-            route = dict(session_report=dict(exit_ip="192.0.2.1"))
+            transport = PoliteTransport(
+                ("www.upwork.com",), gate=gate, gateway=gateway, solve_challenges=True
+            )
+            route = dict(lease_id="s1", session_report=dict(exit_ip="192.0.2.1"))
             transport.route = route
+            transport.gateway_session = {"session_id": "s1"}
             transport.http = Session()
             transport.deadline = time.monotonic() + 900
-
-            def solved(url):
-                transport.solved = True
-                return transport._fetch(url)
-
-            with (
-                patch.object(transport, "_open"),
-                patch.object(transport, "_solve", side_effect=solved),
-            ):
+            with patch.object(transport, "_open"):
                 self.assertEqual(b"body", transport.get(SOURCE)[0])
             self.assertIs(route, transport.route)
             self.assertEqual(2, gate.calls)

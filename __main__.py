@@ -5,7 +5,6 @@ from pathlib import Path
 import sys
 import time
 import uuid
-from session_provider import CredentialError
 
 from .model import ParseError
 from . import telemetry
@@ -113,23 +112,14 @@ def main(argv=None):
                 output({"status": "stopped", "reason": "stop_file"})
                 return 0
 
-            def make_solver():
-                if not args.solve_challenges or args.platform == "freelancehunt":
-                    return None
-                from session_provider import create_solver
-
-                return create_solver(args.platform)
-
-            solver = make_solver()
-
             def make_transport():
                 return HubTransport(
                     adapter.DOMAINS,
                     provider=args.provider,
-                    solver=make_solver(),
+                    solve_challenges=args.solve_challenges and args.platform != "freelancehunt",
                 )
 
-            with HubTransport(adapter.DOMAINS, provider=args.provider, solver=solver) as transport:
+            with make_transport() as transport:
                 result = collect(
                     store,
                     adapter,
@@ -183,7 +173,7 @@ def main(argv=None):
             }
         )
         return 130
-    except (ParseError, ValueError, FileNotFoundError, CredentialError) as exc:
+    except (ParseError, ValueError, FileNotFoundError) as exc:
         output({"status": "error", "error": str(exc)})
         return 2
     except Exception as exc:

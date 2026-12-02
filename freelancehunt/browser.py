@@ -16,7 +16,7 @@ def browser_session(
 ):
     """One project-owned Chrome profile bound to one expiring Hub lease."""
     from playwright.sync_api import sync_playwright
-    from session_provider import VPNHubClient
+    from ..gateway import RouteClient as VPNHubClient
     from ..network import proxy_options
     from ..transport import HubTransport
     from ..model import BlockedError

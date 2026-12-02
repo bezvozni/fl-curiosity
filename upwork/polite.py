@@ -212,6 +212,8 @@ class PoliteTransport(HubTransport):
         self._admission_ip = None
 
     def _open(self):
+        if self.gateway is not None:
+            return super()._open()
         selected = None
         status = getattr(self.hub, "status", None)
         if self.route is None and self.provider == "auto" and callable(status):

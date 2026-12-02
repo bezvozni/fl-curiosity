@@ -70,51 +70,62 @@ class ModularTests(unittest.TestCase):
                     self.assertEqual(caught.exception.read(), raw)
                     caught.exception.close()
 
-    def test_solver_route_tls_failure_retries_only_before_submit_or_after_ready(self):
-        from .test_managed_transport import Hub, HTTP, Solver, URL
-        from .transport import HubTransport, HTTPFailure, requests
+    def test_gateway_check_network_error_defers_as_lease_unavailable(self):
+        import time
+        from .test_managed_transport import HTTP, URL
+        from .transport import HubLeaseUnavailable, HubTransport
 
-        for after_ready in (False, True):
-            with self.subTest(after_ready=after_ready):
-                hub, solver = Hub(), Solver()
-
-                class NetworkFailure(HTTP):
-                    def get(self, url, **options):
-                        if url == "https://api.ipify.org/" and bool(solver.calls) == after_ready:
-                            raise requests.exceptions.SSLError("private route diagnostics")
-                        return super().get(url, **options)
-
-                http = NetworkFailure(hub.route)
-                with (
-                    patch("fl_parsing.transport.requests.Session", return_value=http),
-                    HubTransport(Solver.domains, hub=hub, solver=solver) as transport,
-                ):
-                    with self.assertRaises(HTTPFailure) as caught:
-                        transport.get(URL)
-                    self.assertEqual(str(caught.exception), "Solver route network failure")
-                    self.assertFalse(caught.exception.permanent)
-                    self.assertFalse(caught.exception.blocked)
-                    self.assertEqual(len(solver.calls), int(after_ready))
-                    self.assertEqual(transport.solves, int(after_ready))
-                self.assertEqual(hub.released, ["managed-test"])
-
-    def test_solver_network_failure_inside_submission_is_not_a_safe_route_retry(self):
-        from .test_managed_transport import Hub, HTTP, Solver, URL
-        from .transport import HubTransport, HTTPFailure, requests
-
-        hub = Hub()
-        solver = Solver(error=requests.exceptions.SSLError("private submission diagnostics"))
-        http = HTTP(hub.route)
+        gateway = Mock()
+        gateway.create_session.return_value = {
+            "session_id": "managed-test",
+            "site": "upwork",
+            "route": "fixture-provider",
+            "exit_ip": "8.8.8.8",
+            "expires_at": time.time() + 900,
+            "proxy_url": "http://managed-test:pw@127.0.0.1:1234",
+            "cookies": [],
+            "user_agent": "Fixture",
+        }
+        gateway.check_session.side_effect = TimeoutError("gateway read timeout")
+        http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
         with (
             patch("fl_parsing.transport.requests.Session", return_value=http),
-            HubTransport(Solver.domains, hub=hub, solver=solver) as transport,
+            HubTransport(("www.upwork.com",), gateway=gateway, solve_challenges=True) as transport,
+        ):
+            with self.assertRaises(HubLeaseUnavailable):
+                transport.get(URL)
+        gateway.close_session.assert_called_once_with("managed-test")
+
+    def test_gateway_non_retryable_check_error_is_permanent_and_blocked(self):
+        import time
+        from .gateway import GatewayError
+        from .test_managed_transport import HTTP, URL
+        from .transport import HTTPFailure, HubTransport
+
+        gateway = Mock()
+        gateway.create_session.return_value = {
+            "session_id": "managed-test",
+            "site": "upwork",
+            "route": "fixture-provider",
+            "exit_ip": "8.8.8.8",
+            "expires_at": time.time() + 900,
+            "proxy_url": "http://managed-test:pw@127.0.0.1:1234",
+            "cookies": [],
+            "user_agent": "Fixture",
+        }
+        gateway.check_session.side_effect = GatewayError(
+            400, "url_outside_session", retryable=False
+        )
+        http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
+        with (
+            patch("fl_parsing.transport.requests.Session", return_value=http),
+            HubTransport(("www.upwork.com",), gateway=gateway, solve_challenges=True) as transport,
         ):
             with self.assertRaises(HTTPFailure) as caught:
                 transport.get(URL)
-            self.assertEqual(str(caught.exception), "Solver failed: SSLError")
+            self.assertIn("url_outside_session", str(caught.exception))
             self.assertTrue(caught.exception.permanent)
             self.assertTrue(caught.exception.blocked)
-            self.assertEqual(len(solver.calls), 1)
 
     @unittest.skipUnless(os.name == "nt", "requires Windows file sharing semantics")
     def test_atomic_json_recovers_when_windows_reader_releases_destination(self):

@@ -38,38 +38,58 @@ class CaptchaPolicyTests(unittest.TestCase):
                 self.assertNotIn("--max-solves", output.getvalue())
 
     def test_twenty_new_lease_challenges_are_solved_without_a_lifetime_quota(self):
-        class NewLeases(Hub):
-            def acquire(self, **options):
-                identity = "managed-test-" + str(len(self.acquired) + 1)
-                self.route = {
-                    **self.route,
-                    "lease_id": identity,
-                    "local_proxy_url": f"http://{identity}:test-password@127.0.0.1:1234",
-                    "external_proxy_url": f"http://{identity}:test-password@proxy.test:7777",
-                }
-                return super().acquire(**options)
+        import time
 
-        hub, solver = NewLeases(), Solver()
+        created = []
+        closed = []
+        checks = []
+
+        class Gateway:
+            def create_session(self, site, *, ttl_seconds=900, domains=()):
+                identity = "managed-test-" + str(len(created) + 1)
+                created.append(identity)
+                return {
+                    "session_id": identity,
+                    "site": site,
+                    "route": "fixture-provider",
+                    "exit_ip": "8.8.8.8",
+                    "expires_at": time.time() + ttl_seconds,
+                    "proxy_url": f"http://{identity}:test-password@127.0.0.1:1234",
+                    "cookies": [],
+                    "user_agent": "Fixture",
+                }
+
+            def check_session(self, session_id, *, url, status, headers=None, body=""):
+                if b"Challenge" in body:
+                    checks.append(session_id)
+                    return {"action": "continue", "reason": "solved", "cookies": []}
+                return {"action": "continue", "reason": "clean"}
+
+            def close_session(self, identity):
+                closed.append(identity)
+                return {"closed": True}
+
+        gateway = Gateway()
         sessions = []
 
         def make_http(**options):
-            session = HTTP(hub.route)
+            session = HTTP({"local_proxy_url": options["proxies"]["http"]})
             sessions.append(session)
             return session
 
         with (
             patch("fl_parsing.transport.requests.Session", side_effect=make_http),
-            HubTransport(Solver.domains, hub=hub, solver=solver) as transport,
+            HubTransport(Solver.domains, gateway=gateway, solve_challenges=True) as transport,
         ):
             for index in range(20):
                 with self.subTest(challenge=index + 1):
                     self.assertEqual(transport.get(URL), (b"data", 200, URL))
                     transport.close()
             self.assertEqual(transport.solves, 20)
-        self.assertEqual(len(solver.calls), 20)
-        self.assertEqual(len(hub.acquired), 20)
-        self.assertEqual(len(hub.released), 20)
-        self.assertEqual(len(set(hub.released)), 20)
+        self.assertEqual(len(checks), 20)
+        self.assertEqual(len(created), 20)
+        self.assertEqual(len(closed), 20)
+        self.assertEqual(len(set(closed)), 20)
         self.assertTrue(all(session.closed == 1 for session in sessions))
 
 

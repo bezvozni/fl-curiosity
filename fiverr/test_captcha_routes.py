@@ -8,7 +8,10 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from session_provider import VPNHubClient, VPNHubMaintenanceTimeout
+from ..gateway import (
+    RouteClient as VPNHubClient,
+    RouteMaintenanceTimeout as VPNHubMaintenanceTimeout,
+)
 
 from ..transport import HTTPFailure, HubMaintenance, HubTransport
 from .captcha_routes import CaptchaOnlyHubClient

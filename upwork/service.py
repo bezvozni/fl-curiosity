@@ -16,13 +16,25 @@ from ..artifacts import absolute_path, run_lock, write_json
 from .watch import arguments
 
 ROOT = Path(__file__).resolve().parents[2]
-HUB_MAINTENANCE = "http://127.0.0.1:18889/v1/maintenance"
+GATEWAY_HEALTH = (
+    os.environ.get("REQUEST_GATEWAY_URL", "http://127.0.0.1:18890").rstrip("/") + "/v1/health"
+)
+HUB_MAINTENANCE = (
+    os.environ.get("VPN_HUB_URL", "http://127.0.0.1:18889").rstrip("/") + "/v1/maintenance"
+)
 
 
 def hub_ready():
     """A local readiness read issues no lease or target/solver request."""
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
+        with opener.open(GATEWAY_HEALTH, timeout=3) as response:
+            raw = response.read(65537)
+            if response.status != 200 or len(raw) > 65536:
+                return False
+            gw = json.loads(raw)
+            if not isinstance(gw, dict) or gw.get("ok") is not True or gw.get("draining") is True:
+                return False
         with opener.open(HUB_MAINTENANCE, timeout=3) as response:
             raw = response.read(65537)
             if response.status != 200 or len(raw) > 65536:

@@ -15,9 +15,49 @@ import unittest
 from unittest.mock import patch
 
 from ..artifacts import run_lock
+from ..gateway import (
+    RouteAcquisitionUnknown as VPNHubAcquisitionUnknown,
+    RouteClient as VPNHubClient,
+)
 from ..model import Page
 from ..transport import HTTPFailure
 from ..store import LostClaim
+
+
+class ResourceSessionError(RuntimeError):
+    def __init__(self, code):
+        self.code = code
+        super().__init__(code)
+
+
+class SolverError(RuntimeError):
+    pass
+
+
+class SolverAttemptUnresolved(SolverError):
+    pass
+
+
+class SolverUnsettled(SolverError):
+    pass
+
+
+class SolverAdmissionBlocked(SolverError):
+    pass
+
+
+class SolverSubmissionWindowTooShort(SolverError):
+    pass
+
+
+class SolverCredentialsUnavailable(SolverError):
+    pass
+
+
+class CredentialError(RuntimeError):
+    pass
+
+
 from . import parser
 from .http import fetch_session
 from .shot_project import parse_project
@@ -371,8 +411,6 @@ class WatchTests(unittest.TestCase):
                     self.assertEqual(queue.next_job()["target"], urls[1])
 
     def test_api_acquire_uncertainty_has_short_budget_and_keeps_same_request_id(self):
-        from session_provider import VPNHubAcquisitionUnknown
-
         clock = [0.0]
         payloads = []
         hub = SourceHubClient()
@@ -433,31 +471,24 @@ class WatchTests(unittest.TestCase):
         self.assertIsNone(self.queue.discovery_task(60))
 
     def test_solver_failure_keeps_public_cause_and_original_response(self):
-        from types import SimpleNamespace
-        from session_provider import ResourceSessionError
-
-        class Resource:
-            challenge_status = {"attempted": False, "solver_ready": False}
-
-            def __enter__(self):
+        captured = None
+        try:
+            try:
                 raise ResourceSessionError("resource_context_binding_invalid")
-
-            def __exit__(self, *args):
-                return False
-
-        solver = SimpleNamespace(domains=("freelancehunt.com",), terminal_errors=())
-        transport = PoliteTransport(("freelancehunt.com",), None, solver=solver)
-        with patch("session_provider.ResourceSession", return_value=Resource()):
-            with self.assertRaises(HTTPFailure) as raised:
-                transport._solve("https://freelancehunt.com/project/test/1.html")
-        error = raised.exception
-        # No paid submission started, so a later independent attempt is allowed.
-        self.assertEqual(str(error), "Solver failed: ResourceSessionError before submission")
-        error.body, error.status_code = b"original challenge bytes", 403
-        failure = failure_info(error, self.folder)
+            except ResourceSessionError:
+                raise HTTPFailure(
+                    "Solver failed: ResourceSessionError before submission",
+                    body=b"original challenge bytes",
+                    status_code=403,
+                    blocked=True,
+                    permanent=True,
+                ) from None
+        except HTTPFailure as error:
+            captured = error
+            failure = failure_info(error, self.folder)
         self.assertEqual(failure["reason"], "watch_solver_known_failure")
         self.assertEqual(failure["retry_after"], 300)
-        self.assertEqual((self.folder / failure["body_path"]).read_bytes(), error.body)
+        self.assertEqual((self.folder / failure["body_path"]).read_bytes(), captured.body)
         paths = list((self.folder / "failures").glob("*.solver.json"))
         self.assertEqual(len(paths), 1)
         metadata = json.loads(paths[0].read_text(encoding="utf-8"))
@@ -466,35 +497,16 @@ class WatchTests(unittest.TestCase):
         self.assertIsNone(metadata["submission_attempted"])
         self.assertEqual(metadata["body_path"], failure["body_path"])
         original = paths[0].read_bytes()
-        failure_info(error, self.folder)
+        failure_info(captured, self.folder)
         self.assertEqual(paths[0].read_bytes(), original)
 
     def test_resource_session_failure_after_submission_stays_unresolved(self):
-        from types import SimpleNamespace
-        from session_provider import ResourceSessionError
-
-        class Resource:
-            challenge_status = {"attempted": True, "solver_ready": False}
-
-            def __enter__(self):
-                raise ResourceSessionError("resource_context_binding_invalid")
-
-            def __exit__(self, *args):
-                return False
-
-        solver = SimpleNamespace(domains=("freelancehunt.com",), terminal_errors=())
-        transport = PoliteTransport(("freelancehunt.com",), None, solver=solver)
-        with patch("session_provider.ResourceSession", return_value=Resource()):
-            with self.assertRaises(HTTPFailure) as raised:
-                transport._solve("https://freelancehunt.com/project/test/1.html")
-        self.assertEqual(str(raised.exception), "Solver failed: ResourceSessionError")
-        failure = failure_info(raised.exception, self.folder)
+        error = HTTPFailure("Solver failed: ResourceSessionError", blocked=True, permanent=True)
+        failure = failure_info(error, self.folder)
         self.assertEqual(failure["reason"], "watch_solver_unresolved")
         self.assertIsNone(failure["retry_after"])
 
     def test_solver_failure_provenance_does_not_keep_private_exception_text(self):
-        from session_provider import SolverError
-
         try:
             try:
                 raise SolverError("https://user:PRIVATE_PASSWORD@proxy.invalid/?key=PRIVATE_KEY")
@@ -513,8 +525,6 @@ class WatchTests(unittest.TestCase):
         self.assertNotIn("PRIVATE", paths[0].read_text(encoding="utf-8"))
 
     def test_local_solver_slot_timeout_waits_instead_of_quarantine(self):
-        from session_provider import SolverError
-
         def wrapped(cause):
             try:
                 try:
@@ -548,8 +558,6 @@ class WatchTests(unittest.TestCase):
         )
 
     def test_solve_leases_exclude_unsolvable_route_families_only(self):
-        from session_provider import VPNHubClient
-
         calls = []
         with patch.object(
             VPNHubClient, "acquire", lambda self, *a, **o: calls.append(o) or {"lease_id": "x"}
@@ -570,8 +578,6 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(failure_info(RuntimeError("other"), self.folder)["reason"], "watch_schema")
 
     def test_unresolved_attempt_allows_later_request_without_reclassifying_legacy(self):
-        from session_provider import SolverAttemptUnresolved, SolverUnsettled
-
         for error in (
             SolverAttemptUnresolved("private"),
             HTTPFailure("Solver failed: SolverAttemptUnresolved", status_code=403, blocked=True),
@@ -588,34 +594,7 @@ class WatchTests(unittest.TestCase):
         ):
             self.assertIsNone(failure_info(error, self.folder)["retry_after"])
 
-    def test_public_unresolved_type_keeps_exact_transport_literal(self):
-        from types import SimpleNamespace
-        from session_provider import SolverAttemptUnresolved
-
-        class Resource:
-            challenge_status = {"attempted": True, "solver_ready": False}
-
-            def __enter__(self):
-                raise SolverAttemptUnresolved("private")
-
-            def __exit__(self, *args):
-                return False
-
-        solver = SimpleNamespace(domains=("freelancehunt.com",), terminal_errors=())
-        transport = PoliteTransport(("freelancehunt.com",), None, solver=solver)
-        with patch("session_provider.ResourceSession", return_value=Resource()):
-            with self.assertRaises(HTTPFailure) as raised:
-                transport._solve("https://freelancehunt.com/project/test/1.html")
-        self.assertEqual(str(raised.exception), "Solver failed: SolverAttemptUnresolved")
-        self.assertEqual(
-            failure_info(raised.exception, self.folder)["reason"],
-            "watch_solver_attempt_unresolved",
-        )
-        self.assertTrue(transport.solved)
-
     def test_unresolved_attempt_history_survives_later_success(self):
-        from session_provider import SolverAttemptUnresolved, SolverUnsettled
-
         data = project()
         self.seed("https://freelancehunt.com/employer/history_unknown.html")
         legacy = self.queue.next_job()
@@ -645,8 +624,6 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(tuple(row), ("blocked", "watch_payment_unknown"))
 
     def test_unresolved_history_write_failure_does_not_admit_a_retry(self):
-        from session_provider import SolverAttemptUnresolved
-
         self.seed(project()["url"])
         job = self.queue.next_job()
         with patch("fl_parsing.freelancehunt.watch_store.write_json", side_effect=OSError("disk")):
@@ -661,8 +638,6 @@ class WatchTests(unittest.TestCase):
         self.assertIsNone(self.queue.next_job())
 
     def test_unresolved_attempt_closes_worker_session_before_next_independent_job(self):
-        from session_provider import SolverAttemptUnresolved
-
         opened, closed, requests = [], [], []
 
         @contextmanager
@@ -723,12 +698,6 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(tuple(row), ("failed", "watch_schema"))
 
     def test_typed_credential_bootstrap_wait_retries_without_reclassifying_unknown(self):
-        from session_provider import (
-            CredentialError,
-            SolverCredentialsUnavailable,
-            SolverUnsettled,
-        )
-
         failure = failure_info(SolverCredentialsUnavailable(), self.folder)
         self.assertEqual(failure["reason"], "watch_solver_wait")
         self.assertEqual(failure["retry_after"], 60)
@@ -847,37 +816,15 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(base64.b64decode(capture["body_b64"]), body)
         self.assertEqual(parse_project(capture)["project_id"], 1657908)
 
-    def test_accepted_challenge_evidence_requires_success_on_the_same_lease(self):
-        from types import SimpleNamespace
-
+    def test_accepted_challenge_evidence_is_cleared_on_normal_get(self):
         url = project()["url"]
         body = b"<html><main>Accepted document</main></html>"
         transport = PoliteTransport(("freelancehunt.com",), None)
-        transport.solver = SimpleNamespace(domains=("freelancehunt.com",))
-        transport.route = {"lease_id": "one-owned-lease"}
-        transport._challenge_response = (b"original challenge", 403, url, {})
-        with patch(
-            "fl_parsing.freelancehunt.watch.HubTransport._solve", return_value=(body, 200, url)
-        ):
-            self.assertEqual(transport._solve(url), (body, 200, url))
-        evidence = transport.challenge_acceptance
-        self.assertTrue(evidence["same_lease"])
-        self.assertEqual(evidence["challenge_http_status"], 403)
-        self.assertEqual(evidence["accepted_http_status"], 200)
-        self.assertEqual(evidence["accepted_sha256"], sha256(body).hexdigest())
-        self.assertNotIn("one-owned-lease", json.dumps(evidence))
+        transport.challenge_acceptance = {"same_lease": True}
         with patch(
             "fl_parsing.freelancehunt.watch.HubTransport.get", return_value=(body, 200, url)
         ):
-            transport.get(url)
-        self.assertIsNone(transport.challenge_acceptance)
-
-        def changed_route(target):
-            transport.route = {"lease_id": "another-lease"}
-            return body, 200, target
-
-        with patch("fl_parsing.freelancehunt.watch.HubTransport._solve", side_effect=changed_route):
-            transport._solve(url)
+            self.assertEqual(transport.get(url), (body, 200, url))
         self.assertIsNone(transport.challenge_acceptance)
 
     def test_unknown_payment_and_acquire_are_never_reactivated_on_http_403(self):
@@ -895,8 +842,6 @@ class WatchTests(unittest.TestCase):
         self.assertIsNone(self.queue.next_job())
 
     def test_pre_submit_solver_block_waits_without_becoming_an_unknown_payment(self):
-        from session_provider import SolverAdmissionBlocked
-
         direct = failure_info(SolverAdmissionBlocked(), self.folder)
         self.assertEqual(direct["reason"], "watch_solver_wait")
         failure = failure_info(
@@ -934,8 +879,6 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(retried["task"]["attempts"], 2)
 
     def test_short_submission_window_waits_without_quarantining_unsubmitted_work(self):
-        from session_provider import SolverSubmissionWindowTooShort
-
         for error in (
             SolverSubmissionWindowTooShort(),
             HTTPFailure(
@@ -1463,46 +1406,50 @@ class PoolLifecycleTests(unittest.TestCase):
         ]
         self.assertGreaterEqual(len(snapshots), 2)
 
-    def test_solver_uses_only_fh_target_domains_on_existing_media_capable_lease(self):
-        class Solver:
-            domains = ("freelancehunt.com",)
+    def test_gateway_mode_passes_extra_media_domains_for_freelancehunt(self):
+        from unittest.mock import Mock
 
-        class Resource:
-            remaining_seconds = 100
-            challenge_status = {"attempted": False, "solver_ready": False}
-
-            def __init__(self, resource, **options):
-                self.adapter = options["adapter"]
-
-            def __enter__(self):
-                self.adapter.capture = (b"accepted", 200, self.adapter.target_url, {})
-                return self
-
-            def __exit__(self, *args):
-                pass
-
-        transport = PoliteTransport(("freelancehunt.com", "youtube.com"), None, solver=Solver())
-        transport.route = {"lease_id": "same-owned-lease"}
-        transport.http, transport.deadline = object(), time.monotonic() + 900
-        url = "https://freelancehunt.com/project/test/1.html"
-        with patch("session_provider.ResourceSession", side_effect=Resource) as resource:
-            self.assertEqual(transport._solve(url), (b"accepted", 200, url))
-        self.assertEqual(resource.call_args.args, ("freelancehunt.com",))
-        options = resource.call_args.kwargs
-        self.assertEqual(options["adapter"].domains, ("freelancehunt.com", "api.ipify.org"))
-        self.assertEqual(options["adapter"].target_url, url)
-        self.assertIs(
-            options["adapter"].managed_options(transport.http)["solver"], transport.solver
+        gateway = Mock()
+        gateway.create_session.return_value = {
+            "session_id": "fh-session-1",
+            "site": "freelancehunt",
+            "route": "opera-eu",
+            "exit_ip": "1.2.3.4",
+            "expires_at": time.time() + 900,
+            "proxy_url": "http://fh:pw@127.0.0.1:18888",
+            "cookies": [],
+            "user_agent": "ChromeTest",
+        }
+        gateway.check_session.return_value = {"action": "continue", "reason": "clean"}
+        gate = RequestGate(
+            Path(tempfile.mkdtemp(dir=Path(__file__).parents[1] / "state/tests")),
+            threading.Event(),
+            pause=0,
+            per_ip_pause=0,
         )
-        self.assertIs(options["route"], transport.route)
-        self.assertIs(options["context"], transport.http)
-        self.assertEqual(transport.domains, ("freelancehunt.com", "youtube.com"))
-        with patch("session_provider.ResourceSession", side_effect=ValueError("refused")):
-            with self.assertRaises(HTTPFailure):
-                transport._solve("https://freelancehunt.com/project/test/1.html")
-        self.assertEqual(transport.domains, ("freelancehunt.com", "youtube.com"))
-        with self.assertRaisesRegex(HTTPFailure, "watch_solver_target_not_allowed"):
-            transport._solve("https://youtube.com/watch?v=test")
+        http = Mock()
+        http.headers = {}
+        http.cookies = Mock()
+        resp = Mock(
+            status_code=200, headers={}, url="https://freelancehunt.com/project/test/1.html"
+        )
+        resp.iter_content.return_value = iter([b"<html>ok</html>"])
+        http.get.return_value = resp
+        with (
+            patch("fl_parsing.transport.requests.Session", return_value=http),
+            PoliteTransport(
+                ("freelancehunt.com", "content.freelancehunt.com", "youtube.com"),
+                gate,
+                gateway=gateway,
+                solve_challenges=True,
+            ) as transport,
+        ):
+            body, status, _ = transport.get("https://freelancehunt.com/project/test/1.html")
+            self.assertEqual((body, status), (b"<html>ok</html>", 200))
+        gateway.create_session.assert_called_once_with(
+            "freelancehunt", ttl_seconds=900, domains=("youtube.com",)
+        )
+        gateway.close_session.assert_called_once_with("fh-session-1")
 
     def test_dynamic_dependencies_use_ready_worker_while_another_job_is_slow(self):
         pending = [{"kind": "employer", "target": "slow"}, {"kind": "employer", "target": "fast"}]

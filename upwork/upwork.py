@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent
 
 @contextmanager
 def browser_route(provider="auto"):
-    from session_provider import VPNHubClient
+    from ..gateway import RouteClient as VPNHubClient
     from ..network import proxy_options
 
     directory = ROOT / "state/routes"
@@ -132,11 +132,6 @@ def main(argv=None):
             prior = load(a.run / "http-run.json") if (a.run / "http-run.json").exists() else {}
             item_limit = a.limit if a.limit is not None else prior.get("item_limit", 5)
             excluded = prior["excluded_ids"] if "excluded_ids" in prior else known_ids(c)
-            solver_factory = None
-            if a.solve_challenges:
-                from session_provider import create_solver
-
-                solver_factory = lambda: create_solver("upwork")
             result = collect_run(
                 a.run,
                 sources,
@@ -150,7 +145,7 @@ def main(argv=None):
                 item_limit=item_limit if a.command == "collect" else None,
                 excluded_ids=excluded if a.command == "collect" else (),
                 workers=a.workers,
-                solver_factory=solver_factory,
+                solve_challenges=a.solve_challenges,
                 stop_file=a.stop_file,
             )
             print(json.dumps(result, ensure_ascii=False))

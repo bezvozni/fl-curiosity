@@ -305,7 +305,7 @@ class CatalogueTests(unittest.TestCase):
         from .catalogue import MediaTransport
 
         body = b"\x00\x00\x00\x18ftypmp42<![\x10\xff\x07garbage"
-        with patch("session_provider.classify_challenge") as classify:
+        with patch("fl_parsing.transport.classify_protection") as classify:
             for status in (200, 206):
                 self.assertIsNone(
                     MediaTransport._protection(
@@ -1225,13 +1225,15 @@ class CatalogueTests(unittest.TestCase):
         finally:
             catalogue.close()
 
-    def test_solver_enabled_transport_uses_captcha_only_client_without_budget(self):
+    def test_solver_enabled_transport_uses_gateway_client_without_local_solver(self):
+        from ..gateway import GatewayClient
+
         transport = catalogue_transport(solve_challenges=True)
         self.assertTrue(transport.solve_challenges)
         self.assertIsNone(transport.solver)
-        self.assertIsInstance(transport.hub, CaptchaOnlyHubClient)
+        self.assertIsInstance(transport.gateway, GatewayClient)
 
-    def test_default_media_requester_uses_captcha_only_client(self):
+    def test_default_media_requester_uses_direct_route_media_transport(self):
         catalogue = Catalogue(self.root, transport_factory=Factory())
         try:
             # Media reuse one lease per thread, built in the catalogue itself.
@@ -1243,7 +1245,7 @@ class CatalogueTests(unittest.TestCase):
             self.assertEqual(result["media_files"], 1)
             self.assertGreater(transport_type.call_count, 0)
             for call in transport_type.call_args_list:
-                self.assertIsInstance(call.kwargs["hub"], CaptchaOnlyHubClient)
+                self.assertNotIn("hub", call.kwargs)
             self.assertEqual(next((self.root / "files").glob("*.mp4")).read_bytes(), b"abc")
         finally:
             catalogue.close()

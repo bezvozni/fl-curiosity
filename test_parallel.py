@@ -338,39 +338,60 @@ class ParallelTests(unittest.TestCase):
                     with lock:
                         active -= 1
 
-        def solve(index, remaining=900):
-            from .test_managed_transport import HTTP, Hub
+        def solve(index):
+            from .test_managed_transport import HTTP
 
-            hub = Hub()
-            transport = HubTransport(
-                ("www.upwork.com",),
-                hub=hub,
-                solver=Solver(),
-            )
             identity = "lease-" + str(index)
-            hub.route.update(
-                lease_id=identity,
-                local_proxy_url=f"http://{identity}:p@127.0.0.1:1234",
-                external_proxy_url=f"http://{identity}:p@proxy-{index}.test:80",
-                expires_at=time.time() + remaining,
-                allowed_domains=["www.upwork.com", "api.ipify.org"],
-            )
-            hub.route["session_report"]["session_id"] = identity
-            transport.route = hub.route
-            transport.http = HTTP(hub.route)
-            transport.http.targets = 1
-            transport.deadline = time.monotonic() + remaining
-            transport._challenge_response = (
-                b"<title>Challenge - Upwork</title>",
-                403,
-                SOURCE,
-                {},
-            )
-            return transport._solve(SOURCE)
 
-        with self.assertRaisesRegex(HTTPFailure, "^Not enough lease lifetime for solver$"):
-            solve(-1, 319)
-        self.assertFalse(calls)
+            class Gateway:
+                def create_session(self, site, *, ttl_seconds=900, domains=()):
+                    return {
+                        "session_id": identity,
+                        "site": site,
+                        "route": "fixture-provider",
+                        "exit_ip": "8.8.8.8",
+                        "expires_at": time.time() + 900,
+                        "proxy_url": f"http://{identity}:p@127.0.0.1:1234",
+                        "cookies": [],
+                        "user_agent": "Agent",
+                    }
+
+                def check_session(self, session_id, *, url, status, headers=None, body=""):
+                    if b"Challenge" in body:
+                        nonlocal active, peak
+                        with lock:
+                            active += 1
+                            peak = max(peak, active)
+                            calls.append(session_id)
+                        try:
+                            barrier.wait(timeout=5)
+                            return {
+                                "action": "continue",
+                                "reason": "solved",
+                                "cookies": [
+                                    {
+                                        "name": "cf_clearance",
+                                        "value": "fixture",
+                                        "domain": ".upwork.com",
+                                    }
+                                ],
+                                "user_agent": "Agent",
+                            }
+                        finally:
+                            with lock:
+                                active -= 1
+                    return {"action": "continue", "reason": "clean"}
+
+                def close_session(self, session_id):
+                    return {"closed": True}
+
+            http = HTTP({"local_proxy_url": f"http://{identity}:p@127.0.0.1:1234"})
+            with patch("fl_parsing.transport.requests.Session", return_value=http):
+                with HubTransport(
+                    ("www.upwork.com",), gateway=Gateway(), solve_challenges=True
+                ) as transport:
+                    return transport.get(SOURCE)
+
         with ThreadPoolExecutor(max_workers=8) as pool:
             results = list(pool.map(solve, range(8)))
         self.assertEqual([(b"data", 200, SOURCE)] * 8, results)

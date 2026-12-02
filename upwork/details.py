@@ -148,6 +148,7 @@ def collect_details(
     max_requests=8,
     pause=2,
     solver_factory=None,
+    solve_challenges=False,
     transport_factory=None,
     catalogue=None,
     stop_requested=None,
@@ -170,6 +171,7 @@ def collect_details(
             parser.DOMAINS,
             provider=provider,
             solver=solver_factory() if solver_factory else None,
+            solve_challenges=solve_challenges,
         )
 
     stats = dict(
@@ -307,11 +309,6 @@ def main(argv=None):
         try:
             store = Store(args.db)
             catalogue = Catalogue(args.state / "catalogue.sqlite")
-            solver_factory = None
-            if args.solve_challenges:
-                from session_provider import create_solver
-
-                solver_factory = lambda: create_solver("upwork")
             cycle = 0
             while not stop_file.exists():
                 telemetry.stage(
@@ -326,7 +323,7 @@ def main(argv=None):
                     workers=args.workers,
                     max_requests=args.max_requests,
                     pause=args.pause,
-                    solver_factory=solver_factory,
+                    solve_challenges=args.solve_challenges,
                     catalogue=catalogue,
                     stop_requested=stop_file.exists,
                 )

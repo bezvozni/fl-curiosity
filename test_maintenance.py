@@ -13,7 +13,7 @@ import unittest
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError, URLError
 
-from session_provider import VPNHubMaintenanceTimeout
+from .gateway import RouteMaintenanceTimeout as VPNHubMaintenanceTimeout
 
 from . import runner
 from .model import Page, Record, Request
@@ -359,23 +359,36 @@ class MaintenanceTests(unittest.TestCase):
                 self.store.db = connection
 
     def test_paid_solver_failure_never_enters_maintenance_handoff(self):
-        from .test_managed_transport import HTTP, Hub, Solver
+        from .test_managed_transport import HTTP
 
-        hub = Hub()
-        solver = Solver(error=VPNHubMaintenanceTimeout("not an acquisition error"))
-        http = HTTP(hub.route)
+        gateway = Mock()
+        gateway.create_session.return_value = {
+            "session_id": "managed-test",
+            "site": "upwork",
+            "route": "fixture-provider",
+            "exit_ip": "8.8.8.8",
+            "expires_at": time.time() + 900,
+            "proxy_url": "http://managed-test:pw@127.0.0.1:1234",
+            "cookies": [],
+            "user_agent": "Test",
+        }
+        gateway.check_session.return_value = {
+            "action": "closed",
+            "reason": "blocked",
+            "error": "permanent_refusal",
+            "retryable": False,
+        }
+        http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
         with (
             patch("fl_parsing.transport.requests.Session", return_value=http),
             patch("fl_parsing.runner.wait_for_maintenance") as waiting,
-            HubTransport(self.adapter.DOMAINS, hub=hub, solver=solver) as transport,
+            HubTransport(self.adapter.DOMAINS, gateway=gateway, solve_challenges=True) as transport,
         ):
             result = runner.collect(self.store, self.adapter, transport, max_requests=3, pause=0)
         self.assertEqual("blocked", result["status"])
         self.assertEqual(1, result["requests_this_invocation"])
-        self.assertEqual(1, len(hub.acquired))
+        self.assertEqual(1, gateway.create_session.call_count)
         self.assertEqual(1, http.calls.count(SOURCE))
-        self.assertEqual(1, len(solver.calls))
-        self.assertEqual(["managed-test"], hub.released)
         waiting.assert_not_called()
 
     def test_watch_request_budget_excludes_maintenance_and_checkpoint_survives_stop(self):

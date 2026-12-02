@@ -18,20 +18,10 @@ from urllib.error import URLError
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from curl_cffi.requests.exceptions import RequestException
-from session_provider import (
-    create_solver,
-    ResourceSessionError,
-    SolverAdmissionBlocked,
-    SolverAttemptUnresolved,
-    SolverCredentialsUnavailable,
-    SolverError,
-    SolverSubmissionWindowTooShort,
-    SolverUnsettled,
-    VPNHubClient,
-)
 
 from .. import telemetry
 from ..artifacts import read_json, run_lock, write_json
+from ..gateway import RouteClient as VPNHubClient
 from ..model import BlockedError
 from ..transport import HubMaintenance, HTTPFailure, HubTransport, RETRYABLE_CHALLENGES
 from . import parser
@@ -184,38 +174,6 @@ class PoliteTransport(HubTransport):
         except Exception:
             raise ReleaseUnknown() from None
 
-    def _solve(self, url):
-        if urlsplit(url).hostname not in self.solver.domains:
-            raise HTTPFailure("watch_solver_target_not_allowed", permanent=True)
-        # The HTTP shot may also fetch media. The managed CAPTCHA context is
-        # strictly the explicitly supported FH target on that same borrowed lease.
-        original = self.domains
-        lease_before = (self.route or {}).get("lease_id")
-        challenge = self._challenge_response
-        try:
-            self.domains = tuple(self.solver.domains)
-            result = super()._solve(url)
-            body, status, effective = result
-            if (
-                isinstance(lease_before, str)
-                and lease_before
-                and lease_before == (self.route or {}).get("lease_id")
-                and challenge is not None
-                and 200 <= status < 300
-                and not self._challenge(body, self.last_headers, url=effective, status=status)
-            ):
-                self.challenge_acceptance = {
-                    "challenge_http_status": challenge[1],
-                    "challenge_sha256": sha256(challenge[0]).hexdigest(),
-                    "accepted_http_status": status,
-                    "accepted_sha256": sha256(body).hexdigest(),
-                    "lease_fingerprint": sha256(lease_before.encode("utf-8")).hexdigest(),
-                    "same_lease": True,
-                }
-            return result
-        finally:
-            self.domains = original
-
     def get(self, url, **options):
         self.challenge_acceptance = None
         self.request_scope = "api" if urlsplit(url).hostname == "api.freelancehunt.com" else "html"
@@ -253,7 +211,7 @@ def _solver_slot_timeout(error):
     """Only the exact public pre-submission slot timeout of the shared pool."""
     cause = error.__cause__ or error.__context__
     return (
-        type(cause) is SolverError
+        type(cause).__name__ == "SolverError"
         and str(cause) == "solver_queue_timeout"
         and getattr(cause, "submission_attempted", False) is not True
     )
@@ -278,28 +236,27 @@ def failure_info(error, folder, attempts=1):
             "Solver failed: SolverSubmissionWindowTooShort": "lease_too_short",
         }.get(str(error)),
     }
+    error_type = type(error).__name__
     if isinstance(error, StopRequested):
         result["reason"] = "watch_stopped"
-    elif isinstance(error, SolverSubmissionWindowTooShort):
+    elif error_type == "SolverSubmissionWindowTooShort":
         result.update(reason="watch_lease_expired", retry_after=30, solver_reason="lease_too_short")
-    elif isinstance(error, SolverAdmissionBlocked):
+    elif error_type == "SolverAdmissionBlocked":
         result.update(
             reason="watch_solver_wait",
             blocked=True,
             retry_after=60,
             solver_reason="previous_task_unsettled",
         )
-    elif isinstance(error, SolverCredentialsUnavailable):
-        # The public bootstrap type guarantees no acquire, GET or paid POST in
-        # this call. Older untyped failures and their guards remain untouched.
+    elif error_type == "SolverCredentialsUnavailable":
         result.update(reason="watch_solver_wait", retry_after=60)
-    elif isinstance(error, SolverAttemptUnresolved):
+    elif error_type == "SolverAttemptUnresolved":
         result.update(
             reason="watch_solver_attempt_unresolved",
             retry_after=300,
             solver_reason="attempt_unresolved",
         )
-    elif isinstance(error, SolverUnsettled):
+    elif error_type == "SolverUnsettled":
         result.update(reason="watch_payment_unknown", blocked=True)
     elif isinstance(error, HubMaintenance):
         result.update(reason="watch_maintenance", retry_after=30)
@@ -409,7 +366,16 @@ def failure_info(error, folder, attempts=1):
             # local resource failure is distinguishable from vendor rejection.
             # This private provenance never changes retry or payment policy.
             cause = error.__cause__ or error.__context__
-            public = isinstance(cause, (ResourceSessionError, SolverError))
+            cause_name = type(cause).__name__ if cause is not None else ""
+            public = cause_name in (
+                "ResourceSessionError",
+                "SolverError",
+                "SolverAdmissionBlocked",
+                "SolverAttemptUnresolved",
+                "SolverCredentialsUnavailable",
+                "SolverSubmissionWindowTooShort",
+                "SolverUnsettled",
+            )
             code = getattr(cause, "code", None) if public else None
             if not (
                 isinstance(code, str)
@@ -418,7 +384,7 @@ def failure_info(error, folder, attempts=1):
                 code = None
             if (
                 code is None
-                and isinstance(cause, SolverError)
+                and cause_name == "SolverError"
                 and str(cause)
                 in {
                     "solver_queue_timeout",
@@ -533,24 +499,19 @@ def run(
             return stop.is_set()
 
         def transport_factory(number, selected):
-            solver = (
-                create_solver(
-                    "https://freelancehunt.com/",
-                    challenge_type="cloudflare",
-                    allowed_domains=("freelancehunt.com",),
+            if solve_challenges:
+                return PoliteTransport(
+                    DOMAINS,
+                    gate,
+                    provider=selected or provider,
+                    solve_challenges=True,
+                    ttl_seconds=HTML_LEASE_SECONDS,
                 )
-                if solve_challenges
-                else None
-            )
-            # A solved Cloudflare challenge stays valid on the same IP; a long
-            # lease lets many pages use it instead of one solve per 15 minutes.
-            # Hub may end an external lease earlier (tunnel expiry): that is the
-            # ordinary hub_lease_expired retry with a new session, no IP penalty.
             return PoliteTransport(
                 DOMAINS,
                 gate,
                 provider=selected or provider,
-                solver=solver,
+                solve_challenges=False,
                 ttl_seconds=HTML_LEASE_SECONDS,
                 hub=SolveHubClient(),
             )

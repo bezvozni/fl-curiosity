@@ -11,7 +11,10 @@ import sys
 import threading
 import time
 
-from session_provider import VPNHubClient, VPNHubMaintenanceTimeout
+from ..gateway import (
+    RouteClient as VPNHubClient,
+    RouteMaintenanceTimeout as VPNHubMaintenanceTimeout,
+)
 
 
 class CaptchaOnlyHubClient(VPNHubClient):

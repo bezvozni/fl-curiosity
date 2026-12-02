@@ -358,22 +358,39 @@ class ServiceTests(unittest.TestCase):
 
     def test_hub_readiness_has_no_lease_or_environment_proxy(self):
         opener = MagicMock()
-        response = Mock(status=200)
-        response.read.return_value = b'{"state":"running"}'
-        opener.open.return_value.__enter__.return_value = response
+        gw_response = Mock(status=200)
+        gw_response.read.return_value = b'{"ok":true,"draining":false}'
+        hub_response = Mock(status=200)
+        hub_response.read.return_value = b'{"state":"running"}'
+        opener.open.return_value.__enter__.side_effect = [gw_response, hub_response]
         with patch.object(service.urllib.request, "build_opener", return_value=opener) as build:
             self.assertTrue(service.hub_ready())
         self.assertEqual(build.call_args.args[0].proxies, {})
-        opener.open.assert_called_once_with(service.HUB_MAINTENANCE, timeout=3)
-        response.read.assert_called_once_with(65537)
+        self.assertEqual(
+            [c.args for c in opener.open.call_args_list],
+            [(service.GATEWAY_HEALTH,), (service.HUB_MAINTENANCE,)],
+        )
+        gw_response.read.assert_called_once_with(65537)
+        hub_response.read.assert_called_once_with(65537)
 
     def test_hub_readiness_rejects_errors_maintenance_oversize_and_bad_schema(self):
         opener = MagicMock()
-        response = Mock(status=200)
-        opener.open.return_value.__enter__.return_value = response
+        gw_ok = Mock(status=200)
+        gw_ok.read.return_value = b'{"ok":true,"draining":false}'
+        hub_bad = Mock(status=200)
         with patch.object(service.urllib.request, "build_opener", return_value=opener):
             for raw in (b'{"state":"draining"}', b"[]", b"invalid", b" " * 65537):
-                response.read.return_value = raw
+                hub_bad.read.return_value = raw
+                opener.open.return_value.__enter__.side_effect = [gw_ok, hub_bad]
+                self.assertFalse(service.hub_ready())
+            for raw in (
+                b'{"ok":false,"draining":true}',
+                b'{"ok":true,"draining":true}',
+                b"invalid",
+            ):
+                gw_bad = Mock(status=200)
+                gw_bad.read.return_value = raw
+                opener.open.return_value.__enter__.side_effect = [gw_bad]
                 self.assertFalse(service.hub_ready())
             for error in (urllib.error.URLError("offline"), http.client.IncompleteRead(b"part")):
                 opener.open.side_effect = error

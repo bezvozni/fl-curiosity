@@ -107,9 +107,7 @@ def media_retry_delay(failures):
 
 
 def catalogue_transport(*, solve_challenges=False):
-    return HubTransport(
-        parser.DOMAINS, hub=CaptchaOnlyHubClient(), solve_challenges=solve_challenges
-    )
+    return HubTransport(parser.DOMAINS, solve_challenges=solve_challenges)
 
 
 BINARY_MEDIA_TYPES = ("image/", "video/", "audio/", "application/pdf", "application/octet-stream")
@@ -160,9 +158,7 @@ class MediaLeases:
     def _transport(self):
         transport = getattr(self.local, "transport", None)
         if transport is None:
-            transport = MediaTransport(
-                tuple(ALLOWED_HOSTS), hub=CaptchaOnlyHubClient(), max_body_bytes=self.max_bytes
-            )
+            transport = MediaTransport(tuple(ALLOWED_HOSTS), max_body_bytes=self.max_bytes)
             transport.maintenance_wait_seconds = 0
             self.local.transport = transport
             with self.lock:
@@ -642,25 +638,58 @@ class Catalogue:
             )
         ]
 
+    def _quarantined_task_ids(self):
+        """Match operator-pinned historical errors without mutating or replaying them."""
+        configured = self.config.get("quarantined_tasks")
+        if configured is None:
+            return set(), True
+        if not isinstance(configured, list):
+            return set(), False
+        fields = {"id", "run_id", "status", "error", "attempts"}
+        ids = set()
+        for pin in configured:
+            if (
+                not isinstance(pin, dict)
+                or set(pin) != fields
+                or type(pin["id"]) is not int
+                or pin["id"] <= 0
+                or not isinstance(pin["run_id"], str)
+                or not pin["run_id"]
+                or pin["status"] not in ("blocked", "failed")
+                or not isinstance(pin["error"], str)
+                or type(pin["attempts"]) is not int
+                or pin["attempts"] < 0
+            ):
+                return set(), False
+            row = self.queue.db.execute(
+                "SELECT id,run_id,status,error,attempts FROM tasks WHERE id=?",
+                (pin["id"],),
+            ).fetchone()
+            if row is None or dict(row) != pin:
+                return set(), False
+            ids.add(pin["id"])
+        return ids, True
+
     def global_error(self):
         """Keep independent work admissible after an explicitly unresolved solver attempt."""
+        quarantined, valid = self._quarantined_task_ids()
+        if not valid:
+            return True
         admissible = (
             "Solver failed: SolverError: impulse_task_terminal_failure",
             *SAFE_ADMISSION_RETRIES,
             # This attempted submission stays blocked; it is not a no-submit retry.
             UNRESOLVED_SOLVER_ATTEMPT,
         )
-        return (
-            self.queue.db.execute(
-                "SELECT error FROM tasks WHERE status IN ('blocked','failed') "
-                "AND (error='Hub lease acquisition outcome unknown' "
-                "OR (error LIKE 'Solver failed:%' "
-                "AND error NOT IN (" + ",".join("?" for _ in admissible) + ")) "
-                "OR error LIKE '%SolverUnsettled%') LIMIT 1",
-                admissible,
-            ).fetchone()
-            is not None
-        )
+        rows = self.queue.db.execute(
+            "SELECT id FROM tasks WHERE status IN ('blocked','failed') "
+            "AND (error='Hub lease acquisition outcome unknown' "
+            "OR (error LIKE 'Solver failed:%' "
+            "AND error NOT IN (" + ",".join("?" for _ in admissible) + ")) "
+            "OR error LIKE '%SolverUnsettled%')",
+            admissible,
+        ).fetchall()
+        return any(row[0] not in quarantined for row in rows)
 
     def project_details(self, limit=256):
         """Project already committed HTTP captures without a second request or changed IDs."""

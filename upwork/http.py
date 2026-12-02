@@ -134,6 +134,7 @@ def collect_run(
     workers=1,
     transport_factory=None,
     solver_factory=None,
+    solve_challenges=False,
     stop_file=None,
 ):
     """Resume an identified HTTP run; discovery/details share one durable queue."""
@@ -189,6 +190,7 @@ def collect_run(
                 parser.DOMAINS,
                 provider=provider,
                 solver=solver_factory() if solver_factory is not None else None,
+                solve_challenges=solve_challenges,
             )
 
         owner = transport if transport is not None else (make_transport() if workers == 1 else None)
