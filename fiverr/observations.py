@@ -363,7 +363,7 @@ def put_card(db, oid, row, path):
 
 def put_detail(db, oid, payload, url):
     # Compatibility entry point; normalization lives only in the pure parser.
-    from .parser import build_rows
+    from .gig import build_rows
     from .gig_writer import insert_rows
 
     insert_rows(db, oid, build_rows(payload, url, oid))

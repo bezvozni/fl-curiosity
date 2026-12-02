@@ -20,6 +20,7 @@ from ..parallel import execute_queue
 from ..runner import collect, wait_for_maintenance
 from ..network import get as hub_get
 from ..transport import HTTPFailure, HubTransport
+from . import gig
 from . import observations as observations
 from . import parser
 from . import resources
@@ -728,7 +729,7 @@ class Catalogue:
                 "transport": {"http_status": row[4]},
             }
             raw_path = save_artifact(self.directory / "raw/gig.json", raw, "raw")
-            parsed = parser.parse_gig(raw_path, self.directory / "parsed/gig.json")
+            parsed = gig.parse_gig(raw_path, self.directory / "parsed/gig.json")
             save_gig(
                 parsed,
                 self.directory / "saved/gig.json",

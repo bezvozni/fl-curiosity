@@ -6,7 +6,7 @@ from pathlib import Path
 import time
 from .contracts import read_json, write_json, utc, identity
 from .gig_loader import load_gig
-from .parser import parse_gig
+from .gig import parse_gig
 from .gig_writer import save_gig
 from .collection_health import exception_details
 from . import observations as store

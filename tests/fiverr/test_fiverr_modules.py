@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from fl_parsing.fiverr.gig_loader import _fetch_gig as load_gig, load_gig as load_file
-from fl_parsing.fiverr.parser import _parse_gig as parse_gig, parse_gig as parse_file
+from fl_parsing.fiverr.gig import _parse_gig as parse_gig, parse_gig as parse_file
 from fl_parsing.fiverr.gig_writer import _save_gig as save_gig, save_gig as save_file
 from fl_parsing.fiverr.pipeline import _run_pipeline as run_pipeline
 from fl_parsing.fiverr import search as search
@@ -405,7 +405,7 @@ class ModuleTests(unittest.TestCase):
                 "-B",
                 str(REPO_ROOT / "run.py"),
                 "--module",
-                "fl_parsing.fiverr.parser",
+                "fl_parsing.fiverr.gig",
                 "--input",
                 str(source),
                 "--output",
@@ -569,7 +569,7 @@ class FileInterfaceTests(unittest.TestCase):
                 "-B",
                 str(REPO_ROOT / "run.py"),
                 "--module",
-                "fl_parsing.fiverr.parser",
+                "fl_parsing.fiverr.gig",
                 "--input",
                 str(bad),
                 "--output",

@@ -14,7 +14,7 @@ from curl_cffi.requests.exceptions import RequestException
 
 from fl_parsing.parallel import execute_queue
 from fl_parsing.transport import HTTPFailure, HubMaintenance
-from fl_parsing.fiverr import parser
+from fl_parsing.fiverr import gig, parser
 from fl_parsing.fiverr.catalogue import Catalogue, DIRECTORY, catalogue_transport
 from fl_parsing.fiverr.contracts import RAW, VERSION, read_json, save_artifact, write_json
 from fl_parsing.tests.paths import TMP_DIR
@@ -764,7 +764,7 @@ class CatalogueTests(unittest.TestCase):
             raw = read_json(next((self.root / "raw").glob("*.json")))
             raw["acquisition_id"] = "another-acquisition"
             other_raw = save_artifact(self.root / "other/raw.json", raw, "raw")
-            other_parsed = parser.parse_gig(other_raw, self.root / "other/parsed.json")
+            other_parsed = gig.parse_gig(other_raw, self.root / "other/parsed.json")
             parsed.write_bytes(Path(other_parsed).read_bytes())
             receipt.unlink()
             with self.assertRaisesRegex(ValueError, "catalogue_receipt_source_mismatch"):
@@ -1562,12 +1562,12 @@ class CatalogueTests(unittest.TestCase):
         )
         source = self.root / "request.json"
         write_json(source, raw)
-        historic = parser._parse_gig(raw, parser_version=2)
+        historic = gig._parse_gig(raw, parser_version=2)
         path = save_artifact(self.root / "parsed/gig.json", historic, "parsed")
         before = path.read_bytes()
-        self.assertEqual(parser.parse_gig(source, self.root / "parsed/gig.json"), path)
+        self.assertEqual(gig.parse_gig(source, self.root / "parsed/gig.json"), path)
         self.assertEqual(path.read_bytes(), before)
-        fresh = parser._parse_gig(raw)
+        fresh = gig._parse_gig(raw)
         self.assertEqual(len(fresh["tables"]["media"]), len(historic["tables"]["media"]) + 1)
         self.assertEqual(historic["parser_version"], 2)
         self.assertEqual(fresh["parser_version"], 3)

@@ -149,7 +149,7 @@ class ResilientBulkTests(BulkTests):
     def test_parse_failure_continues_and_keeps_strict_parser(self):
         cfg, items = self.config(n=2, budget=2)
         cfg["workers"] = 1
-        from fl_parsing.fiverr.parser import parse_gig
+        from fl_parsing.fiverr.gig import parse_gig
 
         calls = 0
 

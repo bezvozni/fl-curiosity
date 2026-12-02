@@ -19,7 +19,7 @@ BASE = Path(__file__).parent
 
 # Backward-compatible public name; HTML extraction belongs to the loader.
 from .gig_loader import extract_json as parse_detail, load_gig
-from .parser import parse_gig
+from .gig import parse_gig
 from .gig_writer import save_gig
 
 

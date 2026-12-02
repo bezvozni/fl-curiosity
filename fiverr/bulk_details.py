@@ -24,7 +24,7 @@ from .contracts import (
 )
 from .search import canonical_fiverr_url, load_provider_credential
 from .gig_loader import load_gig
-from .parser import parse_gig
+from .gig import parse_gig
 from .gig_writer import save_gig
 from .config import transport as validate_transport
 from .providers import MAX_WORKERS

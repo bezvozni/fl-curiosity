@@ -14,7 +14,7 @@ from .. import telemetry
 from . import search as search
 from . import observations as store
 from .gig_loader import load_gig
-from .parser import parse_gig
+from .gig import parse_gig
 from .gig_writer import save_gig
 from ..paths import FIVERR_DATA
 from .contracts import run_lock
