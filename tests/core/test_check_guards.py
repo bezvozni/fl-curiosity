@@ -1,0 +1,57 @@
+"""Unit tests for repository quality gate guards in check.py."""
+
+from pathlib import Path
+import tempfile
+import unittest
+
+from fl_parsing import check
+from fl_parsing.tests.paths import REPO_ROOT, STATE_TESTS
+
+
+class CheckGuardTests(unittest.TestCase):
+    def setUp(self):
+        STATE_TESTS.mkdir(parents=True, exist_ok=True)
+        self.tmp = tempfile.TemporaryDirectory(dir=STATE_TESTS)
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def write(self, rel: str, content: str) -> None:
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    def test_clean_repo_passes_guards(self):
+        self.assertEqual([], check.run_guards(REPO_ROOT))
+
+    def test_stray_test_outside_tests_is_rejected(self):
+        self.write("fiverr/test_stray.py", "import unittest\n")
+        rules = {v.rule for v in check.run_guards(self.root)}
+        self.assertIn("stray_test_file", rules)
+
+    def test_direct_vpn_hub_18889_is_rejected_in_runtime_code(self):
+        self.write("upwork/client.py", 'URL = "http://127.0.0.1:18889/v1/lease"\n')
+        rules = {v.rule for v in check.run_guards(self.root)}
+        self.assertIn("direct_vpn_hub", rules)
+
+    def test_session_provider_import_is_rejected_in_runtime_code(self):
+        self.write("gateway_bad.py", "import session_provider\n")
+        rules = {v.rule for v in check.run_guards(self.root)}
+        self.assertIn("session_provider_forbidden", rules)
+
+    def test_secrets_and_remote_proxy_creds_are_rejected(self):
+        self.write("config.json", '{"proxy": "http://realuser:realpass@proxy.example.org:8000"}\n')
+        self.write("tests/fixtures/core/leak.json", '{"token": "' + "ghp_" + "1" * 30 + '"}\n')
+        rules = {v.rule for v in check.run_guards(self.root)}
+        self.assertIn("secret_proxy_credentials", rules)
+        self.assertIn("secret_github_token", rules)
+
+    def test_state_directory_is_ignored(self):
+        self.write(
+            "state/runtime.json",
+            '{"hub": "http://127.0.0.1:18889", "k": "' + "ghp_" + "1" * 24 + '"}\n',
+        )
+        self.assertEqual([], check.run_guards(self.root))
+
+
+if __name__ == "__main__":
+    unittest.main()
