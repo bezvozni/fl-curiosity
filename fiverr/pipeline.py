@@ -9,16 +9,16 @@ import sys
 from threading import Event, Lock
 import uuid
 from ..paths import FIVERR_DATA
-from .fiverr_contracts import absolute_path, VERSION, utc, read_json, write_json, emit, cli_error
+from .contracts import absolute_path, VERSION, utc, read_json, write_json, emit, cli_error
 from .. import telemetry
-from . import fiverr_search as search
-from . import fiverr_observations as store
-from .fiverr_gig_loader import load_gig
+from . import search as search
+from . import observations as store
+from .gig_loader import load_gig
 from .parser import parse_gig
-from .fiverr_gig_writer import save_gig
+from .gig_writer import save_gig
 from ..paths import FIVERR_DATA
-from .fiverr_contracts import run_lock
-from .fiverr_config import pipeline as validate_pipeline
+from .contracts import run_lock
+from .config import pipeline as validate_pipeline
 
 BASE = Path(__file__).resolve().parent
 
@@ -314,7 +314,7 @@ def run_pipeline(input_path, output_path):
 
 
 from ..paths import FIVERR_DATA
-from .fiverr_contracts import file_cli_error
+from .contracts import file_cli_error
 
 
 def main():

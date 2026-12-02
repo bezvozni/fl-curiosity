@@ -246,8 +246,8 @@ class ModularTests(unittest.TestCase):
                 )
 
     def test_file_loader_defaults_to_hub_and_keeps_selected_route(self):
-        from fl_parsing.fiverr.fiverr_gig_loader import load_gig
-        from fl_parsing.fiverr.fiverr_contracts import read_json, write_json
+        from fl_parsing.fiverr.gig_loader import load_gig
+        from fl_parsing.fiverr.contracts import read_json, write_json
 
         body = (
             FIVERR_FIXTURES / "gig-audits/20261001T091125Z-video-editor/response.sanitized.html"
@@ -271,9 +271,9 @@ class ModularTests(unittest.TestCase):
             self.assertEqual(requester.call_args.args[1]["hub_provider"], "chosen-exit")
 
     def test_legacy_paid_provider_cannot_become_network_fallback(self):
-        from fl_parsing.fiverr.fiverr_providers import request_page
+        from fl_parsing.fiverr.providers import request_page
 
-        with patch("fl_parsing.fiverr.fiverr_providers.get", side_effect=AssertionError("network")):
+        with patch("fl_parsing.fiverr.providers.get", side_effect=AssertionError("network")):
             with self.assertRaisesRegex(ValueError, "legacy_provider_removed"):
                 request_page("https://www.fiverr.com/", {"provider": "scraperapi"})
 

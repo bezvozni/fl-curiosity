@@ -11,13 +11,13 @@ import threading
 import unittest
 from unittest.mock import Mock, patch
 
-from fl_parsing.fiverr.fiverr_gig_loader import _fetch_gig as load_gig, load_gig as load_file
+from fl_parsing.fiverr.gig_loader import _fetch_gig as load_gig, load_gig as load_file
 from fl_parsing.fiverr.parser import _parse_gig as parse_gig, parse_gig as parse_file
-from fl_parsing.fiverr.fiverr_gig_writer import _save_gig as save_gig, save_gig as save_file
-from fl_parsing.fiverr.fiverr_pipeline import _run_pipeline as run_pipeline
-from fl_parsing.fiverr import fiverr_search as search
-from fl_parsing.fiverr import fiverr_observations as store
-from fl_parsing.fiverr.fiverr_contracts import read_json, write_json
+from fl_parsing.fiverr.gig_writer import _save_gig as save_gig, save_gig as save_file
+from fl_parsing.fiverr.pipeline import _run_pipeline as run_pipeline
+from fl_parsing.fiverr import search as search
+from fl_parsing.fiverr import observations as store
+from fl_parsing.fiverr.contracts import read_json, write_json
 from fl_parsing.tests.fiverr.test_fiverr_search import html
 from fl_parsing.tests.paths import FIVERR_FIXTURES, REPO_ROOT, STATE_TESTS
 
@@ -217,7 +217,7 @@ class ModuleTests(unittest.TestCase):
         def searcher(input_path, output_path):
             return self.searcher(input_path, output_path, count=5)
 
-        with patch("fl_parsing.fiverr.fiverr_pipeline.save_gig", side_effect=writer):
+        with patch("fl_parsing.fiverr.pipeline.save_gig", side_effect=writer):
             result = run_pipeline(config, self.root / "parallel", searcher=searcher, loader=loader)
         self.assertTrue(result["complete"], result["error"])
         self.assertEqual(2, peak)
@@ -320,7 +320,7 @@ class ModuleTests(unittest.TestCase):
             self.assertNotIn(key, result)
 
     def test_media_resolves_collection_without_leaking_other_acquisitions(self):
-        from fl_parsing.fiverr.fiverr_media import download_file
+        from fl_parsing.fiverr.media import download_file
 
         with redirect_stderr(io.StringIO()):
             result = run_pipeline(
@@ -332,9 +332,7 @@ class ModuleTests(unittest.TestCase):
         other = save_gig(parse_gig(self.load("outside-collection")), self.db)
         request = self.root / "collection.json"
         write_json(request, result)
-        with patch(
-            "fl_parsing.fiverr.fiverr_media.download", return_value={"ok": True}
-        ) as download:
+        with patch("fl_parsing.fiverr.media.download", return_value={"ok": True}) as download:
             download_file(request, self.root / "media.json")
         ids = download.call_args.args[1]
         self.assertEqual(len(ids), 2)
@@ -358,9 +356,7 @@ class ModuleTests(unittest.TestCase):
                 "results": [{"observation_id": other["observation_id"]}],
             },
         )
-        with patch(
-            "fl_parsing.fiverr.fiverr_media.download", return_value={"ok": True}
-        ) as download:
+        with patch("fl_parsing.fiverr.media.download", return_value={"ok": True}) as download:
             download_file(request, self.root / "legacy-media.json")
         self.assertEqual(download.call_args.args[1], [other["observation_id"]])
         for value, error in (
@@ -370,7 +366,7 @@ class ModuleTests(unittest.TestCase):
         ):
             write_json(request, {**result, "collection_id": value})
             with patch(
-                "fl_parsing.fiverr.fiverr_media.download",
+                "fl_parsing.fiverr.media.download",
                 side_effect=AssertionError("no media request"),
             ):
                 with self.assertRaisesRegex(ValueError, error):
@@ -427,7 +423,7 @@ class ModuleTests(unittest.TestCase):
                 "-B",
                 str(REPO_ROOT / "run.py"),
                 "--module",
-                "fl_parsing.fiverr.fiverr_gig_writer",
+                "fl_parsing.fiverr.gig_writer",
                 "--input",
                 str(actual_target),
                 "--output",
@@ -498,8 +494,8 @@ class FileInterfaceTests(unittest.TestCase):
         self.assertEqual(len(list((self.root / "raw").glob("*__raw.json"))), 2)
 
     def test_real_file_pipeline_replays_search_and_gigs_without_network(self):
-        from fl_parsing.fiverr.fiverr_pipeline import run_pipeline as pipeline_file
-        from fl_parsing.fiverr.fiverr_contracts import save_artifact
+        from fl_parsing.fiverr.pipeline import run_pipeline as pipeline_file
+        from fl_parsing.fiverr.contracts import save_artifact
 
         directory = self.root / "pipeline"
         run_id = "file-pipeline"
@@ -545,8 +541,8 @@ class FileInterfaceTests(unittest.TestCase):
                 self.assertIn("284708838__sergeykopach__", Path(ref[key]).name)
 
     def test_media_accepts_receipt_file_and_returns_report_path(self):
-        from fl_parsing.fiverr.fiverr_media import download_file
-        from fl_parsing.fiverr.fiverr_contracts import save_artifact
+        from fl_parsing.fiverr.media import download_file
+        from fl_parsing.fiverr.contracts import save_artifact
 
         raw_path = save_artifact(self.root / "raw.json", self.load(), "raw")
         parsed_path = parse_file(raw_path, self.root / "parsed.json")

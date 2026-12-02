@@ -11,7 +11,7 @@ import uuid
 
 VERSION = 6
 from ..paths import FIVERR_DATA
-from .fiverr_contracts import encode, identity, utc
+from .contracts import encode, identity, utc
 
 DEFAULT_DATABASE = FIVERR_DATA / "observations.sqlite"
 
@@ -364,7 +364,7 @@ def put_card(db, oid, row, path):
 def put_detail(db, oid, payload, url):
     # Compatibility entry point; normalization lives only in the pure parser.
     from .parser import build_rows
-    from .fiverr_gig_writer import insert_rows
+    from .gig_writer import insert_rows
 
     insert_rows(db, oid, build_rows(payload, url, oid))
     return identity(oid, "gig")
@@ -718,7 +718,7 @@ def connection(path=DEFAULT_DATABASE):
                     f"CREATE INDEX IF NOT EXISTS obs6_lookup_{table} ON {table}(observation_id)"
                 )
             db.execute("CREATE INDEX IF NOT EXISTS obs6_lookup_ready ON observations(run_id)")
-        from .fiverr_producer_registry import install as install_producers
+        from .producer_registry import install as install_producers
 
         install_producers(db)
         db.commit()
@@ -733,7 +733,7 @@ def initialize(path=DEFAULT_DATABASE):
 
 
 def import_saved_runs(storage, database=DEFAULT_DATABASE):
-    from .fiverr_search import read_pages
+    from .search import read_pages
 
     result = []
     for file in sorted(Path(storage).glob("*/config.json")):

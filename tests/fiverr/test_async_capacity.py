@@ -5,8 +5,8 @@ from pathlib import Path
 import unittest
 
 from fl_parsing.tests.paths import STATE_TESTS
-from fl_parsing.fiverr.fiverr_config import search
-from fl_parsing.fiverr.fiverr_providers import MAX_WORKERS, bounded_map
+from fl_parsing.fiverr.config import search
+from fl_parsing.fiverr.providers import MAX_WORKERS, bounded_map
 
 
 class CapacityTests(unittest.TestCase):
@@ -73,7 +73,7 @@ class CapacityTests(unittest.TestCase):
                 raise RuntimeError("controlled")
             return number
 
-        with patch("fl_parsing.fiverr.fiverr_providers.ThreadPoolExecutor", Executor):
+        with patch("fl_parsing.fiverr.providers.ThreadPoolExecutor", Executor):
             stream = bounded_map(request, source(), workers=2)
             try:
                 self.assertEqual(0, next(stream))
@@ -113,7 +113,7 @@ class ParserConcurrencyTests(unittest.TestCase):
         import tempfile
         from unittest.mock import patch
         from fl_parsing.fiverr import parser
-        from fl_parsing.fiverr.fiverr_contracts import write_json
+        from fl_parsing.fiverr.contracts import write_json
         from fl_parsing.tests.fiverr.test_fiverr_modules import AUDIT, URL
 
         root = STATE_TESTS

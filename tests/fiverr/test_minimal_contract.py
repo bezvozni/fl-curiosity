@@ -8,7 +8,7 @@ import tempfile
 from threading import Event
 import unittest
 from unittest.mock import patch, Mock
-from fl_parsing.fiverr import fiverr_search as search
+from fl_parsing.fiverr import search as search
 from fl_parsing.tests.fiverr.test_fiverr_search import html
 
 
@@ -96,7 +96,7 @@ class MinimalTests(unittest.TestCase):
             response = Mock(status_code=200, headers={}, text=html(gigs=[g]))
             response.content = response.text.encode()
             args = [
-                "fiverr_search.py",
+                "search.py",
                 "video editing",
                 "--max-pages",
                 "1",

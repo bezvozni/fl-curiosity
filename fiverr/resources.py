@@ -1,6 +1,6 @@
 """Append-only seller project storage beside gig observations, without inventing gig ownership."""
 
-from . import fiverr_observations as store
+from . import observations as store
 
 
 def initialize(db):

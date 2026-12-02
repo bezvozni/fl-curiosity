@@ -20,14 +20,14 @@ from ..parallel import execute_queue
 from ..runner import collect, wait_for_maintenance
 from ..network import get as hub_get
 from ..transport import HTTPFailure, HubTransport
-from . import fiverr_observations as observations
+from . import observations as observations
 from . import parser
-from . import fiverr_resources
+from . import resources
 from .campaign import category_urls as campaign_urls, validate_plan
-from .fiverr_contracts import RAW, VERSION, artifact_path, save_artifact
-from .fiverr_gig_writer import save_gig
-from .fiverr_media import ALLOWED_HOSTS, download, quarantined_urls
-from .fiverr_producer_registry import register_parser
+from .contracts import RAW, VERSION, artifact_path, save_artifact
+from .gig_writer import save_gig
+from .media import ALLOWED_HOSTS, download, quarantined_urls
+from .producer_registry import register_parser
 from .scope import CategoryScope, ScopedStore, existing_detail_task, validate_categories
 from .rankings import CampaignParser, RankingStore
 
@@ -297,7 +297,7 @@ class Catalogue:
         observations.initialize(self.database)
         self.queue.db.execute("ATTACH DATABASE ? AS details", (str(self.database),))
         with observations.connection(self.database) as db, db:
-            fiverr_resources.initialize(db)
+            resources.initialize(db)
             register_parser(
                 db,
                 "fiverr_catalogue",
@@ -760,7 +760,7 @@ class Catalogue:
         ).fetchall()
         with observations.connection(self.database) as db, db:
             for row in rows:
-                fiverr_resources.put_project(
+                resources.put_project(
                     db,
                     json.loads(row[4]),
                     source_id=self.source_id,

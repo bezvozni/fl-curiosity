@@ -1,6 +1,6 @@
 """Download observed Fiverr gallery URLs directly; keep immutable file events."""
 
-from .fiverr_providers import MAX_WORKERS, bounded_map
+from .providers import MAX_WORKERS, bounded_map
 import argparse
 import hashlib
 import json
@@ -14,9 +14,9 @@ from urllib.parse import urlsplit
 from ..network import get as hub_get
 from ..transport import HTTPFailure, HubMaintenance
 from ..paths import FIVERR_DATA
-from . import fiverr_observations as store
-from .fiverr_search import write_json
-from .fiverr_contracts import absolute_path, read_json, VERSION, cli_error, file_cli_error
+from . import observations as store
+from .search import write_json
+from .contracts import absolute_path, read_json, VERSION, cli_error, file_cli_error
 
 BASE = Path(__file__).parent
 ALLOWED_HOSTS = {"fiverr-res.cloudinary.com"}

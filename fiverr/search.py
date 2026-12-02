@@ -31,8 +31,8 @@ from .parser import (
     required,
     parse_page,
 )
-from .fiverr_observations import DEFAULT_DATABASE, initialize, persist_run, run_identity
-from .fiverr_providers import MAX_WORKERS, PROVIDERS, load_decodo, request_page, secret_values
+from .observations import DEFAULT_DATABASE, initialize, persist_run, run_identity
+from .providers import MAX_WORKERS, PROVIDERS, load_decodo, request_page, secret_values
 from ..artifacts import write_json
 
 VERSION = 1
@@ -331,8 +331,8 @@ def collect(config, key, run_dir, fetcher=fetch_page):
 
 def search_file(input_path, output_path):
     """Search request/config JSON path -> result JSON path; existing collector stays combined."""
-    from .fiverr_contracts import read_json, write_json as write_contract, run_lock, absolute_path
-    from .fiverr_config import search as validate_search
+    from .contracts import read_json, write_json as write_contract, run_lock, absolute_path
+    from .config import search as validate_search
     import uuid
 
     request = read_json(input_path)
@@ -436,7 +436,7 @@ def main():
     if args.input:
         if not args.output:
             ap.error("--input requires --output")
-        from .fiverr_contracts import file_cli_error
+        from .contracts import file_cli_error
 
         try:
             path = search_file(args.input, args.output)

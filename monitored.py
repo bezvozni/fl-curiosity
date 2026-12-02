@@ -8,11 +8,11 @@ from .telemetry import observe
 
 MODULES = {
     "fl_parsing.freelancehunt": "freelancehunt",
-    "fl_parsing.fiverr.fiverr_pipeline": "fiverr",
-    "fl_parsing.fiverr.fiverr_bulk_details": "fiverr",
-    "fl_parsing.fiverr.fiverr_search": "fiverr",
-    "fl_parsing.fiverr.fiverr_gig_loader": "fiverr",
-    "fl_parsing.fiverr.fiverr_gig_writer": "fiverr",
+    "fl_parsing.fiverr.pipeline": "fiverr",
+    "fl_parsing.fiverr.bulk_details": "fiverr",
+    "fl_parsing.fiverr.search": "fiverr",
+    "fl_parsing.fiverr.gig_loader": "fiverr",
+    "fl_parsing.fiverr.gig_writer": "fiverr",
     "fl_parsing.upwork.upwork": "upwork",
     "fl_parsing.upwork.details": "upwork",
     "fl_parsing.upwork.watch": "upwork",

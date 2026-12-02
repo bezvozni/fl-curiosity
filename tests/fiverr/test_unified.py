@@ -11,8 +11,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from fl_parsing.model import ParseError
 from fl_parsing.fiverr import parser
-from fl_parsing.fiverr.fiverr_contracts import RAW, VERSION, read_json, write_json, save_artifact
-from fl_parsing.fiverr.fiverr_gig_writer import _save_gig
+from fl_parsing.fiverr.contracts import RAW, VERSION, read_json, write_json, save_artifact
+from fl_parsing.fiverr.gig_writer import _save_gig
 from fl_parsing.tests.paths import FIVERR_FIXTURES, REPO_ROOT, STATE_TESTS
 
 URL = "https://www.fiverr.com/editor/video"

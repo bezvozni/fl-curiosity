@@ -16,7 +16,7 @@ import re
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit, urlunsplit
 from bs4 import BeautifulSoup
 from ..model import BlockedError, Page, ParseError, Record, Request
-from .fiverr_contracts import (
+from .contracts import (
     VERSION,
     RAW,
     PARSED,
@@ -28,7 +28,7 @@ from .fiverr_contracts import (
     write_json,
     file_cli_error,
 )
-from .fiverr_portfolio import parse_api, portfolio_media, portfolio_requests, portfolio_summary
+from .portfolio import parse_api, portfolio_media, portfolio_requests, portfolio_summary
 
 NAME = "fiverr"
 DOMAINS = ("www.fiverr.com", "fiverr.com")
@@ -421,7 +421,7 @@ def _detail_model(
 def extract_json(html, url, expected_gig_id=None):
     data, soup, canonical = _decode(html, "gig")
     if not (data.get("general") or {}).get("gigId"):
-        from .fiverr_gig_availability import unavailable_evidence
+        from .gig_availability import unavailable_evidence
 
         if unavailable_evidence(html):
             raise ValueError("gig_unavailable")

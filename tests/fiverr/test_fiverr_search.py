@@ -7,7 +7,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from fl_parsing.fiverr import fiverr_search as search
+from fl_parsing.fiverr import search as search
 from fl_parsing.tests.paths import FIVERR_FIXTURES
 
 

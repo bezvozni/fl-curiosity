@@ -10,20 +10,20 @@ import time
 import uuid
 
 from ..paths import FIVERR_DATA
-from . import fiverr_observations as store
-from .fiverr_providers import bounded_map, MAX_WORKERS, PROVIDERS, request_page
-from .fiverr_search import canonical_fiverr_url, load_provider_credential, scrub_html, write_json
+from . import observations as store
+from .providers import bounded_map, MAX_WORKERS, PROVIDERS, request_page
+from .search import canonical_fiverr_url, load_provider_credential, scrub_html, write_json
 
 BASE = Path(__file__).parent
 
 
 # Backward-compatible public name; HTML extraction belongs to the loader.
-from .fiverr_gig_loader import extract_json as parse_detail, load_gig
+from .gig_loader import extract_json as parse_detail, load_gig
 from .parser import parse_gig
-from .fiverr_gig_writer import save_gig
+from .gig_writer import save_gig
 
 
-from .fiverr_contracts import run_lock, read_json, save_artifact
+from .contracts import run_lock, read_json, save_artifact
 
 
 def collect(

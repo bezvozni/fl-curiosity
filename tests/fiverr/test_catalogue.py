@@ -16,7 +16,7 @@ from fl_parsing.parallel import execute_queue
 from fl_parsing.transport import HTTPFailure, HubMaintenance
 from fl_parsing.fiverr import parser
 from fl_parsing.fiverr.catalogue import Catalogue, DIRECTORY, catalogue_transport
-from fl_parsing.fiverr.fiverr_contracts import RAW, VERSION, read_json, save_artifact, write_json
+from fl_parsing.fiverr.contracts import RAW, VERSION, read_json, save_artifact, write_json
 from fl_parsing.tests.paths import TMP_DIR
 
 URL = "https://www.fiverr.com/editor/edit-video"
@@ -692,19 +692,19 @@ class CatalogueTests(unittest.TestCase):
                     catalogue.close()
 
     def test_restart_restores_receipt_after_database_commit_without_new_http(self):
-        from fl_parsing.fiverr import fiverr_gig_writer
+        from fl_parsing.fiverr import gig_writer
 
         factory = Factory()
         catalogue = Catalogue(self.root, transport_factory=factory)
         try:
-            actual_save = fiverr_gig_writer.save_artifact
+            actual_save = gig_writer.save_artifact
 
             def interrupted(output, value, stage):
                 if stage == "saved":
                     raise OSError("fixture hard exit before receipt")
                 return actual_save(output, value, stage)
 
-            with patch.object(fiverr_gig_writer, "save_artifact", side_effect=interrupted):
+            with patch.object(gig_writer, "save_artifact", side_effect=interrupted):
                 with self.assertRaisesRegex(OSError, "fixture hard exit"):
                     catalogue.run(
                         workers=1, pause=0, media_requester=lambda *a, **k: MediaResponse()
@@ -800,7 +800,7 @@ class CatalogueTests(unittest.TestCase):
             patch("fl_parsing.fiverr.catalogue.time.sleep", side_effect=sleep),
             patch("fl_parsing.fiverr.catalogue.time.monotonic", side_effect=lambda: clock[0]),
             patch(
-                "fl_parsing.fiverr.fiverr_observations.utc",
+                "fl_parsing.fiverr.observations.utc",
                 side_effect=lambda: datetime.fromtimestamp(clock[0], timezone.utc).isoformat(),
             ),
         ):
@@ -1527,7 +1527,7 @@ class CatalogueTests(unittest.TestCase):
             self.assertEqual(result["saved_gigs"], 1)
             self.assertEqual(result["portfolio_projects"], 2)
             self.assertEqual(catalogue.project_resources(), 0)
-            from fl_parsing.fiverr import fiverr_observations as observations
+            from fl_parsing.fiverr import observations as observations
 
             with observations.connection(catalogue.database) as db:
                 self.assertEqual(
