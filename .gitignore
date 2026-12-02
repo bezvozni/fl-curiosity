@@ -1,8 +1,15 @@
 __pycache__/
 *.py[cod]
 .venv/
+.pytest_cache/
 node_modules/
+
+# Private runtime state, caches, queues and temporary test directories.
 **/state/
+tmp*/
+**/tmp*/
+
+# Secrets, keys, databases, logs and binaries.
 .env
 .env.*
 !.env.example
@@ -11,13 +18,17 @@ node_modules/
 *.key
 *.p12
 *.pfx
-*.sqlite*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
 *.db
 *.db-*
 *.log
+*.log.*
 *.exe
 *.dll
+*.so
 *.zip
 *.tar.gz
-/recovery/*
-!/recovery/fh-listing.json
+*.xpi
