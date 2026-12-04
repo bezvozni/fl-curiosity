@@ -701,6 +701,8 @@ def main(argv=None):
         profile_refresh=args.profile_refresh,
         provider=args.provider,
         solve_challenges=args.solve_challenges,
+        # Set only by deploy.py; the user's STOP is checked separately.
+        stop_requested=(args.folder / "DRAIN").exists,
     )
     print(json.dumps(result, ensure_ascii=False))
 

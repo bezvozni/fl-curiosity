@@ -124,3 +124,15 @@ python -X utf8 -B D:/coding-agents/earnings/fl-parsing/run.py --tests fl_parsing
 
 
 Временный Windows отказ замены вспомогательного process.json (WinError 5/32/33) переносит публикацию до следующего штатного snapshot через 2 секунды и не прерывает принятые HTTP/сохранение. Ошибки raw/capture, очереди и native БД этим не подавляются; остальные ошибки статуса, включая заполненный диск, остаются явными. Читаемый status может временно отставать; продвижение подтверждается SQL/receipt.
+
+## Выкладка
+
+Рабочий сбор запускается из отдельной копии `D:/coding-agents/earnings/.prod-fh` на теге `fh-*`, а не из папки разработки. Данные остаются в прежней папке `data`; её путь передаётся через `--data`.
+
+```powershell
+python -X utf8 -B run.py --module fl_parsing.freelancehunt.deploy cut --ref main
+python -X utf8 -B run.py --module fl_parsing.freelancehunt.deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-parsing/data --solve-challenges
+python -X utf8 -B run.py --module fl_parsing.freelancehunt.deploy rollback --data D:/coding-agents/earnings/headless/fl-parsing/data --solve-challenges
+```
+
+`cut` запускает `check.py` в чистой копии и ставит тег. `deploy` создаёт `DRAIN`, ждёт завершения принятых заданий, переключает копию, запускает сбор и проверяет его состояние; при неудаче возвращает прежний тег. `STOP` принадлежит пользователю: выкладка его не создаёт и не удаляет, а при его наличии не начинается.

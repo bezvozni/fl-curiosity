@@ -211,6 +211,8 @@ def main(argv=None):
             workers=args.workers,
             provider=args.provider,
             solve_challenges=args.solve_challenges,
+            # Set only by deploy.py; the user's STOP is checked separately.
+            stop_requested=(args.folder / "DRAIN").exists,
         )
     except OSError:
         # Another supervisor may already own its OS lock. No process is killed.
