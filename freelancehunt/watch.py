@@ -238,6 +238,10 @@ def failure_info(error, folder, attempts=1):
         result.update(reason="watch_payment_unknown", blocked=True)
     elif isinstance(error, HubMaintenance):
         result.update(reason="watch_maintenance", retry_after=30)
+        # Only fixed codes are kept; other text could carry private details.
+        detail = "route_cooldown" if isinstance(error, RouteCoolingDown) else error.detail
+        known = isinstance(detail, str) and re.fullmatch(r"[a-z_]{1,80}", detail)
+        result["maintenance_cause"] = detail if known else "unknown"
     elif isinstance(error, BlockedError):
         result.update(reason="watch_access", blocked=True, retry_after=1800)
     elif isinstance(error, HTTPFailure):
@@ -450,6 +454,7 @@ def run(
         "fatal": False,
         "last_error": None,
         "last_save": None,
+        "maintenance_causes": {},
     }
     commit = os.environ.get("FH_SOURCE_COMMIT", "")
     state["source_commit"] = (
@@ -504,6 +509,12 @@ def run(
                 close_source()
                 raise
 
+        def count_cause(failure):
+            cause = failure.get("maintenance_cause")
+            if cause is not None:
+                causes = state["maintenance_causes"]
+                causes[cause] = causes.get(cause, 0) + 1
+
         def record_error(task, error):
             failure = failure_info(error, folder, task["attempts"])
             if (
@@ -520,6 +531,7 @@ def run(
                     )
             else:
                 queue.fail(task, failure)
+                count_cause(failure)
                 state["last_error"] = {
                     "at": time.time(),
                     "task_id": task["id"],
@@ -646,6 +658,7 @@ def run(
                                         record_error(task, StopRequested())
                                     else:
                                         queue.fail(task, failure)
+                                        count_cause(failure)
                                         state["last_error"] = {
                                             "at": time.time(),
                                             "task_id": task["id"],

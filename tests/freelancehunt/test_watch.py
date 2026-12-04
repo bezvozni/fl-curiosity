@@ -17,7 +17,7 @@ from unittest.mock import patch
 from fl_parsing.tests.paths import FREELANCEHUNT_FIXTURES, STATE_TESTS, TMP_DIR
 from fl_parsing.artifacts import run_lock
 from fl_parsing.model import Page
-from fl_parsing.transport import HTTPFailure
+from fl_parsing.transport import HubMaintenance, HTTPFailure
 from fl_parsing.store import LostClaim
 
 
@@ -848,6 +848,18 @@ class WatchTests(unittest.TestCase):
         self.queue.store.db.commit()
         self.queue.retry_due()
         self.assertEqual(self.queue.next_job()["task"]["id"], job["task"]["id"])
+
+    def test_maintenance_keeps_only_a_fixed_cause_code(self):
+        for error, cause in (
+            (RouteCoolingDown(), "route_cooldown"),
+            (HubMaintenance("gateway_timeout"), "gateway_timeout"),
+            (HubMaintenance("http://user:secret@host"), "unknown"),
+            (HubMaintenance(), "unknown"),
+        ):
+            with self.subTest(cause=cause):
+                failure = failure_info(error, self.folder)
+                self.assertEqual(failure["reason"], "watch_maintenance")
+                self.assertEqual(failure["maintenance_cause"], cause)
 
     def test_known_maintenance_returns_claim_without_burning_an_attempt(self):
         self.seed(project()["url"])
