@@ -55,7 +55,7 @@ def source_commit():
             cwd=root,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=60,
             check=True,
         ).stdout.splitlines()
         if any(line.endswith(".py") for line in changed):
@@ -65,7 +65,7 @@ def source_commit():
             cwd=root,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=60,
             check=True,
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError):

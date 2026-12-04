@@ -162,8 +162,10 @@ class Deployer:
         self.system.git("checkout", "--detach", "--quiet", commit, cwd=self.prod)
 
     def start(self, commit, workers, solve, settle):
-        began = self.system.now()
+        # The first status of a fresh checkout is slow; the launch reads its commit the same way.
+        self.system.git("status", "--porcelain", cwd=self.prod)
         self.require_no_stop()
+        began = self.system.now()
         self.system.launch(self.prod, self.data, workers, solve)
 
         def ready():
