@@ -51,7 +51,7 @@ class System:
             "FL_PARSING_DATA_DIR": str(data),
             "PYTHONPATH": str(DEV_TOOLS),
         }
-        create = ["run.py", "--module", "fl_parsing.freelancehunt.test_databases"]
+        create = ["run.py", "--module", "fl_parsing.freelancehunt.fresh_databases"]
         for arguments in (create, ["check.py"]):
             command = [str(PYTHON), "-X", "utf8", "-B", *arguments]
             if subprocess.run(command, cwd=checkout, env=env).returncode:
