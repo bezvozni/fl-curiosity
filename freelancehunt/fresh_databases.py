@@ -1,13 +1,14 @@
 """Create empty Freelancehunt databases for one deployment test; never open existing ones."""
 
-from ..paths import FREELANCEHUNT_DATA
+from ..paths import FREELANCEHUNT_DATA, FREELANCEHUNT_V2_DB
 from .watch_store import WatchStore
 
 
-def create(root=FREELANCEHUNT_DATA):
-    folder, database = root / "watch", root / "freelancehunt.sqlite"
-    if root.exists():
-        raise FileExistsError(f"test data already exists: {root}")
+def create(root=FREELANCEHUNT_DATA, database=FREELANCEHUNT_V2_DB):
+    folder = root / "watch"
+    for path in (root, database):
+        if path.exists():
+            raise FileExistsError(f"test data already exists: {path}")
     store = WatchStore(folder, database)
     store.close()
     return folder / "queue.sqlite", database

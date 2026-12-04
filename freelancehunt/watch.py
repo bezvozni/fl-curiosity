@@ -28,7 +28,7 @@ from .http import DOMAINS
 from .shots import shot_pool
 from .watch_store import WatchStore, entity
 
-from ..paths import FREELANCEHUNT_DATA
+from ..paths import FREELANCEHUNT_DATA, FREELANCEHUNT_V2_DB, FREELANCEHUNT_V2_WATCH
 
 ROOT = FREELANCEHUNT_DATA
 HTML_LEASE_SECONDS = 3600
@@ -444,8 +444,8 @@ def failure_info(error, folder, attempts=1):
 
 def run(
     *,
-    folder=ROOT / "watch",
-    database=ROOT / "freelancehunt.sqlite",
+    folder=FREELANCEHUNT_V2_WATCH,
+    database=FREELANCEHUNT_V2_DB,
     workers=8,
     interval=60,
     pause=1,
@@ -719,8 +719,8 @@ def run(
 def main(argv=None):
     parser_cli = argparse.ArgumentParser(description=__doc__)
     parser_cli.add_argument("--workers", type=int, default=8)
-    parser_cli.add_argument("--folder", type=Path, default=ROOT / "watch")
-    parser_cli.add_argument("--db", type=Path, default=ROOT / "freelancehunt.sqlite")
+    parser_cli.add_argument("--folder", type=Path, default=FREELANCEHUNT_V2_WATCH)
+    parser_cli.add_argument("--db", type=Path, default=FREELANCEHUNT_V2_DB)
     parser_cli.add_argument("--provider", default="auto")
     parser_cli.add_argument("--interval", type=float, default=60)
     parser_cli.add_argument("--pause", type=float, default=1)

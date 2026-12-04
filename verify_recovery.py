@@ -37,6 +37,8 @@ def main(argv=None):
     temporary.mkdir(parents=True, exist_ok=True)
     tempfile.tempdir = str(temporary)
     os.environ["TMPDIR"] = str(temporary)
+    # Tests never open the real result databases in the earnings root.
+    os.environ["FL_PARSING_RESULTS_DIR"] = str(temporary / "results")
     if args.legacy_root:
         os.environ["PARSER_LEGACY_ROOT"] = str(args.legacy_root.resolve())
     modules = []

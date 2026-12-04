@@ -8,6 +8,10 @@ status             show the release and the collector state
 
 A deploy pauses the collector with its own DRAIN file. STOP belongs to the user: it is
 never created or removed here, and a present STOP refuses the deploy.
+
+Each release runs with its own layout: a service folder (queue, captures, logs) and a
+result database. The layout is recorded per tag, so a rollback reopens the folder and
+database its release used and an old version never opens a newer database.
 """
 
 import argparse
@@ -21,7 +25,7 @@ import time
 import uuid
 
 from ..artifacts import read_json, run_lock, write_json
-from ..paths import DATA_DIR, DEV_TOOLS, REPO_ROOT
+from ..paths import DATA_DIR, DEV_TOOLS, FREELANCEHUNT_DB, REPO_ROOT
 
 EARNINGS = Path("D:/coding-agents/earnings")
 PROD = EARNINGS / ".prod-fh"
@@ -49,6 +53,7 @@ class System:
         env = {
             **os.environ,
             "FL_PARSING_DATA_DIR": str(data),
+            "FL_PARSING_RESULTS_DIR": str(data),
             "PYTHONPATH": str(DEV_TOOLS),
         }
         create = ["run.py", "--module", "fl_parsing.freelancehunt.fresh_databases"]
@@ -58,13 +63,17 @@ class System:
                 return False
         return True
 
-    def launch(self, prod, data, workers, solve_challenges):
+    def launch(self, prod, data, layout, workers, solve_challenges):
         """Create through WMI, so the collector outlives the session that deployed it."""
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        logs = data / "freelancehunt" / "watch" / f"supervisor-{stamp}.log"
+        folder, database = Path(layout["folder"]), Path(layout["database"])
+        logs = folder / f"supervisor-{stamp}.log"
         inner = (
-            f'set "FL_PARSING_DATA_DIR={data}"&& "{PYTHON}" -X utf8 -B "{prod / "run.py"}" '
-            f"--module fl_parsing.freelancehunt.supervise --workers {workers}"
+            f'set "FL_PARSING_DATA_DIR={data}"&& '
+            f'set "FL_PARSING_RESULTS_DIR={database.parent}"&& '
+            f'"{PYTHON}" -X utf8 -B "{prod / "run.py"}" '
+            f'--module fl_parsing.freelancehunt.supervise --folder "{folder}" --db "{database}" '
+            f"--workers {workers}"
             + (" --solve-challenges" if solve_challenges else "")
             + f' >> "{logs}" 2>&1'
         )
@@ -115,14 +124,24 @@ def load(path):
 
 
 class Deployer:
-    def __init__(self, system, prod=PROD, data=DATA_DIR):
+    def __init__(self, system, prod=PROD, data=DATA_DIR, database=FREELANCEHUNT_DB):
         self.system, self.prod, self.data = system, Path(prod), Path(data)
         self.watch = self.data / "freelancehunt" / "watch"
+        self.database = Path(database)
         self.record_path = self.data / "freelancehunt" / "release.json"
 
-    def require_no_stop(self):
-        if (self.watch / "STOP").exists():
-            raise DeployError("the user's STOP file is present; nothing was changed")
+    def default_layout(self):
+        return {"folder": str(self.watch), "database": str(self.database)}
+
+    def layout(self, tag, record=None):
+        """The layout a release was deployed with; releases before layouts used the default."""
+        record = load(self.record_path) if record is None else record
+        return record.get("layouts", {}).get(tag) or self.default_layout()
+
+    def require_no_stop(self, *layouts):
+        for layout in layouts or (self.default_layout(),):
+            if (Path(layout["folder"]) / "STOP").exists():
+                raise DeployError("the user's STOP file is present; nothing was changed")
 
     def test(self, ref):
         """Check a commit on new databases; keep them only when the check fails."""
@@ -161,15 +180,17 @@ class Deployer:
             raise DeployError("production files were edited; refusing to overwrite them")
         self.system.git("checkout", "--detach", "--quiet", commit, cwd=self.prod)
 
-    def start(self, commit, workers, solve, settle):
+    def start(self, commit, layout, workers, solve, settle):
         # The first status of a fresh checkout is slow; the launch reads its commit the same way.
         self.system.git("status", "--porcelain", cwd=self.prod)
-        self.require_no_stop()
+        self.require_no_stop(layout)
+        watch = Path(layout["folder"])
+        watch.mkdir(parents=True, exist_ok=True)
         began = self.system.now()
-        self.system.launch(self.prod, self.data, workers, solve)
+        self.system.launch(self.prod, self.data, layout, workers, solve)
 
         def ready():
-            state = load(self.watch / "process.json")
+            state = load(watch / "process.json")
             return (
                 state.get("running") is True
                 and not state.get("fatal")
@@ -179,42 +200,56 @@ class Deployer:
 
         wait(self.system, ready, 180, "collector start")
         self.system.sleep(settle)
-        state = load(self.watch / "process.json")
-        supervisor = load(self.watch / "supervisor.json")
+        state = load(watch / "process.json")
+        supervisor = load(watch / "supervisor.json")
         stale = self.system.now() - state.get("updated_at", 0) > 30
         if not ready() or stale or supervisor.get("restarts") != 0:
             raise DeployError("the collector did not stay healthy")
 
-    def switch(self, commit, workers, solve, settle):
-        drain = self.watch / "DRAIN"
+    def switch(self, commit, running, layout, workers, solve, settle):
+        """Drain the running layout's collector, then start the commit on its own layout."""
+        folders = {Path(running["folder"]), Path(layout["folder"])}
+        drain = Path(running["folder"]) / "DRAIN"
+        drain.parent.mkdir(parents=True, exist_ok=True)
         write_json(drain, {"reason": "deploy", "commit": commit})
         try:
             # Accepted requests and saves finish first, so this can take minutes.
-            wait(self.system, lambda: idle(self.watch), 1800, "collector drain")
+            wait(
+                self.system,
+                lambda: all(idle(folder) for folder in folders),
+                1800,
+                "collector drain",
+            )
             self.checkout(commit)
         finally:
             drain.unlink(missing_ok=True)
-        self.start(commit, workers, solve, settle)
+        self.start(commit, layout, workers, solve, settle)
 
-    def deploy(self, tag, workers=8, solve=False, settle=60):
-        self.require_no_stop()
+    def deploy(self, tag, workers=8, solve=False, settle=60, layout=None):
         if not tag.startswith(TAG_PREFIX):
             raise DeployError(f"not a Freelancehunt release: {tag}")
-        commit = self.system.git("rev-parse", "--verify", tag + "^{commit}")
         record = load(self.record_path)
         current = record.get("current")
+        running = self.layout(current, record)
+        layout = layout or self.layout(tag, record)
+        self.require_no_stop(running, layout)
+        commit = self.system.git("rev-parse", "--verify", tag + "^{commit}")
         try:
-            self.switch(commit, workers, solve, settle)
+            self.switch(commit, running, layout, workers, solve, settle)
         except DeployError as error:
             if not current or current == tag:
                 raise
             old = self.system.git("rev-parse", "--verify", current + "^{commit}")
             # A refused switch may not have stopped anything; the same path restores both cases.
-            self.switch(old, workers, solve, settle)
+            self.switch(old, layout, running, workers, solve, settle)
             raise DeployError(f"{tag} failed ({error}); {current} is running again") from None
         if current != tag:
             record["previous"] = current
         record["current"] = tag
+        layouts = record.setdefault("layouts", {})
+        if current and current not in layouts:
+            layouts[current] = running
+        layouts[tag] = layout
         write_json(self.record_path, record)
         return tag
 
@@ -225,11 +260,13 @@ class Deployer:
         return self.deploy(previous, **options)
 
     def status(self):
-        state = load(self.watch / "process.json")
+        record = load(self.record_path)
+        watch = Path(self.layout(record.get("current"), record)["folder"])
+        state = load(watch / "process.json")
         return {
-            "release": load(self.record_path),
-            "stop": (self.watch / "STOP").exists(),
-            "idle": idle(self.watch),
+            "release": record,
+            "stop": (watch / "STOP").exists(),
+            "idle": idle(watch),
             **{
                 k: state.get(k)
                 for k in ("source_commit", "updated_at", "last_save", "queue", "captcha")
@@ -248,6 +285,10 @@ def main(argv=None):
             command.add_argument("tag")
         command.add_argument("--workers", type=int, default=8)
         command.add_argument("--solve-challenges", action="store_true")
+        if name == "deploy":
+            # A new layout for this tag; omitted, the tag keeps its recorded one.
+            command.add_argument("--folder", type=Path)
+            command.add_argument("--db", type=Path)
     commands.add_parser("status")
     for command in commands.choices.values():
         command.add_argument("--data", type=Path, default=DATA_DIR)
@@ -263,7 +304,14 @@ def main(argv=None):
         else:
             options = {"workers": args.workers, "solve": args.solve_challenges}
             if args.command == "deploy":
-                result = deployer.deploy(args.tag, **options)
+                layout = None
+                if args.folder or args.db:
+                    known = deployer.layout(args.tag)
+                    layout = {
+                        "folder": str((args.folder or Path(known["folder"])).resolve()),
+                        "database": str((args.db or Path(known["database"])).resolve()),
+                    }
+                result = deployer.deploy(args.tag, layout=layout, **options)
             else:
                 result = deployer.rollback(**options)
     except DeployError as error:

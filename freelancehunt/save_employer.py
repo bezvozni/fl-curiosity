@@ -4,9 +4,9 @@ from pathlib import Path
 from .shot_employer import employer_url
 from .save_receipts import SaveReceipt
 
-from ..paths import FREELANCEHUNT_DATA
+from ..paths import FREELANCEHUNT_DB
 
-DATABASE = FREELANCEHUNT_DATA / "freelancehunt.sqlite"
+DATABASE = FREELANCEHUNT_DB
 
 
 def save_employer(data, database=DATABASE, *, acquisition_id=None):

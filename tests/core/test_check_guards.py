@@ -45,6 +45,16 @@ class CheckGuardTests(unittest.TestCase):
         self.assertIn("secret_proxy_credentials", rules)
         self.assertIn("secret_github_token", rules)
 
+    def test_result_database_inside_the_repo_is_rejected(self):
+        self.write(
+            "freelancehunt/save.py", 'DATABASE = FREELANCEHUNT_DATA / "freelancehunt.sqlite"\n'
+        )
+        self.write("upwork/run.ps1", "$Database = 'data/upwork/new-orders/orders.sqlite'\n")
+        self.write("freelancehunt/queue.py", 'QUEUE = FREELANCEHUNT_DATA / "watch/queue.sqlite"\n')
+        self.write("freelancehunt/ok.py", "DATABASE = FREELANCEHUNT_DB\n")
+        found = {v.path for v in check.run_guards(self.root) if v.rule == "result_db_in_repo"}
+        self.assertEqual(found, {"freelancehunt/save.py", "upwork/run.ps1"})
+
     def test_data_and_state_directories_are_ignored(self):
         self.write(
             "data/runtime.json",

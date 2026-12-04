@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from fl_parsing.artifacts import run_lock
 from fl_parsing.freelancehunt import parser
+from fl_parsing.freelancehunt.store_v2 import JOURNAL_ROWS
 from fl_parsing.freelancehunt.supervise import supervise, supervisor_lock, worker_command
 from fl_parsing.tests.freelancehunt.test_watch import project
 from fl_parsing.freelancehunt.watch_store import WatchStore, entity
@@ -143,15 +144,13 @@ class SupervisorTests(unittest.TestCase):
             queue = WatchStore(self.folder, self.database)
             try:
                 with closing(sqlite3.connect(self.database)) as db:
-                    before = db.execute("SELECT count(*) FROM records").fetchone()[0]
+                    before = db.execute(JOURNAL_ROWS).fetchone()[0]
                 queue.recover()
                 job = queue.next_job()
                 self.assertTrue(queue.capture_path(job["task"]).exists())
                 queue.finish_entity(job)
                 with closing(sqlite3.connect(self.database)) as db:
-                    self.assertEqual(
-                        db.execute("SELECT count(*) FROM records").fetchone()[0], before
-                    )
+                    self.assertEqual(db.execute(JOURNAL_ROWS).fetchone()[0], before)
                     self.assertEqual(
                         db.execute("SELECT count(*) FROM acquisition_receipts").fetchone()[0], 1
                     )

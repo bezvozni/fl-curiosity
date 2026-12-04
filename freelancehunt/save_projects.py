@@ -4,9 +4,9 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 from .project_categories import save_project_categories, migrate_project_categories
 
-from ..paths import FREELANCEHUNT_DATA
+from ..paths import FREELANCEHUNT_DB
 
-DATABASE = FREELANCEHUNT_DATA / "freelancehunt.sqlite"
+DATABASE = FREELANCEHUNT_DB
 
 
 def save_projects(items, database: Path = DATABASE) -> int:

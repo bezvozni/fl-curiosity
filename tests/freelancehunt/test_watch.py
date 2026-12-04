@@ -59,6 +59,7 @@ from fl_parsing.freelancehunt import parser
 from fl_parsing.freelancehunt.http import fetch_session
 from fl_parsing.freelancehunt.shot_project import parse_project
 from fl_parsing.freelancehunt.shots import shot_pool
+from fl_parsing.freelancehunt.store_v2 import JOURNAL_ROWS
 from fl_parsing.tests.freelancehunt.test_http import Transport, response
 from fl_parsing.freelancehunt.watch import (
     PoliteTransport,
@@ -740,13 +741,13 @@ class WatchTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.queue.finish_entity(job, data)
         with closing(sqlite3.connect(self.database)) as db:
-            count = db.execute("SELECT count(*) FROM records").fetchone()[0]
+            count = db.execute(JOURNAL_ROWS).fetchone()[0]
         self.queue.recover()
         recovered = self.queue.next_job()
         self.assertEqual(recovered["task"]["id"], job["task"]["id"])
         self.queue.finish_entity(recovered)
         with closing(sqlite3.connect(self.database)) as db:
-            self.assertEqual(db.execute("SELECT count(*) FROM records").fetchone()[0], count)
+            self.assertEqual(db.execute(JOURNAL_ROWS).fetchone()[0], count)
             self.assertEqual(db.execute("SELECT count(*) FROM bids").fetchone()[0], 9)
         urls = {
             row[0]

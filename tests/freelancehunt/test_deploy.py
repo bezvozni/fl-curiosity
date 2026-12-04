@@ -13,7 +13,7 @@ class FakeSystem:
     def __init__(self, test):
         self.test, self.clock, self.bad, self.head = test, 1000.0, set(), None
         self.launched, self.calls = [], []
-        self.passes, self.test_data = True, []
+        self.passes, self.test_data, self.layouts = True, [], []
 
     def git(self, *args, cwd=None):
         self.calls.append(args)
@@ -29,14 +29,15 @@ class FakeSystem:
 
     def check(self, checkout, data):
         self.test.assertEqual(list(data.iterdir()), [])
-        create(data / "freelancehunt")
+        create(data / "freelancehunt", data / "freelancehunt.sqlite")
         self.test_data.append(data)
         return self.passes
 
-    def launch(self, prod, data, workers, solve):
-        watch = data / "freelancehunt" / "watch"
+    def launch(self, prod, data, layout, workers, solve):
+        watch = Path(layout["folder"])
         self.test.assertFalse((watch / "DRAIN").exists())
         self.launched.append((self.head, workers, solve))
+        self.layouts.append(layout)
         write_json(
             watch / "process.json",
             {
@@ -62,7 +63,10 @@ class DeployTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
         self.system = FakeSystem(self)
-        self.deployer = Deployer(self.system, root / "prod", root / "data")
+        self.results = root / "results"
+        self.deployer = Deployer(
+            self.system, root / "prod", root / "data", self.results / "freelancehunt.sqlite"
+        )
         self.watch = self.deployer.watch
         self.watch.mkdir(parents=True)
 
@@ -76,7 +80,35 @@ class DeployTest(unittest.TestCase):
         )
         self.assertEqual(self.system.launched[0][1:], (3, True))
         record = read_json(self.deployer.record_path)
-        self.assertEqual(record, {"previous": "fh-2", "current": "fh-1"})
+        self.assertEqual((record["previous"], record["current"]), ("fh-2", "fh-1"))
+        self.assertEqual(set(record["layouts"]), {"fh-1", "fh-2"})
+
+    def test_new_layout_drains_the_old_folder_and_rollback_reopens_it(self):
+        self.deployer.deploy("fh-1")
+        old = self.deployer.default_layout()
+        new = {"folder": str(self.watch.parent / "v2"), "database": str(self.results / "v2.sqlite")}
+        drained = []
+        original = self.deployer.checkout
+
+        def checkout(commit):
+            drained.append(Path(old["folder"], "DRAIN").exists())
+            original(commit)
+
+        self.deployer.checkout = checkout
+        self.deployer.deploy("fh-2", layout=new)
+        self.assertEqual(drained, [True])
+        self.assertEqual(self.system.layouts[-1], new)
+        self.deployer.rollback()
+        self.assertEqual(self.system.layouts[-1], old)
+        self.deployer.deploy("fh-2")
+        self.assertEqual(self.system.layouts[-1], new)
+
+    def test_old_release_record_without_layouts_uses_the_default(self):
+        write_json(self.deployer.record_path, {"previous": "fh-0", "current": "fh-1"})
+        self.deployer.deploy("fh-2")
+        layouts = read_json(self.deployer.record_path)["layouts"]
+        self.assertEqual(layouts["fh-1"], self.deployer.default_layout())
+        self.assertEqual(self.system.layouts[-1]["database"], str(self.deployer.database))
 
     def test_user_stop_refuses_and_survives(self):
         (self.watch / "STOP").write_text("user")
@@ -113,7 +145,8 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(self.system.launched, [])
 
     def test_each_test_gets_new_databases(self):
-        live = self.deployer.data / "freelancehunt" / "freelancehunt.sqlite"
+        live = self.deployer.database
+        live.parent.mkdir(parents=True)
         live.write_bytes(b"live")
         self.deployer.test("a")
         self.deployer.cut("a")
@@ -131,7 +164,11 @@ class DeployTest(unittest.TestCase):
 
     def test_existing_databases_are_never_reused(self):
         with self.assertRaises(FileExistsError):
-            create(self.deployer.data / "freelancehunt")
+            create(self.deployer.data / "freelancehunt", self.results / "new.sqlite")
+        self.results.mkdir()
+        self.deployer.database.write_bytes(b"live")
+        with self.assertRaises(FileExistsError):
+            create(self.deployer.data / "new", self.deployer.database)
 
 
 if __name__ == "__main__":

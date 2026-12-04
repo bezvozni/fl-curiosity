@@ -13,9 +13,9 @@ from .project_categories import (
     migrate_project_categories,
 )
 
-from ..paths import FREELANCEHUNT_DATA
+from ..paths import FREELANCEHUNT_DB
 
-DATABASE = FREELANCEHUNT_DATA / "freelancehunt.sqlite"
+DATABASE = FREELANCEHUNT_DB
 
 
 def profile_url(url, role):

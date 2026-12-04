@@ -3,7 +3,7 @@ import sqlite3
 import urllib.request
 from pathlib import Path
 
-from ..paths import FREELANCEHUNT_DATA
+from ..paths import FREELANCEHUNT_DATA, FREELANCEHUNT_DB
 
 ROOT = Path(__file__).resolve().parent
 SOURCE = "https://api.freelancehunt.com/v2/skills"
@@ -59,7 +59,7 @@ def parse_categories(payload):
     return groups, categories
 
 
-def save_categories(groups, categories, database=FREELANCEHUNT_DATA / "freelancehunt.sqlite"):
+def save_categories(groups, categories, database=FREELANCEHUNT_DB):
     connection = sqlite3.connect(Path(database).resolve().as_uri() + "?mode=rw", uri=True)
     try:
         connection.execute("PRAGMA foreign_keys=ON")
