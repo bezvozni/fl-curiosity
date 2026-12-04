@@ -1,7 +1,7 @@
 """Fail a pull request that does not say who did the work and how.
 
-Labels on the PR: one of each prefix in LABELS. Every commit of the PR
-(merges excepted) carries the lines in TRAILERS, for example:
+Labels on the PR: exactly one of each prefix in LABELS. Every commit of the
+PR made after CUTOFF (merges excepted) carries the lines in TRAILERS, e.g.:
 
     Harness: Claude Code
     Model: Opus 5.5
@@ -19,10 +19,17 @@ import sys
 
 LABELS = ("role:", "harness:", "model:", "effort:")
 TRAILERS = ("Harness", "Model", "Effort", "Role")
+# Commits committed before this check existed keep their history: only their
+# authors could add the lines, by rewriting their own branches.
+CUTOFF = "2026-12-04T00:00:00+00:00"
 
 
-def missing_labels(names):
-    return [prefix for prefix in LABELS if not any(name.startswith(prefix) for name in names)]
+def label_problems(names):
+    return [
+        f"PR needs exactly one {prefix}* label, has {count}"
+        for prefix in LABELS
+        if (count := sum(name.startswith(prefix) for name in names)) != 1
+    ]
 
 
 def missing_trailers(message):
@@ -33,7 +40,14 @@ def missing_trailers(message):
 
 def commits(base, head):
     out = subprocess.run(
-        ["git", "log", "--no-merges", "--format=%H%x00%B%x01", f"{base}..{head}"],
+        [
+            "git",
+            "log",
+            "--no-merges",
+            f"--since={CUTOFF}",
+            "--format=%H%x00%B%x01",
+            f"{base}..{head}",
+        ],
         capture_output=True,
         text=True,
         check=True,
@@ -49,8 +63,7 @@ def main(event_path, base, head):
         event = json.load(handle)
     problems = []
     labels = [label["name"] for label in event["pull_request"].get("labels", [])]
-    for prefix in missing_labels(labels):
-        problems.append(f"PR has no {prefix}* label")
+    problems.extend(label_problems(labels))
     for sha, message in commits(base, head):
         lacking = missing_trailers(message)
         if lacking:
