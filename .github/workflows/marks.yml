@@ -1,0 +1,28 @@
+name: Marks
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  marks:
+    name: Labels and commit marks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Check labels and commit marks
+        run: >
+          python .github/scripts/check_marks.py "$GITHUB_EVENT_PATH"
+          "${{ github.event.pull_request.base.sha }}"
+          "${{ github.event.pull_request.head.sha }}"
