@@ -294,7 +294,8 @@ class BulkTests(unittest.TestCase):
     def test_configured_workers_are_not_capped_by_default_asyncio_executor(self):
         cfg, items = self.config(n=40, budget=40)
         cfg["workers"] = 40
-        barrier = threading.Barrier(40, timeout=3)
+        # A capped executor never fills the barrier; the timeout only absorbs a loaded machine.
+        barrier = threading.Barrier(40, timeout=30)
         entered = set()
         lock = threading.Lock()
 
