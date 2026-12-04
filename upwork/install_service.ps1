@@ -16,7 +16,8 @@ if (-not $Python) {
     $Python = Join-Path (Split-Path -Parent $workspaceRoot) 'tools/python311/pythonw.exe'
 }
 if (-not $Database) {
-    $Database = Join-Path (Split-Path -Parent $PSScriptRoot) 'data/upwork/new-orders/orders.sqlite'
+    # Result databases live in the earnings root, outside the checkout.
+    $Database = Join-Path (Split-Path -Parent $workspaceRoot) 'upwork-orders.sqlite'
 }
 if (-not $State) {
     $State = Join-Path (Split-Path -Parent $PSScriptRoot) 'data/upwork/all-orders'

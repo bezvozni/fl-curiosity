@@ -18,8 +18,15 @@ $rootPrefix = $projectRoot.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
 if (-not $collection.StartsWith($rootPrefix, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'Collection must be inside the earnings project.'
 }
-foreach ($name in @('collection.json', 'queue.sqlite', 'observations.sqlite')) {
-    if (-not (Test-Path -LiteralPath (Join-Path $collection $name) -PathType Leaf)) {
+# The production collection keeps its results in the earnings root (see catalogue.py).
+$earningsRoot = Split-Path -Parent $projectRoot
+$production = Join-Path (Split-Path -Parent $PSScriptRoot) 'data/fiverr/catalogue'
+$observations = Join-Path $collection 'observations.sqlite'
+if ((Test-Path -LiteralPath $production) -and $collection -eq (Resolve-Path -LiteralPath $production).Path) {
+    $observations = Join-Path $earningsRoot 'fiverr-catalogue.sqlite'
+}
+foreach ($path in @((Join-Path $collection 'collection.json'), (Join-Path $collection 'queue.sqlite'), $observations)) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
         throw 'An existing collection with its original databases is required.'
     }
 }

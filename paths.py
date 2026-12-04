@@ -28,10 +28,18 @@ DEV_TOOLS = DATA_DIR / "dev-tools"
 TMP_DIR = DATA_DIR / "tmp"
 
 RESULTS_DIR = Path(os.environ.get("FL_PARSING_RESULTS_DIR") or earnings_root()).resolve()
-SHARED_DB = DATA_DIR / "marketplaces.sqlite"
+SHARED_DB = RESULTS_DIR / "marketplaces.sqlite"
 # Version 1, append-only records; kept for older releases and the one-off tools.
 FREELANCEHUNT_DB = RESULTS_DIR / "freelancehunt.sqlite"
 # Version 2, keyed by the site's ids; the watch collector writes here.
 FREELANCEHUNT_V2_DB = RESULTS_DIR / "freelancehunt-v2.sqlite"
 FREELANCEHUNT_V2_WATCH = FREELANCEHUNT_DATA / "v2"
+# Upwork: orders.sqlite also holds the queue of the orders collector.
+UPWORK_ORDERS_DB = RESULTS_DIR / "upwork-orders.sqlite"
+UPWORK_DETAILS_DB = RESULTS_DIR / "upwork-project-details.sqlite"
+UPWORK_CATALOGUE_DB = RESULTS_DIR / "upwork-catalogue.sqlite"
+UPWORK_API_DB = RESULTS_DIR / "upwork-api.sqlite"
+# Fiverr: the catalogue collection's results; its queue stays in the collection folder.
+FIVERR_DB = RESULTS_DIR / "fiverr.sqlite"
+FIVERR_CATALOGUE_DB = RESULTS_DIR / "fiverr-catalogue.sqlite"
 FREELANCEHUNT_API_DB = RESULTS_DIR / "freelancehunt-api.sqlite"

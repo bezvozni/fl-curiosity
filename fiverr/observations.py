@@ -10,10 +10,10 @@ import time
 import uuid
 
 VERSION = 6
-from ..paths import FIVERR_DATA
+from ..paths import FIVERR_DB
 from .contracts import encode, identity, utc
 
-DEFAULT_DATABASE = FIVERR_DATA / "observations.sqlite"
+DEFAULT_DATABASE = FIVERR_DB
 
 
 SCHEMA = """

@@ -415,7 +415,7 @@ def main():
     ap.add_argument(
         "--database",
         type=Path,
-        help="Shared SQLite catalogue; defaults to data/fiverr/observations.sqlite.",
+        help="Shared SQLite catalogue; defaults to fiverr.sqlite in the earnings root.",
     )
     ap.add_argument(
         "--resume", type=Path, help="Resume directory, preserving its query and settings."

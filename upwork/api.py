@@ -11,9 +11,9 @@ from pathlib import Path
 import sqlite3
 from datetime import datetime, timezone
 
-from ..paths import UPWORK_DATA
+from ..paths import UPWORK_API_DB, UPWORK_DATA
 
-DEFAULT_DATABASE = UPWORK_DATA / "api.sqlite"
+DEFAULT_DATABASE = UPWORK_API_DB
 
 
 def utc_now() -> str:

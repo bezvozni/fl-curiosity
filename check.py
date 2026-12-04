@@ -31,17 +31,6 @@ REPO_DATABASE_RE = re.compile(
     r"(?:_DATA\b.*?|\bdata[/\\][^\s'\"]*?)([A-Za-z0-9_.-]+\.(?:sqlite3?|db))\b"
 )
 SERVICE_DATABASES = {"queue.sqlite", "http.sqlite", "replay.sqlite"}
-# Upwork and Fiverr result databases have not moved yet: their owners decide that separately.
-PENDING_RESULT_DATABASES = {
-    "fiverr/autostart.ps1",
-    "fiverr/observations.py",
-    "fiverr/search.py",
-    "upwork/api.py",
-    "upwork/details.py",
-    "upwork/dom_parser.py",
-    "upwork/install_service.ps1",
-    "upwork/upwork.py",
-}
 ADR_PATH_REF_RE = re.compile(r"`([A-Za-z0-9_./-]+\.(?:py|mjs|yml|yaml|toml|json|md))`")
 
 
@@ -109,7 +98,7 @@ def run_guards(root: Path = ROOT) -> list[Violation]:
                         )
                     )
 
-                if path.suffix in {".py", ".ps1"} and rel_posix not in PENDING_RESULT_DATABASES:
+                if path.suffix in {".py", ".ps1"}:
                     for name in REPO_DATABASE_RE.findall(line):
                         if name not in SERVICE_DATABASES:
                             violations.append(

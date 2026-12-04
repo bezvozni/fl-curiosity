@@ -10,7 +10,7 @@ import shutil
 import tempfile
 from urllib.parse import urlencode
 from contextlib import contextmanager
-from ..paths import UPWORK_DATA
+from ..paths import UPWORK_CATALOGUE_DB, UPWORK_DATA
 from .dom_parser import Catalogue, load
 
 ROOT = Path(__file__).resolve().parent
@@ -88,7 +88,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("command", choices=["import", "collect", "crawl", "export"])
     p.add_argument("--run", type=Path)
-    p.add_argument("--db", type=Path, default=UPWORK_DATA / "catalogue.sqlite")
+    p.add_argument("--db", type=Path, default=UPWORK_CATALOGUE_DB)
     p.add_argument("--output", type=Path, default=UPWORK_DATA / "view")
     p.add_argument("--limit", type=int)
     p.add_argument("--provider", default="auto")

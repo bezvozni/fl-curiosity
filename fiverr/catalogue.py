@@ -16,6 +16,7 @@ from requests import Response
 
 from .. import telemetry
 from ..artifacts import read_json, run_lock, write_json
+from ..paths import FIVERR_CATALOGUE_DB, FIVERR_DATA
 from ..parallel import execute_queue
 from ..runner import collect, wait_for_maintenance
 from ..network import get as hub_get
@@ -63,6 +64,13 @@ SCOPED_KNOWN_RETRY_MAX_SECONDS = 24 * 3600
 UNRESOLVED_SOLVER_ATTEMPT = "Solver failed: SolverAttemptUnresolved"
 
 
+def catalogue_database(directory):
+    """The production collection keeps its results in the earnings root; others locally."""
+    if Path(directory).resolve() == (FIVERR_DATA / "catalogue").resolve():
+        return FIVERR_CATALOGUE_DB
+    return Path(directory) / "observations.sqlite"
+
+
 class Catalogue:
     """Own only this collection's queue, projections, files and checkpoint."""
 
@@ -85,13 +93,13 @@ class Catalogue:
         self.stop_on_protection = stop_on_protection
         self.directory = Path(directory).resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
+        self.database = catalogue_database(self.directory)
         manifest = self.directory / "collection.json"
         if not manifest.exists():
-            if any(
+            if self.database.exists() or any(
                 (self.directory / name).exists()
                 for name in (
                     "queue.sqlite",
-                    "observations.sqlite",
                     "raw",
                     "parsed",
                     "saved",
@@ -105,7 +113,7 @@ class Catalogue:
             raise ValueError("unsupported_catalogue_manifest")
         if not isinstance(self.config.get("id"), str) or not self.config["id"]:
             raise ValueError("invalid_catalogue_identity")
-        existing = self.directory / "observations.sqlite"
+        existing = self.database
         if existing.exists():
             with closing(sqlite3.connect(existing.as_uri() + "?mode=ro", uri=True)) as db:
                 previous = db.execute(
@@ -138,7 +146,6 @@ class Catalogue:
                 "task_id INTEGER PRIMARY KEY REFERENCES tasks(id),"
                 "attempts INTEGER NOT NULL,ready_at REAL NOT NULL)"
             )
-        self.database = self.directory / "observations.sqlite"
         observations.initialize(self.database)
         self.queue.db.execute("ATTACH DATABASE ? AS details", (str(self.database),))
         with observations.connection(self.database) as db, db:
