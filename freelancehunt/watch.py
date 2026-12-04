@@ -98,6 +98,18 @@ class RequestGate:
         self.last = 0
         self.ip_last = {}
         self.cooldowns = read_json(self.path) if self.path.exists() else {}
+        self.solves_path = Path(folder) / "captcha-solves.json"
+        self.solves = read_json(self.solves_path) if self.solves_path.exists() else {}
+
+    def count_solves(self, number):
+        """Solved CAPTCHAs per UTC day; the gateway does not report their cost."""
+        with self.lock:
+            day = time.strftime("%Y-%m-%d", time.gmtime())
+            self.solves[day] = self.solves.get(day, 0) + number
+            try:
+                write_json(self.solves_path, self.solves)
+            except OSError:
+                pass  # The next solve writes the same totals; never lose a page for it.
 
     def admit(self, fingerprint, *, scope="html"):
         cooldown_key = "api:" + fingerprint if scope == "api" else fingerprint
@@ -154,6 +166,14 @@ class PoliteTransport(HubTransport):
 
     def get(self, url, **options):
         self.challenge_acceptance = None
+        before = self.solves
+        try:
+            return self._polite_get(url, **options)
+        finally:
+            if self.solves > before:
+                self.gate.count_solves(self.solves - before)
+
+    def _polite_get(self, url, **options):
         self.request_scope = "api" if urlsplit(url).hostname == "api.freelancehunt.com" else "html"
         try:
             return super().get(url, **options)
@@ -240,8 +260,13 @@ def failure_info(error, folder, attempts=1):
         result.update(reason="watch_maintenance", retry_after=30)
         # Only fixed codes are kept; other text could carry private details.
         detail = "route_cooldown" if isinstance(error, RouteCoolingDown) else error.detail
-        known = isinstance(detail, str) and re.fullmatch(r"[a-z_]{1,80}", detail)
-        result["maintenance_cause"] = detail if known else "unknown"
+        # "SolverError: ERROR_X" names its cause before the first colon.
+        code = detail.split(":")[0].strip() if isinstance(detail, str) else ""
+        known = re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,79}", code)
+        if known and "//" not in detail:
+            result["maintenance_cause"] = code
+        else:
+            result["maintenance_cause"] = "unknown_" + type(error).__name__
     elif isinstance(error, BlockedError):
         result.update(reason="watch_access", blocked=True, retry_after=1800)
     elif isinstance(error, HTTPFailure):
@@ -562,6 +587,7 @@ def run(
         def snapshot(force=False):
             nonlocal saved_at
             if force or time.monotonic() - saved_at >= 2:
+                state["captcha"] = {"solves_by_day": dict(gate.solves), "cost": None}
                 state.update(queue.snapshot(), updated_at=time.time(), uptime=time.time() - started)
                 try:
                     write_json(folder / "process.json", state)

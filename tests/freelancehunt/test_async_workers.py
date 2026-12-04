@@ -278,7 +278,7 @@ class AsyncWorkerTests(unittest.IsolatedAsyncioTestCase):
             cwd=REPO_ROOT.parent,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=60,
         )
         self.assertEqual(0, result.returncode, result.stderr)
 

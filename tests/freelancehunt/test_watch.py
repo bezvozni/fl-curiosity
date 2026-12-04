@@ -17,7 +17,7 @@ from unittest.mock import patch
 from fl_parsing.tests.paths import FREELANCEHUNT_FIXTURES, STATE_TESTS, TMP_DIR
 from fl_parsing.artifacts import run_lock
 from fl_parsing.model import Page
-from fl_parsing.transport import HubMaintenance, HTTPFailure
+from fl_parsing.transport import HubMaintenance, HTTPFailure, HubTransport
 from fl_parsing.store import LostClaim
 
 
@@ -849,12 +849,28 @@ class WatchTests(unittest.TestCase):
         self.queue.retry_due()
         self.assertEqual(self.queue.next_job()["task"]["id"], job["task"]["id"])
 
+    def test_solves_are_counted_per_day_and_survive_restart(self):
+        gate = RequestGate(self.folder, threading.Event(), 0, 0)
+        transport = PoliteTransport(("freelancehunt.com",), gate)
+
+        def fake_get(*args, **options):
+            transport.solves += 2
+            raise HTTPFailure("HTTP 500", status_code=500)
+
+        with patch.object(HubTransport, "get", side_effect=fake_get):
+            with self.assertRaises(HTTPFailure):
+                transport.get("https://freelancehunt.com/")
+        self.assertEqual(sum(gate.solves.values()), 2)
+        restarted = RequestGate(self.folder, threading.Event(), 0, 0)
+        self.assertEqual(restarted.solves, gate.solves)
+
     def test_maintenance_keeps_only_a_fixed_cause_code(self):
         for error, cause in (
             (RouteCoolingDown(), "route_cooldown"),
             (HubMaintenance("gateway_timeout"), "gateway_timeout"),
-            (HubMaintenance("http://user:secret@host"), "unknown"),
-            (HubMaintenance(), "unknown"),
+            (HubMaintenance("SolverError: ERROR_X"), "SolverError"),
+            (HubMaintenance("http://user:secret@host"), "unknown_HubMaintenance"),
+            (HubMaintenance(), "unknown_HubMaintenance"),
         ):
             with self.subTest(cause=cause):
                 failure = failure_info(error, self.folder)

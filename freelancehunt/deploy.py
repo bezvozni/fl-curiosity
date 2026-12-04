@@ -230,7 +230,10 @@ class Deployer:
             "release": load(self.record_path),
             "stop": (self.watch / "STOP").exists(),
             "idle": idle(self.watch),
-            **{k: state.get(k) for k in ("source_commit", "updated_at", "last_save", "queue")},
+            **{
+                k: state.get(k)
+                for k in ("source_commit", "updated_at", "last_save", "queue", "captcha")
+            },
         }
 
 
