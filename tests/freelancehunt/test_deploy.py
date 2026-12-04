@@ -6,23 +6,32 @@ import unittest
 
 from fl_parsing.artifacts import read_json, run_lock, write_json
 from fl_parsing.freelancehunt.deploy import DeployError, Deployer
+from fl_parsing.freelancehunt.test_databases import create
 
 
 class FakeSystem:
     def __init__(self, test):
         self.test, self.clock, self.bad, self.head = test, 1000.0, set(), None
         self.launched, self.calls = [], []
+        self.passes, self.test_data = True, []
 
     def git(self, *args, cwd=None):
         self.calls.append(args)
         if args[0] == "rev-parse":
             return "commit-" + args[2].split("^")[0]
         if args[0] == "worktree" and args[1] == "add":
-            Path(args[3]).mkdir()
+            if Path(args[3]).name == "prod":
+                Path(args[3]).mkdir()
             self.head = args[4]
         if args[0] == "checkout":
             self.head = args[3]
         return ""
+
+    def check(self, checkout, data):
+        self.test.assertEqual(list(data.iterdir()), [])
+        create(data / "freelancehunt")
+        self.test_data.append(data)
+        return self.passes
 
     def launch(self, prod, data, workers, solve):
         watch = data / "freelancehunt" / "watch"
@@ -102,6 +111,27 @@ class DeployTest(unittest.TestCase):
         with self.assertRaisesRegex(DeployError, "STOP"):
             self.deployer.deploy("fh-1")
         self.assertEqual(self.system.launched, [])
+
+    def test_each_test_gets_new_databases(self):
+        live = self.deployer.data / "freelancehunt" / "freelancehunt.sqlite"
+        live.write_bytes(b"live")
+        self.deployer.test("a")
+        self.deployer.cut("a")
+        self.assertEqual(len(set(self.system.test_data)), 2)
+        self.assertFalse(any(path.exists() for path in self.system.test_data))
+        self.assertEqual(live.read_bytes(), b"live")
+
+    def test_failed_test_keeps_databases_and_is_not_tagged(self):
+        self.system.passes = False
+        with self.assertRaisesRegex(DeployError, "data kept"):
+            self.deployer.cut("a")
+        kept = self.system.test_data[0] / "freelancehunt"
+        self.assertTrue((kept / "watch" / "queue.sqlite").exists())
+        self.assertFalse(any(call[:2] == ("tag", "-a") for call in self.system.calls))
+
+    def test_existing_databases_are_never_reused(self):
+        with self.assertRaises(FileExistsError):
+            create(self.deployer.data / "freelancehunt")
 
 
 if __name__ == "__main__":

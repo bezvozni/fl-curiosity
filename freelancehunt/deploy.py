@@ -1,6 +1,7 @@
 """Run Freelancehunt from a tagged production checkout, never from a working folder.
 
-cut [--ref main]   check a commit in a clean checkout and tag it fh-YYYY.MM.DD-N
+test [--ref main]  check a commit in a clean checkout on new empty databases
+cut [--ref main]   run the same test and tag the commit fh-YYYY.MM.DD-N
 deploy <tag>       drain the collector, switch the checkout, start, verify or roll back
 rollback           deploy the previous tag
 status             show the release and the collector state
@@ -14,8 +15,10 @@ import datetime
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import time
+import uuid
 
 from ..artifacts import read_json, run_lock, write_json
 from ..paths import DATA_DIR, DEV_TOOLS, REPO_ROOT
@@ -40,12 +43,20 @@ class System:
             raise DeployError(f"git {args[0]}: {result.stderr.strip()}")
         return result.stdout.strip()
 
-    def check(self, checkout):
-        command = [str(PYTHON), "-X", "utf8", "-B", "check.py"]
-        # A clean checkout has no ignored data folder, so it borrows the installed style tools.
-        env = {**os.environ, "PYTHONPATH": str(DEV_TOOLS)}
-        env.pop("FL_PARSING_DATA_DIR", None)
-        return subprocess.run(command, cwd=checkout, env=env).returncode == 0
+    def check(self, checkout, data):
+        """Test a clean checkout on databases created only for this run."""
+        # The checkout has no ignored data folder, so it borrows the installed style tools.
+        env = {
+            **os.environ,
+            "FL_PARSING_DATA_DIR": str(data),
+            "PYTHONPATH": str(DEV_TOOLS),
+        }
+        create = ["run.py", "--module", "fl_parsing.freelancehunt.test_databases"]
+        for arguments in (create, ["check.py"]):
+            command = [str(PYTHON), "-X", "utf8", "-B", *arguments]
+            if subprocess.run(command, cwd=checkout, env=env).returncode:
+                return False
+        return True
 
     def launch(self, prod, data, workers, solve_challenges):
         """Create through WMI, so the collector outlives the session that deployed it."""
@@ -113,14 +124,25 @@ class Deployer:
         if (self.watch / "STOP").exists():
             raise DeployError("the user's STOP file is present; nothing was changed")
 
+    def test(self, ref):
+        """Check a commit on new databases; keep them only when the check fails."""
+        commit = self.system.git("rev-parse", "--verify", ref + "^{commit}")
+        root = self.data / "test-runs" / uuid.uuid4().hex[:8]
+        root.mkdir(parents=True)
+        checkout = CUT.with_name(f"{CUT.name}-{root.name}")
+        self.system.git("worktree", "add", "--detach", str(checkout), commit)
+        try:
+            passed = self.system.check(checkout, root)
+        finally:
+            self.system.git("worktree", "remove", "--force", str(checkout))
+        if not passed:
+            raise DeployError(f"tests failed on {commit[:8]}; nothing tagged; data kept in {root}")
+        shutil.rmtree(root)
+        return commit
+
     def cut(self, ref, today=None):
         commit = self.system.git("rev-parse", "--verify", ref + "^{commit}")
-        self.system.git("worktree", "add", "--detach", str(CUT), commit)
-        try:
-            if not self.system.check(CUT):
-                raise DeployError(f"check.py failed on {commit[:8]}; nothing tagged")
-        finally:
-            self.system.git("worktree", "remove", "--force", str(CUT))
+        self.test(commit)
         stem = TAG_PREFIX + (today or datetime.date.today()).strftime("%Y.%m.%d") + "-"
         numbers = [
             int(tag[len(stem) :])
@@ -213,7 +235,8 @@ class Deployer:
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("cut").add_argument("--ref", default="main")
+    for name in ("test", "cut"):
+        commands.add_parser(name).add_argument("--ref", default="main")
     for name in ("deploy", "rollback"):
         command = commands.add_parser(name)
         if name == "deploy":
@@ -228,6 +251,8 @@ def main(argv=None):
     try:
         if args.command == "cut":
             result = deployer.cut(args.ref)
+        elif args.command == "test":
+            result = deployer.test(args.ref)
         elif args.command == "status":
             result = deployer.status()
         else:
