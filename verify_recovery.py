@@ -55,7 +55,10 @@ def main(argv=None):
         loaded = importlib.import_module("fl_parsing.tests.freelancehunt.checks." + module)
         for name in names:
             suite.addTest(unittest.FunctionTestCase(getattr(loaded, name)))
-    result = unittest.TextTestRunner(verbosity=1).run(suite)
+    from .paths import TMP_DIR
+    from .tests.database_guard import runner
+
+    result = runner(temporary, TMP_DIR, verbosity=1).run(suite)
     return 0 if result.wasSuccessful() else 1
 
 
