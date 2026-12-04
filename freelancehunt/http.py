@@ -16,6 +16,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from bs4 import BeautifulSoup
 
+from .empty_reviews import inferred_empty
 from ..files import IncompleteFile
 from ..model import BlockedError, ParseError
 from ..network import proxy_options
@@ -203,6 +204,9 @@ class HttpFetch:
                     configs.append(value)
         except (ValueError, TypeError):
             self._issue(raw, "invalid_review_config")
+            return
+        if not configs and inferred_empty(soup):
+            raw["interaction"]["reviews_inferred_empty"] = True
             return
         if len(configs) != 1 or not isinstance(configs[0], dict):
             self._issue(raw, "missing_or_ambiguous_review_config")

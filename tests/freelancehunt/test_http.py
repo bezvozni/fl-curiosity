@@ -158,6 +158,48 @@ class HTTPTests(unittest.TestCase):
             {"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
         )
 
+    def test_no_review_block_and_no_rating_is_inferred_empty(self):
+        for name, parse, prepare in (
+            ("employer-data.json", parse_employer, prepare_employer),
+            ("freelancer-data.json", parse_freelancer, prepare_freelancer),
+        ):
+            for rating, block, tab, expected in (
+                ("-", False, False, True),
+                ("4.5", False, False, False),
+                ("-", True, False, False),
+                ("-", False, True, False),
+                (None, False, False, False),
+            ):
+                with self.subTest(name=name, rating=rating, block=block, tab=tab):
+                    data, body, _ = profile(name)
+                    soup = BeautifulSoup(body, "html.parser")
+                    selector = (
+                        '[data-vue-component="ReviewsApp"],#tab-reviews,[href="#tab-reviews"]'
+                    )
+                    for node in soup.select(selector) + soup.select(".stats-cell"):
+                        node.decompose()
+                    main = soup.select_one("main")
+                    parts = (
+                        [] if rating is None else [f'<div class="stats-cell">Оценка {rating}</div>']
+                    )
+                    if block:
+                        parts.append('<div data-vue-component="ReviewsApp" data-props="{}"></div>')
+                    if tab:
+                        parts.append('<div id="tab-reviews"></div>')
+                    main.append(BeautifulSoup("".join(parts), "html.parser"))
+                    transport = Transport({data["url"]: response(str(soup).encode())})
+                    with fetch_session(transport=transport) as fetch:
+                        raw = fetch(data["url"], prepare=prepare)
+                    reviews = parse(raw)["reviews"]
+                    self.assertIs(reviews["complete"], expected)
+                    self.assertIs(reviews.get("inferred") is True, expected)
+                    issue = "missing_or_ambiguous_review_config"
+                    if expected:
+                        self.assertEqual((reviews["advertised_count"], reviews["items"]), (0, []))
+                        self.assertNotIn(issue, raw["load"]["issues"])
+                    else:
+                        self.assertTrue(raw["load"]["issues"])
+
     def test_review_page_one_canonical_redirect_is_allowed_with_xhr(self):
         data, body, endpoint = profile("employer-data.json")
         native = data["review_pages"][0]["data"]
