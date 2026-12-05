@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import Mock, patch
 import urllib.error
 
-from fl_curiosity.fiverr.catalogue import Catalogue
+from fl_curiosity.fiverr.internals.catalogue import Catalogue
 from fl_curiosity.gateway import (
     GatewayClient,
     GatewayError,

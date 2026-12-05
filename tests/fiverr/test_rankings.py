@@ -9,9 +9,9 @@ from unittest.mock import patch
 
 from fl_curiosity.store import Store
 from fl_curiosity.runner import acquire_task, save_task
-from fl_curiosity.fiverr.campaign import build_plan
-from fl_curiosity.fiverr.catalogue import Catalogue
-from fl_curiosity.fiverr.rankings import CampaignParser, RankingStore
+from fl_curiosity.fiverr.internals.campaign import build_plan
+from fl_curiosity.fiverr.internals.catalogue import Catalogue
+from fl_curiosity.fiverr.internals.rankings import CampaignParser, RankingStore
 from fl_curiosity.tests.paths import TMP_DIR
 
 PATH = "/categories/video-animation/video-art/ai-video-art"
@@ -234,7 +234,7 @@ class RankingTests(unittest.TestCase):
             catalogue.close()
 
     def test_service_passes_one_manifest_path_instead_of_expanding_all_urls(self):
-        from fl_curiosity.fiverr import service
+        from fl_curiosity.fiverr.internals import service
         from fl_curiosity.artifacts import write_json
 
         manifest = self.root / "campaign.json"
@@ -249,7 +249,7 @@ class RankingTests(unittest.TestCase):
         self.assertFalse(any(row["url"] in command for row in self.plan["slices"]))
 
     def test_known_gig_url_alias_reuses_detail_but_keeps_both_listing_observations(self):
-        from fl_curiosity.fiverr.scope import CategoryScope
+        from fl_curiosity.fiverr.internals.scope import CategoryScope
 
         catalogue = Catalogue(self.root / "aliases", campaign_plan=self.plan)
         try:

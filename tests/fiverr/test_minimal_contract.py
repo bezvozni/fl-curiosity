@@ -8,7 +8,7 @@ import tempfile
 from threading import Event
 import unittest
 from unittest.mock import patch, Mock
-from fl_curiosity.fiverr import search as search
+from fl_curiosity.fiverr.internals import search
 from fl_curiosity.tests.fiverr.test_fiverr_search import html
 
 

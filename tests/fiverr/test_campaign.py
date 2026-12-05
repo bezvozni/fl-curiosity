@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
-from fl_curiosity.fiverr.campaign import (
+from fl_curiosity.fiverr.internals.campaign import (
     DIRECTORY,
     FILTERS,
     ROOT,

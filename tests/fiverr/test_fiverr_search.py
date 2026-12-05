@@ -7,7 +7,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from fl_curiosity.fiverr import search as search
+from fl_curiosity.fiverr.internals import search
 from fl_curiosity.tests.paths import FIVERR_FIXTURES
 
 
