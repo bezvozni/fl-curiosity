@@ -8,7 +8,7 @@ import threading
 import time
 from curl_cffi import requests
 
-from .. import telemetry
+from .. import captcha_ledger, telemetry
 from ..artifacts import read_json, write_json
 from ..parallel import AdmissionStopped
 from ..transport import HTTPFailure, HubTransport
@@ -259,6 +259,15 @@ class PoliteTransport(HubTransport):
                 self._unpin_provider()
 
     def get(self, url, *, headers=None):
+        before = self.solves
+        try:
+            return self._polite_get(url, headers=headers)
+        finally:
+            path = getattr(self.rate_gate, "path", None)
+            if self.solves > before and path is not None:
+                captcha_ledger.record(path.parent, self.solves - before)
+
+    def _polite_get(self, url, *, headers=None):
         try:
             result = super().get(url, headers=headers)
         except requests.exceptions.RequestException:
