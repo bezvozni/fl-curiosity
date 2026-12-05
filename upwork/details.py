@@ -130,12 +130,19 @@ def detail_summary(store):
         "WHERE r.platform='upwork' AND r.scope='detail' AND t.kind='detail' AND t.error IN (?,?)",
         (parser.JOB_UNAVAILABLE, parser.JOB_PRIVATE),
     ).fetchone()[0]
+    # A private or closed job answers 403 with a full page: an outcome, not a block.
+    blocked_unavailable = store.db.execute(
+        "SELECT count(*) FROM tasks t JOIN runs r ON r.id=t.run_id "
+        "WHERE r.platform='upwork' AND r.scope='detail' AND t.kind='detail' "
+        "AND t.status='blocked' AND t.error IN (?,?)",
+        (parser.JOB_UNAVAILABLE, parser.JOB_PRIVATE),
+    ).fetchone()[0]
     return dict(
         source_jobs=source_jobs,
         detailed_jobs=detailed_jobs,
         rich_detail_jobs=rich_detail_jobs,
         pending_jobs=counts.get("pending", 0) + counts.get("running", 0),
-        blocked_jobs=counts.get("blocked", 0),
+        blocked_jobs=counts.get("blocked", 0) - blocked_unavailable,
         failed_jobs=counts.get("failed", 0),
         not_found_jobs=not_found,
         unavailable_jobs=unavailable,
