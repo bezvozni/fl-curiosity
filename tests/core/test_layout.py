@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 
-from fl_parsing.tests.paths import REPO_ROOT
+from fl_parsing.tests.paths import REPO_ROOT, STATE_TESTS
 from fl_parsing import migrate_paths
 
 ROOT = REPO_ROOT
@@ -18,7 +18,7 @@ ROOT = REPO_ROOT
 
 class LayoutTests(unittest.TestCase):
     def setUp(self):
-        directory = ROOT / "state/tests"
+        directory = STATE_TESTS
         directory.mkdir(parents=True, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(dir=directory)
         self.addCleanup(temporary.cleanup)

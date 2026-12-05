@@ -9,7 +9,9 @@ from email.message import Message
 from urllib.parse import urlsplit, unquote
 
 MAX_BYTES = 256 * 1024 * 1024
-ROOT = Path(__file__).resolve().parents[1] / "state"
+from ...paths import FREELANCEHUNT_DATA
+
+ROOT = FREELANCEHUNT_DATA
 
 
 def download_files(collection, *, read_file, root=ROOT, max_bytes=MAX_BYTES):

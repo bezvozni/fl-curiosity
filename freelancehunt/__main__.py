@@ -8,6 +8,7 @@ from pathlib import Path
 from .. import telemetry
 from . import api_resources
 from ..artifacts import read_json, write_json
+from ..paths import FREELANCEHUNT_API_DB
 from .save_files import DATABASE, ROOT, prepare_database, save_showcase
 
 
@@ -54,7 +55,7 @@ def main(argv=None):
     api.add_argument("--url", required=True)
     api.add_argument("--max-requests", type=int, default=10)
     api.add_argument("--provider", default="auto")
-    api.add_argument("--db", type=Path, default=ROOT / "api.sqlite")
+    api.add_argument("--db", type=Path, default=FREELANCEHUNT_API_DB)
     args = parser.parse_args(argv)
     if args.command == "init":
         initialize(args.db)

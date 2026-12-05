@@ -10,9 +10,9 @@ import unittest
 from urllib.parse import parse_qs, urlsplit
 
 from fl_parsing.model import ParseError
-from fl_parsing.fiverr import parser
-from fl_parsing.fiverr.fiverr_contracts import RAW, VERSION, read_json, write_json, save_artifact
-from fl_parsing.fiverr.fiverr_gig_writer import _save_gig
+from fl_parsing.fiverr import gig, parser
+from fl_parsing.fiverr.contracts import RAW, VERSION, read_json, write_json, save_artifact
+from fl_parsing.fiverr.gig_writer import _save_gig
 from fl_parsing.tests.paths import FIVERR_FIXTURES, REPO_ROOT, STATE_TESTS
 
 URL = "https://www.fiverr.com/editor/video"
@@ -70,7 +70,7 @@ class UnifiedTests(unittest.TestCase):
             with self.subTest(review=review):
                 payload = detail(review)
                 record = parser.parse(json.dumps(payload).encode(), URL, "detail").records[0]
-                rows = parser._parse_gig(capture(payload))["tables"]
+                rows = gig._parse_gig(capture(payload))["tables"]
                 self.assertEqual(record.data["normalized"]["reviews"][0]["rating"], expected)
                 self.assertEqual(rows["reviews"][0]["rating"], expected)
 
@@ -78,7 +78,7 @@ class UnifiedTests(unittest.TestCase):
         payload = detail({"rating": 0})
         before = deepcopy(payload)
         record = parser.parse(json.dumps(payload).encode(), URL, "detail").records[0]
-        parsed = parser._parse_gig(capture(payload))
+        parsed = gig._parse_gig(capture(payload))
         ref = record.data["normalized"]["media_references"][0]
         row = parsed["tables"]["media_links"][0]
         self.assertEqual(ref["url"], row["url"])
@@ -165,7 +165,7 @@ class UnifiedTests(unittest.TestCase):
         payload["seller"]["user"]["name"] = "different"
         for call in [
             lambda: parser.parse(json.dumps(payload).encode(), URL, "detail"),
-            lambda: parser.build_rows(payload, URL, "check"),
+            lambda: gig.build_rows(payload, URL, "check"),
         ]:
             with self.assertRaisesRegex(ValueError, "seller_mismatch"):
                 call()
@@ -235,7 +235,7 @@ class UnifiedTests(unittest.TestCase):
                     else:
                         payload[field] = wrong
                     for call in [
-                        lambda: parser.build_rows(payload, URL, "invalid"),
+                        lambda: gig.build_rows(payload, URL, "invalid"),
                         lambda: parser.parse(json.dumps(payload).encode(), URL, "detail"),
                     ]:
                         with self.assertRaisesRegex(ValueError, "invalid_" + field):
@@ -245,13 +245,13 @@ class UnifiedTests(unittest.TestCase):
         payload = detail({"value": 0})
         for address in (None, "", "/editor/video", URL + "?tracking=1", URL + "#media"):
             with self.subTest(url=address), self.assertRaisesRegex(ValueError, "invalid_gig_url"):
-                parser.build_rows(payload, address, "invalid")
+                gig.build_rows(payload, address, "invalid")
         for field in ("src", "thumbnail", "videoSrc", "stream_url"):
             for wrong in ([], {}, False, 0):
                 with self.subTest(field=field, value=wrong):
                     payload["gallery"]["slides"][0]["slide"][field] = wrong
                     with self.assertRaisesRegex(ValueError, "invalid_media_url"):
-                        parser.build_rows(payload, URL, "invalid")
+                        gig.build_rows(payload, URL, "invalid")
                     del payload["gallery"]["slides"][0]["slide"][field]
 
     def test_full_rows_preserve_empty_media_values_without_creating_links(self):
@@ -261,13 +261,13 @@ class UnifiedTests(unittest.TestCase):
         slide["media"]["original"] = ""
         slide["media"]["pages"].insert(0, "")
 
-        rows = parser.build_rows(payload, URL, "empty-media")
+        rows = gig.build_rows(payload, URL, "empty-media")
         self.assertEqual(json.loads(rows["media"][0]["raw_json"]), slide)
         self.assertEqual([row["source_path"] for row in rows["media_links"]], ["media.pages[1]"])
 
         slide["media"]["original"] = "/invalid-relative-url"
         with self.assertRaisesRegex(ValueError, "invalid_media_url"):
-            parser.build_rows(payload, URL, "invalid-media")
+            gig.build_rows(payload, URL, "invalid-media")
 
     def test_v1_artifact_replay_preserves_file_and_database_then_new_version_uses_new_acquisition(
         self,
@@ -280,24 +280,24 @@ class UnifiedTests(unittest.TestCase):
             source = root / "raw.json"
             write_json(source, raw)
             # Frozen v1 interpretation: the native `rating` alias was not projected.
-            legacy = parser._parse_gig(raw)
+            legacy = gig._parse_gig(raw)
             legacy["parser_version"] = 1
             legacy["tables"]["reviews"][0]["rating"] = None
             path = save_artifact(root / "parsed/gig.json", legacy, "parsed")
             before = path.read_bytes()
             database = root / "history.sqlite"
             self.assertTrue(_save_gig(legacy, database)["added"])
-            self.assertEqual(parser.parse_gig(source, root / "parsed/gig.json"), path)
+            self.assertEqual(gig.parse_gig(source, root / "parsed/gig.json"), path)
             self.assertEqual(path.read_bytes(), before)
             self.assertFalse(_save_gig(read_json(path), database)["added"])
             # A missing old artifact cannot silently reinterpret an immutable DB row.
-            reparsed = read_json(parser.parse_gig(source, root / "other/gig.json"))
+            reparsed = read_json(gig.parse_gig(source, root / "other/gig.json"))
             self.assertEqual(reparsed["parser_version"], parser.GIG_PARSER_VERSION)
             with self.assertRaisesRegex(ValueError, "parsed_replay_mismatch"):
                 _save_gig(reparsed, database)
             raw["acquisition_id"] = "fresh"
             write_json(source, raw)
-            fresh = read_json(parser.parse_gig(source, root / "parsed/gig.json"))
+            fresh = read_json(gig.parse_gig(source, root / "parsed/gig.json"))
             self.assertEqual(fresh["parser_version"], parser.GIG_PARSER_VERSION)
             self.assertEqual(fresh["tables"]["reviews"][0]["rating"], 0)
             self.assertTrue(_save_gig(fresh, database)["added"])
@@ -314,12 +314,12 @@ class UnifiedTests(unittest.TestCase):
             raw["acquisition_id"] = "consistency"
             write_json(source, raw)
             with self.assertRaisesRegex(ValueError, "artifact_already_exists_with_different_data"):
-                parser.parse_gig(source, root / "parsed/gig.json")
+                gig.parse_gig(source, root / "parsed/gig.json")
 
     def test_real_pdf_and_all_ratings_match_relational_rows(self):
         raw = json.loads((FIVERR_FIXTURES / "pdf-gig.json").read_bytes())
         record = parser.parse(json.dumps(raw["payload"]).encode(), raw["url"], "detail").records[0]
-        rows = parser._parse_gig(raw)["tables"]
+        rows = gig._parse_gig(raw)["tables"]
         self.assertEqual(
             [r["rating"] for r in record.data["normalized"]["reviews"]],
             [r["rating"] for r in rows["reviews"]],

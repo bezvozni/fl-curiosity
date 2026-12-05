@@ -9,6 +9,7 @@ import sys
 import time
 
 from ..artifacts import run_lock, write_json
+from ..paths import FREELANCEHUNT_V2_DB, FREELANCEHUNT_V2_WATCH
 from .watch import ROOT
 
 
@@ -55,7 +56,7 @@ def source_commit():
             cwd=root,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=60,
             check=True,
         ).stdout.splitlines()
         if any(line.endswith(".py") for line in changed):
@@ -65,7 +66,7 @@ def source_commit():
             cwd=root,
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=60,
             check=True,
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError):
@@ -80,8 +81,8 @@ def supervisor_lock(folder):
 
 def supervise(
     *,
-    folder=ROOT / "watch",
-    database=ROOT / "freelancehunt.sqlite",
+    folder=FREELANCEHUNT_V2_WATCH,
+    database=FREELANCEHUNT_V2_DB,
     workers=8,
     solve_challenges=False,
     provider="auto",
@@ -199,8 +200,8 @@ def supervise(
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workers", type=int, default=8)
-    parser.add_argument("--folder", type=Path, default=ROOT / "watch")
-    parser.add_argument("--db", type=Path, default=ROOT / "freelancehunt.sqlite")
+    parser.add_argument("--folder", type=Path, default=FREELANCEHUNT_V2_WATCH)
+    parser.add_argument("--db", type=Path, default=FREELANCEHUNT_V2_DB)
     parser.add_argument("--provider", default="auto")
     parser.add_argument("--solve-challenges", action="store_true")
     args = parser.parse_args(argv)
@@ -211,6 +212,8 @@ def main(argv=None):
             workers=args.workers,
             provider=args.provider,
             solve_challenges=args.solve_challenges,
+            # Set only by deploy.py; the user's STOP is checked separately.
+            stop_requested=(args.folder / "DRAIN").exists,
         )
     except OSError:
         # Another supervisor may already own its OS lock. No process is killed.

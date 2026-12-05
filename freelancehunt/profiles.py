@@ -2,7 +2,9 @@
 
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent / "state"
+from ..paths import FREELANCEHUNT_DATA
+
+ROOT = FREELANCEHUNT_DATA
 MAX_WORKERS = 256
 
 

@@ -3,8 +3,8 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
-from fl_parsing.fiverr import fiverr_observations as store
-from fl_parsing.fiverr.fiverr_producer_registry import register_parser
+from fl_parsing.fiverr import observations as store
+from fl_parsing.fiverr.producer_registry import register_parser
 
 
 class ProducerTests(unittest.TestCase):

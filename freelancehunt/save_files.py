@@ -3,6 +3,7 @@ import sqlite3
 import hashlib
 from pathlib import Path
 from contextlib import nullcontext
+from ..paths import FREELANCEHUNT_DB
 from .shot_spec.download_files import ROOT
 from .save_receipts import SaveReceipt
 from .project_categories import (
@@ -11,7 +12,7 @@ from .project_categories import (
     migrate_project_categories,
 )
 
-DATABASE = ROOT / "freelancehunt.sqlite"
+DATABASE = FREELANCEHUNT_DB
 
 
 def save_files(

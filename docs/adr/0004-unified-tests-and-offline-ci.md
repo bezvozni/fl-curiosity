@@ -23,7 +23,7 @@
 ## Verification
 
 - `check.py` — guard `stray_test_file`, проверка стиля, Node-тестов, Python-тестов и целостности ADR.
-- `tests/paths.py` — единый реестр путей к фикстурам и временному `state/tests`.
+- `tests/paths.py` — единый реестр путей к фикстурам и временному `data/tmp/tests`.
 - `tests/core/test_check_guards.py` — юнит-тесты всех guard-правил и проверки ссылок ADR.
 - `verify_recovery.py` — автообнаружение всех `tests/{core,fiverr,freelancehunt,upwork}/test*.py` и проверок Freelancehunt.
 - `.github/workflows/ci.yml` — автоматический запуск `check.py --quick` и `check.py --only python` в GitHub Actions.

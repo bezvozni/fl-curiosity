@@ -8,7 +8,7 @@ import sqlite3
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from . import parser
-from .fiverr_contracts import cli_error, read_json, write_json
+from .contracts import cli_error, read_json, write_json
 
 ROOT = parser.BASE + "/categories/video-animation"
 DIRECTORY = parser.BASE + "/categories"

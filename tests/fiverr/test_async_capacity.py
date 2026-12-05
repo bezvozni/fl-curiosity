@@ -5,8 +5,8 @@ from pathlib import Path
 import unittest
 
 from fl_parsing.tests.paths import STATE_TESTS
-from fl_parsing.fiverr.fiverr_config import search
-from fl_parsing.fiverr.fiverr_providers import MAX_WORKERS, bounded_map
+from fl_parsing.fiverr.config import search
+from fl_parsing.fiverr.providers import MAX_WORKERS, bounded_map
 
 
 class CapacityTests(unittest.TestCase):
@@ -73,7 +73,7 @@ class CapacityTests(unittest.TestCase):
                 raise RuntimeError("controlled")
             return number
 
-        with patch("fl_parsing.fiverr.fiverr_providers.ThreadPoolExecutor", Executor):
+        with patch("fl_parsing.fiverr.providers.ThreadPoolExecutor", Executor):
             stream = bounded_map(request, source(), workers=2)
             try:
                 self.assertEqual(0, next(stream))
@@ -112,8 +112,8 @@ class ParserConcurrencyTests(unittest.TestCase):
         from concurrent.futures import ThreadPoolExecutor
         import tempfile
         from unittest.mock import patch
-        from fl_parsing.fiverr import parser
-        from fl_parsing.fiverr.fiverr_contracts import write_json
+        from fl_parsing.fiverr import gig, parser
+        from fl_parsing.fiverr.contracts import write_json
         from fl_parsing.tests.fiverr.test_fiverr_modules import AUDIT, URL
 
         root = STATE_TESTS
@@ -147,16 +147,16 @@ class ParserConcurrencyTests(unittest.TestCase):
             guard.mkdir(parents=True)
             (guard / ".lock").write_bytes(b"0")
             simultaneous = threading.Barrier(2, timeout=2)
-            original = parser._parse_gig
+            original = gig._parse_gig
 
             def pure(*args, **kwargs):
                 simultaneous.wait()
                 return original(*args, **kwargs)
 
-            with patch.object(parser, "_parse_gig", side_effect=pure):
+            with patch.object(gig, "_parse_gig", side_effect=pure):
                 with ThreadPoolExecutor(max_workers=2) as pool:
                     results = [
-                        pool.submit(parser.parse_gig, path, folder / "parsed/gig.json")
+                        pool.submit(gig.parse_gig, path, folder / "parsed/gig.json")
                         for path in paths
                     ]
                     files = [future.result() for future in results]

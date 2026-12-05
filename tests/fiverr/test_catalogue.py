@@ -14,10 +14,11 @@ from curl_cffi.requests.exceptions import RequestException
 
 from fl_parsing.parallel import execute_queue
 from fl_parsing.transport import HTTPFailure, HubMaintenance
-from fl_parsing.fiverr import parser
-from fl_parsing.fiverr.catalogue import Catalogue, DIRECTORY, catalogue_transport
-from fl_parsing.fiverr.fiverr_contracts import RAW, VERSION, read_json, save_artifact, write_json
-from fl_parsing.tests.paths import REPO_ROOT
+from fl_parsing.fiverr import gig, parser
+from fl_parsing.fiverr.catalogue import Catalogue, DIRECTORY
+from fl_parsing.fiverr.catalogue_transport import catalogue_transport
+from fl_parsing.fiverr.contracts import RAW, VERSION, read_json, save_artifact, write_json
+from fl_parsing.tests.paths import TMP_DIR
 
 URL = "https://www.fiverr.com/editor/edit-video"
 CDN = "https://fiverr-res.cloudinary.com/video/upload/movie.mp4"
@@ -251,7 +252,7 @@ class CatalogueTests(unittest.TestCase):
                     catalogue.close()
 
     def test_media_leases_reuse_one_route_per_thread_and_drop_refused_routes(self):
-        from fl_parsing.fiverr.catalogue import MediaLeases
+        from fl_parsing.fiverr.catalogue_transport import MediaLeases
 
         created = []
 
@@ -271,7 +272,7 @@ class CatalogueTests(unittest.TestCase):
             def close(self):
                 self.closed += 1
 
-        with patch("fl_parsing.fiverr.catalogue.MediaTransport", Transport):
+        with patch("fl_parsing.fiverr.catalogue_transport.MediaTransport", Transport):
             leases = MediaLeases(1024)
             for name in ("a", "b", "c"):
                 response = leases.get("https://fiverr-res.cloudinary.com/" + name)
@@ -302,7 +303,7 @@ class CatalogueTests(unittest.TestCase):
             self.assertTrue(all(transport.closed == 1 for transport in created))
 
     def test_media_transport_skips_html_challenge_parse_for_binary_bodies(self):
-        from fl_parsing.fiverr.catalogue import MediaTransport
+        from fl_parsing.fiverr.catalogue_transport import MediaTransport
 
         body = b"\x00\x00\x00\x18ftypmp42<![\x10\xff\x07garbage"
         with patch("fl_parsing.transport.classify_protection") as classify:
@@ -692,19 +693,19 @@ class CatalogueTests(unittest.TestCase):
                     catalogue.close()
 
     def test_restart_restores_receipt_after_database_commit_without_new_http(self):
-        from fl_parsing.fiverr import fiverr_gig_writer
+        from fl_parsing.fiverr import gig_writer
 
         factory = Factory()
         catalogue = Catalogue(self.root, transport_factory=factory)
         try:
-            actual_save = fiverr_gig_writer.save_artifact
+            actual_save = gig_writer.save_artifact
 
             def interrupted(output, value, stage):
                 if stage == "saved":
                     raise OSError("fixture hard exit before receipt")
                 return actual_save(output, value, stage)
 
-            with patch.object(fiverr_gig_writer, "save_artifact", side_effect=interrupted):
+            with patch.object(gig_writer, "save_artifact", side_effect=interrupted):
                 with self.assertRaisesRegex(OSError, "fixture hard exit"):
                     catalogue.run(
                         workers=1, pause=0, media_requester=lambda *a, **k: MediaResponse()
@@ -764,7 +765,7 @@ class CatalogueTests(unittest.TestCase):
             raw = read_json(next((self.root / "raw").glob("*.json")))
             raw["acquisition_id"] = "another-acquisition"
             other_raw = save_artifact(self.root / "other/raw.json", raw, "raw")
-            other_parsed = parser.parse_gig(other_raw, self.root / "other/parsed.json")
+            other_parsed = gig.parse_gig(other_raw, self.root / "other/parsed.json")
             parsed.write_bytes(Path(other_parsed).read_bytes())
             receipt.unlink()
             with self.assertRaisesRegex(ValueError, "catalogue_receipt_source_mismatch"):
@@ -780,7 +781,7 @@ class CatalogueTests(unittest.TestCase):
             catalogue.close()
 
     def setUp(self):
-        root = REPO_ROOT / "state/catalogue-tests"
+        root = TMP_DIR / "catalogue-tests"
         root.mkdir(parents=True, exist_ok=True)
         self.temporary = tempfile.TemporaryDirectory(dir=root)
         self.root = Path(self.temporary.name)
@@ -800,7 +801,7 @@ class CatalogueTests(unittest.TestCase):
             patch("fl_parsing.fiverr.catalogue.time.sleep", side_effect=sleep),
             patch("fl_parsing.fiverr.catalogue.time.monotonic", side_effect=lambda: clock[0]),
             patch(
-                "fl_parsing.fiverr.fiverr_observations.utc",
+                "fl_parsing.fiverr.observations.utc",
                 side_effect=lambda: datetime.fromtimestamp(clock[0], timezone.utc).isoformat(),
             ),
         ):
@@ -1237,7 +1238,7 @@ class CatalogueTests(unittest.TestCase):
         catalogue = Catalogue(self.root, transport_factory=Factory())
         try:
             # Media reuse one lease per thread, built in the catalogue itself.
-            with patch("fl_parsing.fiverr.catalogue.MediaTransport") as transport_type:
+            with patch("fl_parsing.fiverr.catalogue_transport.MediaTransport") as transport_type:
                 transport = transport_type.return_value
                 transport.get.return_value = (b"abc", 200, CDN)
                 transport.last_headers = MediaResponse.headers
@@ -1527,7 +1528,7 @@ class CatalogueTests(unittest.TestCase):
             self.assertEqual(result["saved_gigs"], 1)
             self.assertEqual(result["portfolio_projects"], 2)
             self.assertEqual(catalogue.project_resources(), 0)
-            from fl_parsing.fiverr import fiverr_observations as observations
+            from fl_parsing.fiverr import observations as observations
 
             with observations.connection(catalogue.database) as db:
                 self.assertEqual(
@@ -1562,12 +1563,12 @@ class CatalogueTests(unittest.TestCase):
         )
         source = self.root / "request.json"
         write_json(source, raw)
-        historic = parser._parse_gig(raw, parser_version=2)
+        historic = gig._parse_gig(raw, parser_version=2)
         path = save_artifact(self.root / "parsed/gig.json", historic, "parsed")
         before = path.read_bytes()
-        self.assertEqual(parser.parse_gig(source, self.root / "parsed/gig.json"), path)
+        self.assertEqual(gig.parse_gig(source, self.root / "parsed/gig.json"), path)
         self.assertEqual(path.read_bytes(), before)
-        fresh = parser._parse_gig(raw)
+        fresh = gig._parse_gig(raw)
         self.assertEqual(len(fresh["tables"]["media"]), len(historic["tables"]["media"]) + 1)
         self.assertEqual(historic["parser_version"], 2)
         self.assertEqual(fresh["parser_version"], 3)

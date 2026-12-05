@@ -3,6 +3,8 @@ import json
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlunsplit, urljoin, parse_qs
 from bs4 import BeautifulSoup
+
+from .empty_reviews import apply_inferred
 from .shot_spec.employer import prepare_employer
 from .diagnostics import observe_shot
 
@@ -193,6 +195,7 @@ def parse_employer_json(documents, url):
 def pack_employer(raw, data, html):
     result = {**html, **{k: v for k, v in data.items() if k != "reviews"}}
     result["reviews"] = {**html["reviews"], **data["reviews"]}
+    apply_inferred(result, raw)
     if not result.get("name"):
         raise RuntimeError("Employer name missing in JSON and HTML")
     result["observed_at"] = raw.get("fetched_at") or datetime.now(timezone.utc).isoformat()

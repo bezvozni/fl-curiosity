@@ -13,10 +13,8 @@ from ..artifacts import read_json, write_json
 from ..model import Page, Record, Request
 from ..store import LostClaim, Store
 from . import parser
-from .save_employer import save_employer
-from .save_files import prepare_database, save_showcase
-from .save_freelancer import save_freelancer
-from .save_project import save_project, profile_url
+from .save_project import profile_url
+from .store_v2 import prepare, save_employer, save_freelancer, save_project, save_showcase
 from .shot_employer import employer_url
 from .shot_freelancer import freelancer_url
 from .shot_project import project_url
@@ -103,9 +101,8 @@ class WatchStore:
                 "CREATE INDEX IF NOT EXISTS fh_watch_capture ON records("
                 "json_extract(data_json,'$.capture_kind'),kind)"
             )
-        self.database.parent.mkdir(parents=True, exist_ok=True)
-        self.database.touch(exist_ok=True)
-        prepare_database(self.database)
+        # Results go to a v2 database keyed by the site's ids; other versions are refused.
+        prepare(self.database)
         self.refresh = {
             "project": project_refresh,
             "employer": profile_refresh,
@@ -388,10 +385,12 @@ class WatchStore:
         # Rotate a selected URL before claiming it under the owning queue lock.
         # Even repeated pre-request deferrals must let untried peers advance.
         # If this write fails, no new task has been claimed or HTTP started.
+        # The clock may not advance between two calls, so the URL goes strictly last.
         with self.store.db:
             for table in ("fh_watch_priority", "fh_watch_focus"):
                 self.store.db.execute(
-                    "UPDATE " + table + " SET requested_at=? WHERE url=("
+                    "UPDATE " + table + " SET requested_at=max(?,"
+                    "(SELECT max(requested_at) FROM " + table + ")+0.000001) WHERE url=("
                     "SELECT url FROM tasks WHERE id=? AND status='pending')",
                     (time.time(), row["id"]),
                 )

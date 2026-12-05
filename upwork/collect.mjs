@@ -55,7 +55,7 @@ export function recover(state, rawDir) {
 }
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
 export function hubRoute(file, now=Date.now()) {
-  const stateRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'state');
+  const stateRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../data/upwork');
   const resolved=path.resolve(file||'');
   const relative=path.relative(stateRoot,resolved);
   if(!file||!relative||relative.startsWith('..')||path.isAbsolute(relative))throw Error('Hub route file must be inside Upwork state');
@@ -96,7 +96,7 @@ function args(argv) {
 }
 async function main() {
   const a=args(process.argv.slice(2));
-  const dir=path.resolve(a.run||'state/runs/cli-current');
+  const dir=path.resolve(a.run||'../data/upwork/runs/cli-current');
   const limit=Number(a.limit||5), interval=Number(a.interval||15000);
   if(!Number.isInteger(limit)||limit<1||limit>10||!Number.isFinite(interval)||interval<12000) throw Error('limit 1..10; interval >=12000 ms');
   fs.mkdirSync(dir,{recursive:true});

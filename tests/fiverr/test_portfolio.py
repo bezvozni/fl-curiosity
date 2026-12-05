@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 
 from fl_parsing.model import ParseError
 from fl_parsing.store import Store
-from fl_parsing.fiverr.fiverr_portfolio import (
+from fl_parsing.fiverr.portfolio import (
     parse_api,
     portfolio_media,
     portfolio_requests,

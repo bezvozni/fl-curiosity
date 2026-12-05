@@ -10,9 +10,9 @@ import threading
 import unittest
 from unittest.mock import Mock, patch
 
-from fl_parsing.fiverr import fiverr_details as details
-from fl_parsing.fiverr import fiverr_media as media
-from fl_parsing.fiverr import fiverr_observations as store
+from fl_parsing.fiverr import details as details
+from fl_parsing.fiverr import media as media
+from fl_parsing.fiverr import observations as store
 from fl_parsing.transport import HTTPFailure, HubMaintenance
 from fl_parsing.tests.paths import FIVERR_FIXTURES
 

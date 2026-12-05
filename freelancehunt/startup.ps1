@@ -41,7 +41,7 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatt
 $task = New-ScheduledTask -Action $action -Trigger $trigger -Principal $principal -Settings $settings `
     -Description 'Durable Freelancehunt collection after user logon. STOP persists; no duplicate workers or payment replay.'
 if ($Mode -eq 'Plan') {
-    $folder = Join-Path $PSScriptRoot 'state/watch'
+    $folder = Join-Path (Split-Path -Parent $PSScriptRoot) 'data/freelancehunt/watch'
     [System.IO.Directory]::CreateDirectory($folder) | Out-Null
     $plan = [ordered]@{
         task = $taskName; account = $account; executable = $python; arguments = $arguments

@@ -254,7 +254,9 @@ class Catalogue:
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--db", default="data/catalogue.sqlite")
+    from ..paths import UPWORK_CATALOGUE_DB
+
+    p.add_argument("--db", default=str(UPWORK_CATALOGUE_DB))
     p.add_argument("--import-run", action="append", default=[])
     p.add_argument("--export", default="data/view")
     a = p.parse_args()

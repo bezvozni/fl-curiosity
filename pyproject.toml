@@ -2,4 +2,4 @@
 required-version = "26.10.1"
 target-version = ["py310"]
 line-length = 100
-force-exclude = '/(state|tests/fixtures|freelancehunt/runs)/'
+force-exclude = '/(data|state|tests/fixtures|freelancehunt/runs)/'

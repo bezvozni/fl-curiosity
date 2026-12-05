@@ -82,8 +82,11 @@ def supervise(directory, command, *, settings=None):
     A worker's explicit blocked result is terminal for this supervisor invocation.
     """
     directory = Path(directory).resolve()
-    for name in ("collection.json", "queue.sqlite", "observations.sqlite"):
-        if not (directory / name).is_file():
+    from .catalogue import catalogue_database
+
+    files = [directory / name for name in ("collection.json", "queue.sqlite")]
+    for path in [*files, catalogue_database(directory)]:
+        if not path.is_file():
             raise ValueError("existing_collection_required")
     manifest = read_json(directory / "collection.json")
     if manifest.get("version") != 1 or not manifest.get("id"):

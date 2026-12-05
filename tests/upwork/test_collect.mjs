@@ -6,7 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {atomic,immutable,recover,read,jobId} from '../../upwork/collect.mjs';
 
-const stateRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../state/tests');
+const stateRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../data/tmp/tests');
 fs.mkdirSync(stateRoot,{recursive:true});
 function sandbox(fn){const dir=fs.mkdtempSync(path.join(stateRoot,'test-queue-'));try{fn(dir);}finally{assert.equal(path.dirname(path.resolve(dir)),stateRoot);assert.ok(path.basename(dir).startsWith('test-queue-'));fs.rmSync(dir,{recursive:true});}}
 test('String IDs retain leading zero and precision',()=>{

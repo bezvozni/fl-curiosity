@@ -11,7 +11,7 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parent
-SKIP_DIRS = {".git", "state", "__pycache__", "node_modules", ".venv"}
+SKIP_DIRS = {".git", "data", "state", "__pycache__", "node_modules", ".venv"}
 TEXT_SUFFIXES = {".py", ".mjs", ".js", ".json", ".toml", ".yml", ".yaml", ".ps1"}
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "routes", "example.com", "proxy", "hub"}
 
@@ -25,6 +25,12 @@ SECRET_PATTERNS = (
 )
 PROXY_CREDS_RE = re.compile(r"https?://[^:@/\s\"'<>]+:[^@/\s\"'<>]+@([^:/\s\"'<>]+)")
 ADR_FILE_RE = re.compile(r"^\d{4}-.+\.md$")
+# Result databases hold the collected data and live in the earnings root (paths.RESULTS_DIR),
+# never in a checkout's data folder. Service databases (queues, HTTP captures) stay there.
+REPO_DATABASE_RE = re.compile(
+    r"(?:_DATA\b.*?|\bdata[/\\][^\s'\"]*?)([A-Za-z0-9_.-]+\.(?:sqlite3?|db))\b"
+)
+SERVICE_DATABASES = {"queue.sqlite", "http.sqlite", "replay.sqlite"}
 ADR_PATH_REF_RE = re.compile(r"`([A-Za-z0-9_./-]+\.(?:py|mjs|yml|yaml|toml|json|md))`")
 
 
@@ -91,6 +97,18 @@ def run_guards(root: Path = ROOT) -> list[Violation]:
                             "session_provider is retired; use fl_parsing.gateway",
                         )
                     )
+
+                if path.suffix in {".py", ".ps1"}:
+                    for name in REPO_DATABASE_RE.findall(line):
+                        if name not in SERVICE_DATABASES:
+                            violations.append(
+                                Violation(
+                                    "result_db_in_repo",
+                                    rel_posix,
+                                    lineno,
+                                    f"Result database {name} must use paths.RESULTS_DIR",
+                                )
+                            )
 
             for secret_name, rx in SECRET_PATTERNS:
                 if rx.search(line):
@@ -202,7 +220,8 @@ def step_guards(root: Path) -> bool:
     violations = run_guards(root)
     if not violations:
         print(
-            "Guards OK: 0 violations (layout, Gateway-only, no session_provider, no secrets, ADR links)."
+            "Guards OK: 0 violations (layout, Gateway-only, no session_provider, no secrets, "
+            "result databases outside the repo, ADR links)."
         )
         return True
     for violation in violations:

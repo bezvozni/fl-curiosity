@@ -19,9 +19,10 @@ from ..save_files import save_showcase
 from ..save_project import profile_url
 from ..shot_freelancer import freelancer_url
 from ..diagnostics import safe_url
+from ...paths import FREELANCEHUNT_DB
 
 
-DATABASE = Path(__file__).resolve().parents[1] / 'state/freelancehunt.sqlite'
+DATABASE = FREELANCEHUNT_DB
 OUTPUT = Path(__file__).resolve().parents[1] / 'state' / 'category-links.json'
 GROUP_ID = 8
 

@@ -3,6 +3,8 @@ import json
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlunsplit, urljoin, parse_qs
 from bs4 import BeautifulSoup
+
+from .empty_reviews import apply_inferred
 from .shot_spec.freelancer import prepare_freelancer
 from .diagnostics import observe_shot
 
@@ -243,6 +245,7 @@ def pack_freelancer(raw, json_data, html_data):
     if not result.get("name"):
         raise RuntimeError("Profile name missing in JSON and HTML")
     result["reviews"] = {**html_data["reviews"], **json_data.get("reviews", {})}
+    apply_inferred(result, raw)
     result["observed_at"] = raw.get("fetched_at") or datetime.now(timezone.utc).isoformat()
     result["load"] = raw.get("load")
     result["sources"] = {

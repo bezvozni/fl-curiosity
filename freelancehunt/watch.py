@@ -28,7 +28,9 @@ from .http import DOMAINS
 from .shots import shot_pool
 from .watch_store import WatchStore, entity
 
-ROOT = Path(__file__).resolve().parent / "state"
+from ..paths import FREELANCEHUNT_DATA, FREELANCEHUNT_V2_DB, FREELANCEHUNT_V2_WATCH
+
+ROOT = FREELANCEHUNT_DATA
 HTML_LEASE_SECONDS = 3600
 
 
@@ -96,6 +98,18 @@ class RequestGate:
         self.last = 0
         self.ip_last = {}
         self.cooldowns = read_json(self.path) if self.path.exists() else {}
+        self.solves_path = Path(folder) / "captcha-solves.json"
+        self.solves = read_json(self.solves_path) if self.solves_path.exists() else {}
+
+    def count_solves(self, number):
+        """Solved CAPTCHAs per UTC day; the gateway does not report their cost."""
+        with self.lock:
+            day = time.strftime("%Y-%m-%d", time.gmtime())
+            self.solves[day] = self.solves.get(day, 0) + number
+            try:
+                write_json(self.solves_path, self.solves)
+            except OSError:
+                pass  # The next solve writes the same totals; never lose a page for it.
 
     def admit(self, fingerprint, *, scope="html"):
         cooldown_key = "api:" + fingerprint if scope == "api" else fingerprint
@@ -152,6 +166,14 @@ class PoliteTransport(HubTransport):
 
     def get(self, url, **options):
         self.challenge_acceptance = None
+        before = self.solves
+        try:
+            return self._polite_get(url, **options)
+        finally:
+            if self.solves > before:
+                self.gate.count_solves(self.solves - before)
+
+    def _polite_get(self, url, **options):
         self.request_scope = "api" if urlsplit(url).hostname == "api.freelancehunt.com" else "html"
         try:
             return super().get(url, **options)
@@ -236,6 +258,15 @@ def failure_info(error, folder, attempts=1):
         result.update(reason="watch_payment_unknown", blocked=True)
     elif isinstance(error, HubMaintenance):
         result.update(reason="watch_maintenance", retry_after=30)
+        # Only fixed codes are kept; other text could carry private details.
+        detail = "route_cooldown" if isinstance(error, RouteCoolingDown) else error.detail
+        # "SolverError: ERROR_X" names its cause before the first colon.
+        code = detail.split(":")[0].strip() if isinstance(detail, str) else ""
+        known = re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,79}", code)
+        if known and "//" not in detail:
+            result["maintenance_cause"] = code
+        else:
+            result["maintenance_cause"] = "unknown_" + type(error).__name__
     elif isinstance(error, BlockedError):
         result.update(reason="watch_access", blocked=True, retry_after=1800)
     elif isinstance(error, HTTPFailure):
@@ -413,8 +444,8 @@ def failure_info(error, folder, attempts=1):
 
 def run(
     *,
-    folder=ROOT / "watch",
-    database=ROOT / "freelancehunt.sqlite",
+    folder=FREELANCEHUNT_V2_WATCH,
+    database=FREELANCEHUNT_V2_DB,
     workers=8,
     interval=60,
     pause=1,
@@ -448,6 +479,7 @@ def run(
         "fatal": False,
         "last_error": None,
         "last_save": None,
+        "maintenance_causes": {},
     }
     commit = os.environ.get("FH_SOURCE_COMMIT", "")
     state["source_commit"] = (
@@ -502,6 +534,12 @@ def run(
                 close_source()
                 raise
 
+        def count_cause(failure):
+            cause = failure.get("maintenance_cause")
+            if cause is not None:
+                causes = state["maintenance_causes"]
+                causes[cause] = causes.get(cause, 0) + 1
+
         def record_error(task, error):
             failure = failure_info(error, folder, task["attempts"])
             if (
@@ -518,6 +556,7 @@ def run(
                     )
             else:
                 queue.fail(task, failure)
+                count_cause(failure)
                 state["last_error"] = {
                     "at": time.time(),
                     "task_id": task["id"],
@@ -548,6 +587,7 @@ def run(
         def snapshot(force=False):
             nonlocal saved_at
             if force or time.monotonic() - saved_at >= 2:
+                state["captcha"] = {"solves_by_day": dict(gate.solves), "cost": None}
                 state.update(queue.snapshot(), updated_at=time.time(), uptime=time.time() - started)
                 try:
                     write_json(folder / "process.json", state)
@@ -644,6 +684,7 @@ def run(
                                         record_error(task, StopRequested())
                                     else:
                                         queue.fail(task, failure)
+                                        count_cause(failure)
                                         state["last_error"] = {
                                             "at": time.time(),
                                             "task_id": task["id"],
@@ -678,8 +719,8 @@ def run(
 def main(argv=None):
     parser_cli = argparse.ArgumentParser(description=__doc__)
     parser_cli.add_argument("--workers", type=int, default=8)
-    parser_cli.add_argument("--folder", type=Path, default=ROOT / "watch")
-    parser_cli.add_argument("--db", type=Path, default=ROOT / "freelancehunt.sqlite")
+    parser_cli.add_argument("--folder", type=Path, default=FREELANCEHUNT_V2_WATCH)
+    parser_cli.add_argument("--db", type=Path, default=FREELANCEHUNT_V2_DB)
     parser_cli.add_argument("--provider", default="auto")
     parser_cli.add_argument("--interval", type=float, default=60)
     parser_cli.add_argument("--pause", type=float, default=1)
@@ -699,6 +740,8 @@ def main(argv=None):
         profile_refresh=args.profile_refresh,
         provider=args.provider,
         solve_challenges=args.solve_challenges,
+        # Set only by deploy.py; the user's STOP is checked separately.
+        stop_requested=(args.folder / "DRAIN").exists,
     )
     print(json.dumps(result, ensure_ascii=False))
 

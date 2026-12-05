@@ -21,8 +21,10 @@ from .http import project_catalogue
 from .polite import RETRYABLE_ADMISSION_FAILURES, RETRYABLE_ROUTE_FAILURES
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_STATE = ROOT / "state/project-details"
-DEFAULT_DB = ROOT / "state/new-orders/orders.sqlite"
+from ..paths import UPWORK_DATA, UPWORK_DETAILS_DB, UPWORK_ORDERS_DB
+
+DEFAULT_STATE = UPWORK_DATA / "project-details"
+DEFAULT_DB = UPWORK_ORDERS_DB
 NOT_FOUND = frozenset({"HTTP 404", "HTTP 410"})
 UNAVAILABLE = NOT_FOUND | {parser.JOB_UNAVAILABLE, parser.JOB_PRIVATE}
 STORAGE_ERRORS = frozenset(
@@ -265,10 +267,18 @@ def collect_details(
     return result
 
 
+def catalogue_database(state):
+    """The production state keeps its results in the earnings root; others keep them local."""
+    if Path(state).resolve() == DEFAULT_STATE.resolve():
+        return UPWORK_DETAILS_DB
+    return Path(state) / "catalogue.sqlite"
+
+
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--db", type=Path, default=DEFAULT_DB)
     cli.add_argument("--state", type=Path, default=DEFAULT_STATE)
+    cli.add_argument("--catalogue", type=Path)
     cli.add_argument("--provider", default="opera-eu")
     cli.add_argument("--workers", type=int, default=1)
     cli.add_argument("--max-requests", type=int, default=8)
@@ -308,7 +318,7 @@ def main(argv=None):
         write_json(args.state / "worker.json", receipt)
         try:
             store = Store(args.db)
-            catalogue = Catalogue(args.state / "catalogue.sqlite")
+            catalogue = Catalogue(args.catalogue or catalogue_database(args.state))
             cycle = 0
             while not stop_file.exists():
                 telemetry.stage(

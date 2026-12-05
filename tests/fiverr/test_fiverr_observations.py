@@ -8,9 +8,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from fl_parsing.fiverr import fiverr_observations as store
-from fl_parsing.fiverr import fiverr_search as search
-from fl_parsing.fiverr.fiverr_sources import record_external_gig
+from fl_parsing.fiverr import observations as store
+from fl_parsing.fiverr import search as search
+from fl_parsing.fiverr.observations import record_external_gig
 from fl_parsing.tests.fiverr.test_fiverr_search import html
 from fl_parsing.tests.paths import FIVERR_FIXTURES
 
@@ -200,7 +200,7 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(self.sql("SELECT count(*) FROM gigs"), [(4,)])
         self.assertEqual(self.sql("PRAGMA foreign_key_check"), [])
 
-    def test_search_never_changes_detail_and_missing_packages_stay_unknown(self):
+    def test_fiverr_search_never_changes_detail_and_missing_packages_stay_unknown(self):
         oid = self.detail(acquisition_id="a")
         original = self.sql("SELECT raw_json FROM gigs WHERE observation_id=?", (oid,))
         payload = json.loads(original[0][0])

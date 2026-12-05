@@ -13,7 +13,7 @@ from fl_parsing.model import Page, ParseError, Record
 from fl_parsing.runner import collect
 from fl_parsing.store import Store
 from fl_parsing.transport import HTTPFailure
-from fl_parsing.tests.paths import CORE_FIXTURES, REPO_ROOT
+from fl_parsing.tests.paths import CORE_FIXTURES, TMP_DIR
 
 
 class Publisher:
@@ -30,7 +30,7 @@ class Publisher:
 class TelemetryTests(unittest.TestCase):
     @contextmanager
     def database(self):
-        root = REPO_ROOT / "state/telemetry-tests"
+        root = TMP_DIR / "telemetry-tests"
         root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=root) as directory:
             store = Store(Path(directory) / "test.sqlite")

@@ -16,7 +16,7 @@ from fl_parsing.tests.core import test_telemetry
 from fl_parsing.runner import collect
 from fl_parsing.transport import HTTPFailure, HubTransport
 from fl_parsing.upwork.observations import public_page
-from fl_parsing.tests.paths import CORE_FIXTURES, REPO_ROOT
+from fl_parsing.tests.paths import CORE_FIXTURES, TMP_DIR
 
 Publisher = test_telemetry.Publisher
 URL = "https://www.upwork.com/freelance-jobs/video-editing/"
@@ -261,7 +261,7 @@ class UpworkTelemetryTests(unittest.TestCase):
 
         track = load("upwork_test_track", telemetry.SDK)
         intake = load("upwork_test_intake", telemetry.SDK.parent.parent / "event_bus/server.py")
-        root = REPO_ROOT / "state/telemetry-tests"
+        root = TMP_DIR / "telemetry-tests"
         root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=root) as directory:
             path = Path(directory) / "events.sqlite"

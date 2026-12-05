@@ -14,10 +14,10 @@ import time
 import unittest
 from unittest.mock import patch
 
-from fl_parsing.tests.paths import FREELANCEHUNT_FIXTURES, REPO_ROOT, STATE_TESTS
+from fl_parsing.tests.paths import FREELANCEHUNT_FIXTURES, STATE_TESTS, TMP_DIR
 from fl_parsing.artifacts import run_lock
 from fl_parsing.model import Page
-from fl_parsing.transport import HTTPFailure
+from fl_parsing.transport import HubMaintenance, HTTPFailure, HubTransport
 from fl_parsing.store import LostClaim
 
 
@@ -59,6 +59,7 @@ from fl_parsing.freelancehunt import parser
 from fl_parsing.freelancehunt.http import fetch_session
 from fl_parsing.freelancehunt.shot_project import parse_project
 from fl_parsing.freelancehunt.shots import shot_pool
+from fl_parsing.freelancehunt.store_v2 import JOURNAL_ROWS
 from fl_parsing.tests.freelancehunt.test_http import Transport, response
 from fl_parsing.freelancehunt.watch import (
     PoliteTransport,
@@ -740,13 +741,13 @@ class WatchTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.queue.finish_entity(job, data)
         with closing(sqlite3.connect(self.database)) as db:
-            count = db.execute("SELECT count(*) FROM records").fetchone()[0]
+            count = db.execute(JOURNAL_ROWS).fetchone()[0]
         self.queue.recover()
         recovered = self.queue.next_job()
         self.assertEqual(recovered["task"]["id"], job["task"]["id"])
         self.queue.finish_entity(recovered)
         with closing(sqlite3.connect(self.database)) as db:
-            self.assertEqual(db.execute("SELECT count(*) FROM records").fetchone()[0], count)
+            self.assertEqual(db.execute(JOURNAL_ROWS).fetchone()[0], count)
             self.assertEqual(db.execute("SELECT count(*) FROM bids").fetchone()[0], 9)
         urls = {
             row[0]
@@ -848,6 +849,34 @@ class WatchTests(unittest.TestCase):
         self.queue.store.db.commit()
         self.queue.retry_due()
         self.assertEqual(self.queue.next_job()["task"]["id"], job["task"]["id"])
+
+    def test_solves_are_counted_per_day_and_survive_restart(self):
+        gate = RequestGate(self.folder, threading.Event(), 0, 0)
+        transport = PoliteTransport(("freelancehunt.com",), gate)
+
+        def fake_get(*args, **options):
+            transport.solves += 2
+            raise HTTPFailure("HTTP 500", status_code=500)
+
+        with patch.object(HubTransport, "get", side_effect=fake_get):
+            with self.assertRaises(HTTPFailure):
+                transport.get("https://freelancehunt.com/")
+        self.assertEqual(sum(gate.solves.values()), 2)
+        restarted = RequestGate(self.folder, threading.Event(), 0, 0)
+        self.assertEqual(restarted.solves, gate.solves)
+
+    def test_maintenance_keeps_only_a_fixed_cause_code(self):
+        for error, cause in (
+            (RouteCoolingDown(), "route_cooldown"),
+            (HubMaintenance("gateway_timeout"), "gateway_timeout"),
+            (HubMaintenance("SolverError: ERROR_X"), "SolverError"),
+            (HubMaintenance("http://user:secret@host"), "unknown_HubMaintenance"),
+            (HubMaintenance(), "unknown_HubMaintenance"),
+        ):
+            with self.subTest(cause=cause):
+                failure = failure_info(error, self.folder)
+                self.assertEqual(failure["reason"], "watch_maintenance")
+                self.assertEqual(failure["maintenance_cause"], cause)
 
     def test_known_maintenance_returns_claim_without_burning_an_attempt(self):
         self.seed(project()["url"])
@@ -1105,7 +1134,7 @@ class PoolLifecycleTests(unittest.TestCase):
 
             yield collect
 
-        area = REPO_ROOT / "state"
+        area = TMP_DIR
         with tempfile.TemporaryDirectory(dir=area) as tmp:
             folder, database = Path(tmp) / "watch", Path(tmp) / "native.sqlite"
             queue = WatchStore(folder, database)

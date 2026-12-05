@@ -22,12 +22,12 @@ from fl_parsing.fiverr.campaign import (
     main,
     validate_plan,
 )
-from fl_parsing.tests.paths import REPO_ROOT
+from fl_parsing.tests.paths import TMP_DIR
 
 
 class CampaignTests(unittest.TestCase):
     def setUp(self):
-        directory = REPO_ROOT / "state/campaign-tests"
+        directory = TMP_DIR / "campaign-tests"
         directory.mkdir(parents=True, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(dir=directory)
         self.addCleanup(temporary.cleanup)

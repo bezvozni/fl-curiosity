@@ -16,18 +16,27 @@ from requests import Response
 
 from .. import telemetry
 from ..artifacts import read_json, run_lock, write_json
+from ..paths import FIVERR_CATALOGUE_DB, FIVERR_DATA
 from ..parallel import execute_queue
 from ..runner import collect, wait_for_maintenance
 from ..network import get as hub_get
 from ..transport import HTTPFailure, HubTransport
-from . import fiverr_observations as observations
+from . import gig
+from . import observations as observations
 from . import parser
-from . import fiverr_resources
+from . import resources
 from .campaign import category_urls as campaign_urls, validate_plan
-from .fiverr_contracts import RAW, VERSION, artifact_path, save_artifact
-from .fiverr_gig_writer import save_gig
-from .fiverr_media import ALLOWED_HOSTS, download, quarantined_urls
-from .fiverr_producer_registry import register_parser
+from .catalogue_transport import (
+    MediaLeases,
+    catalogue_transport,
+    media_retry_delay,
+    retry_delay,
+    transient_network_error,
+)
+from .contracts import RAW, VERSION, artifact_path, save_artifact
+from .gig_writer import save_gig
+from .media import ALLOWED_HOSTS, download, quarantined_urls
+from .producer_registry import register_parser
 from .scope import CategoryScope, ScopedStore, existing_detail_task, validate_categories
 from .rankings import CampaignParser, RankingStore
 
@@ -53,169 +62,13 @@ SCOPED_KNOWN_RETRIES = {
 }
 SCOPED_KNOWN_RETRY_MAX_SECONDS = 24 * 3600
 UNRESOLVED_SOLVER_ATTEMPT = "Solver failed: SolverAttemptUnresolved"
-TRANSIENT_NETWORK_ERRORS = frozenset(
-    {
-        "TimeoutError",
-        "Timeout",
-        "ConnectTimeout",
-        "ReadTimeout",
-        "ConnectionError",
-        "ConnectionResetError",
-        "ConnectionAbortedError",
-        "RequestException",
-        "BrokenPipeError",
-        "RemoteDisconnected",
-        "IncompleteRead",
-        "ChunkedEncodingError",
-        "DNSError",
-        "ProxyError",
-        "Request exceeded total time limit",
-        "Response exceeded total time limit",
-        "incomplete_body",
-    }
-)
 
 
-def transient_network_error(error, status=None):
-    """Recognize completed target GET failures without guessing solver/acquire outcomes."""
-    if not isinstance(error, str):
-        return False
-    if error in TRANSIENT_NETWORK_ERRORS:
-        return True
-    for prefix in ("HTTP ", "http_"):
-        if error.startswith(prefix) and len(error) == len(prefix) + 3:
-            number = error[len(prefix) :]
-            if number.isascii() and number.isdigit():
-                return int(number) in (408, 429) or 500 <= int(number) <= 599
-    return (
-        error == "HTTPFailure"
-        and type(status) is int
-        and (status in (408, 429) or 500 <= status <= 599)
-    )
-
-
-def retry_delay(attempts):
-    return min(300, 2 ** min(9, max(0, attempts - 1)))
-
-
-def media_retry_delay(failures):
-    """Short retries first; a file that keeps failing is retried hours apart, never dropped."""
-    if failures <= 3:
-        return retry_delay(failures)
-    return min(6 * 3600, 300 * 2 ** min(10, failures - 3))
-
-
-def catalogue_transport(*, solve_challenges=False):
-    return HubTransport(parser.DOMAINS, solve_challenges=solve_challenges)
-
-
-BINARY_MEDIA_TYPES = ("image/", "video/", "audio/", "application/pdf", "application/octet-stream")
-
-
-def binary_media(headers):
-    """True for a declared binary media body; HTML pages keep their challenge check."""
-    for name, value in (headers or {}).items():
-        if isinstance(name, str) and name.lower() == "content-type" and isinstance(value, str):
-            return value.split(";")[0].strip().lower().startswith(BINARY_MEDIA_TYPES)
-    return False
-
-
-class MediaTransport(HubTransport):
-    """Hub transport for Fiverr CDN files.
-
-    The shared challenge check feeds the body to an HTML parser. Binary video
-    bytes can contain "<![" and make that parser raise AssertionError after the
-    whole body was already received. A successful binary media response is
-    not an HTML challenge page; text responses are still checked as before.
-    """
-
-    @staticmethod
-    def _protection(body, headers, *, url=None, status=200):
-        if status in (200, 206) and binary_media(headers):
-            return None
-        return HubTransport._protection(body, headers, url=url, status=status)
-
-    @staticmethod
-    def _challenge(body, headers, *, url=None, status=200):
-        return MediaTransport._protection(body, headers, url=url, status=status) == "challenge"
-
-
-class MediaLeases:
-    """Reuse one Hub lease per media thread within one download batch.
-
-    A fresh lease for every file spent most of the media time on acquire and
-    release. Each thread owns its transport; a failed or refused response
-    drops that lease so the next file starts on a newly selected route.
-    """
-
-    def __init__(self, max_bytes):
-        self.max_bytes = min(max_bytes, 256 * 1024 * 1024)
-        self.local = threading.local()
-        self.lock = threading.Lock()
-        self.transports = []
-
-    def _transport(self):
-        transport = getattr(self.local, "transport", None)
-        if transport is None:
-            transport = MediaTransport(
-                tuple(ALLOWED_HOSTS),
-                site="fiverr",
-                use_session=True,
-                max_body_bytes=self.max_bytes,
-            )
-            transport.maintenance_wait_seconds = 0
-            self.local.transport = transport
-            with self.lock:
-                self.transports.append(transport)
-        return transport
-
-    def _drop(self, transport):
-        self.local.transport = None
-        with self.lock:
-            if transport in self.transports:
-                self.transports.remove(transport)
-        transport.close()
-
-    def get(self, url, **options):
-        transport = self._transport()
-        failure = None
-        try:
-            body, status, effective = transport.get(url, headers=options.get("headers"))
-        except HTTPFailure as error:
-            self._drop(transport)
-            if error.body is None:
-                raise
-            body, status, effective = error.body, error.status_code, url
-            failure = {
-                "type": "HTTPFailure",
-                "status_code": status,
-                "blocked": error.blocked,
-                "permanent": error.permanent,
-            }
-        except BaseException:
-            self._drop(transport)
-            raise
-        headers = dict(transport.last_headers)
-        if failure is None and status in (401, 403, 429):
-            self._drop(transport)
-        response = Response()
-        response._content = body
-        response._content_consumed = True
-        response.status_code = status
-        response.url = effective
-        response.encoding = "utf-8"
-        response.headers.update(headers)
-        response.parser_failure = failure
-        return response
-
-    def close(self):
-        with self.lock:
-            transports, self.transports = self.transports, []
-        for transport in transports:
-            try:
-                transport.close()
-            except Exception:
-                pass
+def catalogue_database(directory):
+    """The production collection keeps its results in the earnings root; others locally."""
+    if Path(directory).resolve() == (FIVERR_DATA / "catalogue").resolve():
+        return FIVERR_CATALOGUE_DB
+    return Path(directory) / "observations.sqlite"
 
 
 class Catalogue:
@@ -240,13 +93,13 @@ class Catalogue:
         self.stop_on_protection = stop_on_protection
         self.directory = Path(directory).resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
+        self.database = catalogue_database(self.directory)
         manifest = self.directory / "collection.json"
         if not manifest.exists():
-            if any(
+            if self.database.exists() or any(
                 (self.directory / name).exists()
                 for name in (
                     "queue.sqlite",
-                    "observations.sqlite",
                     "raw",
                     "parsed",
                     "saved",
@@ -260,7 +113,7 @@ class Catalogue:
             raise ValueError("unsupported_catalogue_manifest")
         if not isinstance(self.config.get("id"), str) or not self.config["id"]:
             raise ValueError("invalid_catalogue_identity")
-        existing = self.directory / "observations.sqlite"
+        existing = self.database
         if existing.exists():
             with closing(sqlite3.connect(existing.as_uri() + "?mode=ro", uri=True)) as db:
                 previous = db.execute(
@@ -293,11 +146,10 @@ class Catalogue:
                 "task_id INTEGER PRIMARY KEY REFERENCES tasks(id),"
                 "attempts INTEGER NOT NULL,ready_at REAL NOT NULL)"
             )
-        self.database = self.directory / "observations.sqlite"
         observations.initialize(self.database)
         self.queue.db.execute("ATTACH DATABASE ? AS details", (str(self.database),))
         with observations.connection(self.database) as db, db:
-            fiverr_resources.initialize(db)
+            resources.initialize(db)
             register_parser(
                 db,
                 "fiverr_catalogue",
@@ -728,7 +580,7 @@ class Catalogue:
                 "transport": {"http_status": row[4]},
             }
             raw_path = save_artifact(self.directory / "raw/gig.json", raw, "raw")
-            parsed = parser.parse_gig(raw_path, self.directory / "parsed/gig.json")
+            parsed = gig.parse_gig(raw_path, self.directory / "parsed/gig.json")
             save_gig(
                 parsed,
                 self.directory / "saved/gig.json",
@@ -760,7 +612,7 @@ class Catalogue:
         ).fetchall()
         with observations.connection(self.database) as db, db:
             for row in rows:
-                fiverr_resources.put_project(
+                resources.put_project(
                     db,
                     json.loads(row[4]),
                     source_id=self.source_id,

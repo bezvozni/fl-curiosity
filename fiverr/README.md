@@ -4,20 +4,21 @@
 
 | Этап | Модули | Результат |
 |---|---|---|
-| Загрузка | `fiverr_gig_loader`, `fiverr_providers` | Исходный серверный JSON, HTML, метаданные и сохранённая попытка |
-| Разбор | `parser` | Page, полные таблицы, minimal-v1, исследовательские карточки, категории и серверные курсоры |
-| Поиск | `fiverr_search` | Загрузка страниц и сохранение; функции разбора импортируются из `parser` |
-| Сохранение | `fiverr_gig_writer`, `fiverr_observations` | Транзакция, неизменяемые наблюдения, связи и квитанция |
-| Цепочки | `fiverr_pipeline`, `fiverr_categories`, `fiverr_details` | Поиск/категории и последующие подробности с возобновлением |
-| Пакеты | `fiverr_bulk_details`, `fiverr_bulk_recovery` | Ограниченная очередь, обработка уже полученных файлов, восстановление после 429 |
-| Файлы | `fiverr_media` | Наблюдаемые варианты медиа, файлы, размеры, SHA-256 и события загрузки |
-| Происхождение | `fiverr_producer_registry`, `fiverr_imports`, `fiverr_sources` | Производитель, источник и явный импорт прежних форматов |
+| Загрузка | `gig_loader`, `providers` | Исходный серверный JSON, HTML, метаданные и сохранённая попытка |
+| Разбор | `parser`, `gig` | Page, полные таблицы, minimal-v1, исследовательские карточки, категории и серверные курсоры |
+| Поиск | `search` | Загрузка страниц и сохранение; функции разбора импортируются из `parser` |
+| Сохранение | `gig_writer`, `observations` | Транзакция, неизменяемые наблюдения, связи и квитанция |
+| Цепочки | `pipeline`, `details` | Поиск/категории и последующие подробности с возобновлением |
+| Пакеты | `bulk_details`, `bulk_recovery` | Ограниченная очередь, обработка уже полученных файлов, восстановление после 429 |
+| Файлы | `media` | Наблюдаемые варианты медиа, файлы, размеры, SHA-256 и события загрузки |
+| Происхождение | `producer_registry`, `imports` | Производитель, источник и явный импорт прежних форматов |
+| Обход каталога | `catalogue`, `catalogue_transport` | Каталог/кампания, транспорт CDN, медиа-lease и retry-политика |
 
 Публичные этапы loader/parser/writer принимают пути к JSON-файлам и возвращают абсолютный путь следующего артефакта. CLI печатает этот путь в stdout. Всегда передавать следующему этапу фактически возвращённый путь: имена содержат ID, продавца, время и acquisition ID. Успешно сохранённые артефакты не перезаписываются при возобновлении.
 
 ## Один гиг
 
-Создать собственный `fl-parsing/fiverr/state/request.json`:
+Создать собственный `fl-parsing/data/fiverr/request.json`:
 
 ```json
 {"item":{"url":"https://www.fiverr.com/SELLER/GIG"},"config":{"hub_provider":"opera-eu"}}
@@ -26,23 +27,22 @@
 Из корня earnings:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.fiverr_gig_loader --input fl-parsing/fiverr/state/request.json --output fl-parsing/fiverr/state/raw/gig.json
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.parser --input ПУТЬ_ИЗ_LOADER --output fl-parsing/fiverr/state/parsed/gig.json
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.fiverr_gig_writer --input ПУТЬ_ИЗ_PARSER --output fl-parsing/fiverr/state/saved/gig.json
+python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.gig_loader --input fl-parsing/data/fiverr/request.json --output fl-parsing/data/fiverr/raw/gig.json
+python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.gig --input ПУТЬ_ИЗ_LOADER --output fl-parsing/data/fiverr/parsed/gig.json
+python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.gig_writer --input ПУТЬ_ИЗ_PARSER --output fl-parsing/data/fiverr/saved/gig.json
 ```
 
 Сбор всей цепочкой:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.fiverr_pipeline --help
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.fiverr_categories --help
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.fiverr_bulk_details --help
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.fiverr_media --help
+python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.pipeline --help
+python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.bulk_details --help
+python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.media --help
 ```
 
 Поставщик новых запусков — `hub`; `hub_provider` выбирает маршрут Hub. Прежние ScraperAPI/Decodo не являются запасным сетевым путём. Их имена сохранены только для чтения исторических данных и тестовых подмен. Конфигурацию старого незавершённого платного сбора нельзя выдавать за новый запуск Hub: создать новый сбор с явным происхождением.
 
-Собственная подробная БД — `state/observations.sqlite`, схема v6. Общая `../state/marketplaces.sqlite` сохраняет свой формат хранения; оба сборщика используют единое ядро разбора Fiverr. БД и очереди при объединении не мигрировали. Все значения исходного ответа сохраняются; отсутствие поля не подменяется нулём или полнотой отзывов/медиа.
+Собственная подробная БД по умолчанию — `fiverr.sqlite` в корне заработка `D:/coding-agents/earnings`, схема v6; рабочий каталог `data/fiverr/catalogue` пишет в `fiverr-catalogue.sqlite` там же. Общая `marketplaces.sqlite` сохраняет свой формат хранения; оба сборщика используют единое ядро разбора Fiverr. БД и очереди при объединении не мигрировали. Все значения исходного ответа сохраняются; отсутствие поля не подменяется нулём или полнотой отзывов/медиа.
 
 При восстановлении два отсутствовавших парсера были реконструированы: все 2533 строки восьми таблиц для 20 наблюдений совпали с исторической БД. При последующем объединении проверены 26 сохранённых ответов: выдачи, категория и 20 карточек; все 1259 строк этой выборки и прежние исследовательские результаты совпали. Устранены различия краткого формата: рейтинги `value`/`score`/`rating`, включая ноль, и PDF-ссылки в массивах. Список Page убирает дубли гигов, но сохраняет каждую позицию и исходную карточку в `data.appearances`. Отдельные реализации `adapter.py`, `fiverr_gig_parser.py`, `fiverr_category_parser.py` и `../fiverr_fields.py` удалены; все рабочие импорты переведены на `parser`. Происхождение — `../RECOVERY-MODULES.json`.
 
@@ -58,7 +58,7 @@ python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.fiverr_media --he
 
 Pipeline загружает не больше N карточек одновременно и сохраняет исходники каждого принятого задания. Разбор и запись идут в исходном порядке поиска в вызывающем потоке. Ошибка прекращает выдачу новых заданий; уже начатые загрузки завершаются и оставляют файлы для продолжения. Acquisition ID, позиции, связи поиска и старые квитанции сохраняются.
 
-`fiverr_bulk_details.run_bulk` использует asyncio для управления и отдельный пул из N потоков для блокирующих стадий. Стандартный предел executor asyncio в 32 потока больше не ограничивает явно заданное число работников. Чистый разбор карточек перекрывается; SQLite-писатель остаётся один. Короткая файловая блокировка защищает публикацию неизменяемого артефакта, а не весь разбор. Старые артефакты parser_version=1 читаются по прежнему контракту.
+`bulk_details.run_bulk` использует asyncio для управления и отдельный пул из N потоков для блокирующих стадий. Стандартный предел executor asyncio в 32 потока больше не ограничивает явно заданное число работников. Чистый разбор карточек перекрывается; SQLite-писатель остаётся один. Короткая файловая блокировка защищает публикацию неизменяемого артефакта, а не весь разбор. Старые артефакты parser_version=1 читаются по прежнему контракту.
 
 Подробности и медиа принимают вход постепенно: не больше N заданий ожидает выполнения или выполняется. Досрочное закрытие и отмена ждут фактического завершения принятых запросов и освобождения ресурсов. После ошибки новые задания не принимаются. Отдельных копий HTTP-клиента или ядра парсера не появилось; синхронные файловые интерфейсы сохранены.
 
@@ -88,14 +88,14 @@ IP без такого подтверждения и сменившийся по
 без платного solve. Решатель вызывается при фактическом challenge.
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.catalogue --directory fl-parsing/fiverr/state/catalogue --workers 8 --media-workers 4 --solve-challenges
+python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.catalogue --directory fl-parsing/data/fiverr/catalogue --workers 8 --media-workers 4 --solve-challenges
 ```
 
 `catalogue.py` получает действующий каталог `/categories`, создаёт отдельный источник очереди для каждой найденной категории, обходит серверную пагинацию и чередует выдачи с подробными карточками. Одинаковый URL подробностей загружается один раз для всего сбора; каждое появление карточки в выдачах сохраняется отдельно. Параметры `--batch-requests` и `--pause` ограничивают приём работы; `--max-requests` задаёт необязательный предел одной команды, без начальной загрузки каталога. Без него обход продолжается до остановки или исчерпания наблюдаемой очереди. Предел общего пула — 64 HTTP-работника; локальный предел специализированных файловых сборщиков 256 к этой команде не относится.
 
 Из фактического `layout-routes` карточки берётся read-only API портфолио продавца. Свежий ответ списка даёт текущие ID проектов; встроенный `firstProject` сохраняется сразу, остальные проекты получают отдельные задания. Сохраняются описания, сроки, суммы, отрасли, услуги, метаданные и точные ссылки вложений по наличию. Число проектов и полнота вложений проверяются по серверным счётчикам. Сами изображения, видео и PDF скачиваются существующим медиасейвером. URL не конструируются заменой качества, неизвестные endpoints не угадываются.
 
-Состояние принадлежит только выбранной папке: `collection.json` содержит постоянную идентичность сбора, `queue.sqlite` — общую очередь и неизменённые ответы, `observations.sqlite` — подробные гиги и отдельные таблицы `portfolio_*`, `raw/parsed/saved` — файловую цепочку гигов, `files` — файлы с SHA-256 и отчёты загрузки. Проекты продавца не получают вымышленную связь с гигом. Удаление manifest при существующих данных запрещает запуск. Перед возобновлением проверяются наличие и размер ранее сохранённых файлов, SHA-256 — по индексу изменений и полностью раз в сутки; потеря или изменение файла останавливает запуск для восстановления кеша.
+Состояние принадлежит только выбранной папке: `collection.json` содержит постоянную идентичность сбора, `queue.sqlite` — общую очередь и неизменённые ответы, `observations.sqlite` (у рабочего каталога `data/fiverr/catalogue` — `fiverr-catalogue.sqlite` в корне заработка) — подробные гиги и отдельные таблицы `portfolio_*`, `raw/parsed/saved` — файловую цепочку гигов, `files` — файлы с SHA-256 и отчёты загрузки. Проекты продавца не получают вымышленную связь с гигом. Удаление manifest при существующих данных запрещает запуск. Перед возобновлением проверяются наличие и размер ранее сохранённых файлов, SHA-256 — по индексу изменений и полностью раз в сутки; потеря или изменение файла останавливает запуск для восстановления кеша.
 
 Для штатной остановки создать `stop.requested` внутри папки сбора. Новые задания прекращаются, начатые HTTP-запросы и запись завершаются. Повторить ту же команду после удаления своего stop-файла: старые acquisition ID, сырые ответы, квитанции и очередь сохраняются. Портфолио и файлы догоняются из уже зафиксированных ответов без повторной загрузки карточек. Во время обслуживания Hub очередь ждёт без claim; медиасбор передаёт точный pre-resource maintenance в ожидание без расхода обычных попыток.
 
@@ -125,7 +125,7 @@ HTTP 403/404, неизвестный acquire/solver и ошибки схемы �
 Для существующего сбора с 8 HTTP-работниками, 4 загрузчиками и включённым решателем:
 
 ```powershell
-& D:/coding-agents/tools/python311/python.exe -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.service --directory fl-parsing/fiverr/state/catalogue --workers 8 --media-workers 4 --solve-challenges
+& D:/coding-agents/tools/python311/python.exe -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.service --directory fl-parsing/data/fiverr/catalogue --workers 8 --media-workers 4 --solve-challenges
 ```
 
 Автозапуск текущего пользователя после входа, без окна и без ограничения срока:
@@ -213,8 +213,8 @@ Heartbeat или живой PID сами по себе не доказывают
 URL содержит `ref=ключ:значение`, `filter` и `page`, без `offset`.
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.campaign --queue fl-parsing/fiverr/state/catalogue/queue.sqlite --output fl-parsing/fiverr/state/catalogue/video-animation-campaign.json
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.service --directory fl-parsing/fiverr/state/catalogue --campaign fl-parsing/fiverr/state/catalogue/video-animation-campaign.json --workers 1 --media-workers 1 --batch-requests 4 --pause 5
+python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.campaign --queue fl-parsing/data/fiverr/catalogue/queue.sqlite --output fl-parsing/data/fiverr/catalogue/video-animation-campaign.json
+python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.service --directory fl-parsing/data/fiverr/catalogue --campaign fl-parsing/data/fiverr/catalogue/video-animation-campaign.json --workers 1 --media-workers 1 --batch-requests 4 --pause 5
 ```
 
 Это команды подготовки и запуска, не утверждение о работающей кампании.
@@ -257,7 +257,7 @@ Catalogue обновляет локальный `campaign-report.json`; новы
 Для отдельного локального отчёта и CSV, без HTTP:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.rankings --queue fl-parsing/fiverr/state/catalogue/queue.sqlite --manifest fl-parsing/fiverr/state/catalogue/video-animation-campaign.json --output fl-parsing/fiverr/state/catalogue/campaign-report.json --positions fl-parsing/fiverr/state/catalogue/campaign-positions.csv
+python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.rankings --queue fl-parsing/data/fiverr/catalogue/queue.sqlite --manifest fl-parsing/data/fiverr/catalogue/video-animation-campaign.json --output fl-parsing/data/fiverr/catalogue/campaign-report.json --positions fl-parsing/data/fiverr/catalogue/campaign-positions.csv
 ```
 
 Эта команда берёт тот же `.owner` lock; одновременно с Catalogue её не запускать.

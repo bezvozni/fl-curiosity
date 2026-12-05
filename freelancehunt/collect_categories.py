@@ -3,6 +3,8 @@ import sqlite3
 import urllib.request
 from pathlib import Path
 
+from ..paths import FREELANCEHUNT_DATA, FREELANCEHUNT_DB
+
 ROOT = Path(__file__).resolve().parent
 SOURCE = "https://api.freelancehunt.com/v2/skills"
 
@@ -23,7 +25,7 @@ def collect_categories(*, database=None, fetch=None):
     else:
         payload = fetch(SOURCE)
     groups, categories = parse_categories(payload)
-    output = ROOT / "state/skills-response.json"
+    output = FREELANCEHUNT_DATA / "skills-response.json"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     return save_categories(groups, categories, database)
@@ -57,7 +59,7 @@ def parse_categories(payload):
     return groups, categories
 
 
-def save_categories(groups, categories, database=ROOT / "state/freelancehunt.sqlite"):
+def save_categories(groups, categories, database=FREELANCEHUNT_DB):
     connection = sqlite3.connect(Path(database).resolve().as_uri() + "?mode=rw", uri=True)
     try:
         connection.execute("PRAGMA foreign_keys=ON")
