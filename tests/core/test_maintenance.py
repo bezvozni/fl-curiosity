@@ -13,15 +13,15 @@ import unittest
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError, URLError
 
-from fl_parsing.gateway import RouteMaintenanceTimeout as VPNHubMaintenanceTimeout
+from fl_curiosity.gateway import RouteMaintenanceTimeout as VPNHubMaintenanceTimeout
 
-from fl_parsing import runner
-from fl_parsing.model import Page, Record, Request
-from fl_parsing.parallel import execute_queue
-from fl_parsing.store import LostClaim, Store
-from fl_parsing.transport import HubMaintenance, HubTransport
-from fl_parsing.upwork.watch import Watch, SOURCE, run_watch
-from fl_parsing.tests.paths import STATE_TESTS
+from fl_curiosity import runner
+from fl_curiosity.model import Page, Record, Request
+from fl_curiosity.parallel import execute_queue
+from fl_curiosity.store import LostClaim, Store
+from fl_curiosity.transport import HubMaintenance, HubTransport
+from fl_curiosity.upwork.watch import Watch, SOURCE, run_watch
+from fl_curiosity.tests.paths import STATE_TESTS
 
 
 class MaintenanceTests(unittest.TestCase):
@@ -74,9 +74,9 @@ class MaintenanceTests(unittest.TestCase):
             return True
 
         with (
-            patch("fl_parsing.store.time.time", side_effect=lambda: clock[0]),
-            patch("fl_parsing.runner.wait_for_maintenance", side_effect=waiting, create=True),
-            patch("fl_parsing.transport.requests.Session", return_value=http),
+            patch("fl_curiosity.store.time.time", side_effect=lambda: clock[0]),
+            patch("fl_curiosity.runner.wait_for_maintenance", side_effect=waiting, create=True),
+            patch("fl_curiosity.transport.requests.Session", return_value=http),
             HubTransport(self.adapter.DOMAINS, hub=hub) as transport,
         ):
             result = runner.collect(self.store, self.adapter, transport, max_requests=1, pause=0)
@@ -100,7 +100,7 @@ class MaintenanceTests(unittest.TestCase):
             return False
 
         with (
-            patch("fl_parsing.runner.wait_for_maintenance", side_effect=waiting, create=True),
+            patch("fl_curiosity.runner.wait_for_maintenance", side_effect=waiting, create=True),
             HubTransport(self.adapter.DOMAINS, hub=hub) as transport,
         ):
             result = runner.collect(
@@ -153,7 +153,7 @@ class MaintenanceTests(unittest.TestCase):
                     "http://127.0.0.1:18889/v1/lease-requests", status, "fixture", {}, None
                 )
                 with (
-                    patch("fl_parsing.transport.requests.Session") as session,
+                    patch("fl_curiosity.transport.requests.Session") as session,
                     HubTransport(self.adapter.DOMAINS, hub=hub) as transport,
                 ):
                     acquired = runner.acquire_task(
@@ -182,7 +182,7 @@ class MaintenanceTests(unittest.TestCase):
         row = self.store.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()
         self.assertEqual(("pending", 0), (row["status"], row["attempts"]))
         clock[0] += 181
-        with patch("fl_parsing.store.time.time", side_effect=lambda: clock[0]):
+        with patch("fl_curiosity.store.time.time", side_effect=lambda: clock[0]):
             resumed = Watch(self.store, deepcopy(watch.state), clock=lambda: clock[0])
             role, retry = resumed.choose(0)
             self.assertEqual(task["id"], retry["id"])
@@ -199,7 +199,7 @@ class MaintenanceTests(unittest.TestCase):
                 hub = Mock()
                 hub.acquire.return_value = payload
                 with (
-                    patch("fl_parsing.transport.requests.Session") as session,
+                    patch("fl_curiosity.transport.requests.Session") as session,
                     HubTransport(self.adapter.DOMAINS, hub=hub) as transport,
                 ):
                     result = runner.collect(
@@ -268,8 +268,8 @@ class MaintenanceTests(unittest.TestCase):
 
         completed = []
         with (
-            patch("fl_parsing.store.time.time", side_effect=lambda: clock[0]),
-            patch("fl_parsing.transport.requests.Session", side_effect=session),
+            patch("fl_curiosity.store.time.time", side_effect=lambda: clock[0]),
+            patch("fl_curiosity.transport.requests.Session", side_effect=session),
         ):
             result = execute_queue(
                 self.store,
@@ -348,7 +348,7 @@ class MaintenanceTests(unittest.TestCase):
 
             self.store.db = InterleavedConnection()
             try:
-                with patch("fl_parsing.store.time.time", side_effect=lambda: clock[0]):
+                with patch("fl_curiosity.store.time.time", side_effect=lambda: clock[0]):
                     with self.assertRaises(LostClaim):
                         self.store.defer_maintenance(task, ready_at=clock[0] + 5)
                 row = other.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()
@@ -360,7 +360,7 @@ class MaintenanceTests(unittest.TestCase):
                 self.store.db = connection
 
     def test_paid_solver_failure_never_enters_maintenance_handoff(self):
-        from fl_parsing.tests.core.test_managed_transport import HTTP
+        from fl_curiosity.tests.core.test_managed_transport import HTTP
 
         gateway = Mock()
         gateway.create_session.return_value = {
@@ -381,8 +381,8 @@ class MaintenanceTests(unittest.TestCase):
         }
         http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
         with (
-            patch("fl_parsing.transport.requests.Session", return_value=http),
-            patch("fl_parsing.runner.wait_for_maintenance") as waiting,
+            patch("fl_curiosity.transport.requests.Session", return_value=http),
+            patch("fl_curiosity.runner.wait_for_maintenance") as waiting,
             HubTransport(
                 self.adapter.DOMAINS, gateway=gateway, use_session=True, solve_challenges=True
             ) as transport,
@@ -421,7 +421,7 @@ class MaintenanceTests(unittest.TestCase):
 
                 with (
                     patch.object(HubMaintenance, "retry_after_seconds", 0),
-                    patch("fl_parsing.transport.requests.Session", return_value=http),
+                    patch("fl_curiosity.transport.requests.Session", return_value=http),
                 ):
                     result = run_watch(
                         self.store,

@@ -8,12 +8,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from fl_parsing import freelancehunt, telemetry
-from fl_parsing.model import Page, ParseError, Record
-from fl_parsing.runner import collect
-from fl_parsing.store import Store
-from fl_parsing.transport import HTTPFailure
-from fl_parsing.tests.paths import CORE_FIXTURES, TMP_DIR
+from fl_curiosity import freelancehunt, telemetry
+from fl_curiosity.model import Page, ParseError, Record
+from fl_curiosity.runner import collect
+from fl_curiosity.store import Store
+from fl_curiosity.transport import HTTPFailure
+from fl_curiosity.tests.paths import CORE_FIXTURES, TMP_DIR
 
 
 class Publisher:
@@ -168,14 +168,14 @@ class TelemetryTests(unittest.TestCase):
             self.assertNotIn("error", state.values)
 
     def test_cli_preserves_arguments_and_nonzero_exit(self):
-        from fl_parsing.monitored import main
+        from fl_curiosity.monitored import main
 
         publisher = Publisher()
 
         def command(module, **kwargs):
             import sys
 
-            self.assertEqual(["fl_parsing", "collect", "fiverr", "--max-requests", "1"], sys.argv)
+            self.assertEqual(["fl_curiosity", "collect", "fiverr", "--max-requests", "1"], sys.argv)
             raise SystemExit(2)
 
         with (
@@ -183,7 +183,7 @@ class TelemetryTests(unittest.TestCase):
             patch("runpy.run_module", side_effect=command),
         ):
             with self.assertRaises(SystemExit) as caught:
-                main(["fl_parsing", "collect", "fiverr", "--max-requests", "1"])
+                main(["fl_curiosity", "collect", "fiverr", "--max-requests", "1"])
         self.assertEqual(2, caught.exception.code)
         self.assertTrue(any(method == "failed" for method, _, _ in publisher.calls))
         self.assertIsNone(telemetry.CURRENT.get())

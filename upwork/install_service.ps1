@@ -33,7 +33,7 @@ if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) {
     throw 'Native parser launcher not found'
 }
 $argumentTokens = @(
-    '-X', 'utf8', '-B', $launcher, '--module', 'fl_parsing.upwork.service',
+    '-X', 'utf8', '-B', $launcher, '--module', 'fl_curiosity.upwork.service',
     '--db', $Database, '--state', $State, '--provider', $Provider,
     '--workers', '8', '--poll', '15', '--max-poll', '60', '--per-ip', '15',
     '--solve-challenges'

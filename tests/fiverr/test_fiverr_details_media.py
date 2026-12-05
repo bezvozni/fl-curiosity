@@ -10,11 +10,11 @@ import threading
 import unittest
 from unittest.mock import Mock, patch
 
-from fl_parsing.fiverr import details as details
-from fl_parsing.fiverr import media as media
-from fl_parsing.fiverr import observations as store
-from fl_parsing.transport import HTTPFailure, HubMaintenance
-from fl_parsing.tests.paths import FIVERR_FIXTURES
+from fl_curiosity.fiverr import details as details
+from fl_curiosity.fiverr import media as media
+from fl_curiosity.fiverr import observations as store
+from fl_curiosity.transport import HTTPFailure, HubMaintenance
+from fl_curiosity.tests.paths import FIVERR_FIXTURES
 
 BASE = FIVERR_FIXTURES
 AUDIT = BASE / "gig-audits" / "20261001T091125Z-video-editor"

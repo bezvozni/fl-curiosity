@@ -1,6 +1,6 @@
 """Opt-in parser observations over the shared SDK; never changes acquisition policy.
 
-Library calls stay silent. ``python -m fl_parsing.monitored MODULE ...`` opens an
+Library calls stay silent. ``python -m fl_curiosity.monitored MODULE ...`` opens an
 observation scope around an existing CLI. Counters and explicit public domain
 projections leave the parser; responses, credentials and raw exceptions never do.
 """
@@ -26,6 +26,19 @@ def reporter(project):
     return module.Reporter(project)
 
 
+# Monitors outside this repository (web-monitors) recognise workers by the command
+# under the package's former name, so telemetry keeps publishing it.
+PACKAGE = "fl_curiosity"
+LEGACY_COMMAND_PACKAGE = "fl_parsing"
+
+
+def reported_command(command):
+    package, dot, rest = str(command).partition(".")
+    if package == PACKAGE:
+        return LEGACY_COMMAND_PACKAGE + dot + rest
+    return command
+
+
 class Observation:
     def __init__(self, publisher, command, project, worker_name="collector", parent=None):
         self.worker_name = worker_name
@@ -35,7 +48,8 @@ class Observation:
         self.lock = threading.RLock()
         self.values = {
             "role": "collection",
-            "command": command,
+            "command": reported_command(command),
+            "module": command,
             "requests": 0,
             "request_errors": 0,
             "task_errors": 0,

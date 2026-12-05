@@ -2,7 +2,7 @@ import sys
 import base64
 from types import SimpleNamespace
 from pathlib import Path
-from fl_parsing.freelancehunt.browser import read_media_ranges, capture_media
+from fl_curiosity.freelancehunt.browser import read_media_ranges, capture_media
 
 
 class Response:

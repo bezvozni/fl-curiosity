@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
-from fl_parsing.fiverr.campaign import (
+from fl_curiosity.fiverr.campaign import (
     DIRECTORY,
     FILTERS,
     ROOT,
@@ -22,7 +22,7 @@ from fl_parsing.fiverr.campaign import (
     main,
     validate_plan,
 )
-from fl_parsing.tests.paths import TMP_DIR
+from fl_curiosity.tests.paths import TMP_DIR
 
 
 class CampaignTests(unittest.TestCase):

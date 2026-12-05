@@ -15,15 +15,15 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from fl_parsing import telemetry
-from fl_parsing.model import Page, Record, Request
-from fl_parsing.parallel import execute_queue
-from fl_parsing.runner import collect
-from fl_parsing.store import LostClaim, Store
-from fl_parsing.transport import HTTPFailure, HubMaintenance, HubTransport
-from fl_parsing.upwork import parser
-from fl_parsing.upwork.http import collect_run
-from fl_parsing.tests.paths import STATE_TESTS
+from fl_curiosity import telemetry
+from fl_curiosity.model import Page, Record, Request
+from fl_curiosity.parallel import execute_queue
+from fl_curiosity.runner import collect
+from fl_curiosity.store import LostClaim, Store
+from fl_curiosity.transport import HTTPFailure, HubMaintenance, HubTransport
+from fl_curiosity.upwork import parser
+from fl_curiosity.upwork.http import collect_run
+from fl_curiosity.tests.paths import STATE_TESTS
 
 SOURCE = "https://www.upwork.com/nx/search/jobs/?sort=recency&page=1"
 
@@ -218,8 +218,8 @@ class ParallelTests(unittest.TestCase):
                 )
                 try:
                     with (
-                        patch("fl_parsing.store.time", SimpleNamespace(time=lambda: wall[0])),
-                        patch("fl_parsing.parallel.time", clock),
+                        patch("fl_curiosity.store.time", SimpleNamespace(time=lambda: wall[0])),
+                        patch("fl_curiosity.parallel.time", clock),
                         patch.object(self.store, "renew", side_effect=recorded_renew),
                     ):
                         result = execute_queue(
@@ -272,7 +272,7 @@ class ParallelTests(unittest.TestCase):
         task = self.store.claim(run, "original", seconds=600, now=100)
         self.store.renew(task, seconds=600, now=300)
         self.assertEqual(900, task["lease_until"])
-        with patch("fl_parsing.store.time", SimpleNamespace(time=lambda: 400)):
+        with patch("fl_curiosity.store.time", SimpleNamespace(time=lambda: 400)):
             self.store.defer_maintenance(task, ready_at=405)
         row = self.store.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()
         self.assertEqual(("pending", 0, None), (row["status"], row["attempts"], row["owner"]))
@@ -340,7 +340,7 @@ class ParallelTests(unittest.TestCase):
                         active -= 1
 
         def solve(index):
-            from fl_parsing.tests.core.test_managed_transport import HTTP
+            from fl_curiosity.tests.core.test_managed_transport import HTTP
 
             identity = "lease-" + str(index)
 
@@ -387,7 +387,7 @@ class ParallelTests(unittest.TestCase):
                     return {"closed": True}
 
             http = HTTP({"local_proxy_url": f"http://{identity}:p@127.0.0.1:1234"})
-            with patch("fl_parsing.transport.requests.Session", return_value=http):
+            with patch("fl_curiosity.transport.requests.Session", return_value=http):
                 with HubTransport(
                     ("www.upwork.com",), gateway=Gateway(), use_session=True, solve_challenges=True
                 ) as transport:
@@ -400,7 +400,7 @@ class ParallelTests(unittest.TestCase):
         self.assertEqual(8, peak)
 
     def test_pacer_rechecks_a_wait_that_returns_early(self):
-        from fl_parsing.parallel import FetchPool
+        from fl_curiosity.parallel import FetchPool
 
         clock = [0.0]
         waits = []
@@ -417,7 +417,7 @@ class ParallelTests(unittest.TestCase):
         pool = FetchPool(1, lambda: None, 0.1, None, Stop())
         starts = []
         transport = SimpleNamespace(get=lambda url: starts.append(clock[0]))
-        with patch("fl_parsing.parallel.time.perf_counter", side_effect=lambda: clock[0]):
+        with patch("fl_curiosity.parallel.time.perf_counter", side_effect=lambda: clock[0]):
             pool.paced_get(transport, SOURCE)
             pool.paced_get(transport, SOURCE)
         self.assertEqual([0, 0.1], starts)
@@ -439,7 +439,7 @@ class ParallelTests(unittest.TestCase):
 
         network = Network()
         directory = self.root / "multiple"
-        with patch("fl_parsing.upwork.http.parser.parse", side_effect=parse):
+        with patch("fl_curiosity.upwork.http.parser.parse", side_effect=parse):
             discovery = collect_run(
                 directory,
                 [SOURCE, source2],
@@ -471,7 +471,7 @@ class ParallelTests(unittest.TestCase):
         self.assertEqual(Counter([SOURCE, source2, detail]), Counter(network.calls))
 
     def test_worker_telemetry_keeps_page_and_error_contexts_separate(self):
-        from fl_parsing.tests.core.test_telemetry import Publisher
+        from fl_curiosity.tests.core.test_telemetry import Publisher
 
         run, urls = self.seed(2)
         network = Network(
@@ -561,7 +561,7 @@ class ParallelTests(unittest.TestCase):
             database.close()
 
     def test_real_upwork_fixtures_parallel_details_resume_and_limits(self):
-        from fl_parsing.tests.upwork.test_http import URL, FIXTURE
+        from fl_curiosity.tests.upwork.test_http import URL, FIXTURE
 
         source_page = parser.parse(FIXTURE.read_bytes(), URL)
         responses = {URL: FIXTURE.read_bytes()}
@@ -580,7 +580,7 @@ class ParallelTests(unittest.TestCase):
                 + "</script>"
             ).encode()
         catalogue_path = self.root / "catalogue.sqlite"
-        from fl_parsing.upwork.dom_parser import Catalogue
+        from fl_curiosity.upwork.dom_parser import Catalogue
 
         catalogue = Catalogue(catalogue_path)
         self.addCleanup(catalogue.db.close)
@@ -698,7 +698,7 @@ class ParallelTests(unittest.TestCase):
         self.assertEqual("complete", self.store.summary(run)["status"])
 
     def test_thread_start_failure_reaps_already_started_workers(self):
-        from fl_parsing.parallel import FetchPool
+        from fl_curiosity.parallel import FetchPool
 
         start = threading.Thread.start
         calls = []
@@ -717,16 +717,16 @@ class ParallelTests(unittest.TestCase):
         self.assertFalse(any(thread.is_alive() for thread in pool.threads))
 
     def test_latest_monitor_with_workers_keeps_exact_first_page_scope(self):
-        from fl_parsing.__main__ import main
+        from fl_curiosity.__main__ import main
 
         network = Network()
         clock = SimpleNamespace(monotonic=iter((0, 31)).__next__, sleep=lambda seconds: None)
         with (
             patch(
-                "fl_parsing.__main__.HubTransport", side_effect=lambda *a, **k: network.factory()
+                "fl_curiosity.__main__.HubTransport", side_effect=lambda *a, **k: network.factory()
             ),
-            patch("fl_parsing.__main__.time", clock),
-            patch("fl_parsing.__main__.importlib.import_module", return_value=self.adapter),
+            patch("fl_curiosity.__main__.time", clock),
+            patch("fl_curiosity.__main__.importlib.import_module", return_value=self.adapter),
             redirect_stdout(io.StringIO()),
         ):
             code = main(
@@ -803,7 +803,7 @@ class ParallelTests(unittest.TestCase):
                 self.closed = True
 
         self_test = self
-        with patch("fl_parsing.transport.requests.Session", Session):
+        with patch("fl_curiosity.transport.requests.Session", Session):
             execute_queue(
                 self.store,
                 self.adapter,

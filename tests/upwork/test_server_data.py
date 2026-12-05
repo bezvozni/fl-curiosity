@@ -5,10 +5,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from fl_parsing.model import ParseError
-from fl_parsing.upwork import parser
-from fl_parsing.upwork.nuxt import decode
-from fl_parsing.tests.paths import STATE_TESTS
+from fl_curiosity.model import ParseError
+from fl_curiosity.upwork import parser
+from fl_curiosity.upwork.nuxt import decode
+from fl_curiosity.tests.paths import STATE_TESTS
 
 
 def nuxt(root):
@@ -117,9 +117,9 @@ class ServerTests(unittest.TestCase):
             decode('[{"facet":1},["UnknownFacet",2],{}]')
 
     def test_offline_refresh_keeps_sources_times_and_observation_identity(self):
-        from fl_parsing.model import Page
-        from fl_parsing.store import Store
-        from fl_parsing.upwork.http import refresh_saved_details
+        from fl_curiosity.model import Page
+        from fl_curiosity.store import Store
+        from fl_curiosity.upwork.http import refresh_saved_details
 
         body = (
             '<script type="application/ld+json">'

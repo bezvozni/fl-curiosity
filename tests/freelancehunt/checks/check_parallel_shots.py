@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from contextlib import contextmanager
 from unittest.mock import patch
-from fl_parsing.freelancehunt.shots import parallel_shots
+from fl_curiosity.freelancehunt.shots import parallel_shots
 
 
 def check_parallel():
@@ -40,8 +40,8 @@ def check_parallel():
         for i in range(1, 26)
     ]
     with (
-        patch("fl_parsing.freelancehunt.shots.select_profile", return_value={}),
-        patch("fl_parsing.freelancehunt.shots.shot_session", side_effect=session),
+        patch("fl_curiosity.freelancehunt.shots.select_profile", return_value={}),
+        patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session),
     ):
         result = list(parallel_shots(jobs + [jobs[0]], profile_ids=tuple(range(10))))
     assert len(result) == 25
@@ -51,7 +51,7 @@ def check_parallel():
     assert all(owner in opened for owner in assignments.values())
     assert len([r for r in result if "data" in r]) == 24
     assert [r["url"] for r in result if "error" in r] == [jobs[12]["url"]]
-    with patch("fl_parsing.freelancehunt.shots.shot_session") as mocked:
+    with patch("fl_curiosity.freelancehunt.shots.shot_session") as mocked:
         try:
             list(parallel_shots(jobs, profile_ids=(0, 0)))
         except ValueError:
@@ -65,7 +65,7 @@ def check_parallel():
 
 
 def check_resume():
-    from fl_parsing.freelancehunt.runs import main
+    from fl_curiosity.freelancehunt.runs import main
 
     with tempfile.TemporaryDirectory() as temp:
         folder = Path(temp) / "scripts/freelancehunt/state/group8-projects-run"

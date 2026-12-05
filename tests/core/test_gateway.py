@@ -7,8 +7,8 @@ import unittest
 from unittest.mock import Mock, patch
 import urllib.error
 
-from fl_parsing.fiverr.catalogue import Catalogue
-from fl_parsing.gateway import (
+from fl_curiosity.fiverr.catalogue import Catalogue
+from fl_curiosity.gateway import (
     GatewayClient,
     GatewayError,
     can_gateway_fetch,
@@ -16,8 +16,8 @@ from fl_parsing.gateway import (
     relocate_proxy_url,
     site_for_domains,
 )
-from fl_parsing.transport import HTTPFailure, HubLeaseUnavailable, HubMaintenance, HubTransport
-from fl_parsing.tests.paths import STATE_TESTS
+from fl_curiosity.transport import HTTPFailure, HubLeaseUnavailable, HubMaintenance, HubTransport
+from fl_curiosity.tests.paths import STATE_TESTS
 
 
 class FakeResponse:
@@ -115,7 +115,7 @@ class GatewayTransportTests(unittest.TestCase):
             "replaced": False,
         }
         with (
-            patch("fl_parsing.transport.requests.Session") as http_ctor,
+            patch("fl_curiosity.transport.requests.Session") as http_ctor,
             HubTransport(("www.upwork.com",), gateway=gateway, solve_challenges=True) as transport,
         ):
             body, status, effective = transport.get("https://www.upwork.com/jobs/~01")
@@ -159,7 +159,7 @@ class GatewayTransportTests(unittest.TestCase):
         gateway.check_session.return_value = {"action": "continue", "reason": "clean"}
         http = FakeHTTP([FakeResponse(b"<html>ok</html>", 200)])
         with (
-            patch("fl_parsing.transport.requests.Session", return_value=http),
+            patch("fl_curiosity.transport.requests.Session", return_value=http),
             HubTransport(
                 ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
             ) as transport,
@@ -192,7 +192,7 @@ class GatewayTransportTests(unittest.TestCase):
             ]
         )
         with (
-            patch("fl_parsing.transport.requests.Session", return_value=http),
+            patch("fl_curiosity.transport.requests.Session", return_value=http),
             HubTransport(
                 ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
             ) as transport,
@@ -214,7 +214,7 @@ class GatewayTransportTests(unittest.TestCase):
         http1 = FakeHTTP([FakeResponse(b"blocked", 403)])
         http2 = FakeHTTP([FakeResponse(b"ok-new-ip", 200)])
         with (
-            patch("fl_parsing.transport.requests.Session", side_effect=[http1, http2]),
+            patch("fl_curiosity.transport.requests.Session", side_effect=[http1, http2]),
             HubTransport(
                 ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
             ) as transport,

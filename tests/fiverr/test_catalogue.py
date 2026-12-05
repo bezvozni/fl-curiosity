@@ -12,13 +12,13 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from curl_cffi.requests.exceptions import RequestException
 
-from fl_parsing.parallel import execute_queue
-from fl_parsing.transport import HTTPFailure, HubMaintenance
-from fl_parsing.fiverr import gig, parser
-from fl_parsing.fiverr.catalogue import Catalogue, DIRECTORY
-from fl_parsing.fiverr.catalogue_transport import catalogue_transport
-from fl_parsing.fiverr.contracts import RAW, VERSION, read_json, save_artifact, write_json
-from fl_parsing.tests.paths import TMP_DIR
+from fl_curiosity.parallel import execute_queue
+from fl_curiosity.transport import HTTPFailure, HubMaintenance
+from fl_curiosity.fiverr import gig, parser
+from fl_curiosity.fiverr.catalogue import Catalogue, DIRECTORY
+from fl_curiosity.fiverr.catalogue_transport import catalogue_transport
+from fl_curiosity.fiverr.contracts import RAW, VERSION, read_json, save_artifact, write_json
+from fl_curiosity.tests.paths import TMP_DIR
 
 URL = "https://www.fiverr.com/editor/edit-video"
 CDN = "https://fiverr-res.cloudinary.com/video/upload/movie.mp4"
@@ -152,7 +152,7 @@ class Factory:
 
 class CatalogueTests(unittest.TestCase):
     def test_narrow_confirmed_terminal_failure_waits_and_keeps_outside_jobs_unchanged(self):
-        from fl_parsing.fiverr.scope import CategoryScope
+        from fl_curiosity.fiverr.scope import CategoryScope
 
         selected = "https://www.fiverr.com/categories/video/editing?page=1"
         excluded = "https://www.fiverr.com/categories/video/animation?page=1"
@@ -187,7 +187,7 @@ class CatalogueTests(unittest.TestCase):
                     return False
 
                 with (
-                    patch("fl_parsing.fiverr.catalogue.execute_queue") as pages,
+                    patch("fl_curiosity.fiverr.catalogue.execute_queue") as pages,
                     patch.object(catalogue, "wait_for_retry", side_effect=stop_after_wait),
                 ):
                     result = catalogue.run(workers=1, pause=0)
@@ -203,7 +203,7 @@ class CatalogueTests(unittest.TestCase):
                 catalogue.close()
 
     def test_scoped_known_outcomes_retry_with_backoff_and_outside_stays_blocked(self):
-        from fl_parsing.fiverr.scope import CategoryScope
+        from fl_curiosity.fiverr.scope import CategoryScope
 
         selected = "https://www.fiverr.com/categories/video/editing?page=1"
         excluded = "https://www.fiverr.com/categories/video/animation?page=1"
@@ -252,7 +252,7 @@ class CatalogueTests(unittest.TestCase):
                     catalogue.close()
 
     def test_media_leases_reuse_one_route_per_thread_and_drop_refused_routes(self):
-        from fl_parsing.fiverr.catalogue_transport import MediaLeases
+        from fl_curiosity.fiverr.catalogue_transport import MediaLeases
 
         created = []
 
@@ -272,7 +272,7 @@ class CatalogueTests(unittest.TestCase):
             def close(self):
                 self.closed += 1
 
-        with patch("fl_parsing.fiverr.catalogue_transport.MediaTransport", Transport):
+        with patch("fl_curiosity.fiverr.catalogue_transport.MediaTransport", Transport):
             leases = MediaLeases(1024)
             for name in ("a", "b", "c"):
                 response = leases.get("https://fiverr-res.cloudinary.com/" + name)
@@ -303,10 +303,10 @@ class CatalogueTests(unittest.TestCase):
             self.assertTrue(all(transport.closed == 1 for transport in created))
 
     def test_media_transport_skips_html_challenge_parse_for_binary_bodies(self):
-        from fl_parsing.fiverr.catalogue_transport import MediaTransport
+        from fl_curiosity.fiverr.catalogue_transport import MediaTransport
 
         body = b"\x00\x00\x00\x18ftypmp42<![\x10\xff\x07garbage"
-        with patch("fl_parsing.transport.classify_protection") as classify:
+        with patch("fl_curiosity.transport.classify_protection") as classify:
             for status in (200, 206):
                 self.assertIsNone(
                     MediaTransport._protection(
@@ -637,7 +637,7 @@ class CatalogueTests(unittest.TestCase):
             catalogue.project_details()
             self.assertTrue(catalogue.media_candidates(1))
             catalogue.scope = SimpleNamespace(observation_ids=lambda: [])
-            with patch("fl_parsing.fiverr.catalogue.hub_get") as getter:
+            with patch("fl_curiosity.fiverr.catalogue.hub_get") as getter:
                 self.assertIsNone(catalogue.download_media())
             getter.assert_not_called()
         finally:
@@ -680,8 +680,10 @@ class CatalogueTests(unittest.TestCase):
 
                     with (
                         patch.object(catalogue, "download_media", side_effect=media),
-                        patch("fl_parsing.fiverr.catalogue.wait_for_maintenance", side_effect=wait),
-                        patch("fl_parsing.fiverr.catalogue.execute_queue", side_effect=pages),
+                        patch(
+                            "fl_curiosity.fiverr.catalogue.wait_for_maintenance", side_effect=wait
+                        ),
+                        patch("fl_curiosity.fiverr.catalogue.execute_queue", side_effect=pages),
                     ):
                         catalogue.run(workers=1, pause=0)
                     self.assertEqual(len(executions), 1)
@@ -693,7 +695,7 @@ class CatalogueTests(unittest.TestCase):
                     catalogue.close()
 
     def test_restart_restores_receipt_after_database_commit_without_new_http(self):
-        from fl_parsing.fiverr import gig_writer
+        from fl_curiosity.fiverr import gig_writer
 
         factory = Factory()
         catalogue = Catalogue(self.root, transport_factory=factory)
@@ -797,11 +799,11 @@ class CatalogueTests(unittest.TestCase):
             clock[0] += seconds
 
         with (
-            patch("fl_parsing.fiverr.catalogue.time.time", side_effect=lambda: clock[0]),
-            patch("fl_parsing.fiverr.catalogue.time.sleep", side_effect=sleep),
-            patch("fl_parsing.fiverr.catalogue.time.monotonic", side_effect=lambda: clock[0]),
+            patch("fl_curiosity.fiverr.catalogue.time.time", side_effect=lambda: clock[0]),
+            patch("fl_curiosity.fiverr.catalogue.time.sleep", side_effect=sleep),
+            patch("fl_curiosity.fiverr.catalogue.time.monotonic", side_effect=lambda: clock[0]),
             patch(
-                "fl_parsing.fiverr.observations.utc",
+                "fl_curiosity.fiverr.observations.utc",
                 side_effect=lambda: datetime.fromtimestamp(clock[0], timezone.utc).isoformat(),
             ),
         ):
@@ -887,7 +889,7 @@ class CatalogueTests(unittest.TestCase):
                 return False
 
             with (
-                patch("fl_parsing.fiverr.catalogue.execute_queue", side_effect=empty_batch),
+                patch("fl_curiosity.fiverr.catalogue.execute_queue", side_effect=empty_batch),
                 patch.object(catalogue, "wait_for_retry", side_effect=wait, create=True) as waiting,
             ):
                 result = catalogue.run(workers=1, pause=0)
@@ -1217,7 +1219,7 @@ class CatalogueTests(unittest.TestCase):
         catalogue = Catalogue(self.root, transport_factory=Factory())
         try:
             with patch(
-                "fl_parsing.fiverr.catalogue.time.sleep",
+                "fl_curiosity.fiverr.catalogue.time.sleep",
                 side_effect=lambda seconds: (self.root / "stop.requested").touch(),
             ) as sleeping:
                 self.assertFalse(catalogue.wait_for_retry(300))
@@ -1227,7 +1229,7 @@ class CatalogueTests(unittest.TestCase):
             catalogue.close()
 
     def test_solver_enabled_transport_uses_gateway_client_without_local_solver(self):
-        from fl_parsing.gateway import GatewayClient
+        from fl_curiosity.gateway import GatewayClient
 
         transport = catalogue_transport(solve_challenges=True)
         self.assertTrue(transport.solve_challenges)
@@ -1238,7 +1240,7 @@ class CatalogueTests(unittest.TestCase):
         catalogue = Catalogue(self.root, transport_factory=Factory())
         try:
             # Media reuse one lease per thread, built in the catalogue itself.
-            with patch("fl_parsing.fiverr.catalogue_transport.MediaTransport") as transport_type:
+            with patch("fl_curiosity.fiverr.catalogue_transport.MediaTransport") as transport_type:
                 transport = transport_type.return_value
                 transport.get.return_value = (b"abc", 200, CDN)
                 transport.last_headers = MediaResponse.headers
@@ -1269,7 +1271,7 @@ class CatalogueTests(unittest.TestCase):
 
             def verify(now):
                 calls.clear()
-                with patch("fl_parsing.fiverr.catalogue.hashlib.file_digest", counting):
+                with patch("fl_curiosity.fiverr.catalogue.hashlib.file_digest", counting):
                     result = catalogue.verify_files(now=now)
                 return result, len(calls)
 
@@ -1528,7 +1530,7 @@ class CatalogueTests(unittest.TestCase):
             self.assertEqual(result["saved_gigs"], 1)
             self.assertEqual(result["portfolio_projects"], 2)
             self.assertEqual(catalogue.project_resources(), 0)
-            from fl_parsing.fiverr import observations as observations
+            from fl_curiosity.fiverr import observations as observations
 
             with observations.connection(catalogue.database) as db:
                 self.assertEqual(
@@ -1632,7 +1634,9 @@ class CatalogueTests(unittest.TestCase):
             return result
 
         try:
-            with patch("fl_parsing.fiverr.catalogue.execute_queue", side_effect=execute_then_fail):
+            with patch(
+                "fl_curiosity.fiverr.catalogue.execute_queue", side_effect=execute_then_fail
+            ):
                 with self.assertRaises(TimeoutError):
                     catalogue.run(workers=1, pause=0)
             checkpoint = read_json(self.root / "checkpoint.json")

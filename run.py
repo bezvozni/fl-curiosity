@@ -1,6 +1,6 @@
-"""Native entry point for the fl-parsing project.
+"""Native entry point for the fl-curiosity project.
 
-The directory keeps its human-readable name. Python modules use fl_parsing.
+The directory keeps its human-readable name. Python modules use fl_curiosity.
 Workers spawned by multiprocessing execute this file and load the same package.
 """
 
@@ -13,7 +13,7 @@ import unittest
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
 spec = importlib.util.spec_from_file_location(
-    "fl_parsing", ROOT / "__init__.py", submodule_search_locations=[str(ROOT)]
+    "fl_curiosity", ROOT / "__init__.py", submodule_search_locations=[str(ROOT)]
 )
 package = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = package
@@ -25,10 +25,10 @@ def main():
     if arguments[:1] == ["--tests"]:
         unittest.main(module=None, argv=[sys.argv[0], *arguments[1:]])
         return
-    module = "fl_parsing.__main__"
+    module = "fl_curiosity.__main__"
     if arguments[:1] == ["--module"]:
-        if len(arguments) < 2 or not arguments[1].startswith("fl_parsing."):
-            raise SystemExit("--module requires a fl_parsing module")
+        if len(arguments) < 2 or not arguments[1].startswith("fl_curiosity."):
+            raise SystemExit("--module requires a fl_curiosity module")
         module, arguments = arguments[1], arguments[2:]
     sys.argv[1:] = arguments
     # Keep the launcher's __main__ identity for Windows multiprocessing spawn.

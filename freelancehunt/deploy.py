@@ -34,6 +34,24 @@ PYTHON = Path("D:/coding-agents/tools/python311/python.exe")
 TAG_PREFIX = "fh-"
 
 
+def package(checkout):
+    """Releases before the rename to fl-curiosity run under the fl_parsing package."""
+    try:
+        launcher = (Path(checkout) / "run.py").read_text(encoding="utf-8")
+    except OSError:
+        return "fl_curiosity"
+    return "fl_curiosity" if '"fl_curiosity"' in launcher else "fl_parsing"
+
+
+def environment(data, results):
+    """Both variable spellings, so releases from before the rename read them too."""
+    values = {}
+    for prefix in ("FL_CURIOSITY", "FL_PARSING"):
+        values[f"{prefix}_DATA_DIR"] = str(data)
+        values[f"{prefix}_RESULTS_DIR"] = str(results)
+    return values
+
+
 class DeployError(RuntimeError):
     pass
 
@@ -50,13 +68,8 @@ class System:
     def check(self, checkout, data):
         """Test a clean checkout on databases created only for this run."""
         # The checkout has no ignored data folder, so it borrows the installed style tools.
-        env = {
-            **os.environ,
-            "FL_PARSING_DATA_DIR": str(data),
-            "FL_PARSING_RESULTS_DIR": str(data),
-            "PYTHONPATH": str(DEV_TOOLS),
-        }
-        create = ["run.py", "--module", "fl_parsing.freelancehunt.fresh_databases"]
+        env = {**os.environ, **environment(data, data), "PYTHONPATH": str(DEV_TOOLS)}
+        create = ["run.py", "--module", f"{package(checkout)}.freelancehunt.fresh_databases"]
         for arguments in (create, ["check.py"]):
             command = [str(PYTHON), "-X", "utf8", "-B", *arguments]
             if subprocess.run(command, cwd=checkout, env=env).returncode:
@@ -68,11 +81,11 @@ class System:
         stamp = time.strftime("%Y%m%d-%H%M%S")
         folder, database = Path(layout["folder"]), Path(layout["database"])
         logs = folder / f"supervisor-{stamp}.log"
+        variables = environment(data, database.parent).items()
         inner = (
-            f'set "FL_PARSING_DATA_DIR={data}"&& '
-            f'set "FL_PARSING_RESULTS_DIR={database.parent}"&& '
-            f'"{PYTHON}" -X utf8 -B "{prod / "run.py"}" '
-            f'--module fl_parsing.freelancehunt.supervise --folder "{folder}" --db "{database}" '
+            "".join(f'set "{name}={value}"&& ' for name, value in variables)
+            + f'"{PYTHON}" -X utf8 -B "{prod / "run.py"}" '
+            f'--module {package(prod)}.freelancehunt.supervise --folder "{folder}" --db "{database}" '
             f"--workers {workers}"
             + (" --solve-challenges" if solve_challenges else "")
             + f' >> "{logs}" 2>&1'

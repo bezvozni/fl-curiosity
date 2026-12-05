@@ -10,14 +10,14 @@ from unittest.mock import patch
 
 from bs4 import BeautifulSoup
 
-from fl_parsing.artifacts import read_json, write_json
-from fl_parsing.model import ParseError
-from fl_parsing.transport import HTTPFailure
-from fl_parsing.upwork import parser
-from fl_parsing.upwork.dom_parser import Catalogue
-from fl_parsing.upwork.http import collect_run
-from fl_parsing.upwork.nuxt import decode
-from fl_parsing.tests.paths import STATE_TESTS, UPWORK_FIXTURES
+from fl_curiosity.artifacts import read_json, write_json
+from fl_curiosity.model import ParseError
+from fl_curiosity.transport import HTTPFailure
+from fl_curiosity.upwork import parser
+from fl_curiosity.upwork.dom_parser import Catalogue
+from fl_curiosity.upwork.http import collect_run
+from fl_curiosity.upwork.nuxt import decode
+from fl_curiosity.tests.paths import STATE_TESTS, UPWORK_FIXTURES
 
 URL = "https://www.upwork.com/freelance-jobs/video-editing/"
 FIXTURE = UPWORK_FIXTURES / "nuxt-category.sanitized.html"
@@ -271,7 +271,7 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(transport.calls, [])
 
     def test_explicit_run_identity_cannot_change_source(self):
-        from fl_parsing.store import Store
+        from fl_curiosity.store import Store
 
         store = Store(self.root / "queue.sqlite")
         self.addCleanup(store.close)
@@ -337,7 +337,7 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(result["stop_reason"], "detail_capture_limit")
 
     def test_claim_covers_pause_and_full_request_deadline(self):
-        from fl_parsing.store import Store
+        from fl_curiosity.store import Store
 
         claim = Store.claim
         seconds = []
@@ -376,12 +376,14 @@ class HttpTests(unittest.TestCase):
         self.assertEqual([r["observed_records"] for r in result["runs"]], [1, 1])
 
     def test_cli_collection_uses_http_not_node(self):
-        from fl_parsing.upwork.upwork import main
+        from fl_curiosity.upwork.upwork import main
 
         result = {"phase_complete": True}
         with (
-            patch("fl_parsing.upwork.upwork.run_browser", side_effect=AssertionError("No browser")),
-            patch("fl_parsing.upwork.http.collect_run", return_value=result) as collect,
+            patch(
+                "fl_curiosity.upwork.upwork.run_browser", side_effect=AssertionError("No browser")
+            ),
+            patch("fl_curiosity.upwork.http.collect_run", return_value=result) as collect,
         ):
             with self.assertRaises(SystemExit) as stopped:
                 main(

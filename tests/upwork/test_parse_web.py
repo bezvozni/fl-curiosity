@@ -3,8 +3,8 @@ import json
 import re
 import unittest
 from pathlib import Path
-from fl_parsing.upwork.parse_web import parse_snapshot, deduplicate, csv_value
-from fl_parsing.tests.paths import UPWORK_FIXTURES
+from fl_curiosity.upwork.parse_web import parse_snapshot, deduplicate, csv_value
+from fl_curiosity.tests.paths import UPWORK_FIXTURES
 
 ROOT = UPWORK_FIXTURES
 

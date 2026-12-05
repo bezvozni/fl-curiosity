@@ -38,13 +38,13 @@ def main(argv=None):
     tempfile.tempdir = str(temporary)
     os.environ["TMPDIR"] = str(temporary)
     # Tests never open the real result databases in the earnings root.
-    os.environ["FL_PARSING_RESULTS_DIR"] = str(temporary / "results")
+    os.environ["FL_CURIOSITY_RESULTS_DIR"] = str(temporary / "results")
     if args.legacy_root:
         os.environ["PARSER_LEGACY_ROOT"] = str(args.legacy_root.resolve())
     modules = []
     for group in ("core", "fiverr", "freelancehunt", "upwork"):
         modules.extend(
-            f"fl_parsing.tests.{group}.{p.stem}"
+            f"fl_curiosity.tests.{group}.{p.stem}"
             for p in sorted((root / "tests" / group).glob("test*.py"))
         )
     suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
@@ -54,7 +54,7 @@ def main(argv=None):
         checks["check_shot_spec"] = ("check_spec",)
         checks["check_portfolio"] += ("check_page_spec",)
     for module, names in checks.items():
-        loaded = importlib.import_module("fl_parsing.tests.freelancehunt.checks." + module)
+        loaded = importlib.import_module("fl_curiosity.tests.freelancehunt.checks." + module)
         for name in names:
             suite.addTest(unittest.FunctionTestCase(getattr(loaded, name)))
     from .paths import TMP_DIR

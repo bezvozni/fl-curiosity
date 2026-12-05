@@ -5,9 +5,9 @@ from pathlib import Path
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
-from fl_parsing import fiverr, upwork
-from fl_parsing.model import BlockedError, ParseError
-from fl_parsing.tests.paths import CORE_FIXTURES
+from fl_curiosity import fiverr, upwork
+from fl_curiosity.model import BlockedError, ParseError
+from fl_curiosity.tests.paths import CORE_FIXTURES
 
 FIXTURES = CORE_FIXTURES
 

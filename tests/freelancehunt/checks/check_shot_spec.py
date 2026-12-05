@@ -3,17 +3,17 @@ from pathlib import Path
 
 import base64
 from playwright.sync_api import sync_playwright
-from fl_parsing.freelancehunt.browser import (
+from fl_curiosity.freelancehunt.browser import (
     capture_files,
     read_loaded_file,
     inspect_page,
     IncompleteFile,
 )
-from fl_parsing.freelancehunt.shot_spec.files import obtain_file
-from fl_parsing.freelancehunt.collect_projects import collect_projects
-from fl_parsing.freelancehunt.shot_project import shot_project
-from fl_parsing.freelancehunt.shot_employer import shot_employer
-from fl_parsing.freelancehunt.shot_freelancer import shot_freelancer
+from fl_curiosity.freelancehunt.shot_spec.files import obtain_file
+from fl_curiosity.freelancehunt.collect_projects import collect_projects
+from fl_curiosity.freelancehunt.shot_project import shot_project
+from fl_curiosity.freelancehunt.shot_employer import shot_employer
+from fl_curiosity.freelancehunt.shot_freelancer import shot_freelancer
 
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6rZsAAAAASUVORK5CYII="

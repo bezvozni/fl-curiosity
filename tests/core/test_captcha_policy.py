@@ -7,10 +7,10 @@ import io
 import unittest
 from unittest.mock import patch
 
-from fl_parsing.tests.core.test_managed_transport import HTTP, Hub, Solver, URL
-from fl_parsing.transport import HubTransport
-from fl_parsing.upwork.details import collect_details
-from fl_parsing.upwork.http import collect_run
+from fl_curiosity.tests.core.test_managed_transport import HTTP, Hub, Solver, URL
+from fl_curiosity.transport import HubTransport
+from fl_curiosity.upwork.details import collect_details
+from fl_curiosity.upwork.http import collect_run
 
 
 class CaptchaPolicyTests(unittest.TestCase):
@@ -23,12 +23,12 @@ class CaptchaPolicyTests(unittest.TestCase):
 
     def test_all_collector_help_removes_the_local_captcha_quota_option(self):
         for name, arguments in (
-            ("fl_parsing.__main__", ["collect", "upwork", "--help"]),
-            ("fl_parsing.__main__", ["monitor", "upwork", "--help"]),
-            ("fl_parsing.fiverr.catalogue", ["--help"]),
-            ("fl_parsing.upwork.details", ["--help"]),
-            ("fl_parsing.upwork.watch", ["--help"]),
-            ("fl_parsing.upwork.upwork", ["--help"]),
+            ("fl_curiosity.__main__", ["collect", "upwork", "--help"]),
+            ("fl_curiosity.__main__", ["monitor", "upwork", "--help"]),
+            ("fl_curiosity.fiverr.catalogue", ["--help"]),
+            ("fl_curiosity.upwork.details", ["--help"]),
+            ("fl_curiosity.upwork.watch", ["--help"]),
+            ("fl_curiosity.upwork.upwork", ["--help"]),
         ):
             with self.subTest(module=name, arguments=arguments):
                 output = io.StringIO()
@@ -78,7 +78,7 @@ class CaptchaPolicyTests(unittest.TestCase):
             return session
 
         with (
-            patch("fl_parsing.transport.requests.Session", side_effect=make_http),
+            patch("fl_curiosity.transport.requests.Session", side_effect=make_http),
             HubTransport(
                 Solver.domains, gateway=gateway, use_session=True, solve_challenges=True
             ) as transport,

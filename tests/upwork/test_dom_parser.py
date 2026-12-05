@@ -4,7 +4,7 @@ import gzip
 from pathlib import Path
 import tempfile
 import unittest
-from fl_parsing.upwork.dom_parser import (
+from fl_curiosity.upwork.dom_parser import (
     Catalogue,
     load,
     parse_card,
@@ -12,7 +12,7 @@ from fl_parsing.upwork.dom_parser import (
     client_fields,
     job_id,
 )
-from fl_parsing.tests.paths import STATE_TESTS, UPWORK_FIXTURES
+from fl_curiosity.tests.paths import STATE_TESTS, UPWORK_FIXTURES
 
 ROOT = UPWORK_FIXTURES
 RUN = ROOT / "runs/slow-2026-09-25T14-56-44-126Z"

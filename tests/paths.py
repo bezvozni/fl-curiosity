@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from fl_parsing.paths import DATA_DIR, REPO_ROOT, TMP_DIR
+from fl_curiosity.paths import DATA_DIR, REPO_ROOT, TMP_DIR
 
 TESTS_ROOT = Path(__file__).resolve().parent
 FIXTURES = TESTS_ROOT / "fixtures"

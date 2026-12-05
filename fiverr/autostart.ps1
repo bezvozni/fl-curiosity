@@ -40,7 +40,7 @@ if ($Category.Count -gt 0) {
     $scopeValidator = @'
 import base64, json, runpy, subprocess, sys
 runpy.run_path(sys.argv[1], run_name='fiverr_scope_validation')
-from fl_parsing.fiverr.scope import validate_categories
+from fl_curiosity.fiverr.scope import validate_categories
 try:
     categories = validate_categories(json.loads(base64.b64decode(sys.argv[2]).decode('utf-8')))
 except ValueError:
@@ -56,7 +56,7 @@ print(json.dumps({'categories': categories, 'arguments': arguments}))
     $Category = @($scope.categories)
     $categoryArguments = $scope.arguments
 }
-$baseArguments = '-X utf8 -B "' + $runner + '" --module fl_parsing.fiverr.service --directory "' + $collection + '"'
+$baseArguments = '-X utf8 -B "' + $runner + '" --module fl_curiosity.fiverr.service --directory "' + $collection + '"'
 $pauseArgument = $Pause.ToString('R', [Globalization.CultureInfo]::InvariantCulture)
 $arguments = $baseArguments + ' --workers ' + $Workers + ' --media-workers ' + $MediaWorkers + ' --batch-requests ' + $BatchRequests + ' --pause ' + $pauseArgument + ' --solve-challenges'
 if ($categoryArguments) { $arguments += ' ' + $categoryArguments }

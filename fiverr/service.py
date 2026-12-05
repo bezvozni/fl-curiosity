@@ -234,7 +234,7 @@ def main(argv=None):
         "-B",
         str(Path(__file__).resolve().parents[1] / "run.py"),
         "--module",
-        "fl_parsing.fiverr.catalogue",
+        "fl_curiosity.fiverr.catalogue",
         "--directory",
         str(args.directory.resolve()),
         "--workers",

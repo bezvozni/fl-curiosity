@@ -21,7 +21,7 @@ def worker_command(folder, database, workers, solve_challenges, provider):
         "-B",
         str(Path(__file__).resolve().parents[1] / "run.py"),
         "--module",
-        "fl_parsing.freelancehunt.watch",
+        "fl_curiosity.freelancehunt.watch",
         "--folder",
         str(folder),
         "--db",

@@ -8,11 +8,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from fl_parsing.fiverr import observations as store
-from fl_parsing.fiverr import search as search
-from fl_parsing.fiverr.observations import record_external_gig
-from fl_parsing.tests.fiverr.test_fiverr_search import html
-from fl_parsing.tests.paths import FIVERR_FIXTURES
+from fl_curiosity.fiverr import observations as store
+from fl_curiosity.fiverr import search as search
+from fl_curiosity.fiverr.observations import record_external_gig
+from fl_curiosity.tests.fiverr.test_fiverr_search import html
+from fl_curiosity.tests.paths import FIVERR_FIXTURES
 
 BASE = FIVERR_FIXTURES
 

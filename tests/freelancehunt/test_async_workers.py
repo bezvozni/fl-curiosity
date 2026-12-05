@@ -6,9 +6,9 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from fl_parsing.freelancehunt.profiles import select_profile
-from fl_parsing.freelancehunt.shots import shot_pool
-from fl_parsing.tests.paths import REPO_ROOT
+from fl_curiosity.freelancehunt.profiles import select_profile
+from fl_curiosity.freelancehunt.shots import shot_pool
+from fl_curiosity.tests.paths import REPO_ROOT
 
 
 class WorkerTests(unittest.TestCase):
@@ -32,7 +32,7 @@ class WorkerTests(unittest.TestCase):
                 closed[profile_id] = threading.get_ident()
 
         self.assertEqual(31, select_profile(profile_id=31)["profile_id"])
-        with patch("fl_parsing.freelancehunt.shots.shot_session", side_effect=session):
+        with patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session):
             with shot_pool(workers=12, providers=tuple(f"route-{i}" for i in range(12))) as run:
                 result = list(run({"kind": "employer", "target": str(i)} for i in range(12)))
         self.assertEqual(12, len(result))
@@ -61,7 +61,7 @@ class WorkerTests(unittest.TestCase):
                 produced.append(i)
                 yield {"kind": "employer", "target": str(i)}
 
-        with patch("fl_parsing.freelancehunt.shots.shot_session", side_effect=session):
+        with patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session):
             with shot_pool(profile_ids=(0, 1)) as run:
                 stream = run(jobs())
                 first = next(stream)
@@ -86,7 +86,7 @@ class WorkerTests(unittest.TestCase):
             yield collect
 
         jobs = [{"kind": "employer", "target": value} for value in ["slow", "fast-1", "fast-2"]]
-        with patch("fl_parsing.freelancehunt.shots.shot_session", side_effect=session):
+        with patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session):
             with shot_pool(workers=2) as run:
                 stream = run(jobs)
                 try:
@@ -99,7 +99,7 @@ class WorkerTests(unittest.TestCase):
                     stream.close()
 
     def test_invalid_workers_and_duplicate_routes_fail_before_session(self):
-        with patch("fl_parsing.freelancehunt.shots.shot_session") as opened:
+        with patch("fl_curiosity.freelancehunt.shots.shot_session") as opened:
             for workers in (0, True, 257):
                 with self.subTest(workers=workers), self.assertRaises(ValueError):
                     with shot_pool(workers=workers):
@@ -111,7 +111,7 @@ class WorkerTests(unittest.TestCase):
 
     def test_public_showcase_dispatcher_preserves_raw_callback(self):
         from types import SimpleNamespace
-        from fl_parsing.freelancehunt.shots import shots
+        from fl_curiosity.freelancehunt.shots import shots
 
         captured = []
         raw = {"url": "https://freelancehunt.com/showcase/work/example/1.html"}
@@ -121,7 +121,7 @@ class WorkerTests(unittest.TestCase):
                 on_raw(raw)
             return {"files": [], "complete": True}
 
-        with patch("fl_parsing.freelancehunt.shots.shot_showcase", side_effect=capture):
+        with patch("fl_curiosity.freelancehunt.shots.shot_showcase", side_effect=capture):
             value = shots(
                 raw["url"],
                 kind="showcase",
@@ -135,7 +135,7 @@ class WorkerTests(unittest.TestCase):
 
 class AsyncWorkerTests(unittest.IsolatedAsyncioTestCase):
     async def test_async_pool_keeps_loop_responsive_and_closes_inflight_on_cancel(self):
-        from fl_parsing.freelancehunt.async_shots import async_shot_pool
+        from fl_curiosity.freelancehunt.async_shots import async_shot_pool
 
         started = threading.Event()
         release = threading.Event()
@@ -161,7 +161,7 @@ class AsyncWorkerTests(unittest.IsolatedAsyncioTestCase):
                 async for event in run([{"kind": "employer", "target": "one"}]):
                     return event
 
-        with patch("fl_parsing.freelancehunt.shots.shot_session", side_effect=session):
+        with patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session):
             task = asyncio.create_task(capture())
             try:
                 self.assertTrue(await asyncio.to_thread(started.wait, 1))
@@ -176,7 +176,7 @@ class AsyncWorkerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(opened, closed)
 
     async def test_cancellation_during_pool_exit_keeps_event_loop_alive(self):
-        from fl_parsing.freelancehunt.async_shots import async_shot_pool
+        from fl_curiosity.freelancehunt.async_shots import async_shot_pool
         import time
 
         release = threading.Event()
@@ -204,7 +204,7 @@ class AsyncWorkerTests(unittest.IsolatedAsyncioTestCase):
             ticks.append(time.monotonic())
             release.set()
 
-        with patch("fl_parsing.freelancehunt.shots.shot_session", side_effect=session):
+        with patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session):
             task = asyncio.create_task(capture())
             await asyncio.wait_for(exiting.wait(), 1)
             await asyncio.sleep(0.01)
@@ -228,7 +228,7 @@ class AsyncWorkerTests(unittest.IsolatedAsyncioTestCase):
             import asyncio, threading
             from concurrent.futures import ThreadPoolExecutor
             from unittest.mock import patch
-            from fl_parsing.freelancehunt.async_shots import async_shot_pool
+            from fl_curiosity.freelancehunt.async_shots import async_shot_pool
             release = threading.Event()
             queued = threading.Event()
             finished = threading.Event()
@@ -250,7 +250,7 @@ class AsyncWorkerTests(unittest.IsolatedAsyncioTestCase):
                 holding = loop.run_in_executor(None, release.wait, 2)
                 async def owner():
                     async with async_shot_pool(workers=1): pass
-                with patch('fl_parsing.freelancehunt.async_shots.ThreadPoolExecutor', Controller):
+                with patch('fl_curiosity.freelancehunt.async_shots.ThreadPoolExecutor', Controller):
                     task = asyncio.create_task(owner())
                     for _ in range(200):
                         if queued.is_set(): break
@@ -283,7 +283,7 @@ class AsyncWorkerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(0, result.returncode, result.stderr)
 
     async def test_async_mixed_shots_share_pool_and_keep_raw_callback(self):
-        from fl_parsing.freelancehunt.async_shots import async_shot_pool
+        from fl_curiosity.freelancehunt.async_shots import async_shot_pool
 
         captured = []
 
@@ -306,7 +306,7 @@ class AsyncWorkerTests(unittest.IsolatedAsyncioTestCase):
             {"kind": "freelancer", "target": "freelancer"},
             {"kind": "showcase", "target": "showcase"},
         ]
-        with patch("fl_parsing.freelancehunt.shots.shot_session", side_effect=session):
+        with patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session):
             async with async_shot_pool(
                 workers=2, on_raw=lambda worker, job, raw: captured.append(job["kind"])
             ) as run:

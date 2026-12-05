@@ -1,9 +1,9 @@
 from pathlib import Path
 import tempfile
 import unittest
-from fl_parsing.fiverr.contracts import read_json, write_json
-from fl_parsing.fiverr.gig import _parse_gig
-from fl_parsing.tests.paths import FIVERR_FIXTURES
+from fl_curiosity.fiverr.contracts import read_json, write_json
+from fl_curiosity.fiverr.gig import _parse_gig
+from fl_curiosity.tests.paths import FIVERR_FIXTURES
 
 BASE = FIVERR_FIXTURES
 

@@ -6,12 +6,12 @@ import time
 import unittest
 from unittest.mock import patch
 
-from fl_parsing import freelancehunt
-from fl_parsing.model import BlockedError, Page, ParseError, Record, Request
-from fl_parsing.runner import collect
-from fl_parsing.store import LostClaim, Store
-from fl_parsing.transport import HTTPFailure, HubTransport, validate_url
-from fl_parsing.tests.paths import CORE_FIXTURES, STATE_TESTS
+from fl_curiosity import freelancehunt
+from fl_curiosity.model import BlockedError, Page, ParseError, Record, Request
+from fl_curiosity.runner import collect
+from fl_curiosity.store import LostClaim, Store
+from fl_curiosity.transport import HTTPFailure, HubTransport, validate_url
+from fl_curiosity.tests.paths import CORE_FIXTURES, STATE_TESTS
 
 
 class CoreTests(unittest.TestCase):
@@ -370,7 +370,7 @@ class CoreTests(unittest.TestCase):
                 return {"closed": True}
 
         gateway, http = Gateway(), Session()
-        with patch("fl_parsing.transport.requests.Session", return_value=http):
+        with patch("fl_curiosity.transport.requests.Session", return_value=http):
             with HubTransport(
                 ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
             ) as transport:
@@ -384,7 +384,7 @@ class CoreTests(unittest.TestCase):
         from contextlib import redirect_stdout
         import io
         from types import SimpleNamespace
-        from fl_parsing.__main__ import main
+        from fl_curiosity.__main__ import main
 
         source = "https://www.upwork.com/nx/search/jobs/?sort=recency&page=1"
         next_page = source.replace("page=1", "page=2")
@@ -437,9 +437,9 @@ class CoreTests(unittest.TestCase):
                     "1",
                 ] + (["--latest-only"] if latest else [])
                 with (
-                    patch("fl_parsing.__main__.HubTransport", Transport),
-                    patch("fl_parsing.__main__.time.monotonic", side_effect=[0, 31]),
-                    patch("fl_parsing.__main__.importlib.import_module", return_value=adapter),
+                    patch("fl_curiosity.__main__.HubTransport", Transport),
+                    patch("fl_curiosity.__main__.time.monotonic", side_effect=[0, 31]),
+                    patch("fl_curiosity.__main__.importlib.import_module", return_value=adapter),
                     redirect_stdout(io.StringIO()),
                 ):
                     self.assertEqual(0, main(arguments))
@@ -458,7 +458,7 @@ class CoreTests(unittest.TestCase):
         from contextlib import redirect_stdout
         import io
         from types import SimpleNamespace
-        from fl_parsing.__main__ import main
+        from fl_curiosity.__main__ import main
 
         source = "https://www.upwork.com/nx/search/jobs/?sort=recency&page=1"
         outcomes = (
@@ -500,9 +500,9 @@ class CoreTests(unittest.TestCase):
                     parse=lambda *args: Page([Record("1", "job", "New job", source)], []),
                 )
                 with (
-                    patch("fl_parsing.__main__.HubTransport", Transport),
-                    patch("fl_parsing.__main__.time.monotonic", side_effect=[0, 31]),
-                    patch("fl_parsing.__main__.importlib.import_module", return_value=adapter),
+                    patch("fl_curiosity.__main__.HubTransport", Transport),
+                    patch("fl_curiosity.__main__.time.monotonic", side_effect=[0, 31]),
+                    patch("fl_curiosity.__main__.importlib.import_module", return_value=adapter),
                     redirect_stdout(io.StringIO()),
                 ):
                     result = main(
@@ -531,7 +531,7 @@ class CoreTests(unittest.TestCase):
         import io
         import json
         from types import SimpleNamespace
-        from fl_parsing.__main__ import main
+        from fl_curiosity.__main__ import main
 
         source = "https://www.upwork.com/nx/search/jobs/?sort=recency&page=1"
         clock = [1000.0]
@@ -575,11 +575,11 @@ class CoreTests(unittest.TestCase):
         stdout = io.StringIO()
         gateway = Gateway()
         with (
-            patch("fl_parsing.transport.GatewayClient", return_value=gateway),
+            patch("fl_curiosity.transport.GatewayClient", return_value=gateway),
             patch("time.monotonic", side_effect=lambda: clock[0]),
             patch("time.time", side_effect=lambda: 1000000 + clock[0]),
             patch("time.sleep", side_effect=sleep),
-            patch("fl_parsing.__main__.importlib.import_module", return_value=adapter),
+            patch("fl_curiosity.__main__.importlib.import_module", return_value=adapter),
             redirect_stdout(stdout),
         ):
             result = main(
@@ -611,11 +611,14 @@ class CoreTests(unittest.TestCase):
     def test_monitor_stop_file_prevents_any_network(self):
         from contextlib import redirect_stdout
         import io
-        from fl_parsing.__main__ import main
+        from fl_curiosity.__main__ import main
 
         stop = Path(self.tmp.name) / "stop"
         stop.write_text("stop", encoding="utf-8")
-        with patch("fl_parsing.__main__.HubTransport") as transport, redirect_stdout(io.StringIO()):
+        with (
+            patch("fl_curiosity.__main__.HubTransport") as transport,
+            redirect_stdout(io.StringIO()),
+        ):
             result = main(
                 [
                     "--db",
@@ -630,7 +633,7 @@ class CoreTests(unittest.TestCase):
         transport.assert_not_called()
 
     def test_gateway_error_keeps_domain_allowlist_and_hides_credentials(self):
-        from fl_parsing.gateway import GatewayError
+        from fl_curiosity.gateway import GatewayError
 
         class Gateway:
             def fetch(self, *args, **kwargs):

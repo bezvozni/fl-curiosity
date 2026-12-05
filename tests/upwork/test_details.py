@@ -6,13 +6,13 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from fl_parsing.model import Page, Record
-from fl_parsing.store import Store
-from fl_parsing.transport import HTTPFailure
-from fl_parsing.upwork import parser
-from fl_parsing.upwork.details import collect_details
-from fl_parsing.upwork.dom_parser import Catalogue
-from fl_parsing.tests.paths import STATE_TESTS, UPWORK_FIXTURES
+from fl_curiosity.model import Page, Record
+from fl_curiosity.store import Store
+from fl_curiosity.transport import HTTPFailure
+from fl_curiosity.upwork import parser
+from fl_curiosity.upwork.details import collect_details
+from fl_curiosity.upwork.dom_parser import Catalogue
+from fl_curiosity.tests.paths import STATE_TESTS, UPWORK_FIXTURES
 
 
 class DetailTests(unittest.TestCase):
@@ -350,7 +350,7 @@ class DetailTests(unittest.TestCase):
         self.assertEqual(record.id, parser.parse(body, record.url, "detail").records[0].id)
 
     def test_unknown_page_without_main_stays_a_missing_detail_contract(self):
-        from fl_parsing.model import ParseError
+        from fl_curiosity.model import ParseError
 
         with self.assertRaisesRegex(ParseError, "upwork_project_detail_missing"):
             parser.parse(b"<html><body>Unknown page</body></html>", self.records[0].url, "detail")

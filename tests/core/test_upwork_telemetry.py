@@ -11,12 +11,12 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from fl_parsing import telemetry, upwork
-from fl_parsing.tests.core import test_telemetry
-from fl_parsing.runner import collect
-from fl_parsing.transport import HTTPFailure, HubTransport
-from fl_parsing.upwork.observations import public_page
-from fl_parsing.tests.paths import CORE_FIXTURES, TMP_DIR
+from fl_curiosity import telemetry, upwork
+from fl_curiosity.tests.core import test_telemetry
+from fl_curiosity.runner import collect
+from fl_curiosity.transport import HTTPFailure, HubTransport
+from fl_curiosity.upwork.observations import public_page
+from fl_curiosity.tests.paths import CORE_FIXTURES, TMP_DIR
 
 Publisher = test_telemetry.Publisher
 URL = "https://www.upwork.com/freelance-jobs/video-editing/"
@@ -175,7 +175,7 @@ class UpworkTelemetryTests(unittest.TestCase):
             self.assertNotIn("PRIVATE", json.dumps(publisher.calls))
 
     def test_monitor_wait_exposes_cycle_and_due_time_after_transport_close(self):
-        from fl_parsing.__main__ import main
+        from fl_curiosity.__main__ import main
 
         publisher = Publisher()
         closed = []
@@ -207,9 +207,9 @@ class UpworkTelemetryTests(unittest.TestCase):
         with (
             self.database() as store,
             telemetry.observe("upwork", "fixture", publisher) as state,
-            patch("fl_parsing.__main__.HubTransport", Transport),
-            patch("fl_parsing.__main__.time.monotonic", side_effect=lambda: clock[0]),
-            patch("fl_parsing.__main__.time.sleep", side_effect=sleep),
+            patch("fl_curiosity.__main__.HubTransport", Transport),
+            patch("fl_curiosity.__main__.time.monotonic", side_effect=lambda: clock[0]),
+            patch("fl_curiosity.__main__.time.sleep", side_effect=sleep),
             redirect_stdout(io.StringIO()),
         ):
             database = store.db.execute("PRAGMA database_list").fetchone()[2]

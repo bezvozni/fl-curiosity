@@ -21,16 +21,16 @@
 Из корня earnings:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.upwork.upwork collect --run fl-parsing/data/upwork/my-run --query category:video-editing --limit 1 --max-requests 2 --provider auto
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.upwork.upwork crawl --run fl-parsing/data/upwork/my-crawl --phase discovery --max-requests 1
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.upwork.upwork import --run ПАПКА_СБОРА
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.upwork.upwork export
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.upwork.api SAVED_API_JSON
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.upwork collect --run fl-curiosity/data/upwork/my-run --query category:video-editing --limit 1 --max-requests 2 --provider auto
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.upwork crawl --run fl-curiosity/data/upwork/my-crawl --phase discovery --max-requests 1
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.upwork import --run ПАПКА_СБОРА
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.upwork export
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.api SAVED_API_JSON
 ```
 
 Каталог по умолчанию `upwork-catalogue.sqlite`, API-импорт — `upwork-api.sqlite`, оба в корне заработка `D:/coding-agents/earnings`; общая БД `marketplaces.sqlite` там же остаётся самостоятельной. Каждый HTTP-сбор хранит исходные ответы, наблюдения и задачи в `<run>/http.sqlite`, идентичность/отбор/паузу — в `http-run.json`, результат — в `http-result.json`. Проекция в Catalogue идемпотентна, метод честно обозначен `hub_http`; общая очередь и каталог не объявляются одной транзакцией. Экспорт и блокировки находятся внутри `data/upwork`. Реальные старые снимки в `runs/slow-*`, `fixtures` и `raw-web` читаются прежним импортом; старый незавершённый browser-run нельзя незаметно продолжить как HTTP — импортировать его снимки и выбрать новую папку сбора.
 
-Для рабочего HTTP-сбора достаточно `requirements-fl_parsing.txt`; Node/Playwright/Chrome не нужны. Исторические Node-проверки используют `package.json`; диагностический `run_browser` сохранён отдельно для совместимости. `--runtime` в рабочем HTTP CLI отклоняется, а не меняет транспорт скрыто.
+Для рабочего HTTP-сбора достаточно `requirements-fl_curiosity.txt`; Node/Playwright/Chrome не нужны. Исторические Node-проверки используют `package.json`; диагностический `run_browser` сохранён отдельно для совместимости. `--runtime` в рабочем HTTP CLI отклоняется, а не меняет транспорт скрыто.
 
 Один HTTP-работник использует существующий HubTransport. Прямого сетевого и браузерного fallback нет. `--max-requests` ограничивает запросы; `--action-budget` остаётся ограничителем HTTP-действий. `collect --limit` ограничивает выбранные уникальные ID на весь сбор, `--stop-after` — успешно снятые детали за текущий запуск, включая частичные. Поиск не расходует этот счётчик деталей. Отбор, исключённые ранее прочитанные ID и время запроса сохраняются; короткий повторный запуск не обходит паузу. Фазы `discovery`, `details`, `interleaved`, `all` используют одну очередь. Историческая авторизация не переносится в новые запросы.
 
@@ -79,13 +79,13 @@ latest-only monitor ради параллельности: одна первая
 параметры работающего new-orders):
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.upwork.upwork collect --run fl-parsing/data/upwork/parallel-run --query category:video-editing --workers 8 --provider auto --limit 50 --max-requests 60 --interval 1000 --solve-challenges --stop-file fl-parsing/data/upwork/parallel-run/STOP
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.upwork collect --run fl-curiosity/data/upwork/parallel-run --query category:video-editing --workers 8 --provider auto --limit 50 --max-requests 60 --interval 1000 --solve-challenges --stop-file fl-curiosity/data/upwork/parallel-run/STOP
 ```
 
 При вызове Python API несколько работников требуют фабрику независимых
 транспортов, если используется собственный transport; передача одного общего
 экземпляра в collect_run отклоняется. В штатном CLI фабрика создаётся автоматически.
-Проверка: `python -X utf8 -B fl-parsing/run.py --tests fl_parsing.test_parallel`.
+Проверка: `python -X utf8 -B fl-curiosity/run.py --tests fl_curiosity.test_parallel`.
 
 ## Сбор новых заказов — 23.11.2026
 
@@ -104,7 +104,7 @@ python -X utf8 -B fl-parsing/run.py --module fl_parsing.upwork.upwork collect --
 Команда из earnings:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.monitored fl_parsing --db D:/coding-agents/earnings/upwork-orders.sqlite monitor upwork --provider opera-eu --url "https://www.upwork.com/nx/search/jobs/?subcategory2_uid=1356688570056970240&sort=recency&page=1" --latest-only --retry-failed --interval 60 --max-requests 1 --pause 15 --solve-challenges --stop-file fl-parsing/data/upwork/new-orders/STOP
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity --db D:/coding-agents/earnings/upwork-orders.sqlite monitor upwork --provider opera-eu --url "https://www.upwork.com/nx/search/jobs/?subcategory2_uid=1356688570056970240&sort=recency&page=1" --latest-only --retry-failed --interval 60 --max-requests 1 --pause 15 --solve-challenges --stop-file fl-curiosity/data/upwork/new-orders/STOP
 ```
 
 Перед повторным запуском проверить PID в `data/upwork/new-orders/worker.json`, чтобы
@@ -119,7 +119,7 @@ python -X utf8 -B fl-parsing/run.py --module fl_parsing.monitored fl_parsing --d
 Ключ CaptchaAI читает существующий владелец credentials; ключи не передаются в CLI.
 
 Штатная остановка после текущего запроса: создать файл
-`D:/coding-agents/earnings/fl-parsing/data/upwork/new-orders/STOP`.
+`D:/coding-agents/earnings/fl-curiosity/data/upwork/new-orders/STOP`.
 Рабочие данные: `D:/coding-agents/earnings/upwork-orders.sqlite` (до 04.12.2026 — `data/upwork/new-orders/orders.sqlite`); текущие stdout/stderr-журналы указаны в `worker.json`.
 Наблюдение: отдельный монитор Upwork `http://127.0.0.1:8885/`.
 
@@ -130,7 +130,7 @@ python -X utf8 -B fl-parsing/run.py --module fl_parsing.monitored fl_parsing --d
 
 ## Подробные сведения по найденным заказам
 
-Рабочий `fl_parsing.upwork.details` читает найденные Upwork ID из той же orders.sqlite
+Рабочий `fl_curiosity.upwork.details` читает найденные Upwork ID из той же orders.sqlite
 и создаёт реальные HTTP-задания kind=detail/scope=detail. Поиск свежих карточек
 работает отдельно. Каждый ID получает одну успешную подробную загрузку; готовые
 детали повторно не скачиваются. Новые ID подхватываются в следующих циклах.
@@ -146,7 +146,7 @@ Video & Animation на все категории. Полнота каталог�
 работника. Не запускать новый клиент CAPTCHA параллельно со старой версией клиента.
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.monitored fl_parsing.upwork.details --db D:/coding-agents/earnings/upwork-orders.sqlite --state fl-parsing/data/upwork/project-details --provider opera-eu --workers 1 --max-requests 4 --pause 2 --interval 60 --solve-challenges
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity.upwork.details --db D:/coding-agents/earnings/upwork-orders.sqlite --state fl-curiosity/data/upwork/project-details --provider opera-eu --workers 1 --max-requests 4 --pause 2 --interval 60 --solve-challenges
 ```
 
 --workers допускает 1–64 независимых сеанса, --provider auto использует штатную
@@ -181,20 +181,20 @@ DOM-секций. Эти числа не означают наличие каж�
 в видимом h1. Строгий DOM-разбор использует настоящий видимый заголовок, сохраняя
 отличающийся нативный title и исходный HTTP-ответ без изменений.
 
-Проверки: python -X utf8 -B fl-parsing/run.py --tests fl_parsing.upwork.test_details.
+Проверки: python -X utf8 -B fl-curiosity/run.py --tests fl_curiosity.upwork.test_details.
 
 
 ## Весь Upwork: свежая выдача, детали и фоновый каталог
 
 Поручение от 23.11.2026 расширяет рабочий охват на все категории. Новый вход —
-`fl_parsing.upwork.watch`; прежние команды одной категории остаются ручными режимами.
+`fl_curiosity.upwork.watch`; прежние команды одной категории остаются ручными режимами.
 `collection-scope.json` описывает исторический Video & Animation crawl и не является
 ограничением нового watch. Глобальный источник:
 https://www.upwork.com/nx/search/jobs/?sort=recency&page=1 . Публичный sample
 /freelance-jobs/ не подменяет свежую выдачу.
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.monitored fl_parsing.upwork.watch --db D:/coding-agents/earnings/upwork-orders.sqlite --state fl-parsing/data/upwork/all-orders --provider auto --workers 8 --poll 15 --max-poll 60 --per-ip 15 --solve-challenges
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity.upwork.watch --db D:/coding-agents/earnings/upwork-orders.sqlite --state fl-curiosity/data/upwork/all-orders --provider auto --workers 8 --poll 15 --max-poll 60 --per-ip 15 --solve-challenges
 ```
 
 Перед запуском убедиться, что прежние discovery/details процессы полностью вышли.
@@ -349,7 +349,7 @@ history/parsers.md; текущие worker/result/schedule находятся
 
 ## Восстановление после обрыва сети и перезапуска процесса
 
-`fl_parsing.upwork.service` запускает прежний monitored watch с той же БД,
+`fl_curiosity.upwork.service` запускает прежний monitored watch с той же БД,
 очередью, параметрами и ограничениями частоты. Перед запуском он ждёт доступности
 локального Hub вне техработ. Никаких запросов к Upwork или CAPTCHA эта проверка
 не отправляет. После аварийного завершения работника пауза растёт с 30 до 900
@@ -357,7 +357,7 @@ history/parsers.md; текущие worker/result/schedule находятся
 работник удерживает штатные OS-locks, новый запуск ждёт их освобождения.
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.upwork.service --db D:/coding-agents/earnings/upwork-orders.sqlite --state fl-parsing/data/upwork/all-orders --provider opera-pool --workers 8 --poll 15 --max-poll 60 --per-ip 15 --solve-challenges
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.service --db D:/coding-agents/earnings/upwork-orders.sqlite --state fl-curiosity/data/upwork/all-orders --provider opera-pool --workers 8 --poll 15 --max-poll 60 --per-ip 15 --solve-challenges
 ```
 
 STOP остаётся на диске и запрещает последующие старты. Активные запросы

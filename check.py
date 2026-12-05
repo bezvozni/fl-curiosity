@@ -1,4 +1,4 @@
-"""Unified quality gate for fl-parsing: guards, Black style, Node tests, and Python suite."""
+"""Unified quality gate for fl-curiosity: guards, Black style, Node tests, and Python suite."""
 
 import argparse
 from dataclasses import dataclass
@@ -94,7 +94,7 @@ def run_guards(root: Path = ROOT) -> list[Violation]:
                             "session_provider_forbidden",
                             rel_posix,
                             lineno,
-                            "session_provider is retired; use fl_parsing.gateway",
+                            "session_provider is retired; use fl_curiosity.gateway",
                         )
                     )
 
@@ -238,7 +238,7 @@ def step_style(root: Path) -> bool:
         "-B",
         str(root / "run.py"),
         "--module",
-        "fl_parsing.check_style",
+        "fl_curiosity.check_style",
     ]
     return subprocess.run(cmd, cwd=root).returncode == 0
 
@@ -264,7 +264,7 @@ def step_python(root: Path, browser_fixtures: bool, legacy_root: Path | None) ->
         "-B",
         str(root / "run.py"),
         "--module",
-        "fl_parsing.verify_recovery",
+        "fl_curiosity.verify_recovery",
     ]
     if browser_fixtures:
         cmd.append("--browser-fixtures")

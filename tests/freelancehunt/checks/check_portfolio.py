@@ -4,11 +4,11 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from fl_parsing.freelancehunt.shot_showcase import parse_showcase, shot_showcase
-from fl_parsing.freelancehunt.shot_spec.youtube import youtube_url, obtain_youtube
-from fl_parsing.freelancehunt.shot_spec.download_files import download_files
-from fl_parsing.freelancehunt.browser import IncompleteFile
-from fl_parsing.tests.paths import FREELANCEHUNT_FIXTURES
+from fl_curiosity.freelancehunt.shot_showcase import parse_showcase, shot_showcase
+from fl_curiosity.freelancehunt.shot_spec.youtube import youtube_url, obtain_youtube
+from fl_curiosity.freelancehunt.shot_spec.download_files import download_files
+from fl_curiosity.freelancehunt.browser import IncompleteFile
+from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES
 
 URL = "https://freelancehunt.com/ua/showcase/work/example/123.html"
 VIDEO = "https://www.youtube.com/watch?v=W0gpJClxeQo"
@@ -63,7 +63,7 @@ def check_portfolio():
         return raw
 
     shot_showcase(URL, fetch=fetch)
-    assert used["prepare"].__module__ == "fl_parsing.freelancehunt.shot_spec.portfolio"
+    assert used["prepare"].__module__ == "fl_curiosity.freelancehunt.shot_spec.portfolio"
     saved = FREELANCEHUNT_FIXTURES / "data/portfolio-youtube-raw.json"
     if saved.exists():
         actual = parse_showcase(json.loads(saved.read_text(encoding="utf-8")))
@@ -103,7 +103,7 @@ def check_downloader():
 
     with (
         patch.dict(sys.modules, {"yt_dlp": SimpleNamespace(YoutubeDL=Client)}),
-        patch("fl_parsing.freelancehunt.shot_spec.youtube.shutil.which", return_value="ffmpeg"),
+        patch("fl_curiosity.freelancehunt.shot_spec.youtube.shutil.which", return_value="ffmpeg"),
     ):
         value = obtain_youtube(VIDEO, proxy=proxy, max_bytes=100)
         assert (
@@ -131,7 +131,7 @@ def check_downloader():
 
     with (
         patch.dict(sys.modules, {"yt_dlp": SimpleNamespace(YoutubeDL=Blocked)}),
-        patch("fl_parsing.freelancehunt.shot_spec.youtube.shutil.which", return_value="ffmpeg"),
+        patch("fl_curiosity.freelancehunt.shot_spec.youtube.shutil.which", return_value="ffmpeg"),
     ):
         try:
             obtain_youtube(VIDEO, proxy=proxy, max_bytes=100)
@@ -146,7 +146,7 @@ def check_downloader():
 
 def check_page_spec():
     from playwright.sync_api import sync_playwright
-    from fl_parsing.freelancehunt.shot_spec.portfolio import prepare_portfolio
+    from fl_curiosity.freelancehunt.shot_spec.portfolio import prepare_portfolio
 
     with sync_playwright() as api:
         browser = api.chromium.launch(channel="chrome", headless=True)

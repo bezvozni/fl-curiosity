@@ -1,9 +1,9 @@
-"""Centralized runtime paths for fl-parsing.
+"""Centralized runtime paths for fl-curiosity.
 
 Service files (queues, raw captures, logs, downloads) stay under DATA_DIR,
-overridable via FL_PARSING_DATA_DIR. Result databases with the collected data
+overridable via FL_CURIOSITY_DATA_DIR. Result databases with the collected data
 live in the earnings root, outside every checkout, overridable via
-FL_PARSING_RESULTS_DIR.
+FL_CURIOSITY_RESULTS_DIR.
 """
 
 import os
@@ -20,14 +20,14 @@ def earnings_root(start=REPO_ROOT):
     return start.parent
 
 
-DATA_DIR = Path(os.environ.get("FL_PARSING_DATA_DIR") or (REPO_ROOT / "data")).resolve()
+DATA_DIR = Path(os.environ.get("FL_CURIOSITY_DATA_DIR") or (REPO_ROOT / "data")).resolve()
 FIVERR_DATA = DATA_DIR / "fiverr"
 FREELANCEHUNT_DATA = DATA_DIR / "freelancehunt"
 UPWORK_DATA = DATA_DIR / "upwork"
 DEV_TOOLS = DATA_DIR / "dev-tools"
 TMP_DIR = DATA_DIR / "tmp"
 
-RESULTS_DIR = Path(os.environ.get("FL_PARSING_RESULTS_DIR") or earnings_root()).resolve()
+RESULTS_DIR = Path(os.environ.get("FL_CURIOSITY_RESULTS_DIR") or earnings_root()).resolve()
 SHARED_DB = RESULTS_DIR / "marketplaces.sqlite"
 # Version 1, append-only records; kept for older releases and the one-off tools.
 FREELANCEHUNT_DB = RESULTS_DIR / "freelancehunt.sqlite"

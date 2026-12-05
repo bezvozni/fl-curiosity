@@ -6,10 +6,10 @@ import threading
 from pathlib import Path
 from contextlib import contextmanager
 from unittest.mock import patch
-from fl_parsing.freelancehunt.runs import main
-from fl_parsing.freelancehunt.shots import shot_pool
-from fl_parsing.freelancehunt.save_employer import save_employer
-from fl_parsing.tests.paths import REPO_ROOT
+from fl_curiosity.freelancehunt.runs import main
+from fl_curiosity.freelancehunt.shots import shot_pool
+from fl_curiosity.freelancehunt.save_employer import save_employer
+from fl_curiosity.tests.paths import REPO_ROOT
 
 
 def check_pool():
@@ -33,8 +33,8 @@ def check_pool():
             closed[profile_id] = threading.get_ident()
 
     with (
-        patch("fl_parsing.freelancehunt.shots.select_profile"),
-        patch("fl_parsing.freelancehunt.shots.shot_session", side_effect=session),
+        patch("fl_curiosity.freelancehunt.shots.select_profile"),
+        patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session),
     ):
         with shot_pool(profile_ids=tuple(range(10))) as run:
             assert (

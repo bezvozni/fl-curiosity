@@ -7,10 +7,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from fl_parsing.model import Page, Request
-from fl_parsing.fiverr import parser
-from fl_parsing.fiverr.scope import CategoryScope, ScopedStore, validate_categories
-from fl_parsing.tests.paths import TMP_DIR
+from fl_curiosity.model import Page, Request
+from fl_curiosity.fiverr import parser
+from fl_curiosity.fiverr.scope import CategoryScope, ScopedStore, validate_categories
+from fl_curiosity.tests.paths import TMP_DIR
 
 CATEGORY_A = "https://www.fiverr.com/categories/video/editing?page=1"
 CATEGORY_B = "https://www.fiverr.com/categories/video/animation?page=1"
@@ -229,7 +229,7 @@ class ScopeTests(unittest.TestCase):
                 return Page([], [])
             return original(body, url, kind)
 
-        with patch("fl_parsing.fiverr.scope.parser.parse", side_effect=parse_saved):
+        with patch("fl_curiosity.fiverr.scope.parser.parse", side_effect=parse_saved):
             scope = CategoryScope(self.store, [CATEGORY_A], self.collection_id)
             child = self.store.db.execute(
                 "SELECT id,run_id FROM tasks WHERE url=?", (PROJECT,)
@@ -251,7 +251,7 @@ class ScopeTests(unittest.TestCase):
         self.store.close()
         self.store = ScopedStore(self.root / "queue.sqlite")
         self.attach_details()
-        with patch("fl_parsing.fiverr.scope.parser.parse", side_effect=AssertionError("cached")):
+        with patch("fl_curiosity.fiverr.scope.parser.parse", side_effect=AssertionError("cached")):
             reopened = CategoryScope(self.store, [CATEGORY_A], self.collection_id)
             reopened.sync()
         self.assertEqual(reopened.pending(), 0)
@@ -276,7 +276,7 @@ class ScopeTests(unittest.TestCase):
         for request in (Request("https://evil.example/gig", "detail"), Request(GIG, "unknown")):
             with (
                 self.subTest(request=request),
-                patch("fl_parsing.fiverr.scope.parser.parse", return_value=Page([], [request])),
+                patch("fl_curiosity.fiverr.scope.parser.parse", return_value=Page([], [request])),
                 self.assertRaises(ValueError),
             ):
                 CategoryScope(self.store, [CATEGORY_A], self.collection_id)
@@ -297,7 +297,7 @@ class ScopeTests(unittest.TestCase):
             Request("https://www.fiverr.com/search/gigs?query=video"),
             Request(GIG, "detail"),
         ]
-        with patch("fl_parsing.fiverr.scope.parser.parse", return_value=Page([], requests)):
+        with patch("fl_curiosity.fiverr.scope.parser.parse", return_value=Page([], requests)):
             scope = CategoryScope(self.store, [CATEGORY_A], self.collection_id)
         permitted = {
             row[0]
@@ -352,12 +352,12 @@ class ScopeTests(unittest.TestCase):
             self.store.db.execute("UPDATE tasks SET ready_at=110 WHERE run_id=?", (self.run_a,))
         changes = self.store.db.total_changes
         with patch.object(scope, "sync", side_effect=AssertionError("scheduling must not sync")):
-            with patch("fl_parsing.fiverr.scope.time.time", return_value=100):
+            with patch("fl_curiosity.fiverr.scope.time.time", return_value=100):
                 self.assertFalse(scope.ready())
                 self.assertEqual(scope.next_ready_at(), 110)
                 self.assertEqual(scope.pending(), 1)
                 self.assertIsNone(scope.select_task(self.run_a, now=100))
-            with patch("fl_parsing.fiverr.scope.time.time", return_value=110):
+            with patch("fl_curiosity.fiverr.scope.time.time", return_value=110):
                 self.assertTrue(scope.ready())
                 self.assertEqual(scope.next_ready_at(), 110)
                 self.assertIsNotNone(scope.select_task(self.run_a, now=110))
@@ -368,7 +368,7 @@ class ScopeTests(unittest.TestCase):
         self.store.scope = scope
         task = self.store.claim(self.run_a, "active", now=100, seconds=30)
         changes = self.store.db.total_changes
-        with patch("fl_parsing.fiverr.scope.time.time", return_value=110):
+        with patch("fl_curiosity.fiverr.scope.time.time", return_value=110):
             self.assertTrue(scope.ready())
             self.assertIsNone(scope.next_ready_at())
             self.assertIsNone(scope.select_task(self.run_a, now=110))
@@ -406,10 +406,10 @@ class ScopeTests(unittest.TestCase):
         with self.store.db:
             self.store.db.execute("UPDATE tasks SET ready_at=180 WHERE run_id=?", (self.run_a,))
             self.store.db.execute("UPDATE tasks SET ready_at=140 WHERE id=?", (earlier,))
-        with patch("fl_parsing.fiverr.scope.time.time", return_value=100):
+        with patch("fl_curiosity.fiverr.scope.time.time", return_value=100):
             self.assertFalse(scope.ready())
             self.assertEqual(scope.next_ready_at(), 140)
-        with patch("fl_parsing.fiverr.scope.time.time", return_value=145):
+        with patch("fl_curiosity.fiverr.scope.time.time", return_value=145):
             self.assertTrue(scope.ready())
             self.assertEqual(scope.next_ready_at(), 140)
             self.assertEqual(scope.select_task(self.run_a, now=145), earlier)

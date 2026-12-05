@@ -13,7 +13,7 @@ def main():
         import black
     except ImportError:
         print(
-            "Install fl-parsing/requirements-dev.txt into fl-parsing/data/dev-tools before checking style.",
+            "Install fl-curiosity/requirements-dev.txt into fl-curiosity/data/dev-tools before checking style.",
             file=sys.stderr,
         )
         return 2
