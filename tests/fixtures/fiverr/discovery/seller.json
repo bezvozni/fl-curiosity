@@ -1,0 +1,35 @@
+{
+  "seller": {
+    "user": {
+      "id": "45980"
+    },
+    "approvedGigsCount": 5
+  },
+  "gigsData": [
+    {
+      "gig_id": 105577647,
+      "gig_url": "/user134/mix-and-master-your-music",
+      "title": "mix and master your song"
+    },
+    {
+      "gig_id": 131640,
+      "gig_url": "/user134/master-your-song-in-1-day",
+      "title": "professionally master your song in 24 hours or less"
+    },
+    {
+      "gig_id": 492352,
+      "gig_url": "/user134/reduce-noise-in-an-audio-file",
+      "title": "reduce background noise from an audio file"
+    },
+    {
+      "gig_id": 77719161,
+      "gig_url": "/user134/add-an-isrc-code-to-your-audio-file",
+      "title": "embed an isrc code to your audio file"
+    },
+    {
+      "gig_id": 501548470,
+      "gig_url": "/user134/professionally-stem-master-your-song-for-a-competitive-sound",
+      "title": "professionally stem master your song for a competitive sound"
+    }
+  ]
+}

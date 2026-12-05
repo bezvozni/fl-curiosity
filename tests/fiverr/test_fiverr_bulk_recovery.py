@@ -4,9 +4,9 @@ import sqlite3
 from contextlib import closing
 from unittest.mock import Mock, patch
 from fl_curiosity.tests.fiverr.test_fiverr_bulk_details import BulkTests
-from fl_curiosity.fiverr.gig_loader import load_gig
+from fl_curiosity.fiverr.internals.gig_loader import load_gig
 from fl_curiosity.fiverr.contracts import read_json, write_json
-from fl_curiosity.fiverr.bulk_recovery import recover_rate_limit, retry_time
+from fl_curiosity.fiverr.internals.bulk_recovery import recover_rate_limit, retry_time
 
 
 class RecoveryTests(BulkTests):
@@ -143,8 +143,8 @@ class RecoveryTests(BulkTests):
         self.assertEqual(retry_time(raw), start + timedelta(seconds=120))
 
     def test_public_bulk_file_uses_recovery_policy(self):
-        from fl_curiosity.fiverr.bulk_details import bulk_file, run_bulk as real_run
-        from fl_curiosity.fiverr import bulk_details as bulk
+        from fl_curiosity.fiverr.internals.bulk_details import bulk_file, run_bulk as real_run
+        from fl_curiosity.fiverr.internals import bulk_details as bulk
         from fl_curiosity.tests.fiverr.test_fiverr_modules import URL
 
         cards = self.root / "public-cards.json"
@@ -183,7 +183,7 @@ class RecoveryTests(BulkTests):
         with (
             patch.object(bulk, "run_bulk", side_effect=run),
             patch(
-                "fl_curiosity.fiverr.bulk_recovery.recover_rate_limit",
+                "fl_curiosity.fiverr.internals.bulk_recovery.recover_rate_limit",
                 side_effect=lambda c, d, r: recover_rate_limit(
                     c, d, r, loader=self.loader, wait=Mock(return_value=True)
                 ),

@@ -10,7 +10,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 from fl_curiosity.fiverr.contracts import read_json, write_json
-from fl_curiosity.fiverr.bulk_details import prepare, run_bulk
+from fl_curiosity.fiverr.internals.bulk_details import prepare, run_bulk
 from fl_curiosity.tests.fiverr.test_fiverr_modules import AUDIT, URL
 from fl_curiosity.tests.paths import STATE_TESTS
 
@@ -122,7 +122,7 @@ class BulkTests(unittest.TestCase):
             self.assertEqual(db.execute("select count(*) from gigs").fetchone()[0], 4)
 
     def test_independent_parsers_overlap_but_database_writer_stays_serial(self):
-        from fl_curiosity.fiverr.bulk_details import (
+        from fl_curiosity.fiverr.internals.bulk_details import (
             parse_gig as original_parse,
             save_gig as original_save,
         )
@@ -159,8 +159,8 @@ class BulkTests(unittest.TestCase):
                     counters["writers"] -= 1
 
         with (
-            patch("fl_curiosity.fiverr.bulk_details.parse_gig", side_effect=parse),
-            patch("fl_curiosity.fiverr.bulk_details.save_gig", side_effect=save),
+            patch("fl_curiosity.fiverr.internals.bulk_details.parse_gig", side_effect=parse),
+            patch("fl_curiosity.fiverr.internals.bulk_details.save_gig", side_effect=save),
         ):
             result = self.run_bulk(cfg, items, requester=self.requester)
         self.assertTrue(result["complete"], result)
@@ -346,7 +346,7 @@ class BulkTests(unittest.TestCase):
         request.assert_not_called()
 
     def test_public_file_api_resumes_relative_paths(self):
-        from fl_curiosity.fiverr.bulk_details import bulk_file
+        from fl_curiosity.fiverr.internals.bulk_details import bulk_file
 
         cards = self.root / "public-cards.json"
         write_json(cards, [{"gig_id": 284708838, "details_url": URL + "0"}])
@@ -373,7 +373,7 @@ class BulkTests(unittest.TestCase):
                 credential_loader=Mock(return_value="TEST"),
             )
 
-        with patch("fl_curiosity.fiverr.bulk_details.run_bulk", side_effect=offline):
+        with patch("fl_curiosity.fiverr.internals.bulk_details.run_bulk", side_effect=offline):
             self.assertEqual(bulk_file(inp, out), out)
             self.assertTrue(read_json(out)["complete"])
             bulk_file(inp, out)

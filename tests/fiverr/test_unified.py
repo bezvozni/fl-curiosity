@@ -10,9 +10,10 @@ import unittest
 from urllib.parse import parse_qs, urlsplit
 
 from fl_curiosity.model import ParseError
-from fl_curiosity.fiverr import gig, parser
+from fl_curiosity.fiverr.internals import gig
+from fl_curiosity.fiverr import parser
 from fl_curiosity.fiverr.contracts import RAW, VERSION, read_json, write_json, save_artifact
-from fl_curiosity.fiverr.gig_writer import _save_gig
+from fl_curiosity.fiverr.db.gig_writer import _save_gig
 from fl_curiosity.tests.paths import FIVERR_FIXTURES, REPO_ROOT, STATE_TESTS
 
 URL = "https://www.fiverr.com/editor/video"

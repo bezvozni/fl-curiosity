@@ -10,9 +10,9 @@ import threading
 import unittest
 from unittest.mock import Mock, patch
 
-from fl_curiosity.fiverr import details as details
-from fl_curiosity.fiverr import media as media
-from fl_curiosity.fiverr import observations as store
+from fl_curiosity.fiverr.internals import details
+from fl_curiosity.fiverr.internals import media
+from fl_curiosity.fiverr.db import observations as store
 from fl_curiosity.transport import HTTPFailure, HubMaintenance
 from fl_curiosity.tests.paths import FIVERR_FIXTURES
 

@@ -1,6 +1,48 @@
 # Fiverr
 
-Полная модульная цепочка восстановлена 23.11.2026. Разбор Fiverr объединён в `parser.py`: один декодер и одна нормализация деталей/выдач, несколько совместимых форматов результата. Публичные `parse` и `start_url` сохранены; Python namespace теперь `fl_curiosity`, запуск через `fl-curiosity/run.py`. Загрузка, запись и оркестрация остаются отдельными стадиями.
+## Карта файлов (шаблон ADR-0005)
+
+| Где | Что |
+|---|---|
+| `../runs/fiverr_collect.py` | команда: обход каталога категорий под надзором (`internals/service.py` → `internals/catalogue.py`) |
+| `../runs/fiverr_autostart.ps1` | автозапуск этого сбора после входа в Windows |
+| `../runs/fiverr_discover.py` | команда: один вызов поиска гигов из JSON-запроса в JSON-результат |
+| `parser.py` | канонический `parse(body, url, kind) -> Page`, `NAME`, `DOMAINS`, `BASE`, `start_url` (ADR-0002) |
+| `urls.py` | все шаблоны и проверки URL: страницы, гиги, продавцы, категории, поиск, sitemap |
+| `shot.py` | шоты поиска гигов: `shot_sitemap/category/search/seller/related` и `FiverrDiscovery` |
+| `fetch/` | `providers.py` — запрос страницы через Hub; `discovery.py` — один GET через Request Gateway |
+| `parsing/` | чистый разбор без сети и БД: `page.py` (ядро: выдачи, гиги, категории), `portfolio.py`, `availability.py`, поиск гигов `discovery.py`, `listing.py`, `seller.py`, `related.py`, `sitemap.py`, `external.py` |
+| `db/` | БД v6: `observations.py` (схема и журнал наблюдений), `tables.py`, `gig_writer.py`, `producer_registry.py`, `resources.py` |
+| `contracts.py` | версии и запись JSON-артефактов файловых стадий |
+| `internals/` | механика: каталог и его транспорт, надзор, кампании и ранги, области категорий, файловые стадии `gig_loader` → `gig` → `db/gig_writer`, поиск, pipeline, bulk, медиа, импорт архивов |
+
+`entities.py` у Fiverr пока нет: каталог ведёт собственную очередь (`internals/scope.py`, `internals/catalogue.py`), а не общий пул Freelancehunt.
+
+## Поиск гигов (discovery)
+
+Один вызов читает одну страницу или один список и возвращает `DiscoveryResult`: гиги, follow-ups (что можно читать дальше) и ограничения источника. Порядок обхода, повторы и сохранение — у вызывающего; вызов не открывает БД и не запускает сбор.
+
+| Вызов | Вход | Результат |
+|---|---|---|
+| `sitemap(url)` | официальный sitemap gigs/users/tags, XML или gzip | гиги, дочерние sitemap, продавцы или теги |
+| `category(url)` | выдача категории с фильтрами и страницей | гиги и следующая страница |
+| `seller(url)` | профиль продавца | его `gigsData` |
+| `search(url)` | `/search/gigs` или `/gigs/<tag>` | гиги и следующая страница |
+| `related(url)` | страница гига | связанные id/URL и follow-up на продавца |
+| `external(items, source=...)` | известные URL | проверенные ссылки, без сети |
+
+```python
+from fl_curiosity.fiverr.shot import FiverrDiscovery
+
+result = FiverrDiscovery().category(
+    "https://www.fiverr.com/categories/video-animation/ugc-videos?page=1"
+)
+result.to_dict()  # {"source", "source_url", "gigs", "followups", "pagination", "limitations"}
+```
+
+`FiverrDiscovery(fetch=callback)` принимает функцию, возвращающую `{"status": 200, "content": bytes, "url": effective_url}`, для офлайн-проверок. Ошибки HTTP, схемы, challenge и подмены ресурса — исключения, не пустой успех. `pagination=end` означает конец выдачи, а не полноту Fiverr. Редирект не может изменить путь, ключи или порядок повторяющихся значений запроса. Образцы и их SHA-256 — `tests/fixtures/fiverr/discovery/provenance.json`. Не проверены на реальных ответах: HTML тегов и непустой `moreServices`.
+
+Полная модульная цепочка восстановлена 23.11.2026. Разбор Fiverr объединён в `parsing/page.py` (вход — `parser.py`): один декодер и одна нормализация деталей/выдач, несколько совместимых форматов результата. Публичные `parse` и `start_url` сохранены; Python namespace теперь `fl_curiosity`, запуск через `fl-curiosity/run.py`. Загрузка, запись и оркестрация остаются отдельными стадиями.
 
 | Этап | Модули | Результат |
 |---|---|---|
@@ -27,17 +69,17 @@
 Из корня earnings:
 
 ```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.gig_loader --input fl-curiosity/data/fiverr/request.json --output fl-curiosity/data/fiverr/raw/gig.json
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.gig --input ПУТЬ_ИЗ_LOADER --output fl-curiosity/data/fiverr/parsed/gig.json
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.gig_writer --input ПУТЬ_ИЗ_PARSER --output fl-curiosity/data/fiverr/saved/gig.json
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.internals.gig_loader --input fl-curiosity/data/fiverr/request.json --output fl-curiosity/data/fiverr/raw/gig.json
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.internals.gig --input ПУТЬ_ИЗ_LOADER --output fl-curiosity/data/fiverr/parsed/gig.json
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.db.gig_writer --input ПУТЬ_ИЗ_PARSER --output fl-curiosity/data/fiverr/saved/gig.json
 ```
 
 Сбор всей цепочкой:
 
 ```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.pipeline --help
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.bulk_details --help
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.media --help
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.internals.pipeline --help
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.internals.bulk_details --help
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.internals.media --help
 ```
 
 Поставщик новых запусков — `hub`; `hub_provider` выбирает маршрут Hub. Прежние ScraperAPI/Decodo не являются запасным сетевым путём. Их имена сохранены только для чтения исторических данных и тестовых подмен. Конфигурацию старого незавершённого платного сбора нельзя выдавать за новый запуск Hub: создать новый сбор с явным происхождением.
@@ -88,7 +130,7 @@ IP без такого подтверждения и сменившийся по
 без платного solve. Решатель вызывается при фактическом challenge.
 
 ```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.catalogue --directory fl-curiosity/data/fiverr/catalogue --workers 8 --media-workers 4 --solve-challenges
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.internals.catalogue --directory fl-curiosity/data/fiverr/catalogue --workers 8 --media-workers 4 --solve-challenges
 ```
 
 `catalogue.py` получает действующий каталог `/categories`, создаёт отдельный источник очереди для каждой найденной категории, обходит серверную пагинацию и чередует выдачи с подробными карточками. Одинаковый URL подробностей загружается один раз для всего сбора; каждое появление карточки в выдачах сохраняется отдельно. Параметры `--batch-requests` и `--pause` ограничивают приём работы; `--max-requests` задаёт необязательный предел одной команды, без начальной загрузки каталога. Без него обход продолжается до остановки или исчерпания наблюдаемой очереди. Предел общего пула — 64 HTTP-работника; локальный предел специализированных файловых сборщиков 256 к этой команде не относится.
@@ -125,19 +167,19 @@ HTTP 403/404, неизвестный acquire/solver и ошибки схемы �
 Для существующего сбора с 8 HTTP-работниками, 4 загрузчиками и включённым решателем:
 
 ```powershell
-& D:/coding-agents/tools/python311/python.exe -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.service --directory fl-curiosity/data/fiverr/catalogue --workers 8 --media-workers 4 --solve-challenges
+& D:/coding-agents/tools/python311/python.exe -X utf8 -B fl-curiosity/run.py --module fl_curiosity.runs.fiverr_collect --directory fl-curiosity/data/fiverr/catalogue --workers 8 --media-workers 4 --solve-challenges
 ```
 
 Автозапуск текущего пользователя после входа, без окна и без ограничения срока:
 
 ```powershell
-& ./fl-curiosity/fiverr/autostart.ps1 -Start
+& ./fl-curiosity/runs/fiverr_autostart.ps1 -Start
 ```
 
 Задача Windows называется `Earnings Fiverr Catalogue`; повторный экземпляр
 игнорируется. Hub может появиться позже — работник использует прежнее ожидание
 маршрута. Настройка не удаляет STOP и не очищает unknown-paid guards. Удаление
-автозапуска `autostart.ps1 -Remove` не прерывает текущие HTTP-сеансы.
+автозапуска `runs/fiverr_autostart.ps1 -Remove` не прерывает текущие HTTP-сеансы.
 
 Полный файл медиа проходит flush/fsync до атомарной публикации и записи успеха.
 Уже сохранённые файлы при старте проверяются на наличие и размер. SHA256
@@ -158,7 +200,7 @@ HTTP 403/404, неизвестный acquire/solver и ошибки схемы �
 сброса attempts и переименования acquisition не создаётся.
 
 ```powershell
-& ./fl-curiosity/fiverr/autostart.ps1 -Workers 1 -MediaWorkers 1 -BatchRequests 4 -Pause 5 -Category @('https://www.fiverr.com/categories/video-animation/video-art/ai-video-art?page=1','https://www.fiverr.com/categories/video-animation/ugc-videos/ai-ugc?page=1') -Start
+& ./fl-curiosity/runs/fiverr_autostart.ps1 -Workers 1 -MediaWorkers 1 -BatchRequests 4 -Pause 5 -Category @('https://www.fiverr.com/categories/video-animation/video-art/ai-video-art?page=1','https://www.fiverr.com/categories/video-animation/ugc-videos/ai-ugc?page=1') -Start
 ```
 
 `--category` у service/catalogue можно повторять. URL берутся точно из сохранённого
@@ -213,8 +255,8 @@ Heartbeat или живой PID сами по себе не доказывают
 URL содержит `ref=ключ:значение`, `filter` и `page`, без `offset`.
 
 ```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.campaign --queue fl-curiosity/data/fiverr/catalogue/queue.sqlite --output fl-curiosity/data/fiverr/catalogue/video-animation-campaign.json
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.service --directory fl-curiosity/data/fiverr/catalogue --campaign fl-curiosity/data/fiverr/catalogue/video-animation-campaign.json --workers 1 --media-workers 1 --batch-requests 4 --pause 5
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.internals.campaign --queue fl-curiosity/data/fiverr/catalogue/queue.sqlite --output fl-curiosity/data/fiverr/catalogue/video-animation-campaign.json
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.runs.fiverr_collect --directory fl-curiosity/data/fiverr/catalogue --campaign fl-curiosity/data/fiverr/catalogue/video-animation-campaign.json --workers 1 --media-workers 1 --batch-requests 4 --pause 5
 ```
 
 Это команды подготовки и запуска, не утверждение о работающей кампании.
@@ -257,7 +299,7 @@ Catalogue обновляет локальный `campaign-report.json`; новы
 Для отдельного локального отчёта и CSV, без HTTP:
 
 ```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.rankings --queue fl-curiosity/data/fiverr/catalogue/queue.sqlite --manifest fl-curiosity/data/fiverr/catalogue/video-animation-campaign.json --output fl-curiosity/data/fiverr/catalogue/campaign-report.json --positions fl-curiosity/data/fiverr/catalogue/campaign-positions.csv
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.internals.rankings --queue fl-curiosity/data/fiverr/catalogue/queue.sqlite --manifest fl-curiosity/data/fiverr/catalogue/video-animation-campaign.json --output fl-curiosity/data/fiverr/catalogue/campaign-report.json --positions fl-curiosity/data/fiverr/catalogue/campaign-positions.csv
 ```
 
 Эта команда берёт тот же `.owner` lock; одновременно с Catalogue её не запускать.

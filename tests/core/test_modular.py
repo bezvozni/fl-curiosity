@@ -248,7 +248,7 @@ class ModularTests(unittest.TestCase):
                 )
 
     def test_file_loader_defaults_to_hub_and_keeps_selected_route(self):
-        from fl_curiosity.fiverr.gig_loader import load_gig
+        from fl_curiosity.fiverr.internals.gig_loader import load_gig
         from fl_curiosity.fiverr.contracts import read_json, write_json
 
         body = (
@@ -273,9 +273,11 @@ class ModularTests(unittest.TestCase):
             self.assertEqual(requester.call_args.args[1]["hub_provider"], "chosen-exit")
 
     def test_legacy_paid_provider_cannot_become_network_fallback(self):
-        from fl_curiosity.fiverr.providers import request_page
+        from fl_curiosity.fiverr.fetch.providers import request_page
 
-        with patch("fl_curiosity.fiverr.providers.get", side_effect=AssertionError("network")):
+        with patch(
+            "fl_curiosity.fiverr.fetch.providers.get", side_effect=AssertionError("network")
+        ):
             with self.assertRaisesRegex(ValueError, "legacy_provider_removed"):
                 request_page("https://www.fiverr.com/", {"provider": "scraperapi"})
 

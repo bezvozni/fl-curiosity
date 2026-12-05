@@ -13,7 +13,7 @@ import unittest
 from unittest.mock import patch
 
 from fl_curiosity.artifacts import read_json, run_lock, write_json
-from fl_curiosity.fiverr import service
+from fl_curiosity.fiverr.internals import service
 from fl_curiosity.tests.paths import REPO_ROOT, STATE_TESTS
 
 CATEGORIES = [
@@ -48,9 +48,9 @@ class ServiceTests(unittest.TestCase):
                 "-X",
                 "utf8",
                 "-B",
-                str(Path(service.__file__).resolve().parents[1] / "run.py"),
+                str(Path(service.__file__).resolve().parents[2] / "run.py"),
                 "--module",
-                "fl_curiosity.fiverr.catalogue",
+                "fl_curiosity.fiverr.internals.catalogue",
                 "--directory",
                 str(self.root.resolve()),
                 "--workers",
@@ -154,7 +154,7 @@ class ServiceTests(unittest.TestCase):
     def test_installer_ast_preserves_explicit_settings_and_login_lifecycle(self):
         executable = shutil.which("powershell.exe") or shutil.which("pwsh")
         self.assertIsNotNone(executable, "PowerShell is required for the Windows task installer")
-        installer = REPO_ROOT / "fiverr" / "autostart.ps1"
+        installer = REPO_ROOT / "runs" / "fiverr_autostart.ps1"
         quoted = str(installer.resolve()).replace("'", "''")
         script = """
 $tokens = $null
