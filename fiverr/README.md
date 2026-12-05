@@ -7,20 +7,20 @@
 | `../runs/fiverr_collect.py`, `../runs/fiverr_autostart.ps1` | обход каталога категорий под надзором (`internals/service.py` → `internals/catalogue.py`), пишет БД v6 |
 | `../runs/fiverr_replay.py` | БД v7 из уже скачанных страниц (`queue.sqlite` каталога), без запросов; проверка разбора после изменений сайта |
 | `../runs/fiverr_discover.py` | один вызов поиска гигов: JSON-запрос → JSON-результат |
-| `kinds/<вид>.py` | всё о виде страницы: URL-признак, разбор, SQL сохранения в v7, куда ведёт, полнота, discovery-вызов. Виды: `directory`, `listing` (выдачи и ранги по группам фильтров), `gig`, `seller`, `reviews` (все отзывы продавца по страницам), `portfolio`, `sitemap` |
-| `kinds/__init__.py`, `kind.py` | реестр видов и поля строки `Kind` |
+| `kinds/<сущность>.py` | всё об одной сущности Fiverr: URL-признак её страницы, разбор, SQL сохранения в v7, к каким сущностям ведёт, полнота, discovery-вызов. Сущности: `directory` (справочник категорий), `listing` (выдачи и ранги по группам фильтров), `gig`, `seller`, `reviews` (все отзывы продавца по страницам), `portfolio`, `sitemap`. Таблицы и поля всех сущностей — в [карте сущностей Fiverr](../entity-map/fiverr.md) |
+| `kinds/__init__.py`, `kind.py` | реестр сущностей `ENTITIES` и поля строки `Kind` |
 | `db/schema_v7.sql`, `db/core.py` | одна схема v7 (ключи — id Fiverr, журналы `*_snapshots`), открытие, транзакция, общие продавцы/категории/медиа |
 | `replay.py` | переразбор архива в v7 |
-| `parsing/page.py` | общий декодер perseus JSON и модели гига и выдачи (одни на все виды), прежние проекции файловых стадий |
+| `parsing/page.py` | общий декодер perseus JSON и модели гига и выдачи (одни на все сущности), прежние проекции файловых стадий |
 | `parser.py`, `urls.py` | канонический `parse()` (ADR-0002); все URL-правила |
 | `discovery.py`, `sdk.py` | типы результата discovery и импорт известных URL; `FiverrDiscovery` и его один GET через Request Gateway |
 | `db/observations.py` и др., `internals/`, `fetch/providers.py`, `contracts.py` | действующий сбор v6: каталог, надзор, кампании и ранги v6, файловые стадии, поиск, pipeline, bulk, медиа |
 
 ### База v7
 
-`D:/coding-agents/earnings/fiverr-v7.sqlite`. Текущие таблицы по id Fiverr: `gigs` (gig_id), `sellers` (username + seller_id), `reviews` (review_id), `categories`, `portfolio_projects`, `listings` (выдача с фильтрами и сортировкой без номера страницы). Журналы снимков `gig_snapshots`, `gig_card_snapshots`, `seller_snapshots`, `review_snapshots`, `portfolio_*_snapshots`: новая строка только при изменении содержимого, иначе сдвигается `last_seen_at`. `listing_positions` — история позиций: ранги одного гига в группе `seller_language=uk`, `seller_location=UA`, `filter=new` и т. п. сравниваются во времени. Миграций нет: v7 строится с нуля, v6 не трогается. Каталог после каждого цикла дописывает в v7 до 500 ещё не разобранных страниц из своего `queue.sqlite` (таблица `archive_pages` помнит, какие уже там), так что старый архив догружается постепенно; итоги — в `checkpoint.json` и телеметрии: `v7_pages` (`saved:<вид>`, `failed:<вид>`), `v7_last_errors`, `v7_error`. Сбой v7 не останавливает сбор. Весь архив сразу или заново после правки разбора — `runs/fiverr_replay.py` (`--again`). v6 пока пишется параллельно.
+`D:/coding-agents/earnings/fiverr-v7.sqlite`. Текущие таблицы по id Fiverr: `gigs` (gig_id), `sellers` (username + seller_id), `reviews` (review_id), `categories`, `portfolio_projects`, `listings` (выдача с фильтрами и сортировкой без номера страницы). Журналы снимков `gig_snapshots`, `gig_card_snapshots`, `seller_snapshots`, `review_snapshots`, `portfolio_*_snapshots`: новая строка только при изменении содержимого, иначе сдвигается `last_seen_at`. `listing_positions` — история позиций: ранги одного гига в группе `seller_language=uk`, `seller_location=UA`, `filter=new` и т. п. сравниваются во времени. Миграций нет: v7 строится с нуля, v6 не трогается. Каталог после каждого цикла дописывает в v7 до 500 ещё не разобранных страниц из своего `queue.sqlite` (таблица `archive_pages` помнит, какие уже там), так что старый архив догружается постепенно; итоги — в `checkpoint.json` и телеметрии: `v7_pages` (`saved:<сущность>`, `failed:<сущность>`), `v7_last_errors`, `v7_error`. Сбой v7 не останавливает сбор. Весь архив сразу или заново после правки разбора — `runs/fiverr_replay.py` (`--again`). v6 пока пишется параллельно.
 
-Новая сущность: скопировать ближайший файл из `kinds/`, поменять разбор и SQL, таблицы — в `db/schema_v7.sql`, URL-правило — в `urls.py`, строку — в `ENTITIES`. Изменился сайт: `runs/fiverr_replay.py --kind <вид> --db D:/coding-agents/earnings/fiverr-v7-check.sqlite` покажет упавшие страницы и ошибки.
+Новая сущность: скопировать ближайший файл из `kinds/`, поменять разбор и SQL, таблицы — в `db/schema_v7.sql`, URL-правило — в `urls.py`, строку — в `ENTITIES`. Изменился сайт: `runs/fiverr_replay.py --kind <сущность> --db D:/coding-agents/earnings/fiverr-v7-check.sqlite` покажет упавшие страницы и ошибки.
 
 ## Поиск гигов (discovery)
 

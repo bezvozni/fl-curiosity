@@ -1,4 +1,4 @@
-"""Every kind of Fiverr page, one module each.
+"""Every Fiverr entity, one module each (entity-map/fiverr.md lists their tables).
 
 A module holds what is specific to its page: URL match, parse (on the shared decoder in
 parsing/page.py), the SQL that saves it to the v7 database, what it leads to and when a page
@@ -22,7 +22,7 @@ BY_KIND = {item.kind: item for item in ENTITIES}
 
 
 def kind_of(url, task=None):
-    """The kind of a page URL; task (listing or detail) narrows it for queue pages."""
+    """The entity whose page a URL is; task (listing or detail) narrows it for queue pages."""
     for item in ENTITIES:
         if (task is None or item.task == task) and item.matches(url):
             return item

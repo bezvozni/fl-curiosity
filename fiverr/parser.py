@@ -33,7 +33,7 @@ from .urls import BASE, DOMAINS, canonical_fiverr_url, category_path, seller_of_
 
 NAME = "fiverr"
 
-# Detail pages whose parsing and follow-ups live only in kinds/.
+# Entities whose detail pages are parsed and followed only by their kinds/ module.
 KIND_PAGES = ("seller", "reviews")
 
 
