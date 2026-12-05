@@ -85,6 +85,16 @@ def partition_sources(url, metadata):
     return []
 
 
+REFRESH_CHECK_SECONDS = 300
+
+
+def refresh_interval(age, minimum):
+    """Seconds between reads of a job page that is `age` seconds old: a quarter of its
+    age, so every 15 min in the first hour, hourly at 4 h, every 6 h at a day, then daily.
+    Proposals and client activity change mostly in a job's first hours."""
+    return max(minimum, min(age / 4, 86400))
+
+
 def retryable(error):
     return isinstance(error, HTTPFailure) and (
         str(error) in RETRYABLE_CHALLENGES | RETRYABLE_ROUTE_FAILURES | RETRYABLE_ADMISSION_FAILURES
@@ -105,8 +115,18 @@ class Watch:
         maximum_poll=60,
         clock=time.time,
         results=None,
+        incidents=None,
+        refresh_days=7,
+        refresh_minimum=900,
     ):
         self.store, self.clock = store, clock
+        # A folder for one JSON file per failure that is not retried by itself; the
+        # collector goes on and agents debug from these files and the queue's responses.
+        self.incidents = None if incidents is None else Path(incidents)
+        self.refresh_days, self.refresh_minimum = refresh_days, refresh_minimum
+        self._refresh_checked = 0
+        self.incident_count = 0
+        self.last_incident = None
         # The v2 result database (kinds/); None keeps only the queue archive.
         self.results = results
         self.results_errors = 0
@@ -437,6 +457,16 @@ class Watch:
             task = self.candidate(row[0], owner, "detail")
             if task:
                 return "detail", task
+        self.schedule_refreshes()
+        for row in self.store.db.execute(
+            "SELECT DISTINCT t.run_id FROM tasks t JOIN runs r ON r.id=t.run_id "
+            "WHERE r.platform='upwork' AND r.scope='detail_refresh' AND r.mode='live' "
+            "AND t.status='pending' AND t.ready_at<=? ORDER BY r.started_at",
+            (self.clock(),),
+        ).fetchall():
+            task = self.candidate(row[0], owner, "detail")
+            if task:
+                return "detail", task
         for partition in self.state["partitions"].values():
             if partition["status"] != "pending":
                 continue
@@ -444,6 +474,41 @@ class Watch:
             if task:
                 return "backfill", task
         return None
+
+    def schedule_refreshes(self):
+        """Queue a new version of each young job page when its age says it is due.
+
+        A job is re-read at a quarter of its age (at least --refresh-min, at most a day)
+        until it is --refresh-days old or Upwork says it is gone. Each read adds a version
+        of the page; the journal in the v2 database keeps it only when it changed.
+        """
+        now = self.clock()
+        if not self.refresh_days or now - self._refresh_checked < REFRESH_CHECK_SECONDS:
+            return
+        self._refresh_checked = now
+        since = datetime.fromtimestamp(now - self.refresh_days * 86400, timezone.utc)
+        rows = self.store.db.execute(
+            "SELECT r.url,r.published_at,max(resp.fetched_at) FROM records r "
+            "JOIN tasks t ON t.url=r.url AND t.kind='detail' AND t.status='done' "
+            "JOIN responses resp ON resp.task_id=t.id "
+            "WHERE r.platform='upwork' AND r.kind='job' "
+            "AND json_extract(r.data_json,'$.capture_kind')='detail' "
+            "AND julianday(r.published_at) >= julianday(?) GROUP BY r.url",
+            (since.isoformat(),),
+        ).fetchall()
+        for url, published, fetched in rows:
+            try:
+                age = now - datetime.fromisoformat(published.replace("Z", "+00:00")).timestamp()
+            except (AttributeError, ValueError):
+                continue
+            if now - fetched < refresh_interval(age, self.refresh_minimum):
+                continue
+            if self.store.db.execute(
+                "SELECT 1 FROM tasks WHERE url=? AND kind='detail' AND status!='done' LIMIT 1",
+                (url,),
+            ).fetchone():
+                continue  # A new read is queued or a failure waits; never two at once.
+            self.store.start("upwork", url, fresh=True, kind="detail", scope="detail_refresh")
 
     def accept(self, role, task, acquired, observation=None):
         now = self.clock()
@@ -500,11 +565,17 @@ class Watch:
                         (now + max(60, self.state["poll_interval"]), task["id"]),
                     )
                 return
-            if isinstance(error, (HTTPFailure, ParseError)):
-                if role != "detail":
-                    self.leave_listing_unresolved(task["run_id"])
-            else:
-                self.fatal = [dict(task_id=task["id"], reason=type(error).__name__)]
+            if error is None:
+                # The page arrived but the queue could not commit it: a storage fault,
+                # not a site or solver problem. Stop before the next commit fails too.
+                self.fatal = [dict(task_id=task["id"], reason="queue_commit_failed")]
+                return
+            # An unsolved CAPTCHA, a protection page, an unknown solver outcome or an
+            # unexpected error is recorded for debugging; collection goes on. The task
+            # keeps its failed state and the queue keeps the response it got.
+            self.record_incident(role, task, acquired, now)
+            if role != "detail":
+                self.leave_listing_unresolved(task["run_id"])
             return
         if role == "detail":
             self.state["details_saved"] += len(ids)
@@ -583,6 +654,40 @@ class Watch:
                 partition["reported_total"] = metadata["paging"]["total"]
             self.finish_partition(partition, task["url"], metadata)
 
+    def record_incident(self, role, task, acquired, now):
+        error = acquired.error
+        known = isinstance(error, (HTTPFailure, ParseError))
+        body = acquired.body if acquired.body is not None else getattr(error, "body", None)
+        incident = dict(
+            at=now,
+            role=role,
+            task_id=task["id"],
+            run_id=task["run_id"],
+            url=task["url"],
+            task_kind=task["kind"],
+            attempt=task["attempts"],
+            error_type=type(error).__name__,
+            # Fixed reasons of known failures only: other exception text can hold a
+            # proxy URL with lease credentials.
+            reason=str(error)[:500] if known else None,
+            http_status=getattr(error, "status_code", None) or acquired.status or None,
+            blocked=getattr(error, "blocked", None),
+            permanent=getattr(error, "permanent", None),
+            body_sha256=sha256(body).hexdigest() if isinstance(body, bytes) else None,
+            body_bytes=len(body) if isinstance(body, bytes) else None,
+            body_in_queue="responses.task_id" if isinstance(body, bytes) else None,
+            continued=True,
+        )
+        self.incident_count += 1
+        self.last_incident = {k: incident[k] for k in ("at", "task_id", "error_type", "reason")}
+        if self.incidents is None:
+            return
+        try:
+            name = f"{int(now)}-{task['id']}-{task['attempts']}.json"
+            write_json(self.incidents / name, incident)
+        except OSError:
+            pass  # The queue row and response remain; a lost debug file stops nothing.
+
     def write_results(self, task, acquired, now):
         """Save the page into the v2 database after the queue committed it.
 
@@ -650,6 +755,8 @@ class Watch:
             full_catalogue_complete=False,
             results_database=None if self.results is None else str(self.results),
             results_errors=self.results_errors,
+            incidents=self.incident_count,
+            last_incident=self.last_incident,
             last_results_error=self.last_results_error,
             fatal=bool(self.fatal),
         )
@@ -667,6 +774,8 @@ def run_watch(
     stop=None,
     checkpoint=None,
     results=None,
+    incidents=None,
+    refresh_days=7,
 ):
     if (
         type(workers) is not int
@@ -676,7 +785,13 @@ def run_watch(
     ):
         raise ValueError("invalid_upwork_watch_limits")
     watch = Watch(
-        store, state, minimum_poll=minimum_poll, maximum_poll=maximum_poll, results=results
+        store,
+        state,
+        minimum_poll=minimum_poll,
+        maximum_poll=maximum_poll,
+        results=results,
+        incidents=incidents,
+        refresh_days=refresh_days,
     )
     stop = stop if stop is not None else threading.Event()
     active = {}
@@ -766,6 +881,9 @@ def arguments(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--db", type=Path, default=DEFAULT_DB)
     cli.add_argument("--results", type=Path, default=UPWORK_V2_DB, help="v2 result database")
+    cli.add_argument(
+        "--refresh-days", type=float, default=7, help="re-read job pages this long; 0: never"
+    )
     cli.add_argument("--state", type=Path, default=DEFAULT_STATE)
     cli.add_argument("--provider", default="auto")
     cli.add_argument("--workers", type=int, default=8)
@@ -848,6 +966,8 @@ def main(argv=None):
                 stop=stop,
                 checkpoint=checkpoint,
                 results=args.results,
+                incidents=args.state / "incidents",
+                refresh_days=args.refresh_days,
             )
             print(json.dumps(result, ensure_ascii=False), flush=True)
             code = 2 if result["fatal"] else 0
