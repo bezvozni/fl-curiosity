@@ -1,7 +1,7 @@
 """All-category discovery, immediate detail admission and lower-priority backfill."""
 
 import argparse
-from datetime import datetime
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
 import math
@@ -25,7 +25,11 @@ from ..transport import (
     HubLeaseUnavailable,
     RETRYABLE_CHALLENGES,
 )
+from ..paths import UPWORK_V2_DB
 from . import parser
+from .db.core import prepare as prepare_results, transaction as results_transaction
+from .kinds import job as job_kind
+from .kinds import kind_of
 from .details import (
     DEFAULT_DB,
     STORAGE_ERRORS,
@@ -92,8 +96,23 @@ def retryable(error):
 class Watch:
     """One controller owns SQLite, scheduling and commits; HTTP runs in the pool."""
 
-    def __init__(self, store, state=None, *, minimum_poll=15, maximum_poll=60, clock=time.time):
+    def __init__(
+        self,
+        store,
+        state=None,
+        *,
+        minimum_poll=15,
+        maximum_poll=60,
+        clock=time.time,
+        results=None,
+    ):
         self.store, self.clock = store, clock
+        # The v2 result database (kinds/); None keeps only the queue archive.
+        self.results = results
+        self.results_errors = 0
+        self.last_results_error = None
+        if results is not None:
+            prepare_results(results)
         self.maintenance_until = 0
         self.minimum_poll, self.maximum_poll = minimum_poll, maximum_poll
         self.state = (
@@ -466,6 +485,8 @@ class Watch:
 
         with telemetry.use_observation(observation):
             saved = save_task(self.store, parser, task, acquired, followup_policy=followups)
+        if saved or str(acquired.error) in job_kind.GONE:
+            self.write_results(task, acquired, now)
         if not saved:
             error = acquired.error
             if isinstance(error, HubMaintenance):
@@ -562,6 +583,28 @@ class Watch:
                 partition["reported_total"] = metadata["paging"]["total"]
             self.finish_partition(partition, task["url"], metadata)
 
+    def write_results(self, task, acquired, now):
+        """Save the page into the v2 database after the queue committed it.
+
+        The queue keeps the page, so a failed write here loses nothing: it is counted and
+        runs/upwork_replay.py rebuilds the database from the queue archive.
+        """
+        if self.results is None or acquired.body is None:
+            return
+        kind = kind_of(task["url"], task["kind"])
+        if kind is None:
+            return
+        observed = datetime.fromtimestamp(now, timezone.utc).isoformat()
+        try:
+            data = kind.parse(acquired.body, task["url"])
+            with results_transaction(self.results) as db:
+                kind.save(db, data, observed)
+        except Exception as error:
+            self.results_errors += 1
+            self.last_results_error = dict(
+                at=now, task_id=task["id"], kind=kind.kind, error=type(error).__name__
+            )
+
     def result(self, force=False):
         """Cheap schedule state on every call; database totals only when forced.
 
@@ -605,6 +648,9 @@ class Watch:
             partitions_total=len(self.state["partitions"]),
             capped_partitions=sum(p["capped"] for p in self.state["partitions"].values()),
             full_catalogue_complete=False,
+            results_database=None if self.results is None else str(self.results),
+            results_errors=self.results_errors,
+            last_results_error=self.last_results_error,
             fatal=bool(self.fatal),
         )
 
@@ -620,6 +666,7 @@ def run_watch(
     max_requests=None,
     stop=None,
     checkpoint=None,
+    results=None,
 ):
     if (
         type(workers) is not int
@@ -628,7 +675,9 @@ def run_watch(
         or maximum_poll < minimum_poll
     ):
         raise ValueError("invalid_upwork_watch_limits")
-    watch = Watch(store, state, minimum_poll=minimum_poll, maximum_poll=maximum_poll)
+    watch = Watch(
+        store, state, minimum_poll=minimum_poll, maximum_poll=maximum_poll, results=results
+    )
     stop = stop if stop is not None else threading.Event()
     active = {}
     admitted = 0
@@ -716,6 +765,7 @@ def run_watch(
 def arguments(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--db", type=Path, default=DEFAULT_DB)
+    cli.add_argument("--results", type=Path, default=UPWORK_V2_DB, help="v2 result database")
     cli.add_argument("--state", type=Path, default=DEFAULT_STATE)
     cli.add_argument("--provider", default="auto")
     cli.add_argument("--workers", type=int, default=8)
@@ -797,6 +847,7 @@ def main(argv=None):
                 max_requests=args.max_requests,
                 stop=stop,
                 checkpoint=checkpoint,
+                results=args.results,
             )
             print(json.dumps(result, ensure_ascii=False), flush=True)
             code = 2 if result["fatal"] else 0
