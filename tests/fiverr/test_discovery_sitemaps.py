@@ -5,8 +5,8 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from fl_curiosity.fiverr.shot import FiverrDiscovery
-from fl_curiosity.fiverr.parsing.sitemap import parse_sitemap as parse
+from fl_curiosity.fiverr.sdk import FiverrDiscovery
+from fl_curiosity.fiverr.kinds.sitemap import parse_sitemap as parse
 from fl_curiosity.model import ParseError
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/fiverr/discovery"
@@ -82,7 +82,7 @@ class Sitemaps(unittest.TestCase):
         body = b'<!DOCTYPE data [<!ENTITY test "value">]><urlset/>'
         with self.assertRaises(ParseError):
             parse(body, GIG_MAP)
-        with patch("fl_curiosity.fiverr.parsing.sitemap.MAX_XML_BYTES", 128):
+        with patch("fl_curiosity.fiverr.kinds.sitemap.MAX_XML_BYTES", 128):
             with self.assertRaisesRegex(ParseError, "large_xml"):
                 parse(gzip.compress(b" " * 512), GIG_MAP)
 

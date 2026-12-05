@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from fl_curiosity.fiverr.shot import FiverrDiscovery
+from fl_curiosity.fiverr.sdk import FiverrDiscovery
 from fl_curiosity.fiverr.internals.discover import run
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -1,15 +1,17 @@
-"""What every discovery call returns: gigs found, follow-ups to fetch next, and the source's limits.
+"""Discovery: find gigs from one page or list without a database.
 
-Also the two checks every discovery parser shares: decoding Fiverr's server JSON and
-validating a native gig id. No network, files or database.
+The result types every discovery call returns, the checks they share and the import of known
+URLs; no network here. The page-specific parts are in
+kinds/ (listing, gig -> related, seller, sitemap); FiverrDiscovery and its one
+Request Gateway GET are in sdk.py.
 """
 
 from dataclasses import asdict, dataclass
 from urllib.parse import urlsplit
 
-from ...model import ParseError
-from ..urls import public_url
-from .page import _decode
+from ..model import ParseError
+from .parsing.page import _decode
+from .urls import gig_url, public_url
 
 
 @dataclass(frozen=True)
@@ -75,3 +77,33 @@ def native_id(value):
     if int(value) <= 0:
         raise ParseError("discovery_invalid_gig_id")
     return str(value)
+
+
+# Known URLs from the caller (a search engine, a list, an old run); no network.
+
+
+def parse_external(items, *, source="provided-results"):
+    """items: gig URLs, or dicts with url and optional id and title."""
+    if not isinstance(items, (list, tuple)) or not isinstance(source, str) or not source.strip():
+        raise ParseError("discovery_invalid_external_input")
+    gigs = []
+    for index, row in enumerate(items):
+        if isinstance(row, str):
+            row = {"url": row}
+        if not isinstance(row, dict):
+            raise ParseError("discovery_invalid_external_item")
+        target = gig_url(row.get("url"))
+        identity = native_id(row["id"]) if row.get("id") is not None else None
+        title = row.get("title")
+        if title is not None and not isinstance(title, str):
+            raise ParseError("discovery_invalid_external_title")
+        gigs.append(Gig(target, identity, title, f"items[{index}]"))
+    return DiscoveryResult(
+        "external",
+        source,
+        unique_gigs(gigs),
+        pagination="not_applicable",
+        limitations=(
+            "Supplied results only; engine querying, freshness and coverage belong to the caller.",
+        ),
+    )

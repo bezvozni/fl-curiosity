@@ -1,22 +1,26 @@
 # Fiverr
 
-## Карта файлов (шаблон ADR-0005)
+## Карта файлов (ADR-0006: удобно править)
 
 | Где | Что |
 |---|---|
-| `../runs/fiverr_collect.py` | команда: обход каталога категорий под надзором (`internals/service.py` → `internals/catalogue.py`) |
-| `../runs/fiverr_autostart.ps1` | автозапуск этого сбора после входа в Windows |
-| `../runs/fiverr_discover.py` | команда: один вызов поиска гигов из JSON-запроса в JSON-результат |
-| `parser.py` | канонический `parse(body, url, kind) -> Page`, `NAME`, `DOMAINS`, `BASE`, `start_url` (ADR-0002) |
-| `urls.py` | все шаблоны и проверки URL: страницы, гиги, продавцы, категории, поиск, sitemap |
-| `shot.py` | шоты поиска гигов: `shot_sitemap/category/search/seller/related` и `FiverrDiscovery` |
-| `fetch/` | `providers.py` — запрос страницы через Hub; `discovery.py` — один GET через Request Gateway |
-| `parsing/` | чистый разбор без сети и БД: `page.py` (ядро: выдачи, гиги, категории), `portfolio.py`, `availability.py`, поиск гигов `discovery.py`, `listing.py`, `seller.py`, `related.py`, `sitemap.py`, `external.py` |
-| `db/` | БД v6: `observations.py` (схема и журнал наблюдений), `tables.py`, `gig_writer.py`, `producer_registry.py`, `resources.py` |
-| `contracts.py` | версии и запись JSON-артефактов файловых стадий |
-| `internals/` | механика: каталог и его транспорт, надзор, кампании и ранги, области категорий, файловые стадии `gig_loader` → `gig` → `db/gig_writer`, поиск, pipeline, bulk, медиа, импорт архивов |
+| `../runs/fiverr_collect.py`, `../runs/fiverr_autostart.ps1` | обход каталога категорий под надзором (`internals/service.py` → `internals/catalogue.py`), пишет БД v6 |
+| `../runs/fiverr_replay.py` | БД v7 из уже скачанных страниц (`queue.sqlite` каталога), без запросов; проверка разбора после изменений сайта |
+| `../runs/fiverr_discover.py` | один вызов поиска гигов: JSON-запрос → JSON-результат |
+| `kinds/<вид>.py` | всё о виде страницы: URL-признак, разбор, SQL сохранения в v7, куда ведёт, полнота, discovery-вызов. Виды: `directory`, `listing` (выдачи и ранги по группам фильтров), `gig`, `seller`, `portfolio`, `sitemap` |
+| `kinds/__init__.py`, `kind.py` | реестр видов и поля строки `Kind` |
+| `db/schema_v7.sql`, `db/core.py` | одна схема v7 (ключи — id Fiverr, журналы `*_snapshots`), открытие, транзакция, общие продавцы/категории/медиа |
+| `replay.py` | переразбор архива в v7 |
+| `parsing/page.py` | общий декодер perseus JSON и модели гига и выдачи (одни на все виды), прежние проекции файловых стадий |
+| `parser.py`, `urls.py` | канонический `parse()` (ADR-0002); все URL-правила |
+| `discovery.py`, `sdk.py` | типы результата discovery и импорт известных URL; `FiverrDiscovery` и его один GET через Request Gateway |
+| `db/observations.py` и др., `internals/`, `fetch/providers.py`, `contracts.py` | действующий сбор v6: каталог, надзор, кампании и ранги v6, файловые стадии, поиск, pipeline, bulk, медиа |
 
-`entities.py` у Fiverr пока нет: каталог ведёт собственную очередь (`internals/scope.py`, `internals/catalogue.py`), а не общий пул Freelancehunt.
+### База v7
+
+`D:/coding-agents/earnings/fiverr-v7.sqlite`. Текущие таблицы по id Fiverr: `gigs` (gig_id), `sellers` (username + seller_id), `reviews` (review_id), `categories`, `portfolio_projects`, `listings` (выдача с фильтрами и сортировкой без номера страницы). Журналы снимков `gig_snapshots`, `gig_card_snapshots`, `seller_snapshots`, `review_snapshots`, `portfolio_*_snapshots`: новая строка только при изменении содержимого, иначе сдвигается `last_seen_at`. `listing_positions` — история позиций: ранги одного гига в группе `seller_language=uk`, `seller_location=UA`, `filter=new` и т. п. сравниваются во времени. Миграций нет: v7 строится с нуля, v6 не трогается. Сейчас v7 наполняет `runs/fiverr_replay.py` из архива; запись v7 самим сборщиком — следующий шаг.
+
+Новая сущность: скопировать ближайший файл из `kinds/`, поменять разбор и SQL, таблицы — в `db/schema_v7.sql`, URL-правило — в `urls.py`, строку — в `ENTITIES`. Изменился сайт: `runs/fiverr_replay.py --kind <вид> --db D:/coding-agents/earnings/fiverr-v7-check.sqlite` покажет упавшие страницы и ошибки.
 
 ## Поиск гигов (discovery)
 
@@ -32,7 +36,7 @@
 | `external(items, source=...)` | известные URL | проверенные ссылки, без сети |
 
 ```python
-from fl_curiosity.fiverr.shot import FiverrDiscovery
+from fl_curiosity.fiverr.sdk import FiverrDiscovery
 
 result = FiverrDiscovery().category(
     "https://www.fiverr.com/categories/video-animation/ugc-videos?page=1"

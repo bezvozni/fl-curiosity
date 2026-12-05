@@ -50,4 +50,6 @@ UPWORK_API_DB = RESULTS_DIR / "upwork-api.sqlite"
 # Fiverr: the catalogue collection's results; its queue stays in the collection folder.
 FIVERR_DB = RESULTS_DIR / "fiverr.sqlite"
 FIVERR_CATALOGUE_DB = RESULTS_DIR / "fiverr-catalogue.sqlite"
+# Version 7, keyed by the site's ids with snapshot journals; built from scratch.
+FIVERR_V7_DB = RESULTS_DIR / "fiverr-v7.sqlite"
 FREELANCEHUNT_API_DB = RESULTS_DIR / "freelancehunt-api.sqlite"

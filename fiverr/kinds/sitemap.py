@@ -1,15 +1,19 @@
-"""Gigs and follow-ups from one official sitemap (XML or gzip): index, gigs, users or tags.
+"""Official sitemaps (XML or gzip): child sitemaps, gig URLs, seller profiles or tag listings.
 
-Only primary <loc> elements count; an image loc is never a gig.
+Only primary <loc> elements count; an image loc is never a gig. Discovery reads sitemaps;
+nothing is saved to the database from them.
 """
 
 import gzip
+import re
+from urllib.parse import urlsplit
 import io
 import xml.etree.ElementTree as ET
 
 from ...model import ParseError
-from ..urls import gig_url, public_url, search_url, seller_url, sitemap_url
-from .discovery import DiscoveryResult, Followup, Gig, unique_gigs
+from ..urls import SITEMAP_PATH, gig_url, public_url, search_url, seller_url, sitemap_url
+from ..discovery import DiscoveryResult, Followup, Gig, unique_gigs
+from ..kind import Kind
 
 NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 MAX_XML_BYTES = 64 * 1024 * 1024
@@ -83,3 +87,26 @@ def parse_sitemap(body, url):
         "not_applicable",
         tuple(limitations),
     )
+
+
+def matches(url):
+    return re.fullmatch(SITEMAP_PATH, urlsplit(url).path) is not None
+
+
+def parse(body, url):
+    return parse_sitemap(body, url).to_dict()
+
+
+def save(db, data, observed_at):
+    return {}
+
+
+def leads_to(data):
+    return [*(item["url"] for item in data["followups"]), *(g["url"] for g in data["gigs"])]
+
+
+def complete(data):
+    return True
+
+
+KIND = Kind("sitemap", "listing", matches, parse, save, leads_to, complete)

@@ -1,8 +1,8 @@
-"""Fiverr layers import only downward: runs -> shot -> fetch/parsing/db -> urls.
+"""Fiverr boundaries (docs/adr/0006-layout-for-editing.md).
 
-Technical machinery (pool, queue, HTTP session, pacing, downloads) lives in internals/.
-
-The same template applies to every marketplace (docs/adr/0005-platform-code-layout.md).
+A kind file in kinds/ does not reach the network, Store, legacy/ or the machinery in
+internals/; db/ does not know the kinds; parsing/ and urls.py stay pure; every module in
+kinds/ is registered and its KIND.kind matches its file name.
 """
 
 import ast
@@ -22,17 +22,23 @@ FORBIDDEN = {
         PACKAGE + ".internals",
         PACKAGE + ".fetch",
         PACKAGE + ".db",
-        PACKAGE + ".runs",
-        PACKAGE + ".shot",
+        PACKAGE + ".kinds",
         PACKAGE + ".legacy",
+        "fl_curiosity.store",
+        *NETWORK,
+    ),
+    "kinds": (
+        PACKAGE + ".internals",
+        PACKAGE + ".fetch",
+        PACKAGE + ".legacy",
+        PACKAGE + ".sdk",
         "fl_curiosity.store",
         *NETWORK,
     ),
     "fetch": (
         PACKAGE + ".internals",
         PACKAGE + ".db",
-        PACKAGE + ".runs",
-        PACKAGE + ".shot",
+        PACKAGE + ".kinds",
         PACKAGE + ".legacy",
         "fl_curiosity.store",
     ),
@@ -40,8 +46,7 @@ FORBIDDEN = {
         PACKAGE + ".internals",
         PACKAGE + ".fetch",
         PACKAGE + ".parsing",
-        PACKAGE + ".runs",
-        PACKAGE + ".shot",
+        PACKAGE + ".kinds",
         PACKAGE + ".legacy",
         *NETWORK,
     ),
@@ -100,6 +105,13 @@ class LayoutTests(unittest.TestCase):
             if any(target.startswith(PACKAGE + ".legacy") for target in imports(path)):
                 users.add(layer(path))
         self.assertLessEqual(users, LEGACY_USERS)
+
+    def test_every_kind_file_is_registered_under_its_name(self):
+        from fl_curiosity.fiverr.kinds import BY_KIND, ENTITIES
+
+        files = {path.stem for path in (ROOT / "kinds").glob("*.py") if path.stem != "__init__"}
+        self.assertEqual(files, set(BY_KIND))
+        self.assertEqual(len(ENTITIES), len(BY_KIND))
 
     def test_every_url_pattern_lives_in_urls(self):
         for path in sorted(ROOT.rglob("*.py")):
