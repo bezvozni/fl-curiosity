@@ -1,4 +1,9 @@
-"""Project page: JSON first, HTML only for missing fields; bids and attachments."""
+"""Project page: everything the collector knows about it, top to bottom.
+
+URL check, request (fetch_project), parse raw -> dict (JSON first, HTML only for missing
+fields; bids and attachments), the shot that ties them together, the SQL that saves it, what
+it leads to and when a capture is complete. The KIND row at the bottom registers it.
+"""
 
 import json
 import re
@@ -7,7 +12,82 @@ from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 
+from ..db.core import (
+    ROOT,
+    attachment_snapshot,
+    content_hash,
+    encode,
+    journal,
+    link_person,
+    link_works,
+    positive_id,
+    save_downloads,
+    transaction,
+)
+from ..db.receipts import SaveReceipt
+from ..internals.diagnostics import observe_shot
+from ..internals.files import download_files
+from ..kind import Kind
 from ..urls import PROJECT_URL, project_url
+
+UPSERT_PROJECT = """
+INSERT INTO projects(project_id,url,title,description,budget,data_json,content_hash,
+                     first_seen_at,observed_at,last_seen_at)
+VALUES(:project_id,:url,:title,:description,:budget,:data_json,:content_hash,
+       :observed_at,:observed_at,:observed_at)
+ON CONFLICT(project_id) DO UPDATE SET
+    url=excluded.url, title=excluded.title, description=excluded.description,
+    budget=excluded.budget, data_json=excluded.data_json, content_hash=excluded.content_hash,
+    observed_at=excluded.observed_at, last_seen_at=excluded.last_seen_at
+WHERE excluded.observed_at >= projects.observed_at
+"""
+
+
+UPSERT_BID = """
+INSERT INTO bids(bid_id,project_id,freelancer_login,url,amount,budget_text,days,duration_text,
+                 published_at,text,rating,has_plus,positive_reviews,negative_reviews,
+                 public_text,links_json,author_statistics_json,data_json,content_hash,
+                 first_seen_at,observed_at,last_seen_at)
+VALUES(:bid_id,:project_id,:freelancer_login,:url,:amount,:budget_text,:days,:duration_text,
+       :published_at,:text,:rating,:has_plus,:positive_reviews,:negative_reviews,
+       :public_text,:links_json,:author_statistics_json,:data_json,:content_hash,
+       :observed_at,:observed_at,:observed_at)
+ON CONFLICT(bid_id) DO UPDATE SET
+    project_id=excluded.project_id, freelancer_login=excluded.freelancer_login,
+    url=excluded.url, amount=excluded.amount, budget_text=excluded.budget_text,
+    days=excluded.days, duration_text=excluded.duration_text,
+    published_at=excluded.published_at, text=excluded.text, rating=excluded.rating,
+    has_plus=excluded.has_plus, positive_reviews=excluded.positive_reviews,
+    negative_reviews=excluded.negative_reviews, public_text=excluded.public_text,
+    links_json=excluded.links_json, author_statistics_json=excluded.author_statistics_json,
+    data_json=excluded.data_json, content_hash=excluded.content_hash,
+    observed_at=excluded.observed_at, last_seen_at=excluded.last_seen_at
+WHERE excluded.observed_at >= bids.observed_at
+"""
+
+
+UPSERT_PROJECT_EMPLOYER = """
+INSERT INTO project_employers(project_id,employer_login,first_seen_at,last_seen_at)
+VALUES(?,?,?,?)
+ON CONFLICT(project_id,employer_login) DO UPDATE SET
+    last_seen_at=max(project_employers.last_seen_at, excluded.last_seen_at)
+"""
+
+
+INSERT_PROJECT_CATEGORY = """
+INSERT INTO project_categories(project_id,category_id) VALUES(?,?)
+ON CONFLICT(project_id,category_id) DO NOTHING
+"""
+
+
+def fetch_project(url, *, fetch):
+    url, _ = project_url(url)
+    return fetch(
+        url,
+        ready="h1.assignment-title",
+        select_request=lambda request: urlsplit(request.url).hostname == "freelancehunt.com"
+        and not urlsplit(request.url).path.startswith("/cdn-cgi/"),
+    )
 
 
 def parse_project(raw):
@@ -346,3 +426,144 @@ def parse_project_files_html(html, url):
         "references": [],
         "restricted": restricted,
     }
+
+
+@observe_shot
+def shot_project(url, *, fetch, on_raw=None):
+    url, project_id = project_url(url)
+    if not callable(fetch) or (on_raw is not None and not callable(on_raw)):
+        raise TypeError("Expected callable browser opener and optional raw callback")
+    raw = fetch_project(url, fetch=fetch)
+    if on_raw is not None:
+        on_raw(raw)
+    if project_url(raw["url"])[1] != project_id:
+        raise RuntimeError("Redirected to another project")
+    project = parse_project(raw)
+    files = parse_project_files(raw)
+    if files["files"] and not callable(getattr(fetch, "file", None)):
+        raise TypeError("fetch.file is required for project attachments")
+    project["attachment"] = download_files(files, read_file=getattr(fetch, "file", None))
+    return project
+
+
+def project_content(project):
+    """A project without its bid list: bids are journaled one by one."""
+    content = {key: value for key, value in project.items() if key not in ("bids", "attachment")}
+    bids = project.get("bids", {})
+    content["bids"] = {
+        key: value for key, value in bids.items() if key not in ("items", "participants")
+    }
+    content["bids"]["bid_ids"] = sorted(bid["bid_id"] for bid in bids.get("items", []))
+    if project.get("attachment") is not None:
+        content["attachment"] = attachment_snapshot(project["attachment"])
+    return content
+
+
+def save_project(projects, database, *, root=ROOT, acquisition_id=None):
+    """Save project pages with their employers, bids and works in one transaction."""
+    counts = {"projects": 0, "employers": 0, "freelancers": 0, "bids": 0}
+    with transaction(database) as db:
+        receipt = SaveReceipt(db, acquisition_id, "project", projects)
+        if receipt.found:
+            return receipt.result
+        employers, freelancers = set(), set()
+        for project in projects:
+            if "category_id" in project:
+                raise ValueError("Use category_ids instead of category_id")
+            project_id = positive_id(project["project_id"], "project")
+            observed = project["observed_at"]
+            content = project_content(project)
+            db.execute(
+                UPSERT_PROJECT,
+                {
+                    "project_id": project_id,
+                    "url": project["url"],
+                    "title": project.get("title"),
+                    "description": project.get("description"),
+                    "budget": project.get("budget"),
+                    "data_json": encode(content),
+                    "content_hash": content_hash(content),
+                    "observed_at": observed,
+                },
+            )
+            journal(db, "project", project_id, content, observed)
+            for category in project.get("category_ids") or []:
+                db.execute(INSERT_PROJECT_CATEGORY, (project_id, positive_id(category, "category")))
+            for employer in project.get("employers", project.get("customers", [])):
+                name = link_person(db, "employer", employer["url"], employer.get("name"), observed)
+                db.execute(UPSERT_PROJECT_EMPLOYER, (project_id, name, observed, observed))
+                employers.add(name)
+            for bid in project.get("bids", {}).get("items", []):
+                bid_id = positive_id(bid["bid_id"], "bid")
+                author = bid["author"]
+                name = link_person(db, "freelancer", author["url"], author.get("name"), observed)
+                freelancers.add(name)
+                values = {
+                    key: bid.get(key)
+                    for key in (
+                        "url",
+                        "amount",
+                        "budget_text",
+                        "days",
+                        "duration_text",
+                        "published_at",
+                        "text",
+                        "rating",
+                        "has_plus",
+                        "positive_reviews",
+                        "negative_reviews",
+                        "public_text",
+                    )
+                }
+                values.update(
+                    bid_id=bid_id,
+                    project_id=project_id,
+                    freelancer_login=name,
+                    links_json=encode(bid.get("links")),
+                    author_statistics_json=encode(bid.get("author_statistics", [])),
+                    data_json=encode(bid),
+                    content_hash=content_hash(bid),
+                    observed_at=observed,
+                )
+                db.execute(UPSERT_BID, values)
+                journal(db, "bid", bid_id, bid, observed)
+                counts["bids"] += 1
+            link_works(db, project.get("showcase", []), observed, project_id=project_id)
+            attachment = project.get("attachment")
+            if attachment is not None:
+                if attachment.get("kind") != "project_files":
+                    raise ValueError("Expected project attachments")
+                save_downloads(db, attachment, "project", project_id, root)
+            counts["projects"] += 1
+        counts["employers"], counts["freelancers"] = len(employers), len(freelancers)
+        receipt.save(counts)
+    return counts
+
+
+def save_one_project(data, database, acquisition_id):
+    return save_project([data], database, acquisition_id=acquisition_id)
+
+
+def project_leads_to(data):
+    urls = [person["url"] for person in data.get("employers", [])]
+    urls.extend(bid["author"]["url"] for bid in data["bids"]["items"])
+    urls.extend(item["source_url"] for item in data.get("showcase", []) if item.get("source_url"))
+    return urls
+
+
+def project_complete(data):
+    return all(
+        (data.get(key) or {}).get("complete") is True for key in ("load", "bids", "attachment")
+    )
+
+
+KIND = Kind(
+    kind="project",
+    path="project",
+    refresh="project",
+    shot=shot_project,
+    parse=parse_project,
+    save=save_one_project,
+    leads_to=project_leads_to,
+    complete=project_complete,
+)

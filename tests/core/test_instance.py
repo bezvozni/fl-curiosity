@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 
 from fl_curiosity import instance
-from fl_curiosity.freelancehunt.db import save
+from fl_curiosity.freelancehunt.db import core as save
 from fl_curiosity.store import Store
 
 

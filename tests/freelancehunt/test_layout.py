@@ -1,12 +1,14 @@
-"""Freelancehunt layers import only downward: runs -> shot/plan -> fetch/parsing/db -> urls.
+"""Freelancehunt layout: one module per kind of page, shared parts below it.
 
-Technical machinery (pool, queue, HTTP session, pacing, downloads) lives in internals/.
+kinds/<kind>.py holds request, parse, shot, save SQL and plan of one page; it never reaches
+the network, the queue or legacy code directly. db/, reviews.py and urls.py are shared by
+the kinds. Machinery (pool, queue, HTTP session, pacing, deploy) lives in internals/.
 
-The same template applies to every marketplace (docs/adr/0005-platform-code-layout.md).
+The same template applies to every marketplace (docs/adr/0006-layout-for-editing.md).
 """
 
 import ast
-from pathlib import Path
+import importlib
 import unittest
 
 from fl_curiosity.tests.paths import REPO_ROOT
@@ -14,37 +16,18 @@ from fl_curiosity.tests.paths import REPO_ROOT
 PACKAGE = "fl_curiosity.freelancehunt"
 ROOT = REPO_ROOT / "freelancehunt"
 NETWORK = ("fl_curiosity.transport", "fl_curiosity.network", "fl_curiosity.gateway")
+MACHINERY = tuple(
+    f"{PACKAGE}.internals.{name}"
+    for name in ("pool", "async_pool", "jobs", "watch", "supervise", "http", "deploy", "polite")
+)
 
 # Layer -> package prefixes it must never import.
 FORBIDDEN = {
     "urls": (PACKAGE + ".", "fl_curiosity.store", *NETWORK),
-    "parsing": (
-        PACKAGE + ".internals",
-        PACKAGE + ".fetch",
-        PACKAGE + ".db",
-        PACKAGE + ".runs",
-        PACKAGE + ".shot",
-        PACKAGE + ".legacy",
-        "fl_curiosity.store",
-        *NETWORK,
-    ),
-    "fetch": (
-        PACKAGE + ".internals",
-        PACKAGE + ".db",
-        PACKAGE + ".runs",
-        PACKAGE + ".shot",
-        PACKAGE + ".legacy",
-        "fl_curiosity.store",
-    ),
-    "db": (
-        PACKAGE + ".internals",
-        PACKAGE + ".fetch",
-        PACKAGE + ".parsing",
-        PACKAGE + ".runs",
-        PACKAGE + ".shot",
-        PACKAGE + ".legacy",
-        *NETWORK,
-    ),
+    "reviews": (PACKAGE + ".", "fl_curiosity.store", *NETWORK),
+    "kind": (PACKAGE + ".", "fl_curiosity.store", *NETWORK),
+    "kinds": (PACKAGE + ".legacy", "fl_curiosity.store", *NETWORK, *MACHINERY),
+    "db": (PACKAGE + ".internals", PACKAGE + ".kinds", PACKAGE + ".legacy", *NETWORK),
 }
 # Known debt: internals/pool.py still opens historical browser pages and category listings.
 LEGACY_USERS = {"internals", "__main__", "legacy"}
@@ -94,6 +77,15 @@ class LayoutTests(unittest.TestCase):
             if any(target.startswith(PACKAGE + ".legacy") for target in imports(path)):
                 users.add(layer(path))
         self.assertLessEqual(users, LEGACY_USERS)
+
+    def test_every_kind_module_is_registered(self):
+        kinds = importlib.import_module(PACKAGE + ".kinds")
+        for path in sorted((ROOT / "kinds").glob("*.py")):
+            if path.stem == "__init__":
+                continue
+            module = importlib.import_module(f"{PACKAGE}.kinds.{path.stem}")
+            self.assertEqual(path.stem, module.KIND.kind)
+            self.assertIs(module.KIND, kinds.BY_KIND[path.stem])
 
     def test_every_url_pattern_lives_in_urls(self):
         for path in sorted(ROOT.rglob("*.py")):

@@ -20,7 +20,7 @@ from .failures import StopRequested, failure_info
 from .http import DOMAINS
 from .polite import PoliteTransport, RequestGate
 from .jobs import WatchStore
-from ..plan import capture_complete
+from ..kinds import capture_complete
 from .pool import shot_pool
 from ..urls import entity, public_url
 

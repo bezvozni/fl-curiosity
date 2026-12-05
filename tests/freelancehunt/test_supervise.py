@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from fl_curiosity.artifacts import run_lock
 from fl_curiosity.freelancehunt import parser
-from fl_curiosity.freelancehunt.db.save import JOURNAL_ROWS
+from fl_curiosity.freelancehunt.db.core import JOURNAL_ROWS
 from fl_curiosity.freelancehunt.internals.supervise import (
     supervise,
     supervisor_lock,

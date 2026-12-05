@@ -20,7 +20,7 @@ from ...files import IncompleteFile
 from ...model import BlockedError, ParseError
 from ...network import proxy_options
 from ...transport import HTTPFailure, HubTransport, validate_url
-from ..parsing.reviews import inferred_empty, valid_reviews
+from ..reviews import inferred_empty, valid_reviews
 
 DOMAINS = (
     "freelancehunt.com",

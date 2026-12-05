@@ -4,8 +4,8 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from fl_curiosity.freelancehunt.parsing.showcase import parse_showcase
-from fl_curiosity.freelancehunt.shot import shot_showcase
+from fl_curiosity.freelancehunt.kinds.showcase import parse_showcase
+from fl_curiosity.freelancehunt.kinds.showcase import shot_showcase
 from fl_curiosity.freelancehunt.urls import youtube_url
 from fl_curiosity.freelancehunt.internals.youtube import obtain_youtube
 from fl_curiosity.freelancehunt.internals.files import download_files
@@ -65,7 +65,7 @@ def check_portfolio():
         return raw
 
     shot_showcase(URL, fetch=fetch)
-    assert used["prepare"].__module__ == "fl_curiosity.freelancehunt.fetch.showcase"
+    assert used["prepare"].__module__ == "fl_curiosity.freelancehunt.kinds.showcase"
     saved = FREELANCEHUNT_FIXTURES / "data/portfolio-youtube-raw.json"
     if saved.exists():
         actual = parse_showcase(json.loads(saved.read_text(encoding="utf-8")))
@@ -148,7 +148,7 @@ def check_downloader():
 
 def check_page_spec():
     from playwright.sync_api import sync_playwright
-    from fl_curiosity.freelancehunt.fetch.showcase import prepare_portfolio
+    from fl_curiosity.freelancehunt.kinds.showcase import prepare_portfolio
 
     with sync_playwright() as api:
         browser = api.chromium.launch(channel="chrome", headless=True)

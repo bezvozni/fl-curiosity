@@ -17,7 +17,7 @@ from fl_curiosity.freelancehunt.legacy.project_categories import (
     migrate_project_categories,
     known_project_categories,
 )
-from fl_curiosity.freelancehunt.parsing.project import parse_project
+from fl_curiosity.freelancehunt.kinds.project import parse_project
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES
 
 

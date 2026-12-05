@@ -9,8 +9,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 from fl_curiosity.freelancehunt.legacy.save_files import prepare_database, save_files
 from fl_curiosity.freelancehunt.legacy.save_project import save_project
-from fl_curiosity.freelancehunt.parsing.project import parse_project
-from fl_curiosity.freelancehunt.parsing.project import parse_project_files
+from fl_curiosity.freelancehunt.kinds.project import parse_project
+from fl_curiosity.freelancehunt.kinds.project import parse_project_files
 from fl_curiosity.freelancehunt.internals.pool import make_fetch, shots
 from fl_curiosity.freelancehunt.legacy.runs_main import main, group_categories, checkpoint
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES, REPO_ROOT

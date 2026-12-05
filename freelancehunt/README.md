@@ -2,16 +2,15 @@
 
 Восстановлены отдельные HTML-шоты, спецификации, сейверы и API-канал. `parser.py` сохраняет прежний интерфейс общего сборщика API-проектов.
 
-Устройство по общему шаблону площадок ([ADR-0005](../docs/adr/0005-platform-code-layout.md)); импорты идут только сверху вниз, это проверяет `tests/freelancehunt/test_layout.py`.
+Устройство: один файл на вид страницы ([ADR-0006](../docs/adr/0006-layout-for-editing.md)); границы проверяет `tests/freelancehunt/test_layout.py`.
 
 | Слой | Файлы | Что делает |
 |---|---|---|
-| Команды (корень репозитория) | `../runs/fh_collect.py`, `../runs/fh_deploy.py`, `../runs/fh_startup.ps1` | запуск сбора, выкладка тегов |
-| Виды страниц | `entities.py` | проект, заказчик, фрилансер, работа портфолио: URL, шот, сохранение, интервал |
-| Шот и план | `shot.py`, `plan.py` | одна страница = запрос → raw → разбор; что снимать дальше |
-| Запросы | `fetch/project.py`, `fetch/employer.py`, `fetch/freelancer.py`, `fetch/showcase.py` | какие страницы и AJAX нужны сущности |
-| Разбор | `parsing/project.py`, `parsing/employer.py`, `parsing/freelancer.py`, `parsing/showcase.py`, `parsing/reviews.py` | чистые функции raw → dict |
-| База v2 | `db/schema_v2.sql`, `db/save.py`, `db/receipts.py` | схема и весь SQL записи |
+| Команды (корень репозитория) | `../runs/fh_collect.py`, `../runs/fh_deploy.py`, `../runs/fh_replay.py`, `../runs/fh_startup.ps1` | запуск сбора, выкладка тегов, переразбор сохранённых страниц |
+| Виды страниц | `kinds/project.py`, `kinds/employer.py`, `kinds/freelancer.py`, `kinds/showcase.py` | всё о виде страницы в одном файле: запрос, разбор, шот, SQL сохранения, куда ведёт, когда снимок полный, строка `KIND` |
+| Реестр | `kinds/__init__.py`, `kind.py` | `ENTITIES`, `BY_KIND`, `children()`, `capture_complete()` для очереди и пула |
+| Общее для видов | `reviews.py`, `db/core.py`, `db/schema_v2.sql`, `db/receipts.py` | отзывы профилей; люди, работы, файлы, журналы снимков; схема базы v2 |
+| Переразбор | `replay.py`, образцы `../tests/fixtures/freelancehunt/samples/` | сохранённые raw заново через нынешний разбор, без запросов; образцы проверяет `test_samples.py` |
 | Адреса | `urls.py` | шаблоны URL, id и login |
 | API | `parser.py`, `api_resources.py` | канонический `parse()` и ресурсы API |
 | Чёрный ящик | `internals/`: `watch.py`, `supervise.py`, `deploy.py`, `fresh_databases.py`, `pool.py`, `async_pool.py`, `jobs.py`, `failures.py`, `http.py`, `polite.py`, `files.py`, `youtube.py`, `diagnostics.py` | цикл сбора и надзор, выкладка, пул работников, очередь и повторы, сеанс Hub, паузы по IP, скачивание файлов и YouTube, разбор ошибок |
@@ -132,7 +131,7 @@ python -X utf8 -B D:/coding-agents/earnings/fl-curiosity/run.py --tests fl_curio
 
 С 04.12.2026 сборщик `watch` пишет в `D:/coding-agents/earnings/freelancehunt-v2.sqlite`, а его служебная папка — `data/freelancehunt/v2` (очередь, исходники, журналы, `STOP`). Прежняя `freelancehunt.sqlite` (v1) и папка `data/freelancehunt/watch` не меняются; v1 открывают только старые теги и разовые инструменты (`save_*.py`, `runs`). Новая версия схемы всегда начинается с пустой базы, миграций нет: `store_v2.prepare` отказывается открывать базу другой версии (`PRAGMA user_version`).
 
-Схема — `db/schema_v2.sql`, весь SQL записи — в `db/save.py`. Текущие таблицы имеют ключи сайта: `projects(project_id)`, `bids(bid_id)`, `freelancers(login)` и `employers(login)` с дополнительным `profile_id`, `works(work_id)`, `project_categories(project_id, category_id)`, `project_employers`. Файлы хранятся по содержимому: `files(sha256)`, `file_urls` (что отдавал URL, неудачные загрузки без sha256) и `attachments` (к какому проекту, ставке или работе относится URL). Запись — `INSERT ... ON CONFLICT DO UPDATE`; более старое наблюдение не перезаписывает текущую строку.
+Схема — `db/schema_v2.sql`; SQL записи вида — в его файле `kinds/<вид>.py`, общий (люди, работы, файлы, журналы) — в `db/core.py`. Текущие таблицы имеют ключи сайта: `projects(project_id)`, `bids(bid_id)`, `freelancers(login)` и `employers(login)` с дополнительным `profile_id`, `works(work_id)`, `project_categories(project_id, category_id)`, `project_employers`. Файлы хранятся по содержимому: `files(sha256)`, `file_urls` (что отдавал URL, неудачные загрузки без sha256) и `attachments` (к какому проекту, ставке или работе относится URL). Запись — `INSERT ... ON CONFLICT DO UPDATE`; более старое наблюдение не перезаписывает текущую строку.
 
 Журналы `<сущность>_snapshots` получают новую строку только при изменении хеша содержимого; при том же содержимом сдвигается `last_seen_at` последней строки. Хеш не учитывает поля `observed_at`. Проект хранит список `bid_ids` без самих ставок, поэтому порядок ставок на странице не создаёт снимков. Автор ставки или заказчик проекта сначала появляется ссылкой без `data_json` и без снимка; снимок появляется после сохранения его профиля. Если тот же `profile_id` пришёл с новым логином, ссылки переходят на новый логин, а смена записывается в `login_changes`.
 

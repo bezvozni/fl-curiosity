@@ -1,6 +1,8 @@
-"""Freelancehunt result database v2: current state by the site's ids, plus snapshot journals.
+"""Freelancehunt result database v2: what every kind saves through; current state by the
+site's ids, plus snapshot journals.
 
-The schema is in schema_v2.sql. Every write goes through the SQL below: an upsert of the
+The schema is in schema_v2.sql; each kind's own upsert and save_<kind>() live in its module
+in kinds/, the shared parts (people, works, files, journals) here. Every write is an upsert of the
 current row keyed by project_id, bid_id, login, work id or sha256, and for saved entities a
 journal row that is added only when the content changes. The content hash leaves out the
 observation time, so an unchanged page only moves last_seen_at. A database of another
@@ -15,8 +17,7 @@ from pathlib import Path
 
 from ... import instance
 from ...paths import FREELANCEHUNT_DATA
-from ..urls import employer_url, freelancer_url, login, profile
-from .receipts import SaveReceipt
+from ..urls import login, profile
 
 VERSION = 2
 SCHEMA = Path(__file__).with_name("schema_v2.sql")
@@ -42,39 +43,6 @@ LOGIN_REFERENCES = {
     "employers": (("project_employers", "employer_login"),),
 }
 
-UPSERT_PROJECT = """
-INSERT INTO projects(project_id,url,title,description,budget,data_json,content_hash,
-                     first_seen_at,observed_at,last_seen_at)
-VALUES(:project_id,:url,:title,:description,:budget,:data_json,:content_hash,
-       :observed_at,:observed_at,:observed_at)
-ON CONFLICT(project_id) DO UPDATE SET
-    url=excluded.url, title=excluded.title, description=excluded.description,
-    budget=excluded.budget, data_json=excluded.data_json, content_hash=excluded.content_hash,
-    observed_at=excluded.observed_at, last_seen_at=excluded.last_seen_at
-WHERE excluded.observed_at >= projects.observed_at
-"""
-
-UPSERT_BID = """
-INSERT INTO bids(bid_id,project_id,freelancer_login,url,amount,budget_text,days,duration_text,
-                 published_at,text,rating,has_plus,positive_reviews,negative_reviews,
-                 public_text,links_json,author_statistics_json,data_json,content_hash,
-                 first_seen_at,observed_at,last_seen_at)
-VALUES(:bid_id,:project_id,:freelancer_login,:url,:amount,:budget_text,:days,:duration_text,
-       :published_at,:text,:rating,:has_plus,:positive_reviews,:negative_reviews,
-       :public_text,:links_json,:author_statistics_json,:data_json,:content_hash,
-       :observed_at,:observed_at,:observed_at)
-ON CONFLICT(bid_id) DO UPDATE SET
-    project_id=excluded.project_id, freelancer_login=excluded.freelancer_login,
-    url=excluded.url, amount=excluded.amount, budget_text=excluded.budget_text,
-    days=excluded.days, duration_text=excluded.duration_text,
-    published_at=excluded.published_at, text=excluded.text, rating=excluded.rating,
-    has_plus=excluded.has_plus, positive_reviews=excluded.positive_reviews,
-    negative_reviews=excluded.negative_reviews, public_text=excluded.public_text,
-    links_json=excluded.links_json, author_statistics_json=excluded.author_statistics_json,
-    data_json=excluded.data_json, content_hash=excluded.content_hash,
-    observed_at=excluded.observed_at, last_seen_at=excluded.last_seen_at
-WHERE excluded.observed_at >= bids.observed_at
-"""
 
 # A profile seen as a link keeps any saved profile data and only moves last_seen_at.
 UPSERT_PERSON_LINK = """
@@ -98,12 +66,6 @@ ON CONFLICT(login) DO UPDATE SET
 WHERE {table}.observed_at IS NULL OR excluded.observed_at >= {table}.observed_at
 """
 
-UPSERT_PROJECT_EMPLOYER = """
-INSERT INTO project_employers(project_id,employer_login,first_seen_at,last_seen_at)
-VALUES(?,?,?,?)
-ON CONFLICT(project_id,employer_login) DO UPDATE SET
-    last_seen_at=max(project_employers.last_seen_at, excluded.last_seen_at)
-"""
 
 # A work seen in a list fills only what is still unknown.
 UPSERT_WORK_LINK = """
@@ -121,27 +83,6 @@ ON CONFLICT(work_id) DO UPDATE SET
     last_seen_at=max(works.last_seen_at, excluded.last_seen_at)
 """
 
-UPSERT_WORK = """
-INSERT INTO works(work_id,freelancer_login,project_id,bid_id,title,description,source_url,
-                  data_json,content_hash,first_seen_at,observed_at,last_seen_at)
-VALUES(:work_id,:freelancer_login,:project_id,:bid_id,:title,:description,:source_url,
-       :data_json,:content_hash,:observed_at,:observed_at,:observed_at)
-ON CONFLICT(work_id) DO UPDATE SET
-    freelancer_login=coalesce(excluded.freelancer_login, works.freelancer_login),
-    project_id=coalesce(excluded.project_id, works.project_id),
-    bid_id=coalesce(excluded.bid_id, works.bid_id),
-    title=excluded.title, description=excluded.description,
-    source_url=coalesce(excluded.source_url, works.source_url),
-    data_json=excluded.data_json, content_hash=excluded.content_hash,
-    observed_at=excluded.observed_at,
-    last_seen_at=max(works.last_seen_at, excluded.last_seen_at)
-WHERE works.observed_at IS NULL OR excluded.observed_at >= works.observed_at
-"""
-
-INSERT_PROJECT_CATEGORY = """
-INSERT INTO project_categories(project_id,category_id) VALUES(?,?)
-ON CONFLICT(project_id,category_id) DO NOTHING
-"""
 
 LATEST_SNAPSHOT = """
 SELECT observed_at,content_hash FROM {table} WHERE {key}=?
@@ -408,170 +349,3 @@ def attachment_snapshot(data):
     snapshot["files"] = sorted(files, key=lambda item: (item["url"], item["sha256"] or ""))
     snapshot["references"] = data.get("references", [])
     return snapshot
-
-
-def project_content(project):
-    """A project without its bid list: bids are journaled one by one."""
-    content = {key: value for key, value in project.items() if key not in ("bids", "attachment")}
-    bids = project.get("bids", {})
-    content["bids"] = {
-        key: value for key, value in bids.items() if key not in ("items", "participants")
-    }
-    content["bids"]["bid_ids"] = sorted(bid["bid_id"] for bid in bids.get("items", []))
-    if project.get("attachment") is not None:
-        content["attachment"] = attachment_snapshot(project["attachment"])
-    return content
-
-
-def save_project(projects, database, *, root=ROOT, acquisition_id=None):
-    """Save project pages with their employers, bids and works in one transaction."""
-    counts = {"projects": 0, "employers": 0, "freelancers": 0, "bids": 0}
-    with transaction(database) as db:
-        receipt = SaveReceipt(db, acquisition_id, "project", projects)
-        if receipt.found:
-            return receipt.result
-        employers, freelancers = set(), set()
-        for project in projects:
-            if "category_id" in project:
-                raise ValueError("Use category_ids instead of category_id")
-            project_id = positive_id(project["project_id"], "project")
-            observed = project["observed_at"]
-            content = project_content(project)
-            db.execute(
-                UPSERT_PROJECT,
-                {
-                    "project_id": project_id,
-                    "url": project["url"],
-                    "title": project.get("title"),
-                    "description": project.get("description"),
-                    "budget": project.get("budget"),
-                    "data_json": encode(content),
-                    "content_hash": content_hash(content),
-                    "observed_at": observed,
-                },
-            )
-            journal(db, "project", project_id, content, observed)
-            for category in project.get("category_ids") or []:
-                db.execute(INSERT_PROJECT_CATEGORY, (project_id, positive_id(category, "category")))
-            for employer in project.get("employers", project.get("customers", [])):
-                name = link_person(db, "employer", employer["url"], employer.get("name"), observed)
-                db.execute(UPSERT_PROJECT_EMPLOYER, (project_id, name, observed, observed))
-                employers.add(name)
-            for bid in project.get("bids", {}).get("items", []):
-                bid_id = positive_id(bid["bid_id"], "bid")
-                author = bid["author"]
-                name = link_person(db, "freelancer", author["url"], author.get("name"), observed)
-                freelancers.add(name)
-                values = {
-                    key: bid.get(key)
-                    for key in (
-                        "url",
-                        "amount",
-                        "budget_text",
-                        "days",
-                        "duration_text",
-                        "published_at",
-                        "text",
-                        "rating",
-                        "has_plus",
-                        "positive_reviews",
-                        "negative_reviews",
-                        "public_text",
-                    )
-                }
-                values.update(
-                    bid_id=bid_id,
-                    project_id=project_id,
-                    freelancer_login=name,
-                    links_json=encode(bid.get("links")),
-                    author_statistics_json=encode(bid.get("author_statistics", [])),
-                    data_json=encode(bid),
-                    content_hash=content_hash(bid),
-                    observed_at=observed,
-                )
-                db.execute(UPSERT_BID, values)
-                journal(db, "bid", bid_id, bid, observed)
-                counts["bids"] += 1
-            link_works(db, project.get("showcase", []), observed, project_id=project_id)
-            attachment = project.get("attachment")
-            if attachment is not None:
-                if attachment.get("kind") != "project_files":
-                    raise ValueError("Expected project attachments")
-                save_downloads(db, attachment, "project", project_id, root)
-            counts["projects"] += 1
-        counts["employers"], counts["freelancers"] = len(employers), len(freelancers)
-        receipt.save(counts)
-    return counts
-
-
-def save_freelancer(data, database, *, acquisition_id=None):
-    _, name = freelancer_url(data["url"])
-    with transaction(database) as db:
-        receipt = SaveReceipt(db, acquisition_id, "freelancer", data)
-        if receipt.found:
-            return receipt.result
-        save_person(db, "freelancer", data, name)
-        works = [{**item, "source_work_id": item["work_id"]} for item in data["portfolio"]["items"]]
-        link_works(db, works, data["observed_at"], freelancer=name)
-        receipt.save(name)
-    return name
-
-
-def save_employer(data, database, *, acquisition_id=None):
-    _, name = employer_url(data["url"])
-    with transaction(database) as db:
-        receipt = SaveReceipt(db, acquisition_id, "employer", data)
-        if receipt.found:
-            return receipt.result
-        save_person(db, "employer", data, name)
-        receipt.save(name)
-    return name
-
-
-def save_showcase(data, *, database, root=ROOT, acquisition_id=None):
-    """Save a portfolio work page with its files."""
-    if data["kind"] != "showcase":
-        raise ValueError("Expected portfolio")
-    work_id = positive_id(data["source_id"], "work")
-    observed = data["observed_at"]
-    with transaction(database) as db:
-        receipt = SaveReceipt(db, acquisition_id, "showcase", data)
-        if receipt.found:
-            return receipt.result
-        owner = None
-        if data.get("freelancer"):
-            person = data["freelancer"]
-            owner = link_person(db, "freelancer", person["url"], person.get("name"), observed)
-        if data.get("employer"):
-            person = data["employer"]
-            link_person(db, "employer", person["url"], person.get("name"), observed)
-        content = {
-            key: value for key, value in data.items() if key not in ("downloads", "showcase")
-        }
-        content["attachment"] = attachment_snapshot(data)
-        db.execute(
-            UPSERT_WORK,
-            {
-                "work_id": work_id,
-                "freelancer_login": owner,
-                "project_id": data.get("project_id"),
-                "bid_id": data.get("bid_id"),
-                "title": data.get("title"),
-                "description": data.get("description"),
-                "source_url": data.get("source_url"),
-                "data_json": encode(content),
-                "content_hash": content_hash(content),
-                "observed_at": observed,
-            },
-        )
-        journal(db, "work", work_id, content, observed)
-        link_works(
-            db,
-            data.get("showcase", []),
-            observed,
-            project_id=data.get("project_id"),
-            bid_id=data.get("bid_id"),
-        )
-        save_downloads(db, data, "work", work_id, root)
-        receipt.save(work_id)
-    return work_id

@@ -1,13 +1,96 @@
-"""Portfolio work card and its media."""
+"""Portfolio work card and its media: request, parse, shot, save, registration."""
 
 import re
+import time
 from urllib.parse import parse_qs, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
-from ..urls import youtube_url
-from ..urls import SHOWCASE_URL
+from ..db.core import (
+    ROOT,
+    attachment_snapshot,
+    content_hash,
+    encode,
+    journal,
+    link_person,
+    link_works,
+    positive_id,
+    save_downloads,
+    transaction,
+)
+from ..db.receipts import SaveReceipt
+from ..internals.diagnostics import observe_shot
+from ..kind import Kind
+from ..urls import SHOWCASE_URL, youtube_url
 from .project import read_project_json
+
+UPSERT_WORK = """
+INSERT INTO works(work_id,freelancer_login,project_id,bid_id,title,description,source_url,
+                  data_json,content_hash,first_seen_at,observed_at,last_seen_at)
+VALUES(:work_id,:freelancer_login,:project_id,:bid_id,:title,:description,:source_url,
+       :data_json,:content_hash,:observed_at,:observed_at,:observed_at)
+ON CONFLICT(work_id) DO UPDATE SET
+    freelancer_login=coalesce(excluded.freelancer_login, works.freelancer_login),
+    project_id=coalesce(excluded.project_id, works.project_id),
+    bid_id=coalesce(excluded.bid_id, works.bid_id),
+    title=excluded.title, description=excluded.description,
+    source_url=coalesce(excluded.source_url, works.source_url),
+    data_json=excluded.data_json, content_hash=excluded.content_hash,
+    observed_at=excluded.observed_at,
+    last_seen_at=max(works.last_seen_at, excluded.last_seen_at)
+WHERE works.observed_at IS NULL OR excluded.observed_at >= works.observed_at
+"""
+
+
+def fetch_showcase(url, *, fetch):
+    return fetch(
+        url,
+        ready='main article[itemtype*="CreativeWork"]',
+        prepare=prepare_portfolio,
+        select_request=lambda r: urlsplit(r.url).hostname == "freelancehunt.com"
+        and "/cdn-cgi/" not in r.url,
+    )
+
+
+CONTENT = 'main article[itemtype*="CreativeWork"] > .widgets'
+
+
+def prepare_portfolio(page, responses, issues, settle, deadline):
+    content = page.locator(CONTENT).first
+    media = content.locator("iframe, video, audio, object, embed, img, a.photoswipe")
+    actions = []
+    for index in range(min(media.count(), 40)):
+        if time.monotonic() >= deadline - 2:
+            issues.append("portfolio_reveal_timeout")
+            break
+        node = media.nth(index)
+        if node.is_visible():
+            node.evaluate("""async n => {
+                n.scrollIntoView({behavior:'smooth', block:'center'});
+                const end=performance.now()+1200;
+                do {
+                    await new Promise(resolve=>setTimeout(resolve,50));
+                    const r=n.getBoundingClientRect();
+                    if(r.top<innerHeight && r.bottom>0) return;
+                } while(performance.now()<end);
+            }""")  # Ленивая загрузка: показываем элемент, не меняем его src.
+            actions.append({"action": "reveal", "index": index})
+    if media.count() > 40:
+        issues.append("portfolio_reveal_limit")
+    settle()
+    inspection = content.evaluate("""(node) => ({
+        elements: [...node.querySelectorAll('iframe,video,audio,object,embed,img,a.photoswipe')].map(n => ({
+            tag:n.tagName.toLowerCase(), url:n.currentSrc || n.src || n.data || n.href || null,
+            lazy_url:n.getAttribute('data-src'), type:n.getAttribute('type'), title:n.title || n.alt || null
+        })),
+        controls: [...node.querySelectorAll('button,[role=button]')].map(n => ({
+            tag:n.tagName.toLowerCase(), text:n.innerText, action:n.getAttribute('data-action'),
+            label:n.getAttribute('aria-label')
+        }))
+    })""") | {"actions": actions}
+    if inspection["controls"]:
+        issues.append({"portfolio_controls_need_handler": inspection["controls"]})
+    return inspection
 
 
 def parse_showcase(raw):
@@ -186,3 +269,84 @@ def parse_showcase_html(html, url):
         "references": refs,
         "issues": issues,
     }
+
+
+@observe_shot
+def shot_showcase(url, *, fetch, on_raw=None):
+    match = SHOWCASE_URL.fullmatch(url) if isinstance(url, str) else None
+    if not match:
+        raise ValueError("Expected a Freelancehunt showcase work URL")
+    raw = fetch_showcase(url.split("#")[0], fetch=fetch)
+    if on_raw:
+        on_raw(raw)
+    actual = SHOWCASE_URL.fullmatch(raw["url"])
+    if not actual or actual[1] != match[1]:
+        raise RuntimeError("Portfolio identity changed")
+    return parse_showcase(raw)
+
+
+def save_showcase(data, *, database, root=ROOT, acquisition_id=None):
+    """Save a portfolio work page with its files."""
+    if data["kind"] != "showcase":
+        raise ValueError("Expected portfolio")
+    work_id = positive_id(data["source_id"], "work")
+    observed = data["observed_at"]
+    with transaction(database) as db:
+        receipt = SaveReceipt(db, acquisition_id, "showcase", data)
+        if receipt.found:
+            return receipt.result
+        owner = None
+        if data.get("freelancer"):
+            person = data["freelancer"]
+            owner = link_person(db, "freelancer", person["url"], person.get("name"), observed)
+        if data.get("employer"):
+            person = data["employer"]
+            link_person(db, "employer", person["url"], person.get("name"), observed)
+        content = {
+            key: value for key, value in data.items() if key not in ("downloads", "showcase")
+        }
+        content["attachment"] = attachment_snapshot(data)
+        db.execute(
+            UPSERT_WORK,
+            {
+                "work_id": work_id,
+                "freelancer_login": owner,
+                "project_id": data.get("project_id"),
+                "bid_id": data.get("bid_id"),
+                "title": data.get("title"),
+                "description": data.get("description"),
+                "source_url": data.get("source_url"),
+                "data_json": encode(content),
+                "content_hash": content_hash(content),
+                "observed_at": observed,
+            },
+        )
+        journal(db, "work", work_id, content, observed)
+        link_works(
+            db,
+            data.get("showcase", []),
+            observed,
+            project_id=data.get("project_id"),
+            bid_id=data.get("bid_id"),
+        )
+        save_downloads(db, data, "work", work_id, root)
+        receipt.save(work_id)
+    return work_id
+
+
+def save_one_showcase(data, database, acquisition_id):
+    return save_showcase(data, database=database, acquisition_id=acquisition_id)
+
+
+KIND = Kind(
+    kind="showcase",
+    path="showcase/work",
+    refresh="portfolio",
+    shot=shot_showcase,
+    parse=parse_showcase,
+    save=save_one_showcase,
+    leads_to=lambda data: [],
+    complete=lambda data: data.get("complete") is True,
+    url_field="source_url",
+    media=True,
+)
