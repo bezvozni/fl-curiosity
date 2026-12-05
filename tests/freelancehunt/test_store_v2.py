@@ -7,15 +7,12 @@ import sqlite3
 import tempfile
 import unittest
 
-from fl_curiosity.freelancehunt.db import save as store_v2
-from fl_curiosity.freelancehunt.db.save import (
-    JOURNAL_ROWS,
-    prepare,
-    save_employer,
-    save_freelancer,
-    save_project,
-    save_showcase,
-)
+from fl_curiosity.freelancehunt.db import core as store_v2
+from fl_curiosity.freelancehunt.db.core import JOURNAL_ROWS, prepare
+from fl_curiosity.freelancehunt.kinds.employer import save_employer
+from fl_curiosity.freelancehunt.kinds.freelancer import save_freelancer
+from fl_curiosity.freelancehunt.kinds.project import save_project
+from fl_curiosity.freelancehunt.kinds.showcase import save_showcase
 
 SITE = "https://freelancehunt.com"
 

@@ -16,13 +16,13 @@ from fl_curiosity.files import IncompleteFile
 from fl_curiosity.model import BlockedError, ParseError
 from fl_curiosity.transport import HTTPFailure
 from fl_curiosity.freelancehunt.internals.http import fetch_session
-from fl_curiosity.freelancehunt.parsing.employer import parse_employer
-from fl_curiosity.freelancehunt.parsing.freelancer import parse_freelancer
-from fl_curiosity.freelancehunt.parsing.project import parse_project
-from fl_curiosity.freelancehunt.parsing.showcase import parse_showcase
-from fl_curiosity.freelancehunt.fetch.employer import prepare_employer
-from fl_curiosity.freelancehunt.fetch.freelancer import prepare_freelancer
-from fl_curiosity.freelancehunt.fetch.showcase import prepare_portfolio
+from fl_curiosity.freelancehunt.kinds.employer import parse_employer
+from fl_curiosity.freelancehunt.kinds.freelancer import parse_freelancer
+from fl_curiosity.freelancehunt.kinds.project import parse_project
+from fl_curiosity.freelancehunt.kinds.showcase import parse_showcase
+from fl_curiosity.freelancehunt.kinds.employer import prepare_employer
+from fl_curiosity.freelancehunt.kinds.freelancer import prepare_freelancer
+from fl_curiosity.freelancehunt.kinds.showcase import prepare_portfolio
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES, STATE_TESTS
 
 DATA = FREELANCEHUNT_FIXTURES / "data"
@@ -427,7 +427,7 @@ class HTTPTests(unittest.TestCase):
 
     def test_public_worker_uses_http_and_keeps_callbacks(self):
         from fl_curiosity.freelancehunt.internals.pool import shot_session
-        from fl_curiosity.freelancehunt.parsing.project import parse_project_files
+        from fl_curiosity.freelancehunt.kinds.project import parse_project_files
         from fl_curiosity.freelancehunt.internals.files import download_files
 
         raw = saved("project-category-raw.json")
@@ -447,7 +447,7 @@ class HTTPTests(unittest.TestCase):
                     side_effect=AssertionError("No Chrome"),
                 ),
                 patch(
-                    "fl_curiosity.freelancehunt.shot.download_files",
+                    "fl_curiosity.freelancehunt.kinds.project.download_files",
                     side_effect=lambda value, **options: download_files(
                         value, root=Path(temporary), **options
                     ),

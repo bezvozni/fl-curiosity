@@ -12,7 +12,7 @@ from fl_curiosity.freelancehunt.legacy.save_employer import save_employer
 from fl_curiosity.freelancehunt.legacy.save_files import prepare_database, save_showcase
 from fl_curiosity.freelancehunt.legacy.save_freelancer import save_freelancer
 from fl_curiosity.freelancehunt.legacy.save_project import save_project
-from fl_curiosity.freelancehunt.parsing.project import parse_project
+from fl_curiosity.freelancehunt.kinds.project import parse_project
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES
 
 

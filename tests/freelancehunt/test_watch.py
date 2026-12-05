@@ -57,9 +57,9 @@ class CredentialError(RuntimeError):
 
 from fl_curiosity.freelancehunt import parser
 from fl_curiosity.freelancehunt.internals.http import fetch_session
-from fl_curiosity.freelancehunt.parsing.project import parse_project
+from fl_curiosity.freelancehunt.kinds.project import parse_project
 from fl_curiosity.freelancehunt.internals.pool import shot_pool
-from fl_curiosity.freelancehunt.db.save import JOURNAL_ROWS
+from fl_curiosity.freelancehunt.db.core import JOURNAL_ROWS
 from fl_curiosity.tests.freelancehunt.test_http import Transport, response
 from fl_curiosity.freelancehunt.internals.polite import PoliteTransport, RequestGate
 from fl_curiosity.freelancehunt.internals.failures import (
@@ -67,11 +67,11 @@ from fl_curiosity.freelancehunt.internals.failures import (
     ReleaseUnknown,
     failure_info,
 )
-from fl_curiosity.freelancehunt.plan import capture_complete
+from fl_curiosity.freelancehunt.kinds import capture_complete
 from fl_curiosity.freelancehunt.urls import public_url
 from fl_curiosity.freelancehunt.internals.watch import run
 from fl_curiosity.freelancehunt.internals.jobs import WatchStore
-from fl_curiosity.freelancehunt.plan import children
+from fl_curiosity.freelancehunt.kinds import children
 from fl_curiosity.freelancehunt.urls import entity
 
 DATA = FREELANCEHUNT_FIXTURES / "data"

@@ -6,8 +6,8 @@ import sqlite3
 import tempfile
 from fl_curiosity.freelancehunt.internals.files import download_files, readable
 from fl_curiosity.freelancehunt.legacy.save_files import prepare_database, save_files
-from fl_curiosity.freelancehunt.shot import shot_showcase
-from fl_curiosity.freelancehunt.shot import shot_project
+from fl_curiosity.freelancehunt.kinds.showcase import shot_showcase
+from fl_curiosity.freelancehunt.kinds.project import shot_project
 from fl_curiosity.tests.paths import REPO_ROOT
 
 

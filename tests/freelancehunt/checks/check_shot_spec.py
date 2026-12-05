@@ -11,9 +11,9 @@ from fl_curiosity.freelancehunt.legacy.browser import (
 )
 from fl_curiosity.freelancehunt.legacy.browser_files import obtain_file
 from fl_curiosity.freelancehunt.legacy.collect_projects import collect_projects
-from fl_curiosity.freelancehunt.shot import shot_project
-from fl_curiosity.freelancehunt.shot import shot_employer
-from fl_curiosity.freelancehunt.shot import shot_freelancer
+from fl_curiosity.freelancehunt.kinds.project import shot_project
+from fl_curiosity.freelancehunt.kinds.employer import shot_employer
+from fl_curiosity.freelancehunt.kinds.freelancer import shot_freelancer
 
 PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6rZsAAAAASUVORK5CYII="

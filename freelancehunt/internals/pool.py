@@ -13,10 +13,10 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 from bs4 import BeautifulSoup
 
 from ... import telemetry
-from ..entities import BY_KIND
+from ..kinds import BY_KIND
 from ..legacy.collect_projects import category_ids, collect_projects
 from ..legacy.profiles import select_profile, worker_ids
-from ..shot import shot_project
+from ..kinds.project import shot_project
 from ..urls import project_url
 from .files import download_files
 

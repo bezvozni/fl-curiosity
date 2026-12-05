@@ -78,3 +78,9 @@ def read_json_html(html):
             }
         )
     return documents, issues
+
+
+def profile_complete(data):
+    """A profile capture is complete when the page and every review page loaded."""
+    load = (data.get("load") or {}).get("complete") is True
+    return load and (data.get("reviews") or {}).get("complete") is True

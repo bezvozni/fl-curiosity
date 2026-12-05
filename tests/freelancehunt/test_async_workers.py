@@ -122,7 +122,7 @@ class WorkerTests(unittest.TestCase):
             return {"files": [], "complete": True}
 
         from dataclasses import replace
-        from fl_curiosity.freelancehunt.entities import BY_KIND
+        from fl_curiosity.freelancehunt.kinds import BY_KIND
 
         showcase = replace(BY_KIND["showcase"], shot=capture)
         with patch.dict(BY_KIND, {"showcase": showcase}):
