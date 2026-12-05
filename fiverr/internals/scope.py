@@ -5,6 +5,7 @@ import json
 import time
 from urllib.parse import urlsplit
 
+from ...model import Request
 from ...store import Store
 from ...transport import validate_url
 from .. import parser
@@ -58,9 +59,68 @@ def existing_detail_task(db, url, gig_id=None):
 
 
 class ScopedStore(Store):
-    """Constrain task selection while retaining the normal claim transaction."""
+    """Constrain task selection while retaining the normal claim transaction.
+
+    Only listing bodies are kept (compressed) by default: the directory, rankings and scope
+    re-read them. A detail body is handed to on_finish while it is still in memory, and a
+    failed task's body to on_fail; neither is stored in the queue. The follow-ups of every
+    finished page are kept in fiverr_task_followups, so the scope does not need the body.
+    """
 
     scope = None
+    on_finish = None  # on_finish(task, page, body, status_code) after the task is done
+    on_fail = None  # on_fail(task, message, body, status_code) after the task failed
+
+    def __init__(self, path, *, keep_bodies=("listing",)):
+        super().__init__(path, keep_bodies=keep_bodies)
+        with self.db:
+            self.db.execute(
+                "CREATE TABLE IF NOT EXISTS fiverr_task_followups("
+                "task_id INTEGER NOT NULL REFERENCES tasks,position INTEGER NOT NULL,"
+                "url TEXT NOT NULL,kind TEXT NOT NULL,gig_id TEXT,PRIMARY KEY(task_id,position))"
+            )
+
+    def finish(self, task, page, body, *, status_code=200, follow=True):
+        super().finish(task, page, body, status_code=status_code, follow=follow)
+        if body and not self.kept(task["kind"], body):
+            # All the page's follow-ups, before any selection policy shortened page.followups:
+            # the scope links shared details through them.
+            try:
+                full = parser.parse(body, task["url"], task["kind"])
+            except ValueError:
+                full = page  # the adapter accepted this body; its own page is the best we have
+            gig_ids = {record.url: record.id for record in full.records if record.kind == "gig"}
+            with self.db:
+                self.db.execute("DELETE FROM fiverr_task_followups WHERE task_id=?", (task["id"],))
+                self.db.executemany(
+                    "INSERT INTO fiverr_task_followups VALUES(?,?,?,?,?)",
+                    (
+                        (task["id"], index, request.url, request.kind, gig_ids.get(request.url))
+                        for index, request in enumerate(full.followups)
+                    ),
+                )
+        if self.on_finish is not None:
+            self.on_finish(task, page, body, status_code)
+
+    def fail(self, task, message, *, blocked=False, permanent=False, body=None, status_code=0):
+        super().fail(
+            task,
+            message,
+            blocked=blocked,
+            permanent=permanent,
+            body=body,
+            status_code=status_code,
+        )
+        if self.on_fail is not None and body:
+            self.on_fail(task, message, body, status_code)
+
+    def followups(self, task_id):
+        """The saved follow-ups of a finished page and the gig id each one names, if any."""
+        rows = self.db.execute(
+            "SELECT url,kind,gig_id FROM fiverr_task_followups WHERE task_id=? ORDER BY position",
+            (task_id,),
+        ).fetchall()
+        return [(Request(row[0], row[1]), row[2]) for row in rows]
 
     def claim(self, run_id, owner, *, seconds=120, now=None, kinds=None, task_id=None):
         if self.scope is None:
@@ -233,23 +293,28 @@ class CategoryScope:
                 _validate_request(url, kind)
                 if previous is not None:
                     raise ValueError("scope_saved_response_changed")
-                if hashlib.sha256(body).hexdigest() != digest:
-                    raise ValueError("scope_saved_response_hash_mismatch")
-                page = parser.parse(body, url, kind)
-                if not page.complete:
-                    raise ValueError("scope_saved_response_incomplete")
-                followups = []
-                for request in page.followups:
-                    _validate_request(getattr(request, "url", None), getattr(request, "kind", None))
-                    if request.kind == "listing" and not self._listing_allowed(request.url):
-                        continue
-                    followups.append(request)
-                with self.db:
+                if body:
+                    if hashlib.sha256(body).hexdigest() != digest:
+                        raise ValueError("scope_saved_response_hash_mismatch")
+                    page = parser.parse(body, url, kind)
+                    if not page.complete:
+                        raise ValueError("scope_saved_response_incomplete")
                     gig_ids = {
                         record.url: record.id for record in page.records if record.kind == "gig"
                     }
-                    for request in followups:
-                        child = self._followup_task(run_id, request, gig_ids.get(request.url))
+                    found = [(request, gig_ids.get(request.url)) for request in page.followups]
+                else:
+                    # The body was not kept; its follow-ups were saved when it was finished.
+                    found = self.store.followups(task_id)
+                followups = []
+                for request, gig_id in found:
+                    _validate_request(getattr(request, "url", None), getattr(request, "kind", None))
+                    if request.kind == "listing" and not self._listing_allowed(request.url):
+                        continue
+                    followups.append((request, gig_id))
+                with self.db:
+                    for request, gig_id in followups:
+                        child = self._followup_task(run_id, request, gig_id)
                         self.db.execute(
                             "INSERT OR IGNORE INTO fiverr_category_scope_tasks VALUES(?,?)",
                             (self.scope_id, child),

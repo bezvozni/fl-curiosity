@@ -243,9 +243,6 @@ class ScopeTests(unittest.TestCase):
         )
 
     def test_missing_followup_uses_original_parent_run_and_graph_survives_reopen(self):
-        shared = self.add_task(self.run_b, GIG)
-        self.finish(self.run_b, GIG, "detail", detail())
-        root = self.finish(self.run_a, CATEGORY_A, "listing", listing())
         original = parser.parse
 
         def parse_saved(body, url, kind):
@@ -256,6 +253,10 @@ class ScopeTests(unittest.TestCase):
             return original(body, url, kind)
 
         with patch("fl_curiosity.fiverr.internals.scope.parser.parse", side_effect=parse_saved):
+            shared = self.add_task(self.run_b, GIG)
+            # The detail body is not kept: its follow-ups are saved when it is finished.
+            self.finish(self.run_b, GIG, "detail", detail())
+            root = self.finish(self.run_a, CATEGORY_A, "listing", listing())
             scope = CategoryScope(self.store, [CATEGORY_A], self.collection_id)
             child = self.store.db.execute(
                 "SELECT id,run_id FROM tasks WHERE url=?", (PROJECT,)
