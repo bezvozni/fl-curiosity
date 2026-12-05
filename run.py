@@ -20,11 +20,22 @@ sys.modules[spec.name] = package
 spec.loader.exec_module(package)
 
 
+def bind_instance(arguments):
+    """Mark this launch as the main or a test version before parser code runs."""
+    from fl_curiosity import instance, paths
+
+    try:
+        instance.bind(paths.REPO_ROOT, paths.DATA_DIR, paths.RESULTS_DIR, arguments)
+    except instance.InstanceError as error:
+        raise SystemExit(f"fl-curiosity: {error}") from None
+
+
 def main():
     arguments = sys.argv[1:]
     if arguments[:1] == ["--tests"]:
         unittest.main(module=None, argv=[sys.argv[0], *arguments[1:]])
         return
+    bind_instance(arguments)
     module = "fl_curiosity.__main__"
     if arguments[:1] == ["--module"]:
         if len(arguments) < 2 or not arguments[1].startswith("fl_curiosity."):

@@ -14,7 +14,7 @@ import sqlite3
 import time
 import uuid
 
-from . import telemetry
+from . import instance, telemetry
 from .model import ParseError
 
 SCHEMA = """
@@ -55,6 +55,7 @@ class Store:
     def __init__(self, path):
         self._issued = set()
         self.path = Path(path)
+        instance.check_database(self.path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.path, timeout=30)
         self.db.row_factory = sqlite3.Row
