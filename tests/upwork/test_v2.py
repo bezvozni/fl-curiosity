@@ -1,6 +1,7 @@
 """Upwork v2: kinds/ save pages by Upwork's job id, journals keep changes, replay is offline."""
 
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -183,6 +184,85 @@ class UpworkV2Tests(unittest.TestCase):
         watch.accept("detail", claimed, broken)
         self.assertEqual(watch.result()["results_errors"], 1)
         self.assertEqual(watch.result()["last_results_error"]["kind"], "job")
+
+    def test_unexpected_failure_is_recorded_and_collection_goes_on(self):
+        from fl_curiosity.runner import Acquisition
+        from fl_curiosity.store import Store
+        from fl_curiosity.transport import HTTPFailure
+        from fl_curiosity.upwork.watch import Watch
+
+        store = Store(self.folder / "orders.sqlite")
+        self.addCleanup(store.close)
+        incidents = self.folder / "incidents"
+        watch = Watch(store, incidents=incidents)
+        role, task = watch.choose(0)
+        failed = Acquisition()
+        failed.error = RuntimeError("http://user:secret@proxy")
+        watch.accept(role, task, failed)
+        self.assertFalse(watch.fatal)
+        role, task = watch.choose(0) or (None, None)
+        self.assertIsNone(task)  # the next head poll waits for its interval, it is not stopped
+        challenge = Acquisition()
+        challenge.error = HTTPFailure(
+            "Solver failed: SolverUnsettled", body=b"<challenge>", status_code=403, blocked=True
+        )
+        watch.state["head_due"] = 0
+        role, task = watch.choose(0)
+        watch.accept(role, task, challenge)
+        self.assertFalse(watch.fatal)
+        files = sorted(incidents.glob("*.json"))
+        self.assertEqual(len(files), 2)
+        first, second = (json.loads(path.read_text(encoding="utf-8")) for path in files)
+        self.assertIsNone(first["reason"])
+        self.assertNotIn("secret", files[0].read_text(encoding="utf-8"))
+        self.assertEqual(second["reason"], "Solver failed: SolverUnsettled")
+        self.assertEqual(second["http_status"], 403)
+        self.assertEqual(second["body_bytes"], len(b"<challenge>"))
+        self.assertEqual(watch.result()["incidents"], 2)
+
+    def test_young_job_pages_are_read_again_by_age(self):
+        from fl_curiosity.model import Page, Record
+        from fl_curiosity.store import Store
+        from fl_curiosity.upwork.watch import Watch, refresh_interval
+
+        self.assertEqual(refresh_interval(600, 900), 900)
+        self.assertEqual(refresh_interval(4 * 3600, 900), 3600)
+        self.assertEqual(refresh_interval(30 * 86400, 900), 86400)
+        clock = [100000.0]
+        store = Store(self.folder / "orders.sqlite")
+        self.addCleanup(store.close)
+
+        def detail(published):
+            run = store.start("upwork", JOB, fresh=True, kind="detail", scope="detail")
+            task = store.claim(run, "test", kinds=("detail",))
+            record = Record("~01", "job", "Job", JOB, "Brief", published_at=published)
+            record.data["capture_kind"] = "detail"
+            store.finish(task, Page([record], []), b"page", status_code=200)
+            store.db.execute("UPDATE responses SET fetched_at=?", (clock[0],))
+            store.db.commit()
+
+        import time as clock_module
+
+        now = clock_module.time()
+        published = datetime.fromtimestamp(now - 4 * 3600, timezone.utc).isoformat()
+        clock[0] = now - 30 * 60
+        detail(published)
+        watch = Watch(store, clock=lambda: now)
+        watch.schedule_refreshes()
+        refresh = "SELECT count(*) FROM runs WHERE scope='detail_refresh'"
+        self.assertEqual(store.db.execute(refresh).fetchone()[0], 0)  # read 30 min ago, due 1 h
+        watch = Watch(store, clock=lambda: now + 3600)
+        watch.schedule_refreshes()
+        watch.schedule_refreshes()
+        self.assertEqual(store.db.execute(refresh).fetchone()[0], 1)
+        old = Watch(store, clock=lambda: now + 30 * 86400)
+        store.db.execute(
+            "DELETE FROM tasks WHERE run_id IN (SELECT id FROM runs WHERE scope='detail_refresh')"
+        )
+        store.db.execute("DELETE FROM runs WHERE scope='detail_refresh'")
+        store.db.commit()
+        old.schedule_refreshes()
+        self.assertEqual(store.db.execute(refresh).fetchone()[0], 0)  # past --refresh-days
 
     def test_kinds_and_db_stay_offline_and_registered(self):
         import ast
