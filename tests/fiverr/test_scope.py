@@ -17,6 +17,8 @@ CATEGORY_B = "https://www.fiverr.com/categories/video/animation?page=1"
 GIG = "https://www.fiverr.com/editor/edit-video"
 OTHER = "https://www.fiverr.com/another/animate-video"
 PROJECT = "https://www.fiverr.com/portfolio/api/sellers/editor/projects/first"
+# Every gig page leads to its seller's profile; it is the one new task a done gig adds.
+SELLER = "https://www.fiverr.com/editor"
 
 
 def listing():
@@ -89,6 +91,19 @@ class ScopeTests(unittest.TestCase):
         scope = CategoryScope(self.store, [CATEGORY_A], self.collection_id)
         return scope, shared, other
 
+    def task_of(self, url):
+        return self.store.db.execute("SELECT id FROM tasks WHERE url=?", (url,)).fetchone()[0]
+
+    def pending_urls(self, scope):
+        return [
+            row[0]
+            for row in self.store.db.execute(
+                "SELECT t.url FROM fiverr_category_scope_tasks s JOIN tasks t ON t.id=s.task_id "
+                "WHERE s.scope_id=? AND t.status IN ('pending','running') ORDER BY t.id",
+                (scope.scope_id,),
+            )
+        ]
+
     def members(self, scope):
         return {
             row[0]
@@ -159,11 +174,18 @@ class ScopeTests(unittest.TestCase):
         tasks = [tuple(row) for row in self.store.db.execute("SELECT * FROM tasks ORDER BY id")]
         captures = [tuple(row) for row in self.store.db.execute("SELECT * FROM responses")]
         scope = CategoryScope(self.store, [CATEGORY_A], self.collection_id)
-        self.assertEqual(self.members(scope), {root, shared})
-        self.assertEqual(scope.pending(), 0)
-        self.assertEqual(scope.run_ids(), [])
+        seller = self.task_of(SELLER)
+        self.assertEqual(self.members(scope), {root, shared, seller})
+        self.assertEqual(scope.pending(), 1)
+        self.assertEqual(scope.run_ids(), [self.run_b])
         self.assertEqual(
-            [tuple(row) for row in self.store.db.execute("SELECT * FROM tasks ORDER BY id")], tasks
+            [
+                tuple(row)
+                for row in self.store.db.execute(
+                    "SELECT * FROM tasks WHERE id!=? ORDER BY id", (seller,)
+                )
+            ],
+            tasks,
         )
         self.assertEqual(
             [tuple(row) for row in self.store.db.execute("SELECT * FROM responses")], captures
@@ -179,7 +201,7 @@ class ScopeTests(unittest.TestCase):
         scope = CategoryScope(self.store, [CATEGORY_A], self.collection_id)
         self.assertIn(complete, self.members(scope))
         self.assertNotIn(pending, self.members(scope))
-        self.assertEqual(scope.pending(), 0)
+        self.assertEqual(self.pending_urls(scope), [SELLER])
 
     def test_scoped_claim_never_takes_unrelated_tasks_in_the_shared_run(self):
         scope, shared, other = self.linked_pending()
@@ -191,7 +213,11 @@ class ScopeTests(unittest.TestCase):
         self.assertIsNone(self.store.claim(self.run_b, "not-selected", task_id=other))
         self.store.finish(task, parser.parse(detail(), GIG, "detail"), detail(), follow=False)
         scope.sync()
-        self.assertEqual(scope.pending(), 0)
+        self.assertEqual(self.pending_urls(scope), [SELLER])
+        self.store.scope = None
+        seller = self.store.claim(self.run_b, "seller", task_id=self.task_of(SELLER))
+        self.store.fail(seller, "not fetched in this test", permanent=True)
+        self.store.scope = scope
         self.assertIsNone(self.store.claim(self.run_b, "not-selected"))
         self.assertEqual(
             self.store.db.execute("SELECT status FROM tasks WHERE id=?", (other,)).fetchone()[0],

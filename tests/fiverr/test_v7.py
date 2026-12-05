@@ -7,7 +7,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from fl_curiosity.fiverr import replay
+from urllib.parse import parse_qsl, urlsplit
+
+from fl_curiosity.fiverr import parser, replay
+from fl_curiosity.fiverr.urls import seller_reviews_url
+from fl_curiosity.model import ParseError, Request
 from fl_curiosity.fiverr.db.core import prepare, transaction
 from fl_curiosity.fiverr.kinds import BY_KIND, kind_of
 from fl_curiosity.fiverr.kinds.listing import listing_key
@@ -75,6 +79,52 @@ class V7(unittest.TestCase):
         )
         self.assertEqual("sitemap", kind_of("https://www.fiverr.com/sitemap_gigs.xml.gz").kind)
         self.assertIsNone(kind_of("https://www.fiverr.com/categories", "detail"))
+        self.assertEqual("reviews", kind_of(seller_reviews_url(134083684), "detail").kind)
+
+    def test_seller_reviews_are_read_page_after_page_and_saved_by_review_id(self):
+        prepare(self.database)
+        kind = BY_KIND["reviews"]
+        first = seller_reviews_url(134083684)
+        page = {
+            "reviews": [
+                {"id": "a1", "gig_id": 7, "username": "buyer", "value": 5, "comment": "Good"},
+                {"id": "a2", "gig_id": 8, "username": "other", "score": 4, "star_rating_id": "s2"},
+                {"id": "a3", "username": "no-gig", "value": 3},
+            ],
+            "has_next": True,
+            "total_count": 120,
+        }
+        data = kind.parse(json.dumps(page).encode(), first)
+        self.assertEqual(data["user_id"], 134083684)
+        (following,) = kind.leads_to(data)
+        query = dict(parse_qsl(urlsplit(following).query))
+        self.assertEqual(query["last_review_id"], "a3")
+        self.assertEqual(query["user_id"], "134083684")
+        self.assertEqual("reviews", kind_of(following, "detail").kind)
+        with transaction(self.database) as db:
+            result = kind.save(db, data, "2026-12-05T00:00:00+00:00")
+        self.assertEqual(result, {"reviews": 2, "without_gig": 1})
+        self.assertEqual(
+            [("a1", 7, 5.0), ("a2", 8, 4.0)],
+            self.rows("SELECT review_id,gig_id,rating FROM reviews ORDER BY review_id"),
+        )
+        last = kind.parse(
+            json.dumps({"reviews": {"reviews": [], "has_next": False}}).encode(), following
+        )
+        self.assertEqual(kind.leads_to(last), [])
+        for body in (b"<html>challenge</html>", b'{"reviews": "none"}', b'{"reviews": []}'):
+            with self.subTest(body=body), self.assertRaises(ParseError):
+                kind.parse(body, first)
+
+    def test_live_parser_follows_gig_to_seller_and_seller_to_all_reviews(self):
+        gig = parser.parse(GIG_BODY, GIG, "detail")
+        self.assertIn(Request("https://www.fiverr.com/user173", "detail"), gig.followups)
+        profile = parser.parse(SELLER_BODY, SELLER, "detail")
+        (seller,) = profile.records
+        self.assertEqual(seller.kind, "seller")
+        reviews = [item for item in profile.followups if "/seller_page/api/reviews" in item.url]
+        self.assertEqual(reviews, [Request(seller_reviews_url(int(seller.id)), "detail")])
+        self.assertTrue(all(item.kind == "detail" for item in profile.followups))
 
     def test_listing_key_keeps_filters_and_drops_page(self):
         first = listing_key(CATEGORY.replace("page=1", "page=3") + "&seller_language=uk&filter=new")

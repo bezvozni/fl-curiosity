@@ -151,6 +151,72 @@ def _references(value, path="", strict=False):
     return result
 
 
+def review_rows(reviews, gid=None, rating_keys=("value", "score", "rating")):
+    """Reviews as Fiverr lists them on a gig page or in the seller reviews API.
+
+    gid: the gig of the page; None for the seller API, where each review names its own gig.
+    """
+    if not isinstance(reviews, list):
+        raise ValueError("invalid_reviews")
+    normalized = []
+    for review in reviews:
+        _object(review, "review")
+        if gid is not None and review.get("gig_id") is not None and str(review["gig_id"]) != gid:
+            raise ValueError("review_gig_mismatch")
+        rating = next((review[k] for k in rating_keys if review.get(k) is not None), None)
+        if rating is not None and (type(rating) not in (int, float) or not 0 <= rating <= 5):
+            raise ValueError("invalid_review_rating")
+        at = review.get("created_at")
+        if at is not None and type(at) not in (str, int, float):
+            raise ValueError("invalid_review_created_at")
+        own = review.get("gig_id")
+        normalized.append(
+            {
+                "id": str(review["id"]) if review.get("id") is not None else None,
+                "gig_id": _identifier(own, "review_gig_id") if own is not None else gid,
+                "author": review.get("username"),
+                "rating": float(rating) if rating is not None else None,
+                "comment": review.get("comment"),
+                "created_at": at,
+                "source": review,
+            }
+        )
+    return normalized
+
+
+def parse_reviews_api(body, url):
+    """One page of the seller reviews API: its reviews and whether another page follows.
+
+    Accepts the block either at the top level or under "reviews", as on the gig page; any
+    other shape is an unknown schema, never an empty page.
+    """
+    try:
+        source = json.loads(body)
+    except (TypeError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ParseError("fiverr_reviews_json_invalid") from error
+    block = source.get("reviews") if isinstance(source, dict) else None
+    if isinstance(block, dict):
+        source = block
+    if not isinstance(source, dict) or not isinstance(source.get("reviews"), list):
+        raise ParseError("fiverr_reviews_unknown_schema")
+    more = source.get("has_next")
+    if type(more) is not bool:
+        raise ParseError("fiverr_reviews_unknown_schema")
+    try:
+        rows = review_rows(source["reviews"])
+    except ValueError as error:
+        raise ParseError("fiverr_" + str(error)) from error
+    if more and (not rows or rows[-1]["id"] is None):
+        raise ParseError("fiverr_reviews_cursor_missing")
+    total = source.get("total_count")
+    return {
+        "reviews": rows,
+        "has_next": more,
+        "total_count": total if type(total) is int else None,
+        "source": {key: value for key, value in source.items() if key != "reviews"},
+    }
+
+
 def _detail_model(
     payload, url=None, full=False, rating_keys=("value", "score", "rating"), include_portfolio=True
 ):
@@ -209,30 +275,7 @@ def _detail_model(
     block = _optional_object(payload.get("reviews"), "reviews")
     if block.get("gig_id") is not None and str(block["gig_id"]) != gid:
         raise ValueError("review_gig_mismatch")
-    reviews = block.get("reviews", [])
-    if not isinstance(reviews, list):
-        raise ValueError("invalid_reviews")
-    normalized = []
-    for review in reviews:
-        _object(review, "review")
-        if review.get("gig_id") is not None and str(review["gig_id"]) != gid:
-            raise ValueError("review_gig_mismatch")
-        rating = next((review[k] for k in rating_keys if review.get(k) is not None), None)
-        if rating is not None and (type(rating) not in (int, float) or not 0 <= rating <= 5):
-            raise ValueError("invalid_review_rating")
-        at = review.get("created_at")
-        if at is not None and type(at) not in (str, int, float):
-            raise ValueError("invalid_review_created_at")
-        normalized.append(
-            {
-                "id": str(review["id"]) if review.get("id") is not None else None,
-                "author": review.get("username"),
-                "rating": float(rating) if rating is not None else None,
-                "comment": review.get("comment"),
-                "created_at": at,
-                "source": review,
-            }
-        )
+    normalized = review_rows(block.get("reviews", []), gid, rating_keys)
     gallery = _optional_object(payload.get("gallery"), "gallery")
     slides = gallery.get("slides", [])
     if not isinstance(slides, list):

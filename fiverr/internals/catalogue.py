@@ -63,6 +63,22 @@ SCOPED_KNOWN_RETRIES = {
 }
 SCOPED_KNOWN_RETRY_MAX_SECONDS = 24 * 3600
 UNRESOLVED_SOLVER_ATTEMPT = "Solver failed: SolverAttemptUnresolved"
+# An unsolved CAPTCHA or an unknown lease/solver outcome no longer stops the collection
+# (Ars, 2026-12-05): the task and all it left behind go to incidents/ and every other page
+# goes on. The task itself stays blocked, so a paid submission of unknown outcome is not
+# repeated on its own; only the directory, without which nothing can be walked, is retried.
+DIRECTORY_RETRY_MAX_SECONDS = 24 * 3600
+INCIDENTS = "incidents"
+
+
+def unresolved(error):
+    """Errors that used to stop the whole collection: unknown lease or solver outcomes."""
+    return isinstance(error, str) and (
+        error == "Hub lease acquisition outcome unknown"
+        or error.startswith("Solver failed:")
+        or "SolverUnsettled" in error
+        or error == "Browser challenge"
+    )
 
 
 def catalogue_database(directory):
@@ -89,7 +105,6 @@ class Catalogue:
         transport_factory=None,
         category_urls=None,
         campaign_plan=None,
-        stop_on_protection=False,
     ):
         self.campaign_plan = validate_plan(campaign_plan) if campaign_plan is not None else None
         if self.campaign_plan is not None:
@@ -98,7 +113,6 @@ class Catalogue:
             category_urls = campaign_urls(self.campaign_plan)
         self.category_urls = validate_categories(category_urls)
         self.scope = None
-        self.stop_on_protection = stop_on_protection
         self.directory = Path(directory).resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
         self.database = catalogue_database(self.directory)
@@ -148,6 +162,11 @@ class Catalogue:
             self.queue.db.execute(
                 "CREATE INDEX IF NOT EXISTS catalogue_gig_observations "
                 "ON observations(platform,kind,record_id)"
+            )
+            self.queue.db.execute(
+                "CREATE TABLE IF NOT EXISTS catalogue_incidents("
+                "task_id INTEGER NOT NULL,attempts INTEGER NOT NULL,error TEXT NOT NULL,"
+                "recorded_at REAL NOT NULL,PRIMARY KEY(task_id,attempts,error))"
             )
             self.queue.db.execute(
                 "CREATE TABLE IF NOT EXISTS catalogue_network_retries("
@@ -292,6 +311,79 @@ class Catalogue:
                     changed += 1
         return changed
 
+    def record_incident(self, task_id):
+        """Save what a failed task left for agents and the developer; once per attempt.
+
+        incidents/<task id>-<attempt>.json holds the task, its last response metadata, its
+        retry state and the time; the response body, if any, sits next to it as .body.
+        A failed write never stops the collection.
+        """
+        task = self.queue.db.execute(
+            "SELECT t.*,r.source AS run_source FROM tasks t LEFT JOIN runs r ON r.id=t.run_id "
+            "WHERE t.id=?",
+            (task_id,),
+        ).fetchone()
+        if task is None or not task["error"]:
+            return False
+        known = self.queue.db.execute(
+            "SELECT 1 FROM catalogue_incidents WHERE task_id=? AND attempts=? AND error=?",
+            (task_id, task["attempts"], task["error"]),
+        ).fetchone()
+        if known is not None:
+            return False
+        response = self.queue.db.execute(
+            "SELECT fetched_at,status_code,sha256,body FROM responses WHERE task_id=?",
+            (task_id,),
+        ).fetchone()
+        retry = self.queue.db.execute(
+            "SELECT attempts,ready_at FROM catalogue_network_retries WHERE task_id=?", (task_id,)
+        ).fetchone()
+        name = f"{task_id}-{task['attempts']}"
+        folder = self.directory / INCIDENTS
+        record = {
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+            "task": {key: task[key] for key in task.keys()},
+            "response": (
+                {
+                    "fetched_at": response[0],
+                    "status_code": response[1],
+                    "sha256": response[2],
+                    "bytes": len(response[3] or b""),
+                    "body_file": name + ".body" if response[3] else None,
+                }
+                if response is not None
+                else None
+            ),
+            "previous_retry": {"attempts": retry[0], "ready_at": retry[1]} if retry else None,
+            "collection": self.config["id"],
+        }
+        try:
+            folder.mkdir(exist_ok=True)
+            if response is not None and response[3]:
+                (folder / (name + ".body")).write_bytes(response[3])
+            write_json(folder / (name + ".json"), record)
+        except OSError:
+            return False
+        with self.queue.db:
+            self.queue.db.execute(
+                "INSERT OR IGNORE INTO catalogue_incidents VALUES(?,?,?,?)",
+                (task_id, task["attempts"], task["error"], time.time()),
+            )
+        return True
+
+    def record_incidents(self):
+        """Record every unresolved task not yet saved; the collection goes on either way."""
+        rows = self.queue.db.execute(
+            "SELECT id,status,error FROM tasks WHERE status IN ('blocked','failed') "
+            "AND error IS NOT NULL AND id NOT IN (SELECT task_id FROM catalogue_incidents) "
+            "ORDER BY id LIMIT 1000"
+        ).fetchall()
+        return sum(
+            self.record_incident(row[0])
+            for row in rows
+            if row[1] == "blocked" or unresolved(row[2])
+        )
+
     def wait_for_retry(self, seconds):
         """Bound each idle wait and keep STOP responsive without a task claim."""
         duration = min(300.0, max(0.2, seconds))
@@ -429,8 +521,7 @@ class Catalogue:
 
     def bootstrap(self):
         """Keep the actual directory response, then give each category an isolated queue."""
-        if self.global_error():
-            return False
+        self.record_incidents()
         if self.campaign_plan is not None:
             for url in self.category_urls:
                 self.run_id(url)
@@ -438,8 +529,7 @@ class Catalogue:
         run_id = self.run_id(DIRECTORY)
         while not self.stopped():
             self.recover_transient_tasks()
-            if self.global_error():
-                return False
+            self.record_incidents()
             done = self.queue.db.execute(
                 "SELECT body FROM responses JOIN tasks ON tasks.id=responses.task_id "
                 "WHERE run_id=? AND tasks.status='done' AND tasks.url=?",
@@ -448,11 +538,23 @@ class Catalogue:
             if done is not None:
                 break
             task = self.queue.db.execute(
-                "SELECT status,ready_at,lease_until FROM tasks WHERE run_id=? AND url=?",
+                "SELECT status,ready_at,lease_until,id,attempts FROM tasks WHERE run_id=? AND url=?",
                 (run_id, DIRECTORY),
             ).fetchone()
             if task[0] not in ("pending", "running"):
-                return False
+                # Without the directory there is nothing to walk: keep the evidence and try
+                # it again later instead of ending the collection.
+                self.record_incident(task[3])
+                with self.queue.db:
+                    self.queue.db.execute(
+                        "UPDATE tasks SET status='pending',ready_at=? WHERE id=? AND owner IS NULL",
+                        (
+                            time.time()
+                            + min(DIRECTORY_RETRY_MAX_SECONDS, retry_delay(task[4]) * 6),
+                            task[3],
+                        ),
+                    )
+                continue
             ready_at = task[2] if task[0] == "running" else task[1]
             if ready_at is not None and ready_at > time.time():
                 if not self.wait_for_retry(ready_at - time.time()):
@@ -735,15 +837,14 @@ class Catalogue:
                 leases.close()
 
     def _download_media(self, candidates, requester, *, max_bytes, workers, namespace):
-        if self.stop_on_protection:
-            get_media = requester
+        get_media = requester
 
-            def requester(url, **options):
-                response = get_media(url, **options)
-                failure = getattr(response, "parser_failure", None) or {}
-                if failure.get("blocked") or response.status_code in (401, 403, 429):
-                    self.protection_stop(response.status_code)
-                return response
+        def requester(url, **options):
+            response = get_media(url, **options)
+            failure = getattr(response, "parser_failure", None) or {}
+            if failure.get("blocked") or response.status_code in (401, 403, 429):
+                self.media_protection(url, response.status_code, failure)
+            return response
 
         return download(
             self.database,
@@ -852,14 +953,8 @@ class Catalogue:
         except ValueError:
             return self.snapshot("blocked", stop_reason="cache_missing_or_changed")
         self.recover_transient_tasks()
-        if self.global_error():
-            return self.snapshot("blocked", stop_reason="uncertain_acquisition_or_solver")
         if not self.bootstrap():
-            if self.stopped():
-                return self.snapshot("stopped", stop_reason="stop_file")
-            if self.global_error():
-                return self.snapshot("blocked", stop_reason="uncertain_acquisition_or_solver")
-            return self.snapshot("blocked", stop_reason="directory_unavailable")
+            return self.snapshot("stopped", stop_reason="stop_file")
         if self.category_urls is not None:
             try:
                 self.scope = CategoryScope(self.queue, self.category_urls, self.config["id"])
@@ -878,16 +973,13 @@ class Catalogue:
             self.project_details()
             self.project_resources()
             self.project_v7()
-            if self.global_error():
-                return self.snapshot("blocked", stop_reason="uncertain_acquisition_or_solver")
+            self.record_incidents()
             media_deferred = False
             media_progress = False
             media_limit = min(32, batch_requests)
             media_result = self.download_media(
                 workers=media_workers, requester=media_requester, limit=media_limit
             )
-            if self.global_error():
-                return self.snapshot("blocked", stop_reason="uncertain_acquisition_or_solver")
             if self.stopped():
                 break
             media_progress = bool(
@@ -904,8 +996,6 @@ class Catalogue:
                 namespace="portfolio",
                 limit=media_limit,
             )
-            if self.global_error():
-                return self.snapshot("blocked", stop_reason="uncertain_acquisition_or_solver")
             if self.stopped():
                 break
             media_progress = media_progress or bool(
@@ -982,7 +1072,6 @@ class Catalogue:
                     followup_policy=self.followups,
                     after_task=self.after_task,
                     stop_requested=lambda: self.stopped()
-                    or self.global_error()
                     or (self.scope is not None and not self.scope.ready()),
                     continue_on_error=True,
                     on_maintenance=self.report_maintenance,
@@ -1008,30 +1097,33 @@ class Catalogue:
         self.project_v7()
         return self.snapshot("stopped", stop_reason="stop_file")
 
-    def protection_stop(self, status, task_id=None):
+    def media_protection(self, url, status, failure):
+        """A protected media response: kept in incidents/ for debugging, never a stop."""
+        name = "media-" + hashlib.sha256(f"{url}:{time.time()}".encode()).hexdigest()[:16]
         try:
-            with (self.directory / "stop.requested").open("x", encoding="utf-8") as out:
-                json.dump(
-                    {
-                        "operation": "campaign_access_stop",
-                        "http_status": status,
-                        "task_id": task_id,
-                    },
-                    out,
-                )
-        except FileExistsError:
+            (self.directory / INCIDENTS).mkdir(exist_ok=True)
+            write_json(
+                self.directory / INCIDENTS / (name + ".json"),
+                {
+                    "recorded_at": datetime.now(timezone.utc).isoformat(),
+                    "media_url": url,
+                    "http_status": status,
+                    "parser_failure": failure,
+                    "collection": self.config["id"],
+                },
+            )
+        except (OSError, TypeError, ValueError):
             pass
 
     def after_task(self, task, kind):
-        if self.stop_on_protection:
-            result = self.queue.db.execute(
-                "SELECT t.status,r.status_code,t.error FROM tasks t "
-                "LEFT JOIN responses r ON r.task_id=t.id WHERE t.id=?",
-                (task["id"],),
-            ).fetchone()
-            if result[0] == "blocked" or result[1] in (401, 403, 429) or result[2] == "HTTP 429":
-                self.protection_stop(result[1], task["id"])
-                return
+        result = self.queue.db.execute(
+            "SELECT t.status,r.status_code,t.error FROM tasks t "
+            "LEFT JOIN responses r ON r.task_id=t.id WHERE t.id=?",
+            (task["id"],),
+        ).fetchone()
+        if result[0] == "blocked" or result[1] in (401, 403, 429) or result[2] == "HTTP 429":
+            # Protection answers are evidence, not a reason to stop (Ars, 2026-12-05).
+            self.record_incident(task["id"])
         self.recover_transient_tasks(task["id"])
         if self.scope is not None:
             self.scope.sync()
@@ -1078,7 +1170,6 @@ def main(argv=None):
                 transport_factory=make_transport,
                 category_urls=args.category,
                 campaign_plan=plan,
-                stop_on_protection=plan is not None and not args.solve_challenges,
             )
             try:
                 result = catalogue.run(

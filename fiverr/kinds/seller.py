@@ -1,7 +1,7 @@
 """Seller profile: the seller's data and the gigs the profile declares in gigsData.
 
-The catalogue does not queue profiles; discovery reads them (seller follow-ups) and replay
-saves them when an archive holds one. Review and navigation links are never taken as gigs.
+Each gig page leads here; the profile leads to its gigs and to the first page of all the
+seller's reviews (kinds/reviews.py). Review and navigation links are never taken as gigs.
 """
 
 from urllib.parse import urlsplit
@@ -10,7 +10,7 @@ from ...model import ParseError
 from ..db.core import gig_stub, seller_data, seller_name
 from ..discovery import DiscoveryResult, Gig, decode, native_id, unique_gigs
 from ..kind import Kind
-from ..urls import gig_url, seller_url
+from ..urls import gig_url, seller_reviews_url, seller_url
 
 
 def matches(url):
@@ -81,7 +81,7 @@ def save(db, data, observed_at):
 
 
 def leads_to(data):
-    return [gig["url"] for gig in data["gigs"]]
+    return [*(gig["url"] for gig in data["gigs"]), seller_reviews_url(data["seller_id"])]
 
 
 def complete(data):

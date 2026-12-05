@@ -10,6 +10,7 @@ from ..db.core import category, media_urls, seller_data, seller_name, snapshot
 from ..discovery import DiscoveryResult, Followup, Gig, decode, native_id, unique_gigs
 from ..kind import Kind
 from ..parsing.page import _decode, _detail
+from .reviews import save_review
 from ..urls import gig_url, page_url, seller_of_gig
 
 UPSERT_GIG = """
@@ -35,20 +36,6 @@ ON CONFLICT(gig_id) DO UPDATE SET
     last_seen_at=max(gigs.last_seen_at, excluded.last_seen_at)
 """
 
-UPSERT_REVIEW = """
-INSERT INTO reviews(review_id,gig_id,author,rating,created_at,data_json,content_hash,
-    first_seen_at,observed_at,last_seen_at)
-VALUES(?,?,?,?,?,?,?,?,?,?)
-ON CONFLICT(review_id) DO UPDATE SET
-    author=excluded.author, rating=excluded.rating, created_at=excluded.created_at,
-    data_json=CASE WHEN reviews.observed_at > excluded.observed_at THEN reviews.data_json
-        ELSE excluded.data_json END,
-    content_hash=CASE WHEN reviews.observed_at > excluded.observed_at THEN reviews.content_hash
-        ELSE excluded.content_hash END,
-    observed_at=max(reviews.observed_at, excluded.observed_at),
-    first_seen_at=min(reviews.first_seen_at, excluded.first_seen_at),
-    last_seen_at=max(reviews.last_seen_at, excluded.last_seen_at)
-"""
 
 LEVELS = ("categoryId", "subCategoryId", "nestedSubCategoryId")
 
@@ -127,36 +114,15 @@ def save(db, data, observed_at):
     changed = snapshot(db, "gig", gig_id, gig, observed_at)
     reviews = 0
     for review in data["reviews"]:
-        if not review["id"]:
-            continue  # no native id: kept only in the raw page
-        value = {key: review[key] for key in ("author", "rating", "comment", "created_at")}
-        value["gig_id"] = gig_id
-        value["source"] = review["source"]
-        created = review["created_at"]
-        db.execute(
-            UPSERT_REVIEW,
-            (
-                review["id"],
-                gig_id,
-                review["author"],
-                review["rating"],
-                str(created) if created is not None else None,
-                encode(value),
-                content_hash(value),
-                observed_at,
-                observed_at,
-                observed_at,
-            ),
-        )
-        snapshot(db, "review", review["id"], value, observed_at)
-        reviews += 1
+        reviews += save_review(db, review, gig_id, observed_at)
     media = media_urls(db, "gig", gig_id, data["media_references"], observed_at)
     return {"gig_snapshot": int(changed), "reviews": reviews, "media": media}
 
 
 def leads_to(data):
-    # Portfolio API routes of the seller; the seller profile is not queued by the catalogue.
-    return list(data["followups"])
+    # The seller's portfolio API routes and profile; the profile leads to all the seller's
+    # reviews, so the reviews this page leaves out are collected from there.
+    return [*data["followups"], seller_of_gig(data["url"])]
 
 
 def complete(data):

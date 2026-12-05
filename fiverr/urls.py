@@ -4,7 +4,7 @@ Pure functions: no network, no parsing of page bodies, no database.
 """
 
 import re
-from urllib.parse import unquote, urlencode, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlsplit, urlunsplit
 
 from ..model import ParseError
 
@@ -149,6 +149,39 @@ def seller_url(value):
     ):
         raise ParseError("discovery_expected_seller_url")
     return address
+
+
+# All reviews of a seller, every gig, newest first, page after page. The route and its cursor
+# (last_star_rating_id, last_review_id, last_score) are the ones the public seller page uses.
+REVIEWS_PATH = "/seller_page/api/reviews"
+REVIEWS_PAGE_SIZE = 100
+
+
+def seller_reviews_url(user_id, after=None):
+    """after: the last review of the previous page ({"id", "score", "star_rating_id"})."""
+    if type(user_id) is not int or user_id < 1:
+        raise ParseError("fiverr_invalid_review_user")
+    query = [("user_id", user_id), ("as_seller", "true"), ("sort_by", "recent")]
+    if after is not None:
+        query += [
+            ("last_star_rating_id", after.get("star_rating_id") or after["id"]),
+            ("last_review_id", after["id"]),
+            ("last_score", after.get("score") if after.get("score") is not None else 0),
+        ]
+    query.append(("page_size", REVIEWS_PAGE_SIZE))
+    return BASE + REVIEWS_PATH + "?" + urlencode(query)
+
+
+def reviews_user(url):
+    """The seller id of a reviews API URL, or ParseError for any other URL."""
+    parts = urlsplit(url)
+    if not _on_fiverr(parts) or parts.path.rstrip("/") != REVIEWS_PATH:
+        raise ParseError("fiverr_expected_reviews_url")
+    values = dict(parse_qsl(parts.query))
+    user = values.get("user_id", "")
+    if not user.isascii() or not user.isdigit() or int(user) < 1:
+        raise ParseError("fiverr_invalid_review_user")
+    return int(user)
 
 
 def seller_of_gig(value):

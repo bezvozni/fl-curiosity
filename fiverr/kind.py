@@ -1,4 +1,4 @@
-"""What every kind of Fiverr page provides; one module in kinds/ fills one Kind."""
+"""What every Fiverr entity provides; one module in kinds/ fills one Kind row."""
 
 from dataclasses import dataclass
 from typing import Callable
