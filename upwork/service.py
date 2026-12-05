@@ -50,6 +50,8 @@ def command(args):
         str(absolute_path(args.db)),
         "--state",
         str(absolute_path(args.state)),
+        "--results",
+        str(absolute_path(args.results)),
         "--provider",
         args.provider,
         "--workers",

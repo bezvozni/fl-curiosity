@@ -47,6 +47,7 @@ UPWORK_ORDERS_DB = RESULTS_DIR / "upwork-orders.sqlite"
 UPWORK_DETAILS_DB = RESULTS_DIR / "upwork-project-details.sqlite"
 UPWORK_CATALOGUE_DB = RESULTS_DIR / "upwork-catalogue.sqlite"
 UPWORK_API_DB = RESULTS_DIR / "upwork-api.sqlite"
+UPWORK_V2_DB = RESULTS_DIR / "upwork-v2.sqlite"
 # Fiverr: the catalogue collection's results; its queue stays in the collection folder.
 FIVERR_DB = RESULTS_DIR / "fiverr.sqlite"
 FIVERR_CATALOGUE_DB = RESULTS_DIR / "fiverr-catalogue.sqlite"
