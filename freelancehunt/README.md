@@ -6,14 +6,15 @@
 
 | Слой | Файлы | Что делает |
 |---|---|---|
-| Запуск | `runs/watch.py`, `runs/supervise.py`, `runs/deploy.py`, `runs/fresh_databases.py`, `runs/startup.ps1` | постоянный сбор, его надзор, выкладка тегов |
+| Команды (корень репозитория) | `../runs/fh_collect.py`, `../runs/fh_deploy.py`, `../runs/fh_startup.ps1` | запуск сбора, выкладка тегов |
+| Виды страниц | `entities.py` | проект, заказчик, фрилансер, работа портфолио: URL, шот, сохранение, интервал |
 | Шот и план | `shot.py`, `plan.py` | одна страница = запрос → raw → разбор; что снимать дальше |
 | Запросы | `fetch/project.py`, `fetch/employer.py`, `fetch/freelancer.py`, `fetch/showcase.py` | какие страницы и AJAX нужны сущности |
 | Разбор | `parsing/project.py`, `parsing/employer.py`, `parsing/freelancer.py`, `parsing/showcase.py`, `parsing/reviews.py` | чистые функции raw → dict |
 | База v2 | `db/schema_v2.sql`, `db/save.py`, `db/receipts.py` | схема и весь SQL записи |
 | Адреса | `urls.py` | шаблоны URL, id и login |
 | API | `parser.py`, `api_resources.py` | канонический `parse()` и ресурсы API |
-| Чёрный ящик | `internals/`: `pool.py`, `async_pool.py`, `jobs.py`, `failures.py`, `http.py`, `polite.py`, `files.py`, `youtube.py`, `diagnostics.py` | пул работников, очередь и повторы, сеанс Hub, паузы по IP, скачивание файлов и YouTube, разбор ошибок |
+| Чёрный ящик | `internals/`: `watch.py`, `supervise.py`, `deploy.py`, `fresh_databases.py`, `pool.py`, `async_pool.py`, `jobs.py`, `failures.py`, `http.py`, `polite.py`, `files.py`, `youtube.py`, `diagnostics.py` | цикл сбора и надзор, выкладка, пул работников, очередь и повторы, сеанс Hub, паузы по IP, скачивание файлов и YouTube, разбор ошибок |
 | Наследие | `legacy/` | браузер, БД v1, прежние циклы `runs_main.py` и `backfill_profiles.py`; новый код отсюда не импортирует |
 
 Шоты принимают внедрённый `fetch`, возвращающий HTML, ответы страницы, время, URL и признаки полноты. Спецификации раскрывают интерфейс страницы и собирают новые ответы. Сейверы добавляют наблюдения и связи транзакционно. Свежая краткая запись не означает полного профиля, всех ставок, отзывов или скачанных оригиналов.
@@ -64,10 +65,10 @@ async with async_shot_pool(workers=32) as run:
 
 ## Постоянный сбор проектов и связанных сущностей
 
-Поручение пользователя от 24.11.2026: длительный аккуратный многопоточный сбор новых проектов, заказчиков, ставок, участников и их портфолио. `runs/watch.py` управляет очередью; прежние `shot_project`/`parse_project`/`save_project`, `shot_employer`/`parse_employer`/`save_employer`, `shot_freelancer`/`parse_freelancer`/`save_freelancer` и `shot_showcase`/`parse_showcase`/`save_showcase` сохраняют свои обязанности и подробные форматы. Ставки и их авторы извлекаются шотом проекта. API обнаруживает проекты по всем навыкам, без прежнего фильтра группы 8.
+Поручение пользователя от 24.11.2026: длительный аккуратный многопоточный сбор новых проектов, заказчиков, ставок, участников и их портфолио. `internals/watch.py` управляет очередью; прежние `shot_project`/`parse_project`/`save_project`, `shot_employer`/`parse_employer`/`save_employer`, `shot_freelancer`/`parse_freelancer`/`save_freelancer` и `shot_showcase`/`parse_showcase`/`save_showcase` сохраняют свои обязанности и подробные форматы. Ставки и их авторы извлекаются шотом проекта. API обнаруживает проекты по всем навыкам, без прежнего фильтра группы 8.
 
 ```powershell
-python -X utf8 -B D:/coding-agents/earnings/fl-curiosity/run.py --module fl_curiosity.freelancehunt.runs.supervise --workers 8 --solve-challenges
+python -X utf8 -B D:/coding-agents/earnings/fl-curiosity/run.py --module fl_curiosity.runs.fh_collect --workers 8 --solve-challenges
 ```
 
 Успешный API HTTP-сеанс и исходная lease остаются у независимого API-работника между страницами и опросами. При сетевой ошибке контекст закрывается до повтора; срок lease не продлевается. При STOP завершение запроса и release выполняются в том же потоке владельца; неизвестное освобождение завершает контроллер с явной ошибкой, без повторного close.
@@ -149,10 +150,10 @@ SELECT url, status FROM file_urls WHERE sha256 = '...';
 Рабочий сбор запускается из отдельной копии `D:/coding-agents/earnings/.prod-fh` на теге `fh-*`, а не из папки разработки. Служебные файлы (очередь, исходники, журналы) остаются в папке `data`, её путь передаётся через `--data`. Базы с собранными данными лежат в корне заработка `D:/coding-agents/earnings`. Каждый тег выкладывается со своей раскладкой: папка сбора `--folder` и база `--db`. Раскладка записывается в `release.json` для тега, поэтому откат запускает прежнюю версию с её папкой и базой, а старая версия не открывает базу новой схемы.
 
 ```powershell
-python -X utf8 -B run.py --module fl_curiosity.freelancehunt.runs.deploy cut --ref main
-python -X utf8 -B run.py --module fl_curiosity.freelancehunt.runs.deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-curiosity/data --solve-challenges
-python -X utf8 -B run.py --module fl_curiosity.freelancehunt.runs.deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-curiosity/data --folder D:/coding-agents/earnings/headless/fl-curiosity/data/freelancehunt/v2 --db D:/coding-agents/earnings/freelancehunt-v2.sqlite --solve-challenges
-python -X utf8 -B run.py --module fl_curiosity.freelancehunt.runs.deploy rollback --data D:/coding-agents/earnings/headless/fl-curiosity/data --solve-challenges
+python -X utf8 -B run.py --module fl_curiosity.runs.fh_deploy cut --ref main
+python -X utf8 -B run.py --module fl_curiosity.runs.fh_deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-curiosity/data --solve-challenges
+python -X utf8 -B run.py --module fl_curiosity.runs.fh_deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-curiosity/data --folder D:/coding-agents/earnings/headless/fl-curiosity/data/freelancehunt/v2 --db D:/coding-agents/earnings/freelancehunt-v2.sqlite --solve-challenges
+python -X utf8 -B run.py --module fl_curiosity.runs.fh_deploy rollback --data D:/coding-agents/earnings/headless/fl-curiosity/data --solve-challenges
 ```
 
 `test` и `cut` для каждого прогона создают новую папку `data/test-runs/<номер>` с пустыми тестовыми базами; на время прогона она же служит корнем баз (`FL_CURIOSITY_RESULTS_DIR`) и запускают `check.py` в чистой копии. Каждый тест обязан работать со своей новой базой: `verify_recovery` останавливает тест, который открыл рабочую базу или базу другого теста. После успеха тестовые базы удаляются, после ошибки остаются для разбора. Рабочие базы не используются. `cut` после успеха ставит тег. `deploy` создаёт `DRAIN`, ждёт завершения принятых заданий, переключает копию, запускает сбор и проверяет его состояние; при неудаче возвращает прежний тег. `STOP` принадлежит пользователю: выкладка его не создаёт и не удаляет, а при его наличии не начинается.

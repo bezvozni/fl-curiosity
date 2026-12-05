@@ -121,7 +121,11 @@ class WorkerTests(unittest.TestCase):
                 on_raw(raw)
             return {"files": [], "complete": True}
 
-        with patch("fl_curiosity.freelancehunt.internals.pool.shot_showcase", side_effect=capture):
+        from dataclasses import replace
+        from fl_curiosity.freelancehunt.entities import BY_KIND
+
+        showcase = replace(BY_KIND["showcase"], shot=capture)
+        with patch.dict(BY_KIND, {"showcase": showcase}):
             value = shots(
                 raw["url"],
                 kind="showcase",

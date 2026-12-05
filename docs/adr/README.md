@@ -10,7 +10,7 @@
 | [ADR-0002](0002-immutable-raw-and-pure-parsing.md) | Accepted | Конвейер `HTTP → raw → чистый parse() → транзакционный Store`; общий `Store` и схемы площадок не сливаются | `tests/core/test_core.py`, `tests/core/test_platforms.py`, `tests/core/test_legacy_fields.py`, `tests/upwork/test_collect.mjs` |
 | [ADR-0003](0003-explicit-failure-and-captcha-policy.md) | Accepted | Ошибки доступа, схемы и lease не считаются пустым успехом; платные CAPTCHA и обслуживание защищены политикой | `tests/core/test_captcha_policy.py`, `tests/core/test_maintenance.py`, `tests/core/test_managed_transport.py` |
 | [ADR-0004](0004-unified-tests-and-offline-ci.md) | Accepted | Все тесты и фикстуры находятся в `tests/`; единый офлайн-гейт `check.py` и GitHub Actions CI | `check.py` (`stray_test_file`, `adr_*`), `tests/core/test_check_guards.py`, `.github/workflows/ci.yml` |
-| [ADR-0005](0005-platform-code-layout.md) | Accepted | Единый шаблон кода площадки: `runs/`, `shot`/`plan`, `fetch/`, `parsing/`, `db/`, `urls`, техника в `internals/`; импорты только вниз | `tests/freelancehunt/test_layout.py`, `tests/freelancehunt/test_deploy.py` |
+| [ADR-0005](0005-platform-code-layout.md) | Accepted | Единый шаблон кода площадки: команды в корневом `runs/`; в площадке `entities`, `shot`/`plan`, `fetch/`, `parsing/`, `db/`, `urls`, техника в `internals/`; импорты только вниз; рецепты новой сущности и площадки | `tests/freelancehunt/test_layout.py`, `tests/freelancehunt/test_deploy.py` |
 
 ## Правила ведения
 

@@ -10,6 +10,10 @@
 - Ветки, начатые до переименования, конфликтуют с `main` почти в каждом файле, где есть импорты `fl_parsing`. На 05.12.2026 не влиты ветки `codex/*`: 1/32-readable-project-bids, 11-fiverr-retire-old-search, agent-run-marks, ci-distinct-queue-claims, ci-external-telemetry-tests, ci-freelancehunt-monitor-lock, ci-freelancehunt-priority-order, drop-task-timer, fh-file-layout, fh-frozen-context, fh-http-preparation, fiverr-category-reference, fiverr-category-run, fiverr-discovery-sdk, fiverr-entities, fiverr-readable, fiverr-reference-update, fiverr-runs-map, fl-parsing-developer-adhd, freelancehunt-queue-order, parser-core, standing-agent-workflow; а также `claude/main-test-versions` и `claude/project-thread-a5l36k`. Проще всего перед слиянием заменить в ветке `fl_parsing`→`fl_curiosity`, `fl-parsing`→`fl-curiosity` и `FL_PARSING`→`FL_CURIOSITY`, а затем решать оставшиеся конфликты.
 - Саму папку переименовывает скрипт `D:\coding-agents\earningsename-to-fl-curiosity.ps1`, а не код репозитория.
 
+## Команды
+
+Всё, что запускает пользователь, лежит в [`runs/`](runs/): по короткому файлу на команду с примером вызова. Freelancehunt: `runs/fh_collect.py` (сбор), `runs/fh_deploy.py` (выкладка и откат).
+
 ## Тесты, CI и архитектурные решения (ADR)
 
 Все тесты, проверки Freelancehunt и фикстуры находятся в [`tests/`](tests/) (`core/`, `fiverr/`, `freelancehunt/`, `upwork/`, `fixtures/`).
@@ -31,6 +35,7 @@ python -X utf8 -B check.py
 | [ADR-0002](docs/adr/0002-immutable-raw-and-pure-parsing.md) | Неизменяемые raw, чистый `parse()`, раздельные БД | `tests/core/test_core.py`, `tests/core/test_platforms.py`, `tests/upwork/test_collect.mjs` |
 | [ADR-0003](docs/adr/0003-explicit-failure-and-captcha-policy.md) | Явные ошибки доступа/схемы/lease и политика платных CAPTCHA | `tests/core/test_captcha_policy.py`, `tests/core/test_maintenance.py`, `tests/upwork/test_crawl.mjs` |
 | [ADR-0004](docs/adr/0004-unified-tests-and-offline-ci.md) | Единый `tests/`, офлайн `check.py` и GitHub Actions CI | `check.py`, `tests/core/test_check_guards.py`, `.github/workflows/ci.yml` |
+| [ADR-0005](docs/adr/0005-platform-code-layout.md) | Единый шаблон кода площадки: команды в корневом `runs/`, техника в `internals/`, рецепты новой сущности и площадки | `tests/freelancehunt/test_layout.py`, `tests/freelancehunt/test_deploy.py` |
 
 
 

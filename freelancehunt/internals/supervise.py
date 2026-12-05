@@ -20,7 +20,7 @@ def worker_command(folder, database, workers, solve_challenges, provider):
         "-B",
         str(Path(__file__).resolve().parents[2] / "run.py"),
         "--module",
-        "fl_curiosity.freelancehunt.runs.watch",
+        "fl_curiosity.freelancehunt.internals.watch",
         "--folder",
         str(folder),
         "--db",
@@ -48,7 +48,7 @@ def source_commit():
     root = Path(__file__).resolve().parents[2]
     git = Path("D:/coding-agents/tools/git/cmd/git.exe")
     try:
-        paths = ["freelancehunt"]
+        paths = ["freelancehunt", "runs"]
         paths.extend(str(path.relative_to(root)) for path in root.glob("*.py"))
         changed = subprocess.run(
             [str(git), "status", "--porcelain", "--untracked-files=all", "--", *paths],

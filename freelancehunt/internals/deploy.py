@@ -43,10 +43,21 @@ def package(checkout):
     return "fl_curiosity" if '"fl_curiosity"' in launcher else "fl_parsing"
 
 
+# Where each command lives, newest layout first; tags cut before a layout change keep theirs.
+LAYOUTS = {
+    "supervise": ("runs/fh_collect.py", "freelancehunt/supervise.py"),
+    "fresh_databases": (
+        "freelancehunt/internals/fresh_databases.py",
+        "freelancehunt/fresh_databases.py",
+    ),
+}
+
+
 def module(checkout, name):
-    """Releases before the code layout change keep fresh_databases and supervise beside parser.py."""
-    nested = (Path(checkout) / "freelancehunt" / "runs" / f"{name}.py").is_file()
-    return f"{package(checkout)}.freelancehunt.{'runs.' if nested else ''}{name}"
+    """The module that runs a command in this checkout, as its own layout places it."""
+    candidates = LAYOUTS[name]
+    found = next((p for p in candidates if (Path(checkout) / p).is_file()), candidates[-1])
+    return ".".join([package(checkout), *Path(found).with_suffix("").parts])
 
 
 def environment(data, results):

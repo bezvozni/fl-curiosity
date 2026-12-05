@@ -14,11 +14,8 @@ from ...store import LostClaim, Store
 from .. import parser
 from ..db.save import (
     prepare,
-    save_employer,
-    save_freelancer,
-    save_project,
-    save_showcase,
 )
+from ..entities import BY_KIND, ENTITIES
 from ..plan import children
 from ..urls import entity
 
@@ -70,12 +67,12 @@ class WatchStore:
             )
         # Results go to a v2 database keyed by the site's ids; other versions are refused.
         prepare(self.database)
-        self.refresh = {
+        intervals = {
             "project": project_refresh,
-            "employer": profile_refresh,
-            "freelancer": profile_refresh,
-            "showcase": 30 * 86400,
+            "profile": profile_refresh,
+            "portfolio": 30 * 86400,
         }
+        self.refresh = {entity.kind: intervals[entity.refresh] for entity in ENTITIES}
         self.detail_lane = 0
 
     def close(self):
@@ -310,7 +307,7 @@ class WatchStore:
         return False
 
     def next_job(self):
-        kinds = ("project", "employer", "freelancer", "showcase")
+        kinds = tuple(entity.kind for entity in ENTITIES)
         # Explicit finite repair targets use free HTML slots before backfill.
         # Their normal retry deadline still determines eligibility; if none is
         # ready, the ordinary four-lane scheduler continues below.
@@ -325,7 +322,7 @@ class WatchStore:
         row = None
         for offset in range(len(kinds)):
             lane = (self.detail_lane + offset) % len(kinds)
-            prefix = "showcase/work" if kinds[lane] == "showcase" else kinds[lane]
+            prefix = BY_KIND[kinds[lane]].path
             ordering = (
                 "(r.source=?) DESC,r.started_at DESC,t.id" if kinds[lane] == "project" else "t.id"
             )
@@ -406,18 +403,11 @@ class WatchStore:
             raise ValueError("entity_capture_identity_mismatch")
         kind, identity, url = entity(task["url"])
         data = capture["data"]
-        data_url = data["source_url"] if kind == "showcase" else data["url"]
+        data_url = data[BY_KIND[kind].url_field]
         if entity(data_url)[:2] != (kind, identity):
             raise ValueError("entity_payload_identity_mismatch")
         key = f"{self.identity}:{task['id']}"
-        if kind == "project":
-            save_project([data], self.database, acquisition_id=key)
-        elif kind == "employer":
-            save_employer(data, self.database, acquisition_id=key)
-        elif kind == "freelancer":
-            save_freelancer(data, self.database, acquisition_id=key)
-        else:
-            save_showcase(data, database=self.database, acquisition_id=key)
+        BY_KIND[kind].save(data, self.database, key)
         title = data.get("title") or data.get("name") or identity
         dependencies = children(kind, data)
         followups = [Request(child, "detail") for child in dependencies if self.wanted(child)]

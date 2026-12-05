@@ -10,7 +10,7 @@ $projectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $launcher = Join-Path (Split-Path $PSScriptRoot -Parent) 'run.py'
 $python = [System.IO.Path]::GetFullPath((Join-Path $projectRoot '../tools/python311/pythonw.exe'))
 $account = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-$module = 'fl_curiosity.freelancehunt.runs.supervise'
+$module = 'fl_curiosity.runs.fh_collect'
 $arguments = '-X utf8 -B "' + $launcher + '" --module ' + $module + ' --workers ' + $Workers
 if ($SolveChallenges) { $arguments += ' --solve-challenges' }
 

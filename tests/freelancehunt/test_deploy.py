@@ -5,14 +5,14 @@ import tempfile
 import unittest
 
 from fl_curiosity.artifacts import read_json, run_lock, write_json
-from fl_curiosity.freelancehunt.runs.deploy import (
+from fl_curiosity.freelancehunt.internals.deploy import (
     DeployError,
     Deployer,
     environment,
     module,
     package,
 )
-from fl_curiosity.freelancehunt.runs.fresh_databases import create
+from fl_curiosity.freelancehunt.internals.fresh_databases import create
 
 
 class FakeSystem:
@@ -193,10 +193,17 @@ class DeployTest(unittest.TestCase):
         checkout.mkdir()
         (checkout / "run.py").write_text('spec("fl_curiosity")', encoding="utf-8")
         self.assertEqual("fl_curiosity.freelancehunt.supervise", module(checkout, "supervise"))
-        runs = checkout / "freelancehunt" / "runs"
-        runs.mkdir(parents=True)
-        (runs / "supervise.py").write_text("", encoding="utf-8")
-        self.assertEqual("fl_curiosity.freelancehunt.runs.supervise", module(checkout, "supervise"))
+        self.assertEqual(
+            "fl_curiosity.freelancehunt.fresh_databases", module(checkout, "fresh_databases")
+        )
+        for path in ("runs/fh_collect.py", "freelancehunt/internals/fresh_databases.py"):
+            (checkout / path).parent.mkdir(parents=True, exist_ok=True)
+            (checkout / path).write_text("", encoding="utf-8")
+        self.assertEqual("fl_curiosity.runs.fh_collect", module(checkout, "supervise"))
+        self.assertEqual(
+            "fl_curiosity.freelancehunt.internals.fresh_databases",
+            module(checkout, "fresh_databases"),
+        )
 
 
 if __name__ == "__main__":

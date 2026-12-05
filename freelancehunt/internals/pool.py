@@ -13,11 +13,12 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 from bs4 import BeautifulSoup
 
 from ... import telemetry
-from .files import download_files
+from ..entities import BY_KIND
 from ..legacy.collect_projects import category_ids, collect_projects
 from ..legacy.profiles import select_profile, worker_ids
-from ..shot import shot_employer, shot_freelancer, shot_project, shot_showcase
+from ..shot import shot_project
 from ..urls import project_url
+from .files import download_files
 
 
 # Historical browser helpers load only for an explicitly supplied browser page.
@@ -65,9 +66,9 @@ def shots(
     provided_fetch = fetch
     fetch = fetch or make_fetch(open_page, pause=pause, log=log)
 
-    if kind in ("employer", "freelancer"):
-        handler = shot_employer if kind == "employer" else shot_freelancer
-        data = handler(target, fetch=fetch, on_raw=on_raw)
+    entity = BY_KIND.get(kind)
+    if entity is not None and kind != "project" and not entity.media:
+        data = entity.shot(target, fetch=fetch, on_raw=on_raw)
         if on_result:
             on_result(data)
         return data
@@ -75,11 +76,10 @@ def shots(
     if kind is not None:
         with nullcontext() if provided_fetch else capture_files(open_page.page) as captured:
             fetch = provided_fetch or make_fetch(open_page, pause=pause, log=log, captured=captured)
-            handlers = {"showcase": shot_showcase}
-            if kind not in handlers:
+            if entity is None or not entity.media:
                 raise ValueError("Unknown file shot")
             read_file = fetch.file
-            data = handlers[kind](target, fetch=fetch, on_raw=on_raw)
+            data = entity.shot(target, fetch=fetch, on_raw=on_raw)
             data = download_files(data, read_file=read_file)
             data["files"] = list({item["url"]: item for item in data["files"]}.values())
             data["complete"] = data["complete"] and all(
