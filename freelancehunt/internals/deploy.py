@@ -60,12 +60,18 @@ def module(checkout, name):
     return ".".join([package(checkout), *Path(found).with_suffix("").parts])
 
 
-def environment(data, results):
-    """Both variable spellings, so releases from before the rename read them too."""
+def environment(data, results, test=None):
+    """Both variable spellings, so releases from before the rename read them too.
+
+    ``test`` names a test version (see instance.py); without it the launch is main.
+    Releases from before instance.py ignore the role and use the folders only.
+    """
     values = {}
     for prefix in ("FL_CURIOSITY", "FL_PARSING"):
         values[f"{prefix}_DATA_DIR"] = str(data)
         values[f"{prefix}_RESULTS_DIR"] = str(results)
+    values["FL_CURIOSITY_ROLE"] = "test" if test else "main"
+    values["FL_CURIOSITY_INSTANCE"] = test or "main"
     return values
 
 
@@ -85,7 +91,9 @@ class System:
     def check(self, checkout, data):
         """Test a clean checkout on databases created only for this run."""
         # The checkout has no ignored data folder, so it borrows the installed style tools.
-        env = {**os.environ, **environment(data, data), "PYTHONPATH": str(DEV_TOOLS)}
+        test = environment(data, data, f"deploy-{Path(data).name}")
+        env = {**os.environ, **test, "PYTHONPATH": str(DEV_TOOLS)}
+        env.pop("FL_CURIOSITY_INSTANCE_ID", None)
         create = ["run.py", "--module", module(checkout, "fresh_databases")]
         for arguments in (create, ["check.py"]):
             command = [str(PYTHON), "-X", "utf8", "-B", *arguments]

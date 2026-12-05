@@ -187,6 +187,11 @@ class DeployTest(unittest.TestCase):
         variables = environment("D", "R")
         self.assertEqual("D", variables["FL_PARSING_DATA_DIR"])
         self.assertEqual("R", variables["FL_CURIOSITY_RESULTS_DIR"])
+        self.assertEqual("main", variables["FL_CURIOSITY_ROLE"])
+        test = environment("D", "D", "deploy-1a2b")
+        self.assertEqual(
+            ("test", "deploy-1a2b"), (test["FL_CURIOSITY_ROLE"], test["FL_CURIOSITY_INSTANCE"])
+        )
 
     def test_releases_from_before_the_layout_change_start_their_root_modules(self):
         checkout = self.results.parent / "checkout"

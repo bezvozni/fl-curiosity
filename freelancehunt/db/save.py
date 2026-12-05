@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from hashlib import file_digest, sha256
 from pathlib import Path
 
+from ... import instance
 from ...paths import FREELANCEHUNT_DATA
 from ..urls import employer_url, freelancer_url, login, profile
 from .receipts import SaveReceipt
@@ -224,6 +225,7 @@ def positive_id(value, what):
 def prepare(database):
     """Create an empty v2 database or open one; refuse any other content."""
     database = Path(database)
+    instance.check_database(database)
     database.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(database.resolve().as_uri() + "?mode=rwc", uri=True, timeout=30)
     try:
