@@ -1,5 +1,6 @@
 """Upwork v2: kinds/ save pages by Upwork's job id, journals keep changes, replay is offline."""
 
+import gzip
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -184,6 +185,7 @@ class UpworkV2Tests(unittest.TestCase):
         watch.accept("detail", claimed, broken)
         self.assertEqual(watch.result()["results_errors"], 1)
         self.assertEqual(watch.result()["last_results_error"]["kind"], "job")
+        self.assertEqual(watch.result()["incidents"], 1)
 
     def test_unexpected_failure_is_recorded_and_collection_goes_on(self):
         from fl_curiosity.runner import Acquisition
@@ -218,6 +220,10 @@ class UpworkV2Tests(unittest.TestCase):
         self.assertEqual(second["reason"], "Solver failed: SolverUnsettled")
         self.assertEqual(second["http_status"], 403)
         self.assertEqual(second["body_bytes"], len(b"<challenge>"))
+        self.assertEqual(
+            gzip.decompress((incidents / second["body_file"]).read_bytes()), b"<challenge>"
+        )
+        self.assertIsNone(first["body_file"])
         self.assertEqual(watch.result()["incidents"], 2)
 
     def test_young_job_pages_are_read_again_by_age(self):

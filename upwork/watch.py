@@ -1,6 +1,7 @@
 """All-category discovery, immediate detail admission and lower-priority backfill."""
 
 import argparse
+import gzip
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
@@ -86,6 +87,7 @@ def partition_sources(url, metadata):
 
 
 REFRESH_CHECK_SECONDS = 300
+LISTING_BODIES = frozenset({"listing"})
 
 
 def refresh_interval(age, minimum):
@@ -654,8 +656,8 @@ class Watch:
                 partition["reported_total"] = metadata["paging"]["total"]
             self.finish_partition(partition, task["url"], metadata)
 
-    def record_incident(self, role, task, acquired, now):
-        error = acquired.error
+    def record_incident(self, role, task, acquired, now, error=None):
+        error = acquired.error if error is None else error
         known = isinstance(error, (HTTPFailure, ParseError))
         body = acquired.body if acquired.body is not None else getattr(error, "body", None)
         incident = dict(
@@ -675,24 +677,31 @@ class Watch:
             permanent=getattr(error, "permanent", None),
             body_sha256=sha256(body).hexdigest() if isinstance(body, bytes) else None,
             body_bytes=len(body) if isinstance(body, bytes) else None,
-            body_in_queue="responses.task_id" if isinstance(body, bytes) else None,
+            body_file=None,
             continued=True,
         )
+        # The page itself, so the parser can be fixed from it: the queue keeps no job pages.
+        # Private and closed jobs are understood outcomes and need no copy.
+        keep_body = isinstance(body, bytes) and body and incident["reason"] not in job_kind.GONE
         self.incident_count += 1
         self.last_incident = {k: incident[k] for k in ("at", "task_id", "error_type", "reason")}
         if self.incidents is None:
             return
         try:
-            name = f"{int(now)}-{task['id']}-{task['attempts']}.json"
-            write_json(self.incidents / name, incident)
+            name = f"{int(now)}-{task['id']}-{task['attempts']}"
+            if keep_body:
+                self.incidents.mkdir(parents=True, exist_ok=True)
+                (self.incidents / f"{name}.body.gz").write_bytes(gzip.compress(body))
+                incident["body_file"] = f"{name}.body.gz"
+            write_json(self.incidents / f"{name}.json", incident)
         except OSError:
-            pass  # The queue row and response remain; a lost debug file stops nothing.
+            pass  # The queue row remains; a lost debug file stops nothing.
 
     def write_results(self, task, acquired, now):
         """Save the page into the v2 database after the queue committed it.
 
-        The queue keeps the page, so a failed write here loses nothing: it is counted and
-        runs/upwork_replay.py rebuilds the database from the queue archive.
+        A failed write is counted and recorded as an incident with the page itself, because
+        the queue keeps no job pages to rebuild from.
         """
         if self.results is None or acquired.body is None:
             return
@@ -709,6 +718,7 @@ class Watch:
             self.last_results_error = dict(
                 at=now, task_id=task["id"], kind=kind.kind, error=type(error).__name__
             )
+            self.record_incident("results", task, acquired, now, error=error)
 
     def result(self, force=False):
         """Cheap schedule state on every call; database totals only when forced.
@@ -925,7 +935,9 @@ def main(argv=None):
             stop_file=str((args.state / "STOP").resolve()),
         )
         write_json(args.state / "worker.json", receipt)
-        store = Store(args.db)
+        # Job pages are not archived: their data is taken now. Search pages stay (compressed)
+        # because restarts resume pagination from the last one.
+        store = Store(args.db, keep_bodies=LISTING_BODIES)
         gate = RateGate(stop, path=args.state / "rates.json", per_ip=args.per_ip)
 
         def factory():

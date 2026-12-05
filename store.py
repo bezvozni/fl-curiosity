@@ -13,9 +13,44 @@ from pathlib import Path
 import sqlite3
 import time
 import uuid
+import zlib
 
 from . import instance, telemetry
 from .model import ParseError
+
+# Kept response bodies (Store(keep_bodies=...)) are zlib-compressed behind this marker, about
+# ten times smaller for HTML. Rows without it are read as they are. sha256 is of the raw body.
+PACKED = b"\x00zlib\x00"
+
+
+def pack(body):
+    return PACKED + zlib.compress(body, 6)
+
+
+def unpack(value):
+    """Raw response body from a stored value, packed or not; anything else is returned as is."""
+    if isinstance(value, memoryview):
+        value = bytes(value)
+    if isinstance(value, bytes) and value.startswith(PACKED):
+        return zlib.decompress(value[len(PACKED) :])
+    return value
+
+
+class Row(sqlite3.Row):
+    """sqlite3.Row whose column named body comes back unpacked, by name, index or iteration."""
+
+    def __getitem__(self, key):
+        value = super().__getitem__(key)
+        if isinstance(key, int):
+            key = self.keys()[key]
+        if key == "body":
+            return unpack(value)
+        return value
+
+    def __iter__(self):
+        for index in range(len(self)):
+            yield self[index]
+
 
 SCHEMA = """
 CREATE TABLE collector_schema(version INTEGER NOT NULL);
@@ -52,13 +87,20 @@ class LostClaim(RuntimeError):
 
 
 class Store:
-    def __init__(self, path):
+    def __init__(self, path, *, keep_bodies=None):
+        """keep_bodies=None stores every response body as is (the old behaviour).
+
+        A set of task kinds keeps only those bodies, compressed; other responses keep their
+        status, time and sha256 with an empty body. The page's data is taken at collection
+        time, so a later re-parse needs a parser fix and a fresh request, not an archive.
+        """
+        self.keep_bodies = None if keep_bodies is None else frozenset(keep_bodies)
         self._issued = set()
         self.path = Path(path)
         instance.check_database(self.path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.path, timeout=30)
-        self.db.row_factory = sqlite3.Row
+        self.db.row_factory = Row
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=FULL")
@@ -251,6 +293,14 @@ class Store:
             raise LostClaim("Task claim expired or belongs to another worker")
         return row
 
+    def kept(self, kind, body):
+        """What the responses table holds for a body of this task kind."""
+        if self.keep_bodies is None:
+            return body
+        if kind in self.keep_bodies:
+            return pack(body)
+        return b""
+
     @telemetry.committed
     def finish(self, task, page, body, *, status_code=200, follow=True):
         if not page.complete:
@@ -260,7 +310,13 @@ class Store:
             row = self._owned(task)
             self.db.execute(
                 "INSERT OR REPLACE INTO responses VALUES(?,?,?,?,?)",
-                (task["id"], now, status_code, sha256(body).hexdigest(), body),
+                (
+                    task["id"],
+                    now,
+                    status_code,
+                    sha256(body).hexdigest(),
+                    self.kept(row["kind"], body),
+                ),
             )
             for record in page.records:
                 if not record.id or not record.title or not record.url:
@@ -333,7 +389,13 @@ class Store:
             if body is not None:
                 self.db.execute(
                     "INSERT OR REPLACE INTO responses VALUES(?,?,?,?,?)",
-                    (task["id"], time.time(), status_code, sha256(body).hexdigest(), body),
+                    (
+                        task["id"],
+                        time.time(),
+                        status_code,
+                        sha256(body).hexdigest(),
+                        self.kept(row["kind"], body),
+                    ),
                 )
 
     def defer_maintenance(self, task, *, ready_at):
