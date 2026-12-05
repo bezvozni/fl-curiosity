@@ -53,25 +53,25 @@ class CampaignTests(unittest.TestCase):
                 (body, digest or hashlib.sha256(body).hexdigest()),
             )
 
-    def test_nested_subcategories_get_ten_independent_slices_without_offset(self):
+    def test_every_category_level_gets_ten_independent_slices_without_offset(self):
         parent = "/categories/video-animation/video-art"
         first = parent + "/ai-video-art"
         second = parent + "/image-animation"
+        logos = "/categories/graphics-design/logos"
         plan = build_plan(
             [
-                ROOT,
+                "/categories/video-animation",
                 parent,
-                ROOT + "-other/example",
                 first,
                 "https://www.fiverr.com" + second + "?page=1",
                 first + "/",
-                "/categories/graphics-design/logos",
+                logos,
             ]
         )
-        self.assertEqual(plan["categories"], [first, second])
-        self.assertEqual(len(plan["slices"]), 20)
-        self.assertEqual(len(set(category_urls(plan))), 20)
-        for path in (first, second):
+        self.assertEqual(plan["categories"], [logos, parent, first, second])
+        self.assertEqual(len(plan["slices"]), 40)
+        self.assertEqual(len(set(category_urls(plan))), 40)
+        for path in (logos, parent, first, second):
             actual = set()
             for row in plan["slices"]:
                 if row["category_path"] != path:
@@ -132,7 +132,7 @@ class CampaignTests(unittest.TestCase):
             with self.subTest(address=address), self.assertRaises(ValueError):
                 build_plan([address])
         with self.assertRaisesRegex(ValueError, "categories_missing"):
-            build_plan([ROOT, "/categories/music-audio/voice-over"])
+            build_plan(["/categories/video-animation", "/categories/music-audio"])
 
     def test_read_only_directory_reuses_canonical_parser_and_selects_nested_depth(self):
         paths = [
@@ -143,8 +143,8 @@ class CampaignTests(unittest.TestCase):
         self.directory(paths)
         before = self.queue.read_bytes()
         plan = from_queue(self.queue)
-        self.assertEqual(plan["categories"], paths[1:2])
-        self.assertEqual(len(plan["slices"]), 10)
+        self.assertEqual(plan["categories"], sorted(paths))
+        self.assertEqual(len(plan["slices"]), 30)
         self.assertEqual(self.queue.read_bytes(), before)
 
     def test_unverified_or_unfinished_directory_is_rejected(self):

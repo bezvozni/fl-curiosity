@@ -47,6 +47,24 @@ def listing():
     ).encode()
 
 
+SELLER = "https://www.fiverr.com/editor"
+
+
+def profile():
+    """The seller profile every gig page leads to: its one gig and no further pages."""
+    return json.dumps(
+        {
+            "seller": {"user": {"id": 2, "name": "editor"}, "approvedGigsCount": 1},
+            "gigsData": [{"gig_id": 1, "gig_url": URL, "title": "Edit"}],
+        }
+    ).encode()
+
+
+def seller_reviews():
+    review = {"id": "r1", "gig_id": 1, "username": "buyer", "value": 5, "comment": "Good"}
+    return json.dumps({"reviews": [review], "has_next": False}).encode()
+
+
 def detail():
     return json.dumps(
         {
@@ -137,6 +155,10 @@ class Factory:
                         ).encode()
                     else:
                         body = json.dumps({**project, "id": "second"}).encode()
+                if url == SELLER:
+                    body = profile()
+                if "/seller_page/api/reviews" in url:
+                    body = seller_reviews()
                 if owner.paged and "/categories/" in url:
                     data = json.loads(listing())
                     page = int(parse_qs(urlsplit(url).query).get("page", [1])[0])
@@ -865,7 +887,7 @@ class CatalogueTests(unittest.TestCase):
             finally:
                 catalogue.close()
 
-    def test_unknown_guard_prevents_even_first_directory_request(self):
+    def test_unknown_outcome_is_recorded_and_does_not_prevent_other_requests(self):
         factory = Factory()
         catalogue = Catalogue(self.root, transport_factory=factory)
         try:
@@ -874,9 +896,17 @@ class CatalogueTests(unittest.TestCase):
             catalogue.queue.fail(
                 task, "Hub lease acquisition outcome unknown", blocked=True, permanent=True
             )
-            result = catalogue.run(workers=1, pause=0)
-            self.assertEqual(result["stop_reason"], "uncertain_acquisition_or_solver")
-            self.assertEqual(factory.calls, [])
+            with patch.object(catalogue, "wait_for_retry", return_value=False):
+                catalogue.run(
+                    workers=1, pause=0, media_requester=lambda url, **options: MediaResponse()
+                )
+            self.assertIn(DIRECTORY, factory.calls)
+            self.assertNotIn(
+                "https://www.fiverr.com/categories/video/editing?page=1", factory.calls
+            )
+            record = read_json(self.root / "incidents" / f"{task['id']}-1.json")
+            self.assertEqual(record["task"]["status"], "blocked")
+            self.assertIsNone(record["response"])
         finally:
             catalogue.close()
 
@@ -1137,23 +1167,24 @@ class CatalogueTests(unittest.TestCase):
         finally:
             catalogue.close()
 
-    def test_media_access_response_closes_campaign_admission(self):
+    def test_media_access_response_is_recorded_without_stopping(self):
         class Denied(MediaResponse):
             status_code = 403
 
-        catalogue = Catalogue(self.root, transport_factory=Factory(), stop_on_protection=True)
+        catalogue = Catalogue(self.root, transport_factory=Factory())
         try:
-            result = catalogue.run(
-                workers=1,
-                media_workers=1,
-                pause=0,
-                media_requester=lambda *args, **options: Denied(),
-            )
-            self.assertEqual(result["status"], "stopped")
-            marker = read_json(self.root / "stop.requested")
-            self.assertEqual(
-                marker, {"operation": "campaign_access_stop", "http_status": 403, "task_id": None}
-            )
+            with patch.object(catalogue, "wait_for_retry", return_value=False):
+                catalogue.run(
+                    workers=1,
+                    media_workers=1,
+                    pause=0,
+                    media_requester=lambda *args, **options: Denied(),
+                )
+            self.assertFalse((self.root / "stop.requested").exists())
+            saved = [read_json(path) for path in (self.root / "incidents").glob("media-*.json")]
+            self.assertTrue(saved)
+            self.assertEqual({item["http_status"] for item in saved}, {403})
+            self.assertEqual({item["media_url"] for item in saved}, {CDN})
         finally:
             catalogue.close()
 
@@ -1414,20 +1445,33 @@ class CatalogueTests(unittest.TestCase):
         finally:
             catalogue.close()
 
-    def test_unknown_acquisition_stops_all_partitions_without_replay(self):
+    def test_unknown_acquisition_is_recorded_and_other_partitions_continue(self):
         def fail(url):
             if url != DIRECTORY:
                 raise HTTPFailure(
-                    "Hub lease acquisition outcome unknown", blocked=True, permanent=True
+                    "Hub lease acquisition outcome unknown",
+                    blocked=True,
+                    permanent=True,
+                    body=b"gateway said nothing",
+                    status_code=502,
                 )
 
         factory = Factory(fail)
         catalogue = Catalogue(self.root, transport_factory=factory)
         try:
             result = catalogue.run(workers=1, pause=0)
-            self.assertEqual(result["stop_reason"], "uncertain_acquisition_or_solver")
-            self.assertEqual(len(factory.calls), 2)
-            self.assertEqual(result["tasks"]["pending"], 1)
+            self.assertEqual(result["status"], "partial")
+            # Both partitions were tried once; neither unknown outcome is repeated on its own.
+            self.assertEqual(len(factory.calls), 3)
+            self.assertEqual(result["tasks"]["blocked"], 2)
+            self.assertEqual(result["tasks"].get("pending", 0), 0)
+            saved = sorted((self.root / "incidents").glob("*.json"))
+            self.assertEqual(len(saved), 2)
+            record = read_json(saved[0])
+            self.assertEqual(record["task"]["error"], "Hub lease acquisition outcome unknown")
+            self.assertEqual(record["response"]["status_code"], 502)
+            body = self.root / "incidents" / record["response"]["body_file"]
+            self.assertEqual(body.read_bytes(), b"gateway said nothing")
         finally:
             catalogue.close()
 
@@ -1473,7 +1517,7 @@ class CatalogueTests(unittest.TestCase):
         finally:
             catalogue.close()
 
-    def test_unknown_or_account_solver_failure_still_stops_all_sources(self):
+    def test_unknown_or_account_solver_failure_is_recorded_and_others_continue(self):
         for index, message in enumerate(
             (
                 "Solver failed: SolverUnsettled",
@@ -1491,9 +1535,11 @@ class CatalogueTests(unittest.TestCase):
                 catalogue = Catalogue(self.root / str(index), transport_factory=Factory(fail))
                 try:
                     result = catalogue.run(workers=1, pause=0)
-                    self.assertEqual(result["status"], "blocked")
-                    self.assertEqual(result["tasks"].get("pending"), 1)
+                    self.assertEqual(result["status"], "partial")
+                    self.assertEqual(result["tasks"]["blocked"], 2)
                     self.assertTrue(catalogue.global_error())
+                    saved = list((self.root / str(index) / "incidents").glob("*.json"))
+                    self.assertEqual(len(saved), 2)
                 finally:
                     catalogue.close()
 

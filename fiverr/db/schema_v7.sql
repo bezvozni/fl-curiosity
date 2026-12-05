@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS categories (
     last_seen_at TEXT NOT NULL
 );
 
--- Only the reviews published on the gig page; all_reviews stays false in gig data.
+-- Reviews from gig pages and from every page of the seller reviews API (kinds/reviews.py).
 CREATE TABLE IF NOT EXISTS reviews (
     review_id TEXT PRIMARY KEY,
     gig_id INTEGER NOT NULL,

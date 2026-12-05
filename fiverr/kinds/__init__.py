@@ -6,13 +6,14 @@ is complete, ending with a KIND row, plus the discovery call for the same page. 
 a new module here, its tables in db/schema_v7.sql, its URL rule in urls.py and one line below.
 """
 
-from . import directory, gig, listing, portfolio, seller, sitemap
+from . import directory, gig, listing, portfolio, reviews, seller, sitemap
 
 # The order is the order in which a URL is matched: the first kind that matches wins.
 ENTITIES = (
     directory.KIND,
     sitemap.KIND,
     portfolio.KIND,
+    reviews.KIND,
     listing.KIND,
     gig.KIND,
     seller.KIND,

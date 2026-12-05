@@ -216,20 +216,17 @@ class RankingTests(unittest.TestCase):
         self.assertEqual(self.store.db.execute("SELECT body FROM responses").fetchone()[0], body)
         self.assertEqual(self.store.db.execute("SELECT count(*) FROM tasks").fetchone()[0], 1)
 
-    def test_existing_global_guard_prevents_campaign_bootstrap_and_network(self):
+    def test_existing_unresolved_task_does_not_prevent_campaign_bootstrap(self):
         catalogue = Catalogue(self.root / "guarded", campaign_plan=self.plan)
         try:
             with (
                 patch.object(catalogue, "global_error", return_value=True),
                 patch.object(catalogue, "verify_files", return_value=True),
-                patch.object(catalogue, "bootstrap") as bootstrap,
+                patch.object(catalogue, "bootstrap", return_value=False) as bootstrap,
             ):
                 result = catalogue.run(workers=1, media_workers=1, pause=0)
-            bootstrap.assert_not_called()
-            self.assertEqual(result["stop_reason"], "uncertain_acquisition_or_solver")
-            self.assertEqual(
-                catalogue.queue.db.execute("SELECT count(*) FROM tasks").fetchone()[0], 0
-            )
+            bootstrap.assert_called_once()
+            self.assertNotEqual(result["stop_reason"], "uncertain_acquisition_or_solver")
         finally:
             catalogue.close()
 
@@ -336,7 +333,7 @@ class RankingTests(unittest.TestCase):
         finally:
             resumed.close()
 
-    def test_access_response_stops_campaign_before_next_request_and_after_restart(self):
+    def test_access_response_is_recorded_and_the_campaign_goes_on(self):
         from fl_curiosity.transport import HTTPFailure
 
         for status in (200, 403, 429):
@@ -358,21 +355,21 @@ class RankingTests(unittest.TestCase):
                 def close(self):
                     pass
 
-            for attempt in range(2):
-                catalogue = Catalogue(
-                    directory,
-                    campaign_plan=self.plan,
-                    transport_factory=Transport,
-                    stop_on_protection=True,
-                )
-                try:
-                    result = catalogue.run(workers=1, batch_requests=4, pause=0)
-                    self.assertEqual(result["status"], "stopped")
-                    self.assertEqual(len(calls), 1)
-                    marker = json.loads((directory / "stop.requested").read_text())
-                    self.assertEqual(marker["http_status"], status)
-                finally:
-                    catalogue.close()
+            catalogue = Catalogue(directory, campaign_plan=self.plan, transport_factory=Transport)
+            try:
+                with patch.object(catalogue, "wait_for_retry", return_value=False):
+                    catalogue.run(workers=1, batch_requests=4, pause=0)
+                self.assertFalse((directory / "stop.requested").exists())
+                # Every slice is still requested after the first protection answer.
+                self.assertEqual(len(set(calls)), len(self.plan["slices"]))
+                saved = [
+                    json.loads(path.read_text())
+                    for path in (directory / "incidents").glob("*.json")
+                ]
+                self.assertTrue(saved)
+                self.assertEqual({item["response"]["status_code"] for item in saved}, {status})
+            finally:
+                catalogue.close()
 
 
 if __name__ == "__main__":

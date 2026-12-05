@@ -10,8 +10,10 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from .. import parser
 from ..contracts import cli_error, read_json, write_json
 
-ROOT = parser.BASE + "/categories/video-animation"
+# Every category of the directory, at every level that lists gigs (Ars, 2026-12-05).
 DIRECTORY = parser.BASE + "/categories"
+ROOT = DIRECTORY
+SCHEMA_VERSION = 2
 KIND = "fiverr.filtered-category-campaign"
 FILTERS = (
     ("seller_language", "uk"),
@@ -36,7 +38,10 @@ def _category_path(value):
 
 
 def build_plan(category_urls):
-    """Select nested subcategories, each with five independent filters and two sorts."""
+    """Select every subcategory at every depth, each with five filters and two sorts.
+
+    Single-segment verticals are landing pages without gigs, as in the directory parser.
+    """
     if not isinstance(category_urls, (list, tuple)):
         raise ValueError("invalid_campaign_categories")
     root = urlsplit(ROOT).path
@@ -45,7 +50,7 @@ def build_plan(category_urls):
             path
             for value in category_urls
             if (path := _category_path(value)).startswith(root + "/")
-            and len(path.strip("/").split("/")) == 4
+            and len(path.strip("/").split("/")) >= 3
         }
     )
     if not categories:
@@ -69,7 +74,7 @@ def build_plan(category_urls):
                     }
                 )
     return {
-        "schema_version": 1,
+        "schema_version": SCHEMA_VERSION,
         "kind": KIND,
         "root": ROOT,
         "categories": categories,
@@ -82,7 +87,7 @@ def validate_plan(plan):
     if (
         not isinstance(plan, dict)
         or type(plan.get("schema_version")) is not int
-        or plan["schema_version"] != 1
+        or plan["schema_version"] != SCHEMA_VERSION
         or plan.get("kind") != KIND
         or plan.get("root") != ROOT
         or not isinstance(plan.get("categories"), list)
