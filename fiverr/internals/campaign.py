@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from ...store import unpack
 from .. import parser
 from ..contracts import cli_error, read_json, write_json
 
@@ -114,7 +115,7 @@ def from_queue(queue):
         ).fetchone()
     if row is None:
         raise ValueError("campaign_directory_missing")
-    body, digest = row
+    body, digest = unpack(row[0]), row[1]
     if not isinstance(body, bytes) or hashlib.sha256(body).hexdigest() != digest:
         raise ValueError("campaign_directory_hash_mismatch")
     page = parser.parse(body, DIRECTORY, "listing")
