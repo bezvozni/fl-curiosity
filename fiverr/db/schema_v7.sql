@@ -182,3 +182,16 @@ CREATE TABLE IF NOT EXISTS portfolio_snapshots (
     last_seen_at TEXT NOT NULL,
     PRIMARY KEY(username, observed_at)
 ) WITHOUT ROWID;
+
+-- Which archived pages (queue.sqlite responses) are already in this database, and how they
+-- went: saved, failed (with the parse error) or skipped (no known kind). A collector projects
+-- only pages not listed here; a replay with --again processes every page once more.
+CREATE TABLE IF NOT EXISTS archive_pages (
+    archive TEXT NOT NULL,
+    task_id INTEGER NOT NULL,
+    observed_at TEXT NOT NULL,
+    kind TEXT,
+    outcome TEXT NOT NULL CHECK(outcome IN ('saved','failed','skipped')),
+    error TEXT,
+    PRIMARY KEY(archive, task_id)
+) WITHOUT ROWID;
