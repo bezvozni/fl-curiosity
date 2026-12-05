@@ -16,6 +16,7 @@ from pathlib import Path
 import sqlite3
 
 from ..model import BlockedError, ParseError
+from ..store import unpack
 from .db.core import prepare, transaction
 from .kinds import BY_KIND, kind_of
 
@@ -39,7 +40,7 @@ def pages(queue):
     try:
         for task_id, fetched_at in source.execute(ORDER).fetchall():
             url, task, body = source.execute(PAGE, (task_id,)).fetchone()
-            yield task_id, url, task, observed(fetched_at), body
+            yield task_id, url, task, observed(fetched_at), unpack(body)
     finally:
         source.close()
 
@@ -61,7 +62,8 @@ def replay(archive, database, *, kinds=None, limit=None):
         if limit is not None and count >= limit:
             break
         kind = kind_of(url, task)
-        if kind is None or (kinds and kind.kind not in kinds):
+        # Empty bodies: pages the queue did not keep (job pages since Store(keep_bodies)).
+        if kind is None or not body or (kinds and kind.kind not in kinds):
             report["skipped"] += 1
             continue
         try:
