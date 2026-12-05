@@ -16,12 +16,12 @@ from ...artifacts import run_lock, write_json
 from ...paths import FREELANCEHUNT_DATA, FREELANCEHUNT_V2_DB, FREELANCEHUNT_V2_WATCH
 from ...transport import HTTPFailure
 from .. import parser
-from ..failures import StopRequested, failure_info
-from ..fetch.http import DOMAINS
-from ..fetch.polite import PoliteTransport, RequestGate
-from ..jobs import WatchStore
+from ..internals.failures import StopRequested, failure_info
+from ..internals.http import DOMAINS
+from ..internals.polite import PoliteTransport, RequestGate
+from ..internals.jobs import WatchStore
 from ..plan import capture_complete
-from ..pool import shot_pool
+from ..internals.pool import shot_pool
 from ..urls import entity, public_url
 
 ROOT = FREELANCEHUNT_DATA

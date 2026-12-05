@@ -10,9 +10,9 @@ from urllib.error import URLError
 
 from curl_cffi.requests.exceptions import RequestException
 
-from ..artifacts import read_json, write_json
-from ..model import BlockedError
-from ..transport import RETRYABLE_CHALLENGES, HTTPFailure, HubMaintenance
+from ...artifacts import read_json, write_json
+from ...model import BlockedError
+from ...transport import RETRYABLE_CHALLENGES, HTTPFailure, HubMaintenance
 
 
 class StopRequested(Exception):

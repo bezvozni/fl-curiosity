@@ -16,7 +16,7 @@ from fl_curiosity.freelancehunt import parser
 from fl_curiosity.freelancehunt.db.save import JOURNAL_ROWS
 from fl_curiosity.freelancehunt.runs.supervise import supervise, supervisor_lock, worker_command
 from fl_curiosity.tests.freelancehunt.test_watch import project
-from fl_curiosity.freelancehunt.jobs import WatchStore
+from fl_curiosity.freelancehunt.internals.jobs import WatchStore
 from fl_curiosity.freelancehunt.urls import entity
 from fl_curiosity.tests.paths import REPO_ROOT, TMP_DIR
 

@@ -1,8 +1,8 @@
 """One page = fetch it, hand the raw shot to on_raw, parse it; project and showcase files are downloaded too."""
 
-from .diagnostics import observe_shot
+from .internals.diagnostics import observe_shot
 from .fetch.employer import fetch_employer
-from .fetch.files import download_files
+from .internals.files import download_files
 from .fetch.freelancer import fetch_freelancer
 from .fetch.project import fetch_project
 from .fetch.showcase import fetch_showcase

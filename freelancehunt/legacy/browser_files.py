@@ -1,7 +1,7 @@
 import time
 from urllib.parse import urlsplit
 
-from ..fetch.youtube import obtain_youtube
+from ..internals.youtube import obtain_youtube
 from .browser import IncompleteFile, read_loaded_file
 
 

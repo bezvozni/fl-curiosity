@@ -613,7 +613,7 @@ def browser_shot_session(*, profile_id=None, headless=False):
     """Готовит одну сессию для циклов и закрывает её после работы."""
     import sys
 
-    from ..pool import make_fetch, shots
+    from ..internals.pool import make_fetch, shots
 
     log = lambda message: print(message, file=sys.stderr, flush=True)
     with browser_session(

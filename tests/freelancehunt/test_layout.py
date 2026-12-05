@@ -1,4 +1,6 @@
-"""Freelancehunt layers import only downward: runs -> plan/jobs -> shot -> fetch/parsing/db -> urls.
+"""Freelancehunt layers import only downward: runs -> shot/plan -> fetch/parsing/db -> urls.
+
+Technical machinery (pool, queue, HTTP session, pacing, downloads) lives in internals/.
 
 The same template applies to every marketplace (docs/adr/0005-platform-code-layout.md).
 """
@@ -17,38 +19,35 @@ NETWORK = ("fl_curiosity.transport", "fl_curiosity.network", "fl_curiosity.gatew
 FORBIDDEN = {
     "urls": (PACKAGE + ".", "fl_curiosity.store", *NETWORK),
     "parsing": (
+        PACKAGE + ".internals",
         PACKAGE + ".fetch",
         PACKAGE + ".db",
         PACKAGE + ".runs",
-        PACKAGE + ".jobs",
         PACKAGE + ".shot",
-        PACKAGE + ".pool",
         PACKAGE + ".legacy",
         "fl_curiosity.store",
         *NETWORK,
     ),
     "fetch": (
+        PACKAGE + ".internals",
         PACKAGE + ".db",
         PACKAGE + ".runs",
-        PACKAGE + ".jobs",
         PACKAGE + ".shot",
-        PACKAGE + ".pool",
         PACKAGE + ".legacy",
         "fl_curiosity.store",
     ),
     "db": (
+        PACKAGE + ".internals",
         PACKAGE + ".fetch",
         PACKAGE + ".parsing",
         PACKAGE + ".runs",
-        PACKAGE + ".jobs",
         PACKAGE + ".shot",
-        PACKAGE + ".pool",
         PACKAGE + ".legacy",
         *NETWORK,
     ),
 }
-# Known debt: the shot pool still opens historical browser pages and category listings.
-LEGACY_USERS = {"pool", "__main__", "legacy"}
+# Known debt: internals/pool.py still opens historical browser pages and category listings.
+LEGACY_USERS = {"internals", "__main__", "legacy"}
 
 
 def module_name(path):

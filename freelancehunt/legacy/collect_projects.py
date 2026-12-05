@@ -2,7 +2,7 @@ from urllib.parse import urlencode, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
-from ..diagnostics import observe_shot
+from ..internals.diagnostics import observe_shot
 
 
 @observe_shot

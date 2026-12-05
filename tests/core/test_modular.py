@@ -11,7 +11,7 @@ from unittest.mock import patch, Mock
 from fl_curiosity.tests.paths import FIVERR_FIXTURES, FREELANCEHUNT_FIXTURES, STATE_TESTS
 from fl_curiosity.freelancehunt import api_resources
 from fl_curiosity.model import ParseError
-from fl_curiosity.freelancehunt.pool import shot_pool
+from fl_curiosity.freelancehunt.internals.pool import shot_pool
 
 
 class ModularTests(unittest.TestCase):
@@ -340,8 +340,8 @@ class ModularTests(unittest.TestCase):
                 closed.append(number)
 
         with (
-            patch("fl_curiosity.freelancehunt.pool.select_profile"),
-            patch("fl_curiosity.freelancehunt.pool.shot_session", side_effect=session),
+            patch("fl_curiosity.freelancehunt.internals.pool.select_profile"),
+            patch("fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session),
         ):
             with shot_pool(profile_ids=[0]) as run:
                 self.assertEqual(

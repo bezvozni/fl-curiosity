@@ -56,17 +56,21 @@ class CredentialError(RuntimeError):
 
 
 from fl_curiosity.freelancehunt import parser
-from fl_curiosity.freelancehunt.fetch.http import fetch_session
+from fl_curiosity.freelancehunt.internals.http import fetch_session
 from fl_curiosity.freelancehunt.parsing.project import parse_project
-from fl_curiosity.freelancehunt.pool import shot_pool
+from fl_curiosity.freelancehunt.internals.pool import shot_pool
 from fl_curiosity.freelancehunt.db.save import JOURNAL_ROWS
 from fl_curiosity.tests.freelancehunt.test_http import Transport, response
-from fl_curiosity.freelancehunt.fetch.polite import PoliteTransport, RequestGate
-from fl_curiosity.freelancehunt.failures import RouteCoolingDown, ReleaseUnknown, failure_info
+from fl_curiosity.freelancehunt.internals.polite import PoliteTransport, RequestGate
+from fl_curiosity.freelancehunt.internals.failures import (
+    RouteCoolingDown,
+    ReleaseUnknown,
+    failure_info,
+)
 from fl_curiosity.freelancehunt.plan import capture_complete
 from fl_curiosity.freelancehunt.urls import public_url
 from fl_curiosity.freelancehunt.runs.watch import run
-from fl_curiosity.freelancehunt.jobs import WatchStore
+from fl_curiosity.freelancehunt.internals.jobs import WatchStore
 from fl_curiosity.freelancehunt.plan import children
 from fl_curiosity.freelancehunt.urls import entity
 
@@ -578,7 +582,9 @@ class WatchTests(unittest.TestCase):
     def test_unresolved_history_write_failure_does_not_admit_a_retry(self):
         self.seed(project()["url"])
         job = self.queue.next_job()
-        with patch("fl_curiosity.freelancehunt.jobs.write_json", side_effect=OSError("disk")):
+        with patch(
+            "fl_curiosity.freelancehunt.internals.jobs.write_json", side_effect=OSError("disk")
+        ):
             with self.assertRaises(OSError):
                 self.queue.fail(
                     job["task"], failure_info(SolverAttemptUnresolved("private"), self.folder)
@@ -609,7 +615,7 @@ class WatchTests(unittest.TestCase):
             finally:
                 closed.append(number)
 
-        with patch("fl_curiosity.freelancehunt.pool.shot_session", side_effect=session):
+        with patch("fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session):
             with shot_pool(
                 workers=1,
                 recycle_on_error=True,
@@ -769,7 +775,7 @@ class WatchTests(unittest.TestCase):
         transport = PoliteTransport(("freelancehunt.com",), None)
         transport.challenge_acceptance = {"same_lease": True}
         with patch(
-            "fl_curiosity.freelancehunt.fetch.polite.HubTransport.get",
+            "fl_curiosity.freelancehunt.internals.polite.HubTransport.get",
             return_value=(body, 200, url),
         ):
             self.assertEqual(transport.get(url), (body, 200, url))
@@ -1465,7 +1471,7 @@ class PoolLifecycleTests(unittest.TestCase):
             while len(finished) < 3:
                 yield pending.pop(0) if pending else None
 
-        with patch("fl_curiosity.freelancehunt.pool.shot_session", side_effect=session):
+        with patch("fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session):
             with shot_pool(workers=2, on_tick=lambda: None) as collect:
                 for event in collect(jobs()):
                     finished.add(event["data"])
@@ -1492,7 +1498,7 @@ class PoolLifecycleTests(unittest.TestCase):
             finally:
                 closed.append(number)
 
-        with patch("fl_curiosity.freelancehunt.pool.shot_session", side_effect=session):
+        with patch("fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session):
             with shot_pool(
                 workers=1,
                 recycle_on_error=True,
@@ -1577,7 +1583,7 @@ class PoolLifecycleTests(unittest.TestCase):
             ("Solver route network failure", 401, 5),
         ):
             with patch(
-                "fl_curiosity.freelancehunt.fetch.polite.HubTransport.get",
+                "fl_curiosity.freelancehunt.internals.polite.HubTransport.get",
                 side_effect=HTTPFailure(message, status_code=status),
             ):
                 with self.assertRaises(HTTPFailure):
@@ -1606,7 +1612,8 @@ class PoolLifecycleTests(unittest.TestCase):
             error = HTTPFailure(message, status_code=status)
             with self.subTest(message=message, status=status):
                 with patch(
-                    "fl_curiosity.freelancehunt.fetch.polite.HubTransport.get", side_effect=error
+                    "fl_curiosity.freelancehunt.internals.polite.HubTransport.get",
+                    side_effect=error,
                 ):
                     with self.assertRaises(HTTPFailure) as caught:
                         transport.get("https://freelancehunt.com/project/test/1.html")
@@ -1771,7 +1778,9 @@ class PoolLifecycleTests(unittest.TestCase):
             deadline = time.monotonic() + 8
             with (
                 patch("fl_curiosity.freelancehunt.runs.watch.PoliteTransport", Source),
-                patch("fl_curiosity.freelancehunt.pool.shot_session", side_effect=session),
+                patch(
+                    "fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session
+                ),
                 patch(
                     "fl_curiosity.freelancehunt.runs.watch.telemetry.observe",
                     return_value=nullcontext(),

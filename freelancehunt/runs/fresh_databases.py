@@ -1,7 +1,7 @@
 """Create empty Freelancehunt databases for one deployment test; never open existing ones."""
 
 from ...paths import FREELANCEHUNT_DATA, FREELANCEHUNT_V2_DB
-from ..jobs import WatchStore
+from ..internals.jobs import WatchStore
 
 
 def create(root=FREELANCEHUNT_DATA, database=FREELANCEHUNT_V2_DB):

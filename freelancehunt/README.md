@@ -7,14 +7,13 @@
 | Слой | Файлы | Что делает |
 |---|---|---|
 | Запуск | `runs/watch.py`, `runs/supervise.py`, `runs/deploy.py`, `runs/fresh_databases.py`, `runs/startup.ps1` | постоянный сбор, его надзор, выкладка тегов |
-| Очередь и план | `jobs.py`, `plan.py`, `failures.py` | задания и повторы; что снимать дальше; разбор ошибок запроса |
-| Шот | `shot.py`, `pool.py`, `async_pool.py` | одна страница = запрос → raw → разбор; пул HTTP-работников |
-| Запросы | `fetch/project.py`, `fetch/employer.py`, `fetch/freelancer.py`, `fetch/showcase.py`, `fetch/http.py`, `fetch/polite.py` | какие страницы и AJAX нужны сущности; сеанс Hub; паузы по IP |
-| Файлы (чёрный ящик) | `fetch/files.py`, `fetch/youtube.py` | скачивание вложений, медиа и YouTube |
+| Шот и план | `shot.py`, `plan.py` | одна страница = запрос → raw → разбор; что снимать дальше |
+| Запросы | `fetch/project.py`, `fetch/employer.py`, `fetch/freelancer.py`, `fetch/showcase.py` | какие страницы и AJAX нужны сущности |
 | Разбор | `parsing/project.py`, `parsing/employer.py`, `parsing/freelancer.py`, `parsing/showcase.py`, `parsing/reviews.py` | чистые функции raw → dict |
 | База v2 | `db/schema_v2.sql`, `db/save.py`, `db/receipts.py` | схема и весь SQL записи |
 | Адреса | `urls.py` | шаблоны URL, id и login |
 | API | `parser.py`, `api_resources.py` | канонический `parse()` и ресурсы API |
+| Чёрный ящик | `internals/`: `pool.py`, `async_pool.py`, `jobs.py`, `failures.py`, `http.py`, `polite.py`, `files.py`, `youtube.py`, `diagnostics.py` | пул работников, очередь и повторы, сеанс Hub, паузы по IP, скачивание файлов и YouTube, разбор ошибок |
 | Наследие | `legacy/` | браузер, БД v1, прежние циклы `runs_main.py` и `backfill_profiles.py`; новый код отсюда не импортирует |
 
 Шоты принимают внедрённый `fetch`, возвращающий HTML, ответы страницы, время, URL и признаки полноты. Спецификации раскрывают интерфейс страницы и собирают новые ответы. Сейверы добавляют наблюдения и связи транзакционно. Свежая краткая запись не означает полного профиля, всех ставок, отзывов или скачанных оригиналов.
@@ -37,7 +36,7 @@ python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.freelancehunt.legacy
 
 Каждый HTTP-работник получает отдельный HubTransport/lease; страница, отзывы и файлы используют одну сессию и cookies. IP не переключается внутри задания. Истёкшая сессия закрывается; следующее задание получает новую. Прежний `profile_id` обозначает номер работника, `headless` сохранён как совместимый аргумент и не запускает браузер. YouTube использует прокси той же сессии, требует FFmpeg и сохраняет временные файлы внутри проекта. CAPTCHA не считается успешным пустым результатом; старые solver-пакеты и личные профили не загружаются.
 
-`fetch/http.py` сохраняет прежний raw-шот, выполняет подтверждённые запросы ReviewsApp с AJAX-заголовками и проверяет страницы/владельца/общее число отзывов. Скрытые CSS-карточки портфолио читаются из HTML. Неизвестные blob-источники, модальные endpoints и динамические элементы остаются unresolved; полнота не выдумывается. CLI `shot` сохраняет исходный шот в `raw/` рядом с результатом до записи разобранных данных. Имя определяется содержимым; повтор не переписывает другой исходник. `legacy/browser.py` и прежние спецификации оставлены для исторических сценариев и изолированных тестов, рабочего автоматического fallback на Chrome нет.
+`internals/http.py` сохраняет прежний raw-шот, выполняет подтверждённые запросы ReviewsApp с AJAX-заголовками и проверяет страницы/владельца/общее число отзывов. Скрытые CSS-карточки портфолио читаются из HTML. Неизвестные blob-источники, модальные endpoints и динамические элементы остаются unresolved; полнота не выдумывается. CLI `shot` сохраняет исходный шот в `raw/` рядом с результатом до записи разобранных данных. Имя определяется содержимым; повтор не переписывает другой исходник. `legacy/browser.py` и прежние спецификации оставлены для исторических сценариев и изолированных тестов, рабочего автоматического fallback на Chrome нет.
 
 Первоначальная приёмка: 21 сценарий прежних шотов/сейверов, включая Chrome на локальных перехваченных ответах; восемь настоящих API-примеров без потери полей. При HTTP-переходе живой API снова вернул 121 навык; реальная цепочка HTML профиля → два JSON-ответа отзывов на Proton NL93 сохранила все 21 отзыв, complete=true. Первый обычный GET отзывов возвращал HTML; подтверждённые `X-Requested-With: XMLHttpRequest` и `Accept: application/json` исправили получение JSON. Успех относится к этому профилю/маршруту; защищённые и динамические источники остаются отдельной проверкой.
 
@@ -52,7 +51,7 @@ python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.freelancehunt.legacy
 Для приложения с asyncio используется адаптер того же пула:
 
 ```python
-from fl_curiosity.freelancehunt.async_pool import async_shot_pool
+from fl_curiosity.freelancehunt.internals.async_pool import async_shot_pool
 
 async with async_shot_pool(workers=32) as run:
     async for event in run(jobs):

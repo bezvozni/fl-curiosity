@@ -91,7 +91,7 @@ def main(argv=None):
             json.loads(Path(args.source).read_text(encoding="utf-8-sig"))
         )
     else:
-        from .pool import shot_session
+        from .internals.pool import shot_session
 
         def archive_raw(raw):
             encoded = json.dumps(raw, ensure_ascii=False, sort_keys=True).encode("utf-8")

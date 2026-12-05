@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ...paths import FREELANCEHUNT_DB
 from ..db.receipts import SaveReceipt
-from ..fetch.files import ROOT
+from ..internals.files import ROOT
 from .project_categories import (
     known_project_categories,
     migrate_project_categories,

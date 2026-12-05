@@ -9,7 +9,7 @@ from unittest.mock import patch
 from bs4 import BeautifulSoup
 from fl_curiosity.freelancehunt.shot import shot_project
 from fl_curiosity.freelancehunt.parsing.project import parse_project_files
-from fl_curiosity.freelancehunt.fetch.files import download_files
+from fl_curiosity.freelancehunt.internals.files import download_files
 from fl_curiosity.freelancehunt.legacy.save_project import save_project
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES, REPO_ROOT
 

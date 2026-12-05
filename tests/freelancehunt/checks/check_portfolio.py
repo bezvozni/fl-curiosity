@@ -7,8 +7,8 @@ from unittest.mock import patch
 from fl_curiosity.freelancehunt.parsing.showcase import parse_showcase
 from fl_curiosity.freelancehunt.shot import shot_showcase
 from fl_curiosity.freelancehunt.urls import youtube_url
-from fl_curiosity.freelancehunt.fetch.youtube import obtain_youtube
-from fl_curiosity.freelancehunt.fetch.files import download_files
+from fl_curiosity.freelancehunt.internals.youtube import obtain_youtube
+from fl_curiosity.freelancehunt.internals.files import download_files
 from fl_curiosity.freelancehunt.legacy.browser import IncompleteFile
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES
 
@@ -105,7 +105,7 @@ def check_downloader():
 
     with (
         patch.dict(sys.modules, {"yt_dlp": SimpleNamespace(YoutubeDL=Client)}),
-        patch("fl_curiosity.freelancehunt.fetch.youtube.shutil.which", return_value="ffmpeg"),
+        patch("fl_curiosity.freelancehunt.internals.youtube.shutil.which", return_value="ffmpeg"),
     ):
         value = obtain_youtube(VIDEO, proxy=proxy, max_bytes=100)
         assert (
@@ -133,7 +133,7 @@ def check_downloader():
 
     with (
         patch.dict(sys.modules, {"yt_dlp": SimpleNamespace(YoutubeDL=Blocked)}),
-        patch("fl_curiosity.freelancehunt.fetch.youtube.shutil.which", return_value="ffmpeg"),
+        patch("fl_curiosity.freelancehunt.internals.youtube.shutil.which", return_value="ffmpeg"),
     ):
         try:
             obtain_youtube(VIDEO, proxy=proxy, max_bytes=100)

@@ -7,7 +7,7 @@ from pathlib import Path
 from contextlib import contextmanager
 from unittest.mock import patch
 from fl_curiosity.freelancehunt.legacy import runs_main as main
-from fl_curiosity.freelancehunt.pool import shot_pool
+from fl_curiosity.freelancehunt.internals.pool import shot_pool
 from fl_curiosity.freelancehunt.legacy.save_employer import save_employer
 from fl_curiosity.tests.paths import REPO_ROOT
 
@@ -33,8 +33,8 @@ def check_pool():
             closed[profile_id] = threading.get_ident()
 
     with (
-        patch("fl_curiosity.freelancehunt.pool.select_profile"),
-        patch("fl_curiosity.freelancehunt.pool.shot_session", side_effect=session),
+        patch("fl_curiosity.freelancehunt.internals.pool.select_profile"),
+        patch("fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session),
     ):
         with shot_pool(profile_ids=tuple(range(10))) as run:
             assert (

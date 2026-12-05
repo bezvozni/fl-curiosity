@@ -4,7 +4,7 @@ import os
 import time
 from pathlib import Path
 from .runs_main import DATABASE, pending_entities, checkpoint, now, monitor
-from ..pool import shot_pool, available_profiles
+from ..internals.pool import shot_pool, available_profiles
 from .profiles import MAX_WORKERS, worker_ids
 from .save_employer import save_employer
 from .save_freelancer import save_freelancer

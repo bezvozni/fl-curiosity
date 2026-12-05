@@ -8,12 +8,7 @@ from urllib.parse import urlsplit
 
 from ...artifacts import read_json, write_json
 from ...transport import HTTPFailure, HubTransport
-from ..failures import (
-    ReleaseUnknown,
-    RouteCoolingDown,
-    StopRequested,
-    _solver_slot_timeout,
-)
+from .failures import ReleaseUnknown, RouteCoolingDown, StopRequested, _solver_slot_timeout
 
 
 class RequestGate:

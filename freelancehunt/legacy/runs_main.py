@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit, parse_qs, quote
 from bs4 import BeautifulSoup
-from ..pool import shot_session, parallel_shots, available_profiles, shot_pool
+from ..internals.pool import shot_session, parallel_shots, available_profiles, shot_pool
 from .profiles import MAX_WORKERS
 from .save_projects import save_projects
 from .save_project import save_project
@@ -18,7 +18,7 @@ from .save_employer import save_employer
 from .save_files import save_showcase
 from ..urls import profile_url
 from ..urls import freelancer_url
-from ..diagnostics import safe_url
+from ..internals.diagnostics import safe_url
 from ...paths import FREELANCEHUNT_DB
 
 

@@ -11,7 +11,7 @@ from fl_curiosity.freelancehunt.legacy.save_files import prepare_database, save_
 from fl_curiosity.freelancehunt.legacy.save_project import save_project
 from fl_curiosity.freelancehunt.parsing.project import parse_project
 from fl_curiosity.freelancehunt.parsing.project import parse_project_files
-from fl_curiosity.freelancehunt.pool import make_fetch, shots
+from fl_curiosity.freelancehunt.internals.pool import make_fetch, shots
 from fl_curiosity.freelancehunt.legacy.runs_main import main, group_categories, checkpoint
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES, REPO_ROOT
 
@@ -166,7 +166,9 @@ def check_attachments():
         return page
 
     opener.page = page
-    with patch("fl_curiosity.freelancehunt.pool.fetch_page", return_value=raw) as fetch_page:
+    with patch(
+        "fl_curiosity.freelancehunt.internals.pool.fetch_page", return_value=raw
+    ) as fetch_page:
         fetch = make_fetch(opener, reuse=True, pause=lambda _: None)
         fetch(raw["url"])
         fetch(raw["url"].replace("/ua/project/", "/project/"))

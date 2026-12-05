@@ -12,35 +12,35 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
-from .. import telemetry
-from .fetch.files import download_files
-from .legacy.collect_projects import category_ids, collect_projects
-from .legacy.profiles import select_profile, worker_ids
-from .shot import shot_employer, shot_freelancer, shot_project, shot_showcase
-from .urls import project_url
+from ... import telemetry
+from .files import download_files
+from ..legacy.collect_projects import category_ids, collect_projects
+from ..legacy.profiles import select_profile, worker_ids
+from ..shot import shot_employer, shot_freelancer, shot_project, shot_showcase
+from ..urls import project_url
 
 
 # Historical browser helpers load only for an explicitly supplied browser page.
 def fetch_page(*args, **options):
-    from .legacy.browser import fetch_page as capture
+    from ..legacy.browser import fetch_page as capture
 
     return capture(*args, **options)
 
 
 def capture_files(*args, **options):
-    from .legacy.browser import capture_files as capture
+    from ..legacy.browser import capture_files as capture
 
     return capture(*args, **options)
 
 
 def inspect_page(*args, **options):
-    from .legacy.browser import inspect_page as capture
+    from ..legacy.browser import inspect_page as capture
 
     return capture(*args, **options)
 
 
 def obtain_file(*args, **options):
-    from .legacy.browser_files import obtain_file as capture
+    from ..legacy.browser_files import obtain_file as capture
 
     return capture(*args, **options)
 
@@ -268,7 +268,7 @@ def make_fetch(open_page, *, pause=time.sleep, log=print, captured=None, reuse=F
 @contextmanager
 def shot_session(*, profile_id=None, headless=False, provider="auto", transport=None):
     """One HTTP worker; legacy profile/headless arguments do not launch Chrome."""
-    from .fetch.http import fetch_session
+    from .http import fetch_session
 
     select_profile(profile_id=profile_id)
     log = lambda message: print(message, file=sys.stderr, flush=True)
@@ -343,7 +343,7 @@ def parallel_shots(projects, *, profile_ids=None, workers=None, providers=None):
     if not unique:
         return
     for number in profile_ids:
-        select_profile(Path(__file__).resolve().parents[2], number)
+        select_profile(Path(__file__).resolve().parents[3], number)
     jobs = [
         {
             "kind": "project",
@@ -364,7 +364,7 @@ def available_profiles(profile_ids):
     ready, unavailable = [], []
     for number in profile_ids:
         try:
-            select_profile(Path(__file__).resolve().parents[2], number)
+            select_profile(Path(__file__).resolve().parents[3], number)
             ready.append(number)
         except ValueError as error:
             unavailable.append({"profile_id": number, "error": str(error)})
@@ -404,7 +404,7 @@ def shot_pool(
     if type(recycle_on_error) is not bool:
         raise ValueError("Expected a boolean recycle_on_error")
     for number in profile_ids:
-        select_profile(Path(__file__).resolve().parents[2], number)
+        select_profile(Path(__file__).resolve().parents[3], number)
     queues = [Queue(maxsize=1) for _ in profile_ids]
     results = Queue()
     stop = Event()
