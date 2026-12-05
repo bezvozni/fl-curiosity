@@ -321,6 +321,33 @@ class MaintenanceTests(unittest.TestCase):
             self.store.defer_maintenance(task, ready_at=0)
         self.assertEqual(2, current["attempts"])
 
+    def test_claims_in_one_clock_tick_stay_distinct(self):
+        run = self.store.start("upwork", SOURCE)
+        with patch("fl_curiosity.store.time.time", return_value=1_800_000_000.0):
+            stale = self.store.claim(run, "worker")
+            self.store.defer_maintenance(stale, ready_at=0)
+            current = self.store.claim(run, "worker")
+            with self.assertRaises(LostClaim):
+                self.store.defer_maintenance(stale, ready_at=0)
+            self.store.defer_maintenance(current, ready_at=0)
+
+    def test_renewed_claims_in_one_clock_tick_stay_distinct(self):
+        for renew_first in (False, True):
+            with (
+                self.subTest(renew_first=renew_first),
+                patch("fl_curiosity.store.time.time", return_value=1_800_000_000.0),
+            ):
+                run = self.store.start("upwork", SOURCE, fresh=True)
+                stale = self.store.claim(run, "worker", seconds=60 if renew_first else 120)
+                if renew_first:
+                    self.store.renew(stale)
+                self.store.defer_maintenance(dict(stale), ready_at=0)
+                current = self.store.claim(run, "worker", seconds=120 if renew_first else 60)
+                self.store.renew(current)
+                with self.assertRaises(LostClaim):
+                    self.store.defer_maintenance(stale, ready_at=0)
+                self.store.defer_maintenance(current, ready_at=0)
+
     def test_concurrent_reclaim_cannot_be_refunded_by_old_worker(self):
         run = self.store.start("upwork", SOURCE)
         task = self.store.claim(run, "old", seconds=1)

@@ -110,7 +110,7 @@ class WatchStore:
             if task["lease_until"] - now <= 60:
                 self.store.renew(task, seconds=seconds, now=now)
             return
-        expires = now + seconds
+        expires = self.store.new_expiry(now + seconds, now)
         with self.store.db:
             changed = self.store.db.execute(
                 "UPDATE tasks SET lease_until=? WHERE id=? AND status='running' "

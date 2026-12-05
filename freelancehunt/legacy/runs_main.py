@@ -20,6 +20,7 @@ from ..urls import profile_url
 from ..urls import freelancer_url
 from ..internals.diagnostics import safe_url
 from ...paths import FREELANCEHUNT_DB
+from ...artifacts import run_lock
 
 
 DATABASE = FREELANCEHUNT_DB
@@ -327,18 +328,11 @@ def monitor(*, database=DATABASE, workers=10, interval=300, cycles=None, headles
                 state['errors'].append({'job':event['job'], 'stage':'save', 'error':type(error).__name__, 'message':str(error)[:500]})
         state['updated_at'] = now()
         checkpoint(folder/'state.json',state)
-    import msvcrt
-    lock = (folder/'monitor.lock').open('a+b')
-    lock.seek(0)
-    if not lock.read(1):
-        lock.write(b'0')
-        lock.flush()
-    lock.seek(0)
+    lock = run_lock(folder)
     try:
-        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        lock.__enter__()
     except OSError:
-        lock.close()
-        raise RuntimeError('Monitor is already running')
+        raise RuntimeError('Monitor is already running') from None
     checkpoint(folder/'state.json', state)
     print(f'Monitor profiles={ready}; unavailable={unavailable}',flush=True)
     try:
@@ -379,7 +373,7 @@ def monitor(*, database=DATABASE, workers=10, interval=300, cycles=None, headles
                 while time.monotonic() < deadline and not stop_file.exists() and (cycles is None or state['cycle'] < cycles):
                     time.sleep(min(1, max(0,deadline-time.monotonic())))
     finally:
-        lock.close()
+        lock.__exit__(None, None, None)
         state.update(running=False, stopped_at=now())
         checkpoint(folder/'state.json',state)
     return state

@@ -53,6 +53,7 @@ class LostClaim(RuntimeError):
 
 class Store:
     def __init__(self, path):
+        self._issued = set()
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.path, timeout=30)
@@ -181,9 +182,10 @@ class Store:
                 (run_id, now, *(kinds or ()), *((task_id,) if task_id is not None else ())),
             ).fetchone()
             if row:
+                expires = self.new_expiry(now + seconds, now)
                 self.db.execute(
                     "UPDATE tasks SET status='running',owner=?,lease_until=?,attempts=attempts+1 WHERE id=?",
-                    (owner, now + seconds, row["id"]),
+                    (owner, expires, row["id"]),
                 )
                 row = dict(
                     self.db.execute("SELECT * FROM tasks WHERE id=?", (row["id"],)).fetchone()
@@ -193,6 +195,18 @@ class Store:
         except BaseException:
             self.db.rollback()
             raise
+
+    def new_expiry(self, expires, now):
+        """Return an expiry this open Store has not used for a live claim.
+
+        The expiry identifies a claim, and the Windows clock can repeat.
+        A repeated value moves down by the smallest step.
+        """
+        self._issued = {value for value in self._issued if value > now}
+        while expires in self._issued:
+            expires = math.nextafter(expires, -math.inf)
+        self._issued.add(expires)
+        return expires
 
     def renew(self, task, *, seconds=120, now=None):
         """Extend this exact live claim without resurrecting an expired owner.
@@ -205,7 +219,11 @@ class Store:
         now = time.time() if now is None else now
         if type(now) not in (int, float) or not math.isfinite(now):
             raise ValueError("invalid_claim_renewal_time")
-        expires = max(task["lease_until"], now + seconds)
+        expires = now + seconds
+        if expires > task["lease_until"]:
+            expires = self.new_expiry(expires, now)
+        else:
+            expires = task["lease_until"]
         with self.db:
             changed = self.db.execute(
                 "UPDATE tasks SET lease_until=? WHERE id=? AND status='running' "
