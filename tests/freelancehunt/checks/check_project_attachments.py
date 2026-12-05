@@ -7,12 +7,13 @@ from functools import partial
 from contextlib import closing
 from unittest.mock import patch
 from bs4 import BeautifulSoup
-from fl_curiosity.freelancehunt.shot_project import shot_project, parse_project_files
-from fl_curiosity.freelancehunt.shot_spec.download_files import download_files
-from fl_curiosity.freelancehunt.save_project import save_project
+from fl_curiosity.freelancehunt.shot import shot_project
+from fl_curiosity.freelancehunt.parsing.project import parse_project_files
+from fl_curiosity.freelancehunt.fetch.files import download_files
+from fl_curiosity.freelancehunt.legacy.save_project import save_project
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES, REPO_ROOT
 
-ROOT = REPO_ROOT / "freelancehunt"
+ROOT = REPO_ROOT / "freelancehunt" / "legacy"
 
 
 def check_project_attachments():
@@ -60,7 +61,7 @@ def check_project_attachments():
 
         fetch.file = file
         with patch(
-            "fl_curiosity.freelancehunt.shot_project.download_files",
+            "fl_curiosity.freelancehunt.shot.download_files",
             partial(download_files, root=root),
         ):
             project = shot_project(raw["url"], fetch=fetch)
@@ -91,7 +92,7 @@ def check_project_attachments():
             assert db.execute("SELECT count(*) FROM projects").fetchone()[0] == 1
         fetch.file = lambda asset, limit: None
         with patch(
-            "fl_curiosity.freelancehunt.shot_project.download_files",
+            "fl_curiosity.freelancehunt.shot.download_files",
             partial(download_files, root=root),
         ):
             failed = shot_project(raw["url"], fetch=fetch)
@@ -112,7 +113,7 @@ def check_project_attachments():
             AssertionError("No files should be downloaded")
         )
         with patch(
-            "fl_curiosity.freelancehunt.shot_project.download_files",
+            "fl_curiosity.freelancehunt.shot.download_files",
             partial(download_files, root=root),
         ):
             result = shot_project(raw["url"], fetch=no_files)

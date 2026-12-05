@@ -7,8 +7,8 @@ import sqlite3
 import tempfile
 import unittest
 
-from fl_curiosity.freelancehunt import store_v2
-from fl_curiosity.freelancehunt.store_v2 import (
+from fl_curiosity.freelancehunt.db import save as store_v2
+from fl_curiosity.freelancehunt.db.save import (
     JOURNAL_ROWS,
     prepare,
     save_employer,

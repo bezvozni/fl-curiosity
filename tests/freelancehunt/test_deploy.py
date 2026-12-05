@@ -5,8 +5,14 @@ import tempfile
 import unittest
 
 from fl_curiosity.artifacts import read_json, run_lock, write_json
-from fl_curiosity.freelancehunt.deploy import DeployError, Deployer, environment, package
-from fl_curiosity.freelancehunt.fresh_databases import create
+from fl_curiosity.freelancehunt.runs.deploy import (
+    DeployError,
+    Deployer,
+    environment,
+    module,
+    package,
+)
+from fl_curiosity.freelancehunt.runs.fresh_databases import create
 
 
 class FakeSystem:
@@ -181,6 +187,16 @@ class DeployTest(unittest.TestCase):
         variables = environment("D", "R")
         self.assertEqual("D", variables["FL_PARSING_DATA_DIR"])
         self.assertEqual("R", variables["FL_CURIOSITY_RESULTS_DIR"])
+
+    def test_releases_from_before_the_layout_change_start_their_root_modules(self):
+        checkout = self.results.parent / "checkout"
+        checkout.mkdir()
+        (checkout / "run.py").write_text('spec("fl_curiosity")', encoding="utf-8")
+        self.assertEqual("fl_curiosity.freelancehunt.supervise", module(checkout, "supervise"))
+        runs = checkout / "freelancehunt" / "runs"
+        runs.mkdir(parents=True)
+        (runs / "supervise.py").write_text("", encoding="utf-8")
+        self.assertEqual("fl_curiosity.freelancehunt.runs.supervise", module(checkout, "supervise"))
 
 
 if __name__ == "__main__":

@@ -2,17 +2,20 @@
 
 Восстановлены отдельные HTML-шоты, спецификации, сейверы и API-канал. `parser.py` сохраняет прежний интерфейс общего сборщика API-проектов.
 
-| Назначение | Файлы |
-|---|---|
-| Диспетчер и работники | `shots.py`, `browser.py`, `profiles.py` |
-| Проект, ставки и вложения | `shot_project.py`, `save_project.py` |
-| Заказчик и отзывы | `shot_employer.py`, `save_employer.py` |
-| Фрилансер, отзывы, портфолио | `shot_freelancer.py`, `save_freelancer.py` |
-| Карточка работы и медиа | `shot_showcase.py`, `shot_spec/portfolio.py`, `save_files.py` |
-| Загрузка файлов | `shot_spec/files.py`, `download_files.py`, `youtube.py` |
-| Каталог категорий и ссылки | `collect_categories.py`, `collect_projects.py`, `project_categories.py`, `save_projects.py` |
-| API-ресурсы | `api_resources.py`, `parser.py` |
-| Циклы и дозаполнение | `runs/main.py`, `runs/backfill_profiles.py` |
+Устройство по общему шаблону площадок ([ADR-0005](../docs/adr/0005-platform-code-layout.md)); импорты идут только сверху вниз, это проверяет `tests/freelancehunt/test_layout.py`.
+
+| Слой | Файлы | Что делает |
+|---|---|---|
+| Запуск | `runs/watch.py`, `runs/supervise.py`, `runs/deploy.py`, `runs/fresh_databases.py`, `runs/startup.ps1` | постоянный сбор, его надзор, выкладка тегов |
+| Очередь и план | `jobs.py`, `plan.py`, `failures.py` | задания и повторы; что снимать дальше; разбор ошибок запроса |
+| Шот | `shot.py`, `pool.py`, `async_pool.py` | одна страница = запрос → raw → разбор; пул HTTP-работников |
+| Запросы | `fetch/project.py`, `fetch/employer.py`, `fetch/freelancer.py`, `fetch/showcase.py`, `fetch/http.py`, `fetch/polite.py` | какие страницы и AJAX нужны сущности; сеанс Hub; паузы по IP |
+| Файлы (чёрный ящик) | `fetch/files.py`, `fetch/youtube.py` | скачивание вложений, медиа и YouTube |
+| Разбор | `parsing/project.py`, `parsing/employer.py`, `parsing/freelancer.py`, `parsing/showcase.py`, `parsing/reviews.py` | чистые функции raw → dict |
+| База v2 | `db/schema_v2.sql`, `db/save.py`, `db/receipts.py` | схема и весь SQL записи |
+| Адреса | `urls.py` | шаблоны URL, id и login |
+| API | `parser.py`, `api_resources.py` | канонический `parse()` и ресурсы API |
+| Наследие | `legacy/` | браузер, БД v1, прежние циклы `runs_main.py` и `backfill_profiles.py`; новый код отсюда не импортирует |
 
 Шоты принимают внедрённый `fetch`, возвращающий HTML, ответы страницы, время, URL и признаки полноты. Спецификации раскрывают интерфейс страницы и собирают новые ответы. Сейверы добавляют наблюдения и связи транзакционно. Свежая краткая запись не означает полного профиля, всех ставок, отзывов или скачанных оригиналов.
 
@@ -25,16 +28,16 @@ python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.freelancehunt init
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.freelancehunt shot project https://freelancehunt.com/project/SLUG/ID.html --output fl-curiosity/data/freelancehunt/project.json --db D:/coding-agents/earnings/freelancehunt.sqlite
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.freelancehunt parse project RAW_JSON --output fl-curiosity/data/freelancehunt/project.json --db D:/coding-agents/earnings/freelancehunt.sqlite
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.freelancehunt api --url https://api.freelancehunt.com/v2/skills --max-requests 1
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.freelancehunt.runs.main --help
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.freelancehunt.legacy.runs_main --help
 ```
 
 Типы `shot`/`parse`: `project`, `employer`, `freelancer`, `showcase`. `parse` читает сохранённый raw JSON шота и не открывает сеть. API-ресурсы сохраняют все нативные поля и используют общую устойчивую очередь; следующий URL проверяется по домену и пути ресурса. Эндпоинты с ограниченным доступом не становятся публичными от наличия сохранённого примера.
 
-Схема HTML-наблюдений — `schema.sql`; БД по умолчанию `freelancehunt.sqlite` в корне заработка (`D:/coding-agents/earnings`, `paths.RESULTS_DIR`). API-ресурсы — `freelancehunt-api.sqlite` там же с общей схемой Store. Нельзя накладывать HTML-схему на `../data/marketplaces.sqlite`; такое использование отклоняется. Исторические БД автоматически не открываются и не изменяются.
+Схема HTML-наблюдений v1 — `legacy/schema.sql`; БД по умолчанию `freelancehunt.sqlite` в корне заработка (`D:/coding-agents/earnings`, `paths.RESULTS_DIR`). API-ресурсы — `freelancehunt-api.sqlite` там же с общей схемой Store. Нельзя накладывать HTML-схему на `../data/marketplaces.sqlite`; такое использование отклоняется. Исторические БД автоматически не открываются и не изменяются.
 
 Каждый HTTP-работник получает отдельный HubTransport/lease; страница, отзывы и файлы используют одну сессию и cookies. IP не переключается внутри задания. Истёкшая сессия закрывается; следующее задание получает новую. Прежний `profile_id` обозначает номер работника, `headless` сохранён как совместимый аргумент и не запускает браузер. YouTube использует прокси той же сессии, требует FFmpeg и сохраняет временные файлы внутри проекта. CAPTCHA не считается успешным пустым результатом; старые solver-пакеты и личные профили не загружаются.
 
-`http.py` сохраняет прежний raw-шот, выполняет подтверждённые запросы ReviewsApp с AJAX-заголовками и проверяет страницы/владельца/общее число отзывов. Скрытые CSS-карточки портфолио читаются из HTML. Неизвестные blob-источники, модальные endpoints и динамические элементы остаются unresolved; полнота не выдумывается. CLI `shot` сохраняет исходный шот в `raw/` рядом с результатом до записи разобранных данных. Имя определяется содержимым; повтор не переписывает другой исходник. `browser.py` и прежние спецификации оставлены для исторических сценариев и изолированных тестов, рабочего автоматического fallback на Chrome нет.
+`fetch/http.py` сохраняет прежний raw-шот, выполняет подтверждённые запросы ReviewsApp с AJAX-заголовками и проверяет страницы/владельца/общее число отзывов. Скрытые CSS-карточки портфолио читаются из HTML. Неизвестные blob-источники, модальные endpoints и динамические элементы остаются unresolved; полнота не выдумывается. CLI `shot` сохраняет исходный шот в `raw/` рядом с результатом до записи разобранных данных. Имя определяется содержимым; повтор не переписывает другой исходник. `legacy/browser.py` и прежние спецификации оставлены для исторических сценариев и изолированных тестов, рабочего автоматического fallback на Chrome нет.
 
 Первоначальная приёмка: 21 сценарий прежних шотов/сейверов, включая Chrome на локальных перехваченных ответах; восемь настоящих API-примеров без потери полей. При HTTP-переходе живой API снова вернул 121 навык; реальная цепочка HTML профиля → два JSON-ответа отзывов на Proton NL93 сохранила все 21 отзыв, complete=true. Первый обычный GET отзывов возвращал HTML; подтверждённые `X-Requested-With: XMLHttpRequest` и `Accept: application/json` исправили получение JSON. Успех относится к этому профилю/маршруту; защищённые и динамические источники остаются отдельной проверкой.
 
@@ -49,7 +52,7 @@ python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.freelancehunt.runs.m
 Для приложения с asyncio используется адаптер того же пула:
 
 ```python
-from fl_curiosity.freelancehunt.async_shots import async_shot_pool
+from fl_curiosity.freelancehunt.async_pool import async_shot_pool
 
 async with async_shot_pool(workers=32) as run:
     async for event in run(jobs):
@@ -62,10 +65,10 @@ async with async_shot_pool(workers=32) as run:
 
 ## Постоянный сбор проектов и связанных сущностей
 
-Поручение пользователя от 24.11.2026: длительный аккуратный многопоточный сбор новых проектов, заказчиков, ставок, участников и их портфолио. `watch.py` управляет очередью; прежние `shot_project`/`parse_project`/`save_project`, `shot_employer`/`parse_employer`/`save_employer`, `shot_freelancer`/`parse_freelancer`/`save_freelancer` и `shot_showcase`/`parse_showcase`/`save_showcase` сохраняют свои обязанности и подробные форматы. Ставки и их авторы извлекаются шотом проекта. API обнаруживает проекты по всем навыкам, без прежнего фильтра группы 8.
+Поручение пользователя от 24.11.2026: длительный аккуратный многопоточный сбор новых проектов, заказчиков, ставок, участников и их портфолио. `runs/watch.py` управляет очередью; прежние `shot_project`/`parse_project`/`save_project`, `shot_employer`/`parse_employer`/`save_employer`, `shot_freelancer`/`parse_freelancer`/`save_freelancer` и `shot_showcase`/`parse_showcase`/`save_showcase` сохраняют свои обязанности и подробные форматы. Ставки и их авторы извлекаются шотом проекта. API обнаруживает проекты по всем навыкам, без прежнего фильтра группы 8.
 
 ```powershell
-python -X utf8 -B D:/coding-agents/earnings/fl-curiosity/run.py --module fl_curiosity.freelancehunt.supervise --workers 8 --solve-challenges
+python -X utf8 -B D:/coding-agents/earnings/fl-curiosity/run.py --module fl_curiosity.freelancehunt.runs.supervise --workers 8 --solve-challenges
 ```
 
 Успешный API HTTP-сеанс и исходная lease остаются у независимого API-работника между страницами и опросами. При сетевой ошибке контекст закрывается до повтора; срок lease не продлевается. При STOP завершение запроса и release выполняются в том же потоке владельца; неизвестное освобождение завершает контроллер с явной ошибкой, без повторного close.
@@ -111,7 +114,7 @@ Start-ScheduledTask -TaskName 'Earnings Freelancehunt'
 Проверка восстановления без сети и перезагрузки ПК:
 
 ```powershell
-python -X utf8 -B D:/coding-agents/earnings/fl-curiosity/run.py --tests fl_curiosity.freelancehunt.test_watch fl_curiosity.freelancehunt.test_supervise fl_curiosity.freelancehunt.test_http fl_curiosity.freelancehunt.test_async_workers fl_curiosity.freelancehunt.test_save_receipts
+python -X utf8 -B D:/coding-agents/earnings/fl-curiosity/run.py --tests fl_curiosity.tests.freelancehunt.test_watch fl_curiosity.tests.freelancehunt.test_supervise fl_curiosity.tests.freelancehunt.test_http fl_curiosity.tests.freelancehunt.test_async_workers fl_curiosity.tests.freelancehunt.test_save_receipts fl_curiosity.tests.freelancehunt.test_layout
 ```
 
 В тесте отдельный процесс действительно завершается `os._exit(17)` после native commit до завершения очереди. Проверяются освобождение OS-lock, чтение WAL/capture и ровно одна нативная запись после восстановления. Это не проверка отключения питания физического диска и не резервная копия данных.
@@ -129,7 +132,7 @@ python -X utf8 -B D:/coding-agents/earnings/fl-curiosity/run.py --tests fl_curio
 
 С 04.12.2026 сборщик `watch` пишет в `D:/coding-agents/earnings/freelancehunt-v2.sqlite`, а его служебная папка — `data/freelancehunt/v2` (очередь, исходники, журналы, `STOP`). Прежняя `freelancehunt.sqlite` (v1) и папка `data/freelancehunt/watch` не меняются; v1 открывают только старые теги и разовые инструменты (`save_*.py`, `runs`). Новая версия схемы всегда начинается с пустой базы, миграций нет: `store_v2.prepare` отказывается открывать базу другой версии (`PRAGMA user_version`).
 
-Схема — `schema_v2.sql`, весь SQL записи — в `store_v2.py`. Текущие таблицы имеют ключи сайта: `projects(project_id)`, `bids(bid_id)`, `freelancers(login)` и `employers(login)` с дополнительным `profile_id`, `works(work_id)`, `project_categories(project_id, category_id)`, `project_employers`. Файлы хранятся по содержимому: `files(sha256)`, `file_urls` (что отдавал URL, неудачные загрузки без sha256) и `attachments` (к какому проекту, ставке или работе относится URL). Запись — `INSERT ... ON CONFLICT DO UPDATE`; более старое наблюдение не перезаписывает текущую строку.
+Схема — `db/schema_v2.sql`, весь SQL записи — в `db/save.py`. Текущие таблицы имеют ключи сайта: `projects(project_id)`, `bids(bid_id)`, `freelancers(login)` и `employers(login)` с дополнительным `profile_id`, `works(work_id)`, `project_categories(project_id, category_id)`, `project_employers`. Файлы хранятся по содержимому: `files(sha256)`, `file_urls` (что отдавал URL, неудачные загрузки без sha256) и `attachments` (к какому проекту, ставке или работе относится URL). Запись — `INSERT ... ON CONFLICT DO UPDATE`; более старое наблюдение не перезаписывает текущую строку.
 
 Журналы `<сущность>_snapshots` получают новую строку только при изменении хеша содержимого; при том же содержимом сдвигается `last_seen_at` последней строки. Хеш не учитывает поля `observed_at`. Проект хранит список `bid_ids` без самих ставок, поэтому порядок ставок на странице не создаёт снимков. Автор ставки или заказчик проекта сначала появляется ссылкой без `data_json` и без снимка; снимок появляется после сохранения его профиля. Если тот же `profile_id` пришёл с новым логином, ссылки переходят на новый логин, а смена записывается в `login_changes`.
 
@@ -147,10 +150,10 @@ SELECT url, status FROM file_urls WHERE sha256 = '...';
 Рабочий сбор запускается из отдельной копии `D:/coding-agents/earnings/.prod-fh` на теге `fh-*`, а не из папки разработки. Служебные файлы (очередь, исходники, журналы) остаются в папке `data`, её путь передаётся через `--data`. Базы с собранными данными лежат в корне заработка `D:/coding-agents/earnings`. Каждый тег выкладывается со своей раскладкой: папка сбора `--folder` и база `--db`. Раскладка записывается в `release.json` для тега, поэтому откат запускает прежнюю версию с её папкой и базой, а старая версия не открывает базу новой схемы.
 
 ```powershell
-python -X utf8 -B run.py --module fl_curiosity.freelancehunt.deploy cut --ref main
-python -X utf8 -B run.py --module fl_curiosity.freelancehunt.deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-curiosity/data --solve-challenges
-python -X utf8 -B run.py --module fl_curiosity.freelancehunt.deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-curiosity/data --folder D:/coding-agents/earnings/headless/fl-curiosity/data/freelancehunt/v2 --db D:/coding-agents/earnings/freelancehunt-v2.sqlite --solve-challenges
-python -X utf8 -B run.py --module fl_curiosity.freelancehunt.deploy rollback --data D:/coding-agents/earnings/headless/fl-curiosity/data --solve-challenges
+python -X utf8 -B run.py --module fl_curiosity.freelancehunt.runs.deploy cut --ref main
+python -X utf8 -B run.py --module fl_curiosity.freelancehunt.runs.deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-curiosity/data --solve-challenges
+python -X utf8 -B run.py --module fl_curiosity.freelancehunt.runs.deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-curiosity/data --folder D:/coding-agents/earnings/headless/fl-curiosity/data/freelancehunt/v2 --db D:/coding-agents/earnings/freelancehunt-v2.sqlite --solve-challenges
+python -X utf8 -B run.py --module fl_curiosity.freelancehunt.runs.deploy rollback --data D:/coding-agents/earnings/headless/fl-curiosity/data --solve-challenges
 ```
 
 `test` и `cut` для каждого прогона создают новую папку `data/test-runs/<номер>` с пустыми тестовыми базами; на время прогона она же служит корнем баз (`FL_CURIOSITY_RESULTS_DIR`) и запускают `check.py` в чистой копии. Каждый тест обязан работать со своей новой базой: `verify_recovery` останавливает тест, который открыл рабочую базу или базу другого теста. После успеха тестовые базы удаляются, после ошибки остаются для разбора. Рабочие базы не используются. `cut` после успеха ставит тег. `deploy` создаёт `DRAIN`, ждёт завершения принятых заданий, переключает копию, запускает сбор и проверяет его состояние; при неудаче возвращает прежний тег. `STOP` принадлежит пользователю: выкладка его не создаёт и не удаляет, а при его наличии не начинается.

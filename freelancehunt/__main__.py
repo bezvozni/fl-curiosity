@@ -1,15 +1,15 @@
 """Freelancehunt HTML shots, saved-response parsing, savers and API resources."""
 
 import argparse
-import json
 import hashlib
+import json
 from pathlib import Path
 
 from .. import telemetry
-from . import api_resources
 from ..artifacts import read_json, write_json
 from ..paths import FREELANCEHUNT_API_DB
-from .save_files import DATABASE, ROOT, prepare_database, save_showcase
+from . import api_resources
+from .legacy.save_files import DATABASE, prepare_database, save_showcase
 
 
 def initialize(database):
@@ -24,15 +24,15 @@ def initialize(database):
 def save(kind, value, database):
     initialize(database)
     if kind == "project":
-        from .save_project import save_project
+        from .legacy.save_project import save_project
 
         return save_project([value], database)
     if kind == "employer":
-        from .save_employer import save_employer
+        from .legacy.save_employer import save_employer
 
         return save_employer(value, database)
     if kind == "freelancer":
-        from .save_freelancer import save_freelancer
+        from .legacy.save_freelancer import save_freelancer
 
         return save_freelancer(value, database)
     return save_showcase(value, database=database)
@@ -91,7 +91,7 @@ def main(argv=None):
             json.loads(Path(args.source).read_text(encoding="utf-8-sig"))
         )
     else:
-        from .shots import shot_session
+        from .pool import shot_session
 
         def archive_raw(raw):
             encoded = json.dumps(raw, ensure_ascii=False, sort_keys=True).encode("utf-8")

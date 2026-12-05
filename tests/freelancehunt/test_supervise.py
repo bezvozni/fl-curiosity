@@ -13,10 +13,11 @@ from unittest.mock import patch
 
 from fl_curiosity.artifacts import run_lock
 from fl_curiosity.freelancehunt import parser
-from fl_curiosity.freelancehunt.store_v2 import JOURNAL_ROWS
-from fl_curiosity.freelancehunt.supervise import supervise, supervisor_lock, worker_command
+from fl_curiosity.freelancehunt.db.save import JOURNAL_ROWS
+from fl_curiosity.freelancehunt.runs.supervise import supervise, supervisor_lock, worker_command
 from fl_curiosity.tests.freelancehunt.test_watch import project
-from fl_curiosity.freelancehunt.watch_store import WatchStore, entity
+from fl_curiosity.freelancehunt.jobs import WatchStore
+from fl_curiosity.freelancehunt.urls import entity
 from fl_curiosity.tests.paths import REPO_ROOT, TMP_DIR
 
 STATE = TMP_DIR / "fh-resilience-tests"
@@ -51,9 +52,10 @@ class SupervisorTests(unittest.TestCase):
             return Child(len(commands) == 2)
 
         with (
-            patch("fl_curiosity.freelancehunt.supervise.source_commit", return_value=None),
+            patch("fl_curiosity.freelancehunt.runs.supervise.source_commit", return_value=None),
             patch(
-                "fl_curiosity.freelancehunt.supervise.time.monotonic", side_effect=lambda: clock[0]
+                "fl_curiosity.freelancehunt.runs.supervise.time.monotonic",
+                side_effect=lambda: clock[0],
             ),
         ):
             state = supervise(
@@ -66,7 +68,7 @@ class SupervisorTests(unittest.TestCase):
             )
         self.assertEqual(len(commands), 2)
         self.assertEqual(commands[0], commands[1])
-        self.assertIn("fl_curiosity.freelancehunt.watch", commands[0])
+        self.assertIn("fl_curiosity.freelancehunt.runs.watch", commands[0])
         self.assertEqual(commands[0][4], str(REPO_ROOT / "run.py"))
         self.assertFalse(state["running"])
         self.assertEqual(state["last_exit"], 0)
@@ -118,8 +120,8 @@ class SupervisorTests(unittest.TestCase):
             write_json(path, value)
 
         with (
-            patch("fl_curiosity.freelancehunt.supervise.source_commit", return_value=None),
-            patch("fl_curiosity.freelancehunt.supervise.write_json", side_effect=publish),
+            patch("fl_curiosity.freelancehunt.runs.supervise.source_commit", return_value=None),
+            patch("fl_curiosity.freelancehunt.runs.supervise.write_json", side_effect=publish),
             patch("subprocess.Popen", return_value=Child()) as spawn,
         ):
             state = supervise(folder=self.folder, database=self.database, sleep=lambda _: None)

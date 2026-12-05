@@ -4,10 +4,10 @@ from pathlib import Path
 import json
 import sqlite3
 import tempfile
-from fl_curiosity.freelancehunt.shot_spec.download_files import download_files, readable
-from fl_curiosity.freelancehunt.save_files import prepare_database, save_files
-from fl_curiosity.freelancehunt.shot_showcase import shot_showcase
-from fl_curiosity.freelancehunt.shot_project import shot_project
+from fl_curiosity.freelancehunt.fetch.files import download_files, readable
+from fl_curiosity.freelancehunt.legacy.save_files import prepare_database, save_files
+from fl_curiosity.freelancehunt.shot import shot_showcase
+from fl_curiosity.freelancehunt.shot import shot_project
 from fl_curiosity.tests.paths import REPO_ROOT
 
 
@@ -36,7 +36,9 @@ def check_files():
         root = Path(temporary)
         database = root / "test.sqlite"
         db = sqlite3.connect(database)
-        db.executescript((REPO_ROOT / "freelancehunt" / "schema.sql").read_text(encoding="utf-8"))
+        db.executescript(
+            (REPO_ROOT / "freelancehunt" / "legacy" / "schema.sql").read_text(encoding="utf-8")
+        )
         db.close()
         prepare_database(database)
         source = {

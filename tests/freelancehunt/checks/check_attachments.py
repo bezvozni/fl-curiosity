@@ -7,15 +7,15 @@ from contextlib import contextmanager, closing
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from fl_curiosity.freelancehunt.save_files import prepare_database, save_files
-from fl_curiosity.freelancehunt.save_project import save_project
-from fl_curiosity.freelancehunt.shot_project import parse_project
-from fl_curiosity.freelancehunt.shot_project import parse_project_files
-from fl_curiosity.freelancehunt.shots import make_fetch, shots
-from fl_curiosity.freelancehunt.runs.main import main, group_categories, checkpoint
+from fl_curiosity.freelancehunt.legacy.save_files import prepare_database, save_files
+from fl_curiosity.freelancehunt.legacy.save_project import save_project
+from fl_curiosity.freelancehunt.parsing.project import parse_project
+from fl_curiosity.freelancehunt.parsing.project import parse_project_files
+from fl_curiosity.freelancehunt.pool import make_fetch, shots
+from fl_curiosity.freelancehunt.legacy.runs_main import main, group_categories, checkpoint
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES, REPO_ROOT
 
-ROOT = REPO_ROOT / "freelancehunt"
+ROOT = REPO_ROOT / "freelancehunt" / "legacy"
 
 
 def check_attachments():
@@ -118,7 +118,7 @@ def check_attachments():
             patch(
                 "pathlib.Path.replace", side_effect=[PermissionError("sharing violation"), None]
             ) as replace,
-            patch("fl_curiosity.freelancehunt.runs.main.time.sleep"),
+            patch("fl_curiosity.freelancehunt.legacy.runs_main.time.sleep"),
         ):
             checkpoint(root / "locked.json", {"test": True})
             assert replace.call_count == 2
@@ -135,7 +135,7 @@ def check_attachments():
             yield collect
 
         output = root / "run.json"
-        with patch("fl_curiosity.freelancehunt.runs.main.shot_session", session):
+        with patch("fl_curiosity.freelancehunt.legacy.runs_main.shot_session", session):
             result = main(database=dbpath, output=output)
         assert (
             calls == [[113, 192]]
@@ -151,7 +151,7 @@ def check_attachments():
             db.execute("UPDATE categories SET group_id=1")
             db.commit()
         with patch(
-            "fl_curiosity.freelancehunt.runs.main.shot_session",
+            "fl_curiosity.freelancehunt.legacy.runs_main.shot_session",
             side_effect=AssertionError("Unexpected browser"),
         ):
             try:
@@ -166,7 +166,7 @@ def check_attachments():
         return page
 
     opener.page = page
-    with patch("fl_curiosity.freelancehunt.shots.fetch_page", return_value=raw) as fetch_page:
+    with patch("fl_curiosity.freelancehunt.pool.fetch_page", return_value=raw) as fetch_page:
         fetch = make_fetch(opener, reuse=True, pause=lambda _: None)
         fetch(raw["url"])
         fetch(raw["url"].replace("/ua/project/", "/project/"))

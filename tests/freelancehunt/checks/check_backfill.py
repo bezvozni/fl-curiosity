@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 from contextlib import contextmanager
 from unittest.mock import patch
-from fl_curiosity.freelancehunt.runs import backfill_profiles as module
+from fl_curiosity.freelancehunt.legacy import backfill_profiles as module
 
 
 def check():
