@@ -1258,6 +1258,24 @@ class CatalogueTests(unittest.TestCase):
         self.assertIsNone(transport.solver)
         self.assertIsInstance(transport.gateway, GatewayClient)
 
+    def test_transport_counts_captcha_solves_in_collector_folder(self):
+        from fl_curiosity import captcha_ledger
+        from fl_curiosity.transport import HubTransport
+
+        transport = catalogue_transport(solve_challenges=True, ledger=self.root)
+
+        def solved_get(this, url, *, headers=None):
+            this.solves += 2
+            raise RuntimeError("target failed after solving")
+
+        with patch.object(HubTransport, "get", solved_get):
+            with self.assertRaises(RuntimeError):
+                transport.get("https://www.fiverr.com/categories")
+        self.assertEqual(sum(captcha_ledger.read(self.root).values()), 2)
+        unledgered = catalogue_transport(solve_challenges=True)
+        with patch.object(HubTransport, "get", lambda this, url, *, headers=None: b"ok"):
+            self.assertEqual(unledgered.get("https://www.fiverr.com/categories"), b"ok")
+
     def test_default_media_requester_uses_direct_route_media_transport(self):
         catalogue = Catalogue(self.root, transport_factory=Factory())
         try:

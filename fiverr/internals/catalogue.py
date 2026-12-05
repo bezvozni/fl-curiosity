@@ -1069,7 +1069,7 @@ def main(argv=None):
         cli.error("invalid collection limits")
 
     def make_transport():
-        return catalogue_transport(solve_challenges=args.solve_challenges)
+        return catalogue_transport(solve_challenges=args.solve_challenges, ledger=args.directory)
 
     with run_lock(args.directory / ".owner"):
         with telemetry.observe("fiverr", "fl_curiosity.fiverr.catalogue"):
