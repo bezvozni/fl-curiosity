@@ -8,11 +8,12 @@
 
 - Старое имя осталось намеренно в трёх местах. Телеметрия публикует `command` как `fl_parsing.<модуль>`, потому что по нему мониторы web-monitors узнают воркеры (см. MONITORING.md). Релизы Freelancehunt до переименования (`fh-2026.12.04-6` и раньше) deploy запускает под их пакетом `fl_parsing` и передаёт им обе пары переменных окружения. `RECOVERY-MODULES.json` и `RECOVERED-SOURCES.json` — история восстановления, их не меняли.
 - Ветки, начатые до переименования, конфликтуют с `main` почти в каждом файле, где есть импорты `fl_parsing`. На 05.12.2026 не влиты ветки `codex/*`: 1/32-readable-project-bids, 11-fiverr-retire-old-search, agent-run-marks, ci-distinct-queue-claims, ci-external-telemetry-tests, ci-freelancehunt-monitor-lock, ci-freelancehunt-priority-order, drop-task-timer, fh-file-layout, fh-frozen-context, fh-http-preparation, fiverr-category-reference, fiverr-category-run, fiverr-discovery-sdk, fiverr-entities, fiverr-readable, fiverr-reference-update, fiverr-runs-map, fl-parsing-developer-adhd, freelancehunt-queue-order, parser-core, standing-agent-workflow; а также `claude/main-test-versions` и `claude/project-thread-a5l36k`. Проще всего перед слиянием заменить в ветке `fl_parsing`→`fl_curiosity`, `fl-parsing`→`fl-curiosity` и `FL_PARSING`→`FL_CURIOSITY`, а затем решать оставшиеся конфликты.
-- Саму папку переименовывает скрипт `D:\coding-agents\earningsename-to-fl-curiosity.ps1`, а не код репозитория.
+- Саму папку переименовывает скрипт `D:\coding-agents\earnings
+ename-to-fl-curiosity.ps1`, а не код репозитория.
 
 ## Команды
 
-Всё, что запускает пользователь, лежит в [`runs/`](runs/): по короткому файлу на команду с примером вызова. Freelancehunt: `runs/fh_collect.py` (сбор), `runs/fh_deploy.py` (выкладка и откат).
+Всё, что запускает пользователь, лежит в [`runs/`](runs/): по короткому файлу на команду с примером вызова. Freelancehunt: `runs/fh_collect.py` (сбор), `runs/fh_deploy.py` (выкладка и откат). Upwork: `runs/upwork_replay.py` (база v2 из архива страниц). Fiverr: `runs/fiverr_collect.py`, `runs/fiverr_replay.py`. Утренний отчёт по Upwork и Fiverr: `runs/morning_report.py` (прирост за ночь, свежесть, причины остановки, решённые CAPTCHA и их оценочная цена; без запросов).
 
 ## Тесты, CI и архитектурные решения (ADR)
 
