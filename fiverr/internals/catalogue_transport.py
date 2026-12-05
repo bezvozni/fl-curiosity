@@ -5,6 +5,7 @@ import threading
 from requests import Response
 
 from ...transport import HTTPFailure, HubTransport
+from ... import captcha_ledger
 from .. import parser
 from .media import ALLOWED_HOSTS
 
@@ -60,8 +61,25 @@ def media_retry_delay(failures):
     return min(6 * 3600, 300 * 2 ** min(10, failures - 3))
 
 
-def catalogue_transport(*, solve_challenges=False):
-    return HubTransport(parser.DOMAINS, solve_challenges=solve_challenges)
+class CatalogueTransport(HubTransport):
+    """Hub transport that counts paid CAPTCHA solves in the collector folder."""
+
+    def __init__(self, *args, ledger=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.ledger = ledger
+
+    def get(self, url, *, headers=None):
+        before = self.solves
+        try:
+            return super().get(url, headers=headers)
+        finally:
+            if self.ledger is not None and self.solves > before:
+                captcha_ledger.record(self.ledger, self.solves - before)
+
+
+def catalogue_transport(*, solve_challenges=False, ledger=None):
+    """`ledger` is the collector folder that keeps captcha-solves.json."""
+    return CatalogueTransport(parser.DOMAINS, solve_challenges=solve_challenges, ledger=ledger)
 
 
 BINARY_MEDIA_TYPES = ("image/", "video/", "audio/", "application/pdf", "application/octet-stream")
