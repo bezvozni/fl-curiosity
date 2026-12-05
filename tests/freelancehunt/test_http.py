@@ -15,14 +15,14 @@ from bs4 import BeautifulSoup
 from fl_curiosity.files import IncompleteFile
 from fl_curiosity.model import BlockedError, ParseError
 from fl_curiosity.transport import HTTPFailure
-from fl_curiosity.freelancehunt.http import fetch_session
-from fl_curiosity.freelancehunt.shot_employer import parse_employer
-from fl_curiosity.freelancehunt.shot_freelancer import parse_freelancer
-from fl_curiosity.freelancehunt.shot_project import parse_project
-from fl_curiosity.freelancehunt.shot_showcase import parse_showcase
-from fl_curiosity.freelancehunt.shot_spec.employer import prepare_employer
-from fl_curiosity.freelancehunt.shot_spec.freelancer import prepare_freelancer
-from fl_curiosity.freelancehunt.shot_spec.portfolio import prepare_portfolio
+from fl_curiosity.freelancehunt.internals.http import fetch_session
+from fl_curiosity.freelancehunt.parsing.employer import parse_employer
+from fl_curiosity.freelancehunt.parsing.freelancer import parse_freelancer
+from fl_curiosity.freelancehunt.parsing.project import parse_project
+from fl_curiosity.freelancehunt.parsing.showcase import parse_showcase
+from fl_curiosity.freelancehunt.fetch.employer import prepare_employer
+from fl_curiosity.freelancehunt.fetch.freelancer import prepare_freelancer
+from fl_curiosity.freelancehunt.fetch.showcase import prepare_portfolio
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES, STATE_TESTS
 
 DATA = FREELANCEHUNT_FIXTURES / "data"
@@ -426,9 +426,9 @@ class HTTPTests(unittest.TestCase):
                         fetch(url)
 
     def test_public_worker_uses_http_and_keeps_callbacks(self):
-        from fl_curiosity.freelancehunt.shots import shot_session
-        from fl_curiosity.freelancehunt.shot_project import parse_project_files
-        from fl_curiosity.freelancehunt.shot_spec.download_files import download_files
+        from fl_curiosity.freelancehunt.internals.pool import shot_session
+        from fl_curiosity.freelancehunt.parsing.project import parse_project_files
+        from fl_curiosity.freelancehunt.internals.files import download_files
 
         raw = saved("project-category-raw.json")
         responses = {raw["url"]: response(raw["html"])}
@@ -443,11 +443,11 @@ class HTTPTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=state) as temporary:
             with (
                 patch(
-                    "fl_curiosity.freelancehunt.browser.browser_session",
+                    "fl_curiosity.freelancehunt.legacy.browser.browser_session",
                     side_effect=AssertionError("No Chrome"),
                 ),
                 patch(
-                    "fl_curiosity.freelancehunt.shot_project.download_files",
+                    "fl_curiosity.freelancehunt.shot.download_files",
                     side_effect=lambda value, **options: download_files(
                         value, root=Path(temporary), **options
                     ),
@@ -483,7 +483,7 @@ class HTTPTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=state) as temporary:
             target = Path(temporary) / "project.json"
             with (
-                patch("fl_curiosity.freelancehunt.shots.shot_session", session),
+                patch("fl_curiosity.freelancehunt.internals.pool.shot_session", session),
                 redirect_stdout(io.StringIO()),
             ):
                 self.assertEqual(main(["shot", "project", raw["url"], "--output", str(target)]), 0)
@@ -494,7 +494,7 @@ class HTTPTests(unittest.TestCase):
             self.assertEqual(json.loads(target.read_bytes()), {"project_id": 1657908})
 
     def test_parallel_worker_reopens_expired_session_before_next_project(self):
-        from fl_curiosity.freelancehunt.shots import parallel_shots
+        from fl_curiosity.freelancehunt.internals.pool import parallel_shots
 
         opened = []
         closed = []
@@ -514,7 +514,7 @@ class HTTPTests(unittest.TestCase):
             finally:
                 closed.append(number)
 
-        with patch("fl_curiosity.freelancehunt.shots.shot_session", session):
+        with patch("fl_curiosity.freelancehunt.internals.pool.shot_session", session):
             result = list(
                 parallel_shots(
                     [

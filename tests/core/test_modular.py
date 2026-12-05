@@ -11,7 +11,7 @@ from unittest.mock import patch, Mock
 from fl_curiosity.tests.paths import FIVERR_FIXTURES, FREELANCEHUNT_FIXTURES, STATE_TESTS
 from fl_curiosity.freelancehunt import api_resources
 from fl_curiosity.model import ParseError
-from fl_curiosity.freelancehunt.shots import shot_pool
+from fl_curiosity.freelancehunt.internals.pool import shot_pool
 
 
 class ModularTests(unittest.TestCase):
@@ -340,8 +340,8 @@ class ModularTests(unittest.TestCase):
                 closed.append(number)
 
         with (
-            patch("fl_curiosity.freelancehunt.shots.select_profile"),
-            patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session),
+            patch("fl_curiosity.freelancehunt.internals.pool.select_profile"),
+            patch("fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session),
         ):
             with shot_pool(profile_ids=[0]) as run:
                 self.assertEqual(
@@ -371,7 +371,7 @@ class ModularTests(unittest.TestCase):
 
     def test_shot_database_does_not_accept_common_store(self):
         from fl_curiosity.store import Store
-        from fl_curiosity.freelancehunt.save_files import prepare_database
+        from fl_curiosity.freelancehunt.legacy.save_files import prepare_database
 
         with tempfile.TemporaryDirectory(dir=STATE_TESTS) as temp:
             path = Path(temp) / "marketplaces.sqlite"

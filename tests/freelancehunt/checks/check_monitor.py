@@ -6,9 +6,9 @@ import threading
 from pathlib import Path
 from contextlib import contextmanager
 from unittest.mock import patch
-from fl_curiosity.freelancehunt.runs import main
-from fl_curiosity.freelancehunt.shots import shot_pool
-from fl_curiosity.freelancehunt.save_employer import save_employer
+from fl_curiosity.freelancehunt.legacy import runs_main as main
+from fl_curiosity.freelancehunt.internals.pool import shot_pool
+from fl_curiosity.freelancehunt.legacy.save_employer import save_employer
 from fl_curiosity.tests.paths import REPO_ROOT
 
 
@@ -33,8 +33,8 @@ def check_pool():
             closed[profile_id] = threading.get_ident()
 
     with (
-        patch("fl_curiosity.freelancehunt.shots.select_profile"),
-        patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session),
+        patch("fl_curiosity.freelancehunt.internals.pool.select_profile"),
+        patch("fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session),
     ):
         with shot_pool(profile_ids=tuple(range(10))) as run:
             assert (
@@ -55,7 +55,7 @@ def check_storage():
     with tempfile.TemporaryDirectory() as tmp:
         dbpath = Path(tmp) / "freelancehunt.sqlite"
         db = sqlite3.connect(dbpath)
-        schema = REPO_ROOT / "freelancehunt" / "schema.sql"
+        schema = REPO_ROOT / "freelancehunt" / "legacy" / "schema.sql"
         db.executescript(schema.read_text(encoding="utf-8"))
         rid = db.execute("INSERT INTO records DEFAULT VALUES").lastrowid
         db.execute(

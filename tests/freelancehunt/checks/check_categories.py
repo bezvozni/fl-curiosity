@@ -5,7 +5,11 @@ import sys
 import tempfile
 from pathlib import Path
 from contextlib import closing
-from fl_curiosity.freelancehunt.collect_categories import ROOT, parse_categories, save_categories
+from fl_curiosity.freelancehunt.legacy.collect_categories import (
+    ROOT,
+    parse_categories,
+    save_categories,
+)
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES
 
 

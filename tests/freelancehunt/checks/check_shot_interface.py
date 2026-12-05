@@ -4,8 +4,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit, parse_qs
 from unittest.mock import patch
-from fl_curiosity.freelancehunt.shots import make_fetch, shots, category_pages
-from fl_curiosity.freelancehunt.collect_projects import collect_projects
+from fl_curiosity.freelancehunt.internals.pool import make_fetch, shots, category_pages
+from fl_curiosity.freelancehunt.legacy.collect_projects import collect_projects
 
 
 def check_interface():
@@ -27,8 +27,8 @@ def check_interface():
         }
 
     with (
-        patch("fl_curiosity.freelancehunt.shots.fetch_page", side_effect=fetch_page),
-        patch("fl_curiosity.freelancehunt.shots.inspect_page") as inspect,
+        patch("fl_curiosity.freelancehunt.internals.pool.fetch_page", side_effect=fetch_page),
+        patch("fl_curiosity.freelancehunt.internals.pool.inspect_page") as inspect,
     ):
         first = make_fetch(opener("first"), pause=lambda _: None)
         second = make_fetch(opener("second"), pause=lambda _: None)
@@ -100,7 +100,7 @@ def check_categories():
     assert result[1]["category_ids"] == [192, 113]
     calls.clear()
     with patch(
-        "fl_curiosity.freelancehunt.shots.category_pages",
+        "fl_curiosity.freelancehunt.internals.pool.category_pages",
         side_effect=AssertionError("Pagination must not be inspected"),
     ):
         first = shots(
@@ -146,7 +146,7 @@ def check_categories():
                 raise AssertionError("Invalid categories accepted")
     assert calls == before
     with patch(
-        "fl_curiosity.freelancehunt.shots.shot_project", return_value={"project_id": 1}
+        "fl_curiosity.freelancehunt.internals.pool.shot_project", return_value={"project_id": 1}
     ) as shot:
         assert shots(
             ["https://freelancehunt.com/project/test/1.html"],

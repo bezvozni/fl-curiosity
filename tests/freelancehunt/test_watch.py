@@ -56,22 +56,23 @@ class CredentialError(RuntimeError):
 
 
 from fl_curiosity.freelancehunt import parser
-from fl_curiosity.freelancehunt.http import fetch_session
-from fl_curiosity.freelancehunt.shot_project import parse_project
-from fl_curiosity.freelancehunt.shots import shot_pool
-from fl_curiosity.freelancehunt.store_v2 import JOURNAL_ROWS
+from fl_curiosity.freelancehunt.internals.http import fetch_session
+from fl_curiosity.freelancehunt.parsing.project import parse_project
+from fl_curiosity.freelancehunt.internals.pool import shot_pool
+from fl_curiosity.freelancehunt.db.save import JOURNAL_ROWS
 from fl_curiosity.tests.freelancehunt.test_http import Transport, response
-from fl_curiosity.freelancehunt.watch import (
-    PoliteTransport,
-    RequestGate,
+from fl_curiosity.freelancehunt.internals.polite import PoliteTransport, RequestGate
+from fl_curiosity.freelancehunt.internals.failures import (
     RouteCoolingDown,
     ReleaseUnknown,
-    capture_complete,
     failure_info,
-    public_url,
-    run,
 )
-from fl_curiosity.freelancehunt.watch_store import WatchStore, children, entity
+from fl_curiosity.freelancehunt.plan import capture_complete
+from fl_curiosity.freelancehunt.urls import public_url
+from fl_curiosity.freelancehunt.internals.watch import run
+from fl_curiosity.freelancehunt.internals.jobs import WatchStore
+from fl_curiosity.freelancehunt.plan import children
+from fl_curiosity.freelancehunt.urls import entity
 
 DATA = FREELANCEHUNT_FIXTURES / "data"
 
@@ -582,7 +583,7 @@ class WatchTests(unittest.TestCase):
         self.seed(project()["url"])
         job = self.queue.next_job()
         with patch(
-            "fl_curiosity.freelancehunt.watch_store.write_json", side_effect=OSError("disk")
+            "fl_curiosity.freelancehunt.internals.jobs.write_json", side_effect=OSError("disk")
         ):
             with self.assertRaises(OSError):
                 self.queue.fail(
@@ -614,7 +615,7 @@ class WatchTests(unittest.TestCase):
             finally:
                 closed.append(number)
 
-        with patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session):
+        with patch("fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session):
             with shot_pool(
                 workers=1,
                 recycle_on_error=True,
@@ -774,7 +775,8 @@ class WatchTests(unittest.TestCase):
         transport = PoliteTransport(("freelancehunt.com",), None)
         transport.challenge_acceptance = {"same_lease": True}
         with patch(
-            "fl_curiosity.freelancehunt.watch.HubTransport.get", return_value=(body, 200, url)
+            "fl_curiosity.freelancehunt.internals.polite.HubTransport.get",
+            return_value=(body, 200, url),
         ):
             self.assertEqual(transport.get(url), (body, 200, url))
         self.assertIsNone(transport.challenge_acceptance)
@@ -1022,7 +1024,7 @@ class WatchTests(unittest.TestCase):
 
 class PoolLifecycleTests(unittest.TestCase):
     def run_with_status_fault(self, folder, winerror):
-        from fl_curiosity.freelancehunt import watch
+        from fl_curiosity.freelancehunt.internals import watch
 
         database = folder.parent / "native.sqlite"
         data = json.loads((DATA / "freelancer-data.json").read_text(encoding="utf-8"))
@@ -1067,11 +1069,16 @@ class PoolLifecycleTests(unittest.TestCase):
             actual_write(path, value)
 
         with (
-            patch("fl_curiosity.freelancehunt.watch.PoliteTransport", Source),
-            patch("fl_curiosity.freelancehunt.watch.shot_pool", side_effect=pool),
-            patch("fl_curiosity.freelancehunt.watch.telemetry.reporter", return_value=None),
-            patch("fl_curiosity.freelancehunt.watch.time.monotonic", side_effect=lambda: clock[0]),
-            patch("fl_curiosity.freelancehunt.watch.write_json", side_effect=publish),
+            patch("fl_curiosity.freelancehunt.internals.watch.PoliteTransport", Source),
+            patch("fl_curiosity.freelancehunt.internals.watch.shot_pool", side_effect=pool),
+            patch(
+                "fl_curiosity.freelancehunt.internals.watch.telemetry.reporter", return_value=None
+            ),
+            patch(
+                "fl_curiosity.freelancehunt.internals.watch.time.monotonic",
+                side_effect=lambda: clock[0],
+            ),
+            patch("fl_curiosity.freelancehunt.internals.watch.write_json", side_effect=publish),
         ):
             state = run(folder=folder, database=database, stop_requested=lambda: stopped[0])
         self.assertEqual(len(injected), 1)
@@ -1147,9 +1154,12 @@ class PoolLifecycleTests(unittest.TestCase):
                 queue.store.db.execute("UPDATE tasks SET attempts=20")
             queue.close()
             with (
-                patch("fl_curiosity.freelancehunt.watch.PoliteTransport", Source),
-                patch("fl_curiosity.freelancehunt.watch.shot_pool", side_effect=pool),
-                patch("fl_curiosity.freelancehunt.watch.telemetry.reporter", return_value=None),
+                patch("fl_curiosity.freelancehunt.internals.watch.PoliteTransport", Source),
+                patch("fl_curiosity.freelancehunt.internals.watch.shot_pool", side_effect=pool),
+                patch(
+                    "fl_curiosity.freelancehunt.internals.watch.telemetry.reporter",
+                    return_value=None,
+                ),
             ):
                 state = run(
                     folder=folder, database=database, workers=1, stop_requested=lambda: bool(calls)
@@ -1205,10 +1215,16 @@ class PoolLifecycleTests(unittest.TestCase):
             queue.store.start(parser.NAME, entity(project()["url"])[2], kind="detail", fresh=True)
             queue.close()
             with (
-                patch("fl_curiosity.freelancehunt.watch.PoliteTransport", Source),
-                patch("fl_curiosity.freelancehunt.watch.shot_pool", side_effect=pool),
-                patch("fl_curiosity.freelancehunt.watch.telemetry.reporter", return_value=None),
-                patch("fl_curiosity.freelancehunt.watch.time.time", side_effect=lambda: wall[0]),
+                patch("fl_curiosity.freelancehunt.internals.watch.PoliteTransport", Source),
+                patch("fl_curiosity.freelancehunt.internals.watch.shot_pool", side_effect=pool),
+                patch(
+                    "fl_curiosity.freelancehunt.internals.watch.telemetry.reporter",
+                    return_value=None,
+                ),
+                patch(
+                    "fl_curiosity.freelancehunt.internals.watch.time.time",
+                    side_effect=lambda: wall[0],
+                ),
             ):
                 state = run(
                     folder=folder, database=database, workers=1, stop_requested=lambda: stopped[0]
@@ -1238,8 +1254,11 @@ class PoolLifecycleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "watch"
             with (
-                patch("fl_curiosity.freelancehunt.watch.PoliteTransport", Source),
-                patch("fl_curiosity.freelancehunt.watch.telemetry.reporter", return_value=None),
+                patch("fl_curiosity.freelancehunt.internals.watch.PoliteTransport", Source),
+                patch(
+                    "fl_curiosity.freelancehunt.internals.watch.telemetry.reporter",
+                    return_value=None,
+                ),
             ):
                 with self.assertRaises(ReleaseUnknown):
                     run(
@@ -1317,11 +1336,14 @@ class PoolLifecycleTests(unittest.TestCase):
             calls.clear()
             with self.subTest(network_failure=fail_once), tempfile.TemporaryDirectory() as tmp:
                 with (
-                    patch("fl_curiosity.freelancehunt.watch.PoliteTransport", Source),
-                    patch("fl_curiosity.freelancehunt.watch.shot_pool", side_effect=pool),
-                    patch("fl_curiosity.freelancehunt.watch.telemetry.reporter", return_value=None),
+                    patch("fl_curiosity.freelancehunt.internals.watch.PoliteTransport", Source),
+                    patch("fl_curiosity.freelancehunt.internals.watch.shot_pool", side_effect=pool),
                     patch(
-                        "fl_curiosity.freelancehunt.watch.failure_info",
+                        "fl_curiosity.freelancehunt.internals.watch.telemetry.reporter",
+                        return_value=None,
+                    ),
+                    patch(
+                        "fl_curiosity.freelancehunt.internals.watch.failure_info",
                         side_effect=immediate_failure,
                     ),
                 ):
@@ -1363,9 +1385,10 @@ class PoolLifecycleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             started = time.monotonic()
             with (
-                patch("fl_curiosity.freelancehunt.watch.PoliteTransport", Source),
+                patch("fl_curiosity.freelancehunt.internals.watch.PoliteTransport", Source),
                 patch(
-                    "fl_curiosity.freelancehunt.watch.telemetry.reporter", return_value=Publisher()
+                    "fl_curiosity.freelancehunt.internals.watch.telemetry.reporter",
+                    return_value=Publisher(),
                 ),
             ):
                 run(
@@ -1455,7 +1478,7 @@ class PoolLifecycleTests(unittest.TestCase):
             while len(finished) < 3:
                 yield pending.pop(0) if pending else None
 
-        with patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session):
+        with patch("fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session):
             with shot_pool(workers=2, on_tick=lambda: None) as collect:
                 for event in collect(jobs()):
                     finished.add(event["data"])
@@ -1482,7 +1505,7 @@ class PoolLifecycleTests(unittest.TestCase):
             finally:
                 closed.append(number)
 
-        with patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session):
+        with patch("fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session):
             with shot_pool(
                 workers=1,
                 recycle_on_error=True,
@@ -1567,7 +1590,7 @@ class PoolLifecycleTests(unittest.TestCase):
             ("Solver route network failure", 401, 5),
         ):
             with patch(
-                "fl_curiosity.freelancehunt.watch.HubTransport.get",
+                "fl_curiosity.freelancehunt.internals.polite.HubTransport.get",
                 side_effect=HTTPFailure(message, status_code=status),
             ):
                 with self.assertRaises(HTTPFailure):
@@ -1595,7 +1618,10 @@ class PoolLifecycleTests(unittest.TestCase):
             rejected.clear()
             error = HTTPFailure(message, status_code=status)
             with self.subTest(message=message, status=status):
-                with patch("fl_curiosity.freelancehunt.watch.HubTransport.get", side_effect=error):
+                with patch(
+                    "fl_curiosity.freelancehunt.internals.polite.HubTransport.get",
+                    side_effect=error,
+                ):
                     with self.assertRaises(HTTPFailure) as caught:
                         transport.get("https://freelancehunt.com/project/test/1.html")
                 self.assertIs(caught.exception, error)
@@ -1758,10 +1784,13 @@ class PoolLifecycleTests(unittest.TestCase):
             folder, database = Path(tmp) / "watch", Path(tmp) / "entities.sqlite"
             deadline = time.monotonic() + 8
             with (
-                patch("fl_curiosity.freelancehunt.watch.PoliteTransport", Source),
-                patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session),
+                patch("fl_curiosity.freelancehunt.internals.watch.PoliteTransport", Source),
                 patch(
-                    "fl_curiosity.freelancehunt.watch.telemetry.observe", return_value=nullcontext()
+                    "fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session
+                ),
+                patch(
+                    "fl_curiosity.freelancehunt.internals.watch.telemetry.observe",
+                    return_value=nullcontext(),
                 ),
             ):
                 state = run(
