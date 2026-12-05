@@ -20,6 +20,11 @@ SDK = Path("D:/coding-agents/web-monitors/kit/track.py")
 
 
 def reporter(project):
+    from . import instance
+
+    if instance.is_test():
+        # A test version shows up as its own project, never as the main collector.
+        project = f"{project}-test-{instance.name()}"
     spec = importlib.util.spec_from_file_location("parser_shared_track", SDK)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

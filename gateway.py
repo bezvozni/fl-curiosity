@@ -13,6 +13,8 @@ import urllib.parse
 import urllib.request
 from urllib.parse import urlsplit, urlunsplit
 
+from . import instance
+
 DEFAULT_GATEWAY_URL = "http://127.0.0.1:18890"
 CHECK_BODY_LIMIT = 1024 * 1024
 
@@ -139,7 +141,10 @@ class GatewayClient:
             self.api_url + path,
             data=data,
             method=method,
-            headers={"Content-Type": "application/json"},
+            headers={
+                "Content-Type": "application/json",
+                "X-FL-Curiosity-Instance": instance.tag(),
+            },
         )
         try:
             with self.opener.open(
