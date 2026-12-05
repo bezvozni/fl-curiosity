@@ -3,6 +3,9 @@
 URL check, request (fetch_project), parse raw -> dict (JSON first, HTML only for missing
 fields; bids and attachments), the shot that ties them together, the SQL that saves it, what
 it leads to and when a capture is complete. The KIND row at the bottom registers it.
+
+Parsing is pure: no network, no files, no database. The observation time comes from the
+fetcher (raw["fetched_at"]); a re-parse never invents a new one.
 """
 
 import json
@@ -28,7 +31,51 @@ from ..db.receipts import SaveReceipt
 from ..internals.diagnostics import observe_shot
 from ..internals.files import download_files
 from ..kind import Kind
-from ..urls import PROJECT_URL, project_url
+from ..urls import PROFILE_URL, PROJECT_URL, project_url
+
+# Where each field sits on the page (CSS selectors for BeautifulSoup).
+# If the site changes its markup, fix the selector here first.
+JSON_BLOCKS = 'script[type="application/ld+json"],script[type="application/json"],[data-vue-component][data-props]'
+PROJECT_TITLE = "h1.assignment-title"
+PROJECT_DESCRIPTION = ".assignment-description"
+PROJECT_BUDGET = ".assignment-budget"
+EMPLOYER_LINKS = '.name a[href*="/employer/"]'
+BIDS_TAB = "#tab-active_bids"
+BIDS_SECTION = "#active_bids"
+PAGE_CHROME = "script,style,noscript,input,textarea,header,footer,nav,.adaptive-drawer"
+PAGE_MAIN = "main"
+BID_NOTICES = ".notice-empty"
+HIDDEN_BIDS_ICON = ".ri-eye-off-line"
+BID_ROWS = "article.bid[id]"
+BID_AUTHOR = '.bid-header a[href*="/freelancer/"]'
+BID_COMMENT = ".bid-comment"
+BID_STATS = ".bid-stats-item__value"
+POSITIVE_REVIEWS_ICON = ".ri-thumb-up-line"
+NEGATIVE_REVIEWS_ICON = ".ri-thumb-down-line"
+AUTHOR_STATS = ".stats-cell"
+NON_PROJECT_ATTACHMENTS = "article.bid, #active_bids, aside"
+ATTACHMENT_LINKS = "a[href]"
+
+# Value patterns: ids, numbers and the "bids are hidden" notice.
+PROJECT_MPN = re.compile(r"(?:FREELANCEHUNT-PROJECT-)?([1-9]\d*)")
+DIGITS = re.compile(r"\d+")
+INTEGER = re.compile(r"-?\d+")
+BID_ID = re.compile(r"bid-([1-9]\d*)")
+HIDDEN_NOTICE = re.compile(r"hidden|скрыт|прихов", re.I)
+
+
+def text(node):
+    """Visible text or None: absent nodes are not empty strings."""
+    return node.get_text(" ", strip=True) if node else None
+
+
+def parse_project_text(html, url, *, observed_at=None, responses=(), load=None):
+    """Parse page text you already have (no raw shot file needed). Never fetches or saves."""
+    return parse_project(
+        {"html": html, "url": url, "fetched_at": observed_at, "responses": responses, "load": load}
+    )
+    """Raw shot of a project page -> project dict with bids."""
+
 
 UPSERT_PROJECT = """
 INSERT INTO projects(project_id,url,title,description,budget,data_json,content_hash,
@@ -137,7 +184,7 @@ def parse_project_json(documents, url):
             if kinds != "Product" and not (isinstance(kinds, list) and "Product" in kinds):
                 continue
             identities = []
-            mpn = re.fullmatch(r"(?:FREELANCEHUNT-PROJECT-)?([1-9]\d*)", str(value.get("mpn", "")))
+            mpn = PROJECT_MPN.fullmatch(str(value.get("mpn", "")))
             if mpn:
                 identities.append(int(mpn[1]))
             for key in ("url", "@id"):
@@ -163,7 +210,7 @@ def pack_project(raw, product, html_data, issues):
     return {
         "project_id": project_id,
         "url": url,
-        "observed_at": raw.get("fetched_at") or datetime.now(timezone.utc).isoformat(),
+        "observed_at": raw.get("fetched_at"),
         "title": title,
         "description": description,
         "budget": html_data["budget"],
@@ -213,12 +260,15 @@ def parse_project_files(raw):
     }
 
 
+###############################################################################
+# HTML
+###############################################################################
+
+
 def read_json_html(html):
     soup = BeautifulSoup(html, "html.parser")
     documents, issues = [], []
-    for node in soup.select(
-        'script[type="application/ld+json"],script[type="application/json"],[data-vue-component][data-props]'
-    ):
+    for node in soup.select(JSON_BLOCKS):
         try:
             documents.append(json.loads(node.get("data-props") or node.get_text()))
         except (ValueError, TypeError):
@@ -229,42 +279,33 @@ def read_json_html(html):
 
 
 def parse_project_html(html, url, missing):
-    profile_url = re.compile(
-        r"https://freelancehunt\.com/(?:ua/|en/|ru/)?(?P<role>employer|freelancer)/[^/?#\s]+\.html"
-    )
     soup = BeautifulSoup(html, "html.parser")
 
-    def text(node):
-        return node.get_text(" ", strip=True) if node else None
-
-    title = text(soup.select_one("h1.assignment-title")) if "name" in missing else None
+    title = text(soup.select_one(PROJECT_TITLE)) if "name" in missing else None
     description = None
     if "description" in missing:
         node = next(
             (
                 node
-                for node in soup.select(".assignment-description")
+                for node in soup.select(PROJECT_DESCRIPTION)
                 if node.find_parent("article", class_="bid") is None
             ),
             None,
         )
         description = text(node)
-    budget = text(soup.select_one(".assignment-budget"))
+    budget = text(soup.select_one(PROJECT_BUDGET))
     employers = {}
-    for link in soup.select('.name a[href*="/employer/"]'):
+    for link in soup.select(EMPLOYER_LINKS):
         target = urlsplit(urljoin(url, link["href"]))
         address = urlunsplit((target.scheme, target.netloc, target.path, "", ""))
-        match = profile_url.fullmatch(address)
+        match = PROFILE_URL.fullmatch(address)
         if match and match["role"] == "employer":
             employers[address] = {"url": address, "name": text(link)}
-    count = re.search(
-        r"\d+",
-        (text(soup.select_one("#tab-active_bids")) or "").replace("\u00a0", "").replace(" ", ""),
+    count = DIGITS.search(
+        (text(soup.select_one(BIDS_TAB)) or "").replace("\u00a0", "").replace(" ", ""),
     )
-    bids = parse_bids_html(soup.select_one("#active_bids"), int(count[0]) if count else None, url)
-    for node in soup.select(
-        "script,style,noscript,input,textarea,header,footer,nav,.adaptive-drawer"
-    ):
+    bids = parse_bids_html(soup.select_one(BIDS_SECTION), int(count[0]) if count else None, url)
+    for node in soup.select(PAGE_CHROME):
         node.decompose()
     return {
         "title": title,
@@ -272,34 +313,28 @@ def parse_project_html(html, url, missing):
         "budget": budget,
         "employers": list(employers.values()),
         "bids": bids,
-        "public_page_text": text(soup.select_one("main") or soup.body or soup),
+        "public_page_text": text(soup.select_one(PAGE_MAIN) or soup.body or soup),
     }
 
 
 def parse_bids_html(section, advertised_count, url):
-    profile_url = re.compile(
-        r"https://freelancehunt\.com/(?:ua/|en/|ru/)?(?P<role>employer|freelancer)/[^/?#\s]+\.html"
-    )
-
-    def text(node):
-        return node.get_text(" ", strip=True) if node else None
 
     def number(node, attribute):
         value = node.get(attribute, "")
-        return int(value) if re.fullmatch(r"-?\d+", value) else None
+        return int(value) if INTEGER.fullmatch(value) else None
 
     notices, items, issues = [], [], []
     if section is not None:
-        notices = [text(node) for node in section.select(".notice-empty")]
+        notices = [text(node) for node in section.select(BID_NOTICES)]
         notices += [
             text(icon.parent)
-            for icon in section.select(".ri-eye-off-line")
+            for icon in section.select(HIDDEN_BIDS_ICON)
             if not icon.find_parent("article")
         ]
-    hidden = any(re.search(r"hidden|скрыт|прихов", notice or "", re.I) for notice in notices)
+    hidden = any(HIDDEN_NOTICE.search(notice or "") for notice in notices)
     seen = set()
-    for bid in section.select("article.bid[id]") if section is not None else []:
-        identity = re.fullmatch(r"bid-([1-9]\d*)", bid["id"])
+    for bid in section.select(BID_ROWS) if section is not None else []:
+        identity = BID_ID.fullmatch(bid["id"])
         if identity is None:
             issues.append("invalid_bid_id")
             continue
@@ -310,17 +345,17 @@ def parse_bids_html(section, advertised_count, url):
         author = next(
             (
                 link
-                for link in bid.select('.bid-header a[href*="/freelancer/"]')
-                if text(link) and profile_url.fullmatch(urljoin(url, link["href"]))
+                for link in bid.select(BID_AUTHOR)
+                if text(link) and PROFILE_URL.fullmatch(urljoin(url, link["href"]))
             ),
             None,
         )
         author_url = urljoin(url, author["href"]) if author else None
-        match = profile_url.fullmatch(author_url) if author_url else None
+        match = PROFILE_URL.fullmatch(author_url) if author_url else None
         if not match or match["role"] != "freelancer":
             issues.append("missing_bid_author")
-        comment = bid.select_one(".bid-comment")
-        stats = bid.select(".bid-stats-item__value")
+        comment = bid.select_one(BID_COMMENT)
+        stats = bid.select(BID_STATS)
         timestamp = number(bid, "data-date")
         published_at = None
         if timestamp is not None:
@@ -328,8 +363,8 @@ def parse_bids_html(section, advertised_count, url):
                 published_at = datetime.fromtimestamp(timestamp, timezone.utc).isoformat()
             except (ValueError, OverflowError, OSError):
                 issues.append("invalid_bid_timestamp")
-        positive = bid.select_one(".ri-thumb-up-line")
-        negative = bid.select_one(".ri-thumb-down-line")
+        positive = bid.select_one(POSITIVE_REVIEWS_ICON)
+        negative = bid.select_one(NEGATIVE_REVIEWS_ICON)
         items.append(
             {
                 "bid_id": bid_id,
@@ -344,7 +379,7 @@ def parse_bids_html(section, advertised_count, url):
                 "text_html": str(comment) if comment else None,
                 "rating": number(bid, "data-rating"),
                 "has_plus": bid.get("data-hasplus") == "1",
-                "author_statistics": [text(node) for node in bid.select(".stats-cell")],
+                "author_statistics": [text(node) for node in bid.select(AUTHOR_STATS)],
                 "positive_reviews": text(positive.parent) if positive else None,
                 "negative_reviews": text(negative.parent) if negative else None,
                 "public_text": text(bid),
@@ -381,22 +416,20 @@ def parse_bids_html(section, advertised_count, url):
 
 def parse_project_files_html(html, url):
     soup = BeautifulSoup(html, "html.parser")
-    title = soup.select_one("h1.assignment-title")
+    title = soup.select_one(PROJECT_TITLE)
     if title is None:
         raise RuntimeError("Project content missing")
-    main = soup.select_one("main") or soup
-    owner = main.select_one('.name a[href*="/employer/"]') or soup.select_one(
-        '.name a[href*="/employer/"]'
-    )
+    main = soup.select_one(PAGE_MAIN) or soup
+    owner = main.select_one(EMPLOYER_LINKS) or soup.select_one(EMPLOYER_LINKS)
     employer = (
         {"url": urljoin(url, owner["href"]), "name": owner.get_text(" ", strip=True)}
         if owner
         else None
     )
-    for node in main.select("article.bid, #active_bids, aside"):
+    for node in main.select(NON_PROJECT_ATTACHMENTS):
         node.decompose()
     files = {}
-    for link in main.select("a[href]"):
+    for link in main.select(ATTACHMENT_LINKS):
         target = urljoin(url, link["href"])
         if urlsplit(target).hostname != "content.freelancehunt.com":
             continue
@@ -472,6 +505,8 @@ def save_project(projects, database, *, root=ROOT, acquisition_id=None):
                 raise ValueError("Use category_ids instead of category_id")
             project_id = positive_id(project["project_id"], "project")
             observed = project["observed_at"]
+            if not observed:
+                raise ValueError("Project observed_at is unknown: the fetch time must be supplied")
             content = project_content(project)
             db.execute(
                 UPSERT_PROJECT,

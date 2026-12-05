@@ -42,6 +42,12 @@ def freelancer_url(url):
     return match["url"], match["name"]
 
 
+# Any employer or freelancer profile; role says which of the two.
+PROFILE_URL = re.compile(
+    r"https://freelancehunt\.com/(?:ua/|en/|ru/)?(?P<role>employer|freelancer)/[^/?#\s]+\.html"
+)
+
+
 SHOWCASE_URL = re.compile(
     r"https://freelancehunt\.com/(?:ua/|en/|ru/)?showcase/work/[^/?#\s]+/([1-9]\d*)\.html(?:[?#][^\s]*)?"
 )
