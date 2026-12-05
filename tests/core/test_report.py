@@ -58,7 +58,11 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(upwork["coverage"]["minutes_found_to_page_median"], 3.0)
         self.assertEqual(upwork["captcha"]["solves"], 3)
         self.assertEqual(upwork["captcha"]["estimated_usd"], 0.006)
-        self.assertIn("1 новых заказов пока без страницы заказа", upwork["problems"])
+        self.assertIn(
+            "1 новых заказов пока без страницы заказа (без закрытых и приватных)",
+            upwork["problems"],
+        )
+        self.assertEqual(upwork["coverage"]["published_earlier"], 0)
         fiverr = built["platforms"]["fiverr"]
         self.assertIn("лежит STOP", fiverr["problems"])
         self.assertIn("базы результатов ещё нет", fiverr["problems"])
@@ -66,6 +70,15 @@ class ReportTests(unittest.TestCase):
         text = report.text(built)
         self.assertIn("Upwork:", text)
         self.assertIn("решения этой площадки ещё не считаются", text)
+
+    def test_backfilled_old_jobs_do_not_count_as_slow_detection(self):
+        old = "2025-11-05T10:00:00Z"
+        body = search_body(["~01"]).replace(b"2026-12-05T10:00:00Z", old.encode())
+        self.save(SEARCH, body, "2025-12-05T10:02:00+00:00")
+        cover = report.build(12, 2.0, self.platforms, now=NOW)["platforms"]["upwork"]["coverage"]
+        self.assertEqual(cover["new_jobs"], 1)
+        self.assertEqual(cover["published_earlier"], 1)
+        self.assertIsNone(cover["minutes_publish_to_found_median"])
 
     def test_old_rows_are_not_counted_as_growth(self):
         self.save(SEARCH, search_body(["~01"]), "2025-12-01T10:00:00+00:00")
