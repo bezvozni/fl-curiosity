@@ -1040,7 +1040,7 @@ def main(argv=None):
         return catalogue_transport(solve_challenges=args.solve_challenges)
 
     with run_lock(args.directory / ".owner"):
-        with telemetry.observe("fiverr", "fl_parsing.fiverr.catalogue"):
+        with telemetry.observe("fiverr", "fl_curiosity.fiverr.catalogue"):
             catalogue = Catalogue(
                 args.directory,
                 transport_factory=make_transport,

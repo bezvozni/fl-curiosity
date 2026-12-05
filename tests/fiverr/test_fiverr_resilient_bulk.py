@@ -5,12 +5,12 @@ from pathlib import Path
 import sqlite3
 from unittest.mock import Mock, patch
 import unittest
-from fl_parsing.fiverr.contracts import read_json, write_json
-from fl_parsing.fiverr.gig_availability import unavailable_evidence, NOTICE
-from fl_parsing.fiverr.collection_health import Health
-from fl_parsing.tests.fiverr.test_fiverr_bulk_details import BulkTests
-from fl_parsing.tests.fiverr.test_fiverr_modules import URL
-from fl_parsing.tests.paths import FIVERR_FIXTURES
+from fl_curiosity.fiverr.contracts import read_json, write_json
+from fl_curiosity.fiverr.gig_availability import unavailable_evidence, NOTICE
+from fl_curiosity.fiverr.collection_health import Health
+from fl_curiosity.tests.fiverr.test_fiverr_bulk_details import BulkTests
+from fl_curiosity.tests.fiverr.test_fiverr_modules import URL
+from fl_curiosity.tests.paths import FIVERR_FIXTURES
 
 BASE = FIVERR_FIXTURES
 
@@ -135,7 +135,7 @@ class ResilientBulkTests(BulkTests):
         cfg, items = self.config(n=8, budget=8)
         cfg["workers"] = 1
         with patch(
-            "fl_parsing.fiverr.bulk_details.save_gig",
+            "fl_curiosity.fiverr.bulk_details.save_gig",
             side_effect=sqlite3.OperationalError("disk failure"),
         ):
             result = self.run_bulk(cfg, items, requester=self.requester)
@@ -149,7 +149,7 @@ class ResilientBulkTests(BulkTests):
     def test_parse_failure_continues_and_keeps_strict_parser(self):
         cfg, items = self.config(n=2, budget=2)
         cfg["workers"] = 1
-        from fl_parsing.fiverr.gig import parse_gig
+        from fl_curiosity.fiverr.gig import parse_gig
 
         calls = 0
 
@@ -160,7 +160,7 @@ class ResilientBulkTests(BulkTests):
                 raise ValueError("missing_required_field")
             return parse_gig(*args)
 
-        with patch("fl_parsing.fiverr.bulk_details.parse_gig", side_effect=parser):
+        with patch("fl_curiosity.fiverr.bulk_details.parse_gig", side_effect=parser):
             result = self.run_bulk(cfg, items, requester=self.requester)
         self.assertEqual((result["failed_gigs"], result["saved_gigs"]), (1, 1))
         self.assertIsNone(result["error"])
@@ -222,7 +222,7 @@ class ResilientBulkTests(BulkTests):
     def test_request_pacing_survives_delayed_loader_preparation(self):
         import threading
         import time
-        from fl_parsing.fiverr.gig_loader import load_gig
+        from fl_curiosity.fiverr.gig_loader import load_gig
 
         cfg, items = self.config(n=3, budget=3)
         released = threading.Event()

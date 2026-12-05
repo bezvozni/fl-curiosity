@@ -4,9 +4,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from fl_parsing.artifacts import read_json, run_lock, write_json
-from fl_parsing.freelancehunt.deploy import DeployError, Deployer
-from fl_parsing.freelancehunt.fresh_databases import create
+from fl_curiosity.artifacts import read_json, run_lock, write_json
+from fl_curiosity.freelancehunt.deploy import DeployError, Deployer, environment, package
+from fl_curiosity.freelancehunt.fresh_databases import create
 
 
 class FakeSystem:
@@ -169,6 +169,18 @@ class DeployTest(unittest.TestCase):
         self.deployer.database.write_bytes(b"live")
         with self.assertRaises(FileExistsError):
             create(self.deployer.data / "new", self.deployer.database)
+
+    def test_releases_from_before_the_rename_start_under_their_package(self):
+        checkout = self.results.parent / "checkout"
+        checkout.mkdir()
+        self.assertEqual("fl_curiosity", package(checkout))
+        (checkout / "run.py").write_text('spec("fl_parsing")', encoding="utf-8")
+        self.assertEqual("fl_parsing", package(checkout))
+        (checkout / "run.py").write_text('spec("fl_curiosity")', encoding="utf-8")
+        self.assertEqual("fl_curiosity", package(checkout))
+        variables = environment("D", "R")
+        self.assertEqual("D", variables["FL_PARSING_DATA_DIR"])
+        self.assertEqual("R", variables["FL_CURIOSITY_RESULTS_DIR"])
 
 
 if __name__ == "__main__":

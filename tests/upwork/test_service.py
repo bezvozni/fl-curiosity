@@ -14,9 +14,9 @@ import unittest
 from unittest.mock import MagicMock, Mock, patch
 import urllib.error
 
-from fl_parsing.artifacts import read_json, run_lock, write_json
-from fl_parsing.upwork import service, watch
-from fl_parsing.tests.paths import STATE_TESTS
+from fl_curiosity.artifacts import read_json, run_lock, write_json
+from fl_curiosity.upwork import service, watch
+from fl_curiosity.tests.paths import STATE_TESTS
 
 
 class Clock:
@@ -340,7 +340,7 @@ class ServiceTests(unittest.TestCase):
             ]
         )
         command = service.command(args)
-        self.assertEqual(command[6:8], ["fl_parsing.monitored", "fl_parsing.upwork.watch"])
+        self.assertEqual(command[6:8], ["fl_curiosity.monitored", "fl_curiosity.upwork.watch"])
         self.assertTrue(Path(command[4]).is_absolute())
         index = command.index("--db")
         restored = watch.arguments(command[index:])

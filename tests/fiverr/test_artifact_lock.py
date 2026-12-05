@@ -11,8 +11,8 @@ import time
 import unittest
 from unittest.mock import patch
 
-from fl_parsing.tests.paths import STATE_TESTS
-from fl_parsing.artifacts import run_lock
+from fl_curiosity.tests.paths import STATE_TESTS
+from fl_curiosity.artifacts import run_lock
 
 
 def _lock_process(directory, start, active, messages):

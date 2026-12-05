@@ -8,17 +8,17 @@ import tempfile
 import unittest
 from unittest.mock import patch, Mock
 
-from fl_parsing.tests.paths import FIVERR_FIXTURES, FREELANCEHUNT_FIXTURES, STATE_TESTS
-from fl_parsing.freelancehunt import api_resources
-from fl_parsing.model import ParseError
-from fl_parsing.freelancehunt.shots import shot_pool
+from fl_curiosity.tests.paths import FIVERR_FIXTURES, FREELANCEHUNT_FIXTURES, STATE_TESTS
+from fl_curiosity.freelancehunt import api_resources
+from fl_curiosity.model import ParseError
+from fl_curiosity.freelancehunt.shots import shot_pool
 
 
 class ModularTests(unittest.TestCase):
     def test_known_unissued_hub_lease_rejections_defer_without_resource_or_solver(self):
         from io import BytesIO
         from urllib.error import HTTPError
-        from fl_parsing.transport import HubTransport, HubMaintenance
+        from fl_curiosity.transport import HubTransport, HubMaintenance
 
         for status, code in (
             (429, "pool_busy"),
@@ -38,7 +38,7 @@ class ModularTests(unittest.TestCase):
                     BytesIO(json.dumps({"error": code}).encode()),
                 )
                 with (
-                    patch("fl_parsing.transport.requests.Session") as http,
+                    patch("fl_curiosity.transport.requests.Session") as http,
                     HubTransport(("www.upwork.com",), hub=hub, solver=solver) as transport,
                 ):
                     with self.assertRaises(HubMaintenance):
@@ -51,7 +51,7 @@ class ModularTests(unittest.TestCase):
     def test_other_hub_errors_and_ambiguous_payloads_never_become_safe_deferrals(self):
         from io import BytesIO
         from urllib.error import HTTPError
-        from fl_parsing.transport import HubTransport
+        from fl_curiosity.transport import HubTransport
 
         for status, payload in (
             (400, {"error": "invalid_allowed_domains"}),
@@ -73,8 +73,8 @@ class ModularTests(unittest.TestCase):
 
     def test_gateway_check_network_error_defers_as_lease_unavailable(self):
         import time
-        from fl_parsing.tests.core.test_managed_transport import HTTP, URL
-        from fl_parsing.transport import HubLeaseUnavailable, HubTransport
+        from fl_curiosity.tests.core.test_managed_transport import HTTP, URL
+        from fl_curiosity.transport import HubLeaseUnavailable, HubTransport
 
         gateway = Mock()
         gateway.create_session.return_value = {
@@ -90,7 +90,7 @@ class ModularTests(unittest.TestCase):
         gateway.check_session.side_effect = TimeoutError("gateway read timeout")
         http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
         with (
-            patch("fl_parsing.transport.requests.Session", return_value=http),
+            patch("fl_curiosity.transport.requests.Session", return_value=http),
             HubTransport(
                 ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
             ) as transport,
@@ -101,9 +101,9 @@ class ModularTests(unittest.TestCase):
 
     def test_gateway_non_retryable_check_error_is_permanent_and_blocked(self):
         import time
-        from fl_parsing.gateway import GatewayError
-        from fl_parsing.tests.core.test_managed_transport import HTTP, URL
-        from fl_parsing.transport import HTTPFailure, HubTransport
+        from fl_curiosity.gateway import GatewayError
+        from fl_curiosity.tests.core.test_managed_transport import HTTP, URL
+        from fl_curiosity.transport import HTTPFailure, HubTransport
 
         gateway = Mock()
         gateway.create_session.return_value = {
@@ -121,7 +121,7 @@ class ModularTests(unittest.TestCase):
         )
         http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
         with (
-            patch("fl_parsing.transport.requests.Session", return_value=http),
+            patch("fl_curiosity.transport.requests.Session", return_value=http),
             HubTransport(
                 ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
             ) as transport,
@@ -134,7 +134,7 @@ class ModularTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "requires Windows file sharing semantics")
     def test_atomic_json_recovers_when_windows_reader_releases_destination(self):
-        from fl_parsing.artifacts import write_json
+        from fl_curiosity.artifacts import write_json
 
         directory = STATE_TESTS
         directory.mkdir(parents=True, exist_ok=True)
@@ -143,14 +143,16 @@ class ModularTests(unittest.TestCase):
             write_json(target, {"generation": 1})
             reader = target.open("rb")
             try:
-                with patch("fl_parsing.artifacts.time.sleep", side_effect=lambda _: reader.close()):
+                with patch(
+                    "fl_curiosity.artifacts.time.sleep", side_effect=lambda _: reader.close()
+                ):
                     write_json(target, {"generation": 2})
             finally:
                 reader.close()
             self.assertEqual(json.loads(target.read_bytes()), {"generation": 2})
 
     def test_atomic_json_retries_only_transient_windows_replace_failures(self):
-        from fl_parsing.artifacts import write_json
+        from fl_curiosity.artifacts import write_json
 
         directory = STATE_TESTS
         directory.mkdir(parents=True, exist_ok=True)
@@ -175,7 +177,7 @@ class ModularTests(unittest.TestCase):
 
                 with (
                     patch("pathlib.Path.replace", publish),
-                    patch("fl_parsing.artifacts.time.sleep"),
+                    patch("fl_curiosity.artifacts.time.sleep"),
                 ):
                     write_json(target, {"generation": 2})
                 self.assertEqual(json.loads(target.read_bytes()), {"generation": 2})
@@ -183,7 +185,7 @@ class ModularTests(unittest.TestCase):
                 self.assertEqual(list(Path(temporary).iterdir()), [target])
 
     def test_atomic_json_persistent_or_unrelated_failure_preserves_previous_checkpoint(self):
-        from fl_parsing.artifacts import write_json
+        from fl_curiosity.artifacts import write_json
 
         directory = STATE_TESTS
         directory.mkdir(parents=True, exist_ok=True)
@@ -199,7 +201,7 @@ class ModularTests(unittest.TestCase):
                     failure.winerror = code
                 with (
                     patch("pathlib.Path.replace", side_effect=failure) as replace,
-                    patch("fl_parsing.artifacts.time.sleep") as sleep,
+                    patch("fl_curiosity.artifacts.time.sleep") as sleep,
                     self.assertRaises(PermissionError),
                 ):
                     write_json(target, {"generation": 2})
@@ -214,7 +216,7 @@ class ModularTests(unittest.TestCase):
                 self.assertEqual(list(Path(temporary).iterdir()), [target])
 
     def test_atomic_json_temporary_file_is_not_visible_to_json_readers(self):
-        from fl_parsing.artifacts import write_json
+        from fl_curiosity.artifacts import write_json
 
         directory = STATE_TESTS
         directory.mkdir(parents=True, exist_ok=True)
@@ -246,8 +248,8 @@ class ModularTests(unittest.TestCase):
                 )
 
     def test_file_loader_defaults_to_hub_and_keeps_selected_route(self):
-        from fl_parsing.fiverr.gig_loader import load_gig
-        from fl_parsing.fiverr.contracts import read_json, write_json
+        from fl_curiosity.fiverr.gig_loader import load_gig
+        from fl_curiosity.fiverr.contracts import read_json, write_json
 
         body = (
             FIVERR_FIXTURES / "gig-audits/20261001T091125Z-video-editor/response.sanitized.html"
@@ -271,14 +273,14 @@ class ModularTests(unittest.TestCase):
             self.assertEqual(requester.call_args.args[1]["hub_provider"], "chosen-exit")
 
     def test_legacy_paid_provider_cannot_become_network_fallback(self):
-        from fl_parsing.fiverr.providers import request_page
+        from fl_curiosity.fiverr.providers import request_page
 
-        with patch("fl_parsing.fiverr.providers.get", side_effect=AssertionError("network")):
+        with patch("fl_curiosity.fiverr.providers.get", side_effect=AssertionError("network")):
             with self.assertRaisesRegex(ValueError, "legacy_provider_removed"):
                 request_page("https://www.fiverr.com/", {"provider": "scraperapi"})
 
     def test_upwork_api_import_preserves_zero_and_unknown_native_fields(self):
-        from fl_parsing.upwork.api import import_response, connect
+        from fl_curiosity.upwork.api import import_response, connect
         from contextlib import closing
 
         with tempfile.TemporaryDirectory(dir=STATE_TESTS) as temp:
@@ -294,7 +296,7 @@ class ModularTests(unittest.TestCase):
                 self.assertEqual(json.loads(raw), item)
 
     def test_upwork_finds_installed_runtime_without_root_package_json(self):
-        from fl_parsing.upwork.upwork import run_browser
+        from fl_curiosity.upwork.upwork import run_browser
 
         with tempfile.TemporaryDirectory(dir=STATE_TESTS) as temp:
             home = Path(temp)
@@ -310,10 +312,10 @@ class ModularTests(unittest.TestCase):
                 yield home / "route.json"
 
             with (
-                patch("fl_parsing.upwork.upwork.Path.home", return_value=home),
-                patch("fl_parsing.upwork.upwork.shutil.which", return_value="node.exe"),
-                patch("fl_parsing.upwork.upwork.browser_route", route),
-                patch("fl_parsing.upwork.upwork.subprocess.call", return_value=0) as call,
+                patch("fl_curiosity.upwork.upwork.Path.home", return_value=home),
+                patch("fl_curiosity.upwork.upwork.shutil.which", return_value="node.exe"),
+                patch("fl_curiosity.upwork.upwork.browser_route", route),
+                patch("fl_curiosity.upwork.upwork.subprocess.call", return_value=0) as call,
                 patch.dict("os.environ", {"PARSER_NODE_RUNTIME": ""}),
             ):
                 self.assertEqual(run_browser(["node", "collect.mjs"], "auto"), 0)
@@ -338,8 +340,8 @@ class ModularTests(unittest.TestCase):
                 closed.append(number)
 
         with (
-            patch("fl_parsing.freelancehunt.shots.select_profile"),
-            patch("fl_parsing.freelancehunt.shots.shot_session", side_effect=session),
+            patch("fl_curiosity.freelancehunt.shots.select_profile"),
+            patch("fl_curiosity.freelancehunt.shots.shot_session", side_effect=session),
         ):
             with shot_pool(profile_ids=[0]) as run:
                 self.assertEqual(
@@ -368,8 +370,8 @@ class ModularTests(unittest.TestCase):
             api_resources.parse(json.dumps(raw).encode(), api_resources.BASE + "/employers/32")
 
     def test_shot_database_does_not_accept_common_store(self):
-        from fl_parsing.store import Store
-        from fl_parsing.freelancehunt.save_files import prepare_database
+        from fl_curiosity.store import Store
+        from fl_curiosity.freelancehunt.save_files import prepare_database
 
         with tempfile.TemporaryDirectory(dir=STATE_TESTS) as temp:
             path = Path(temp) / "marketplaces.sqlite"

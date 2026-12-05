@@ -53,7 +53,7 @@ def rebase(value, old, new):
     if normalized.lower().startswith(prefix.lower() + "/"):
         return str(new / Path(normalized[len(prefix) + 1 :]))
     if normalized.startswith("parsing/"):
-        return "fl-parsing/" + normalized[len("parsing/") :]
+        return "fl-curiosity/" + normalized[len("parsing/") :]
     return value
 
 

@@ -1,6 +1,6 @@
 # Fiverr
 
-Полная модульная цепочка восстановлена 23.11.2026. Разбор Fiverr объединён в `parser.py`: один декодер и одна нормализация деталей/выдач, несколько совместимых форматов результата. Публичные `parse` и `start_url` сохранены; Python namespace теперь `fl_parsing`, запуск через `fl-parsing/run.py`. Загрузка, запись и оркестрация остаются отдельными стадиями.
+Полная модульная цепочка восстановлена 23.11.2026. Разбор Fiverr объединён в `parser.py`: один декодер и одна нормализация деталей/выдач, несколько совместимых форматов результата. Публичные `parse` и `start_url` сохранены; Python namespace теперь `fl_curiosity`, запуск через `fl-curiosity/run.py`. Загрузка, запись и оркестрация остаются отдельными стадиями.
 
 | Этап | Модули | Результат |
 |---|---|---|
@@ -18,7 +18,7 @@
 
 ## Один гиг
 
-Создать собственный `fl-parsing/data/fiverr/request.json`:
+Создать собственный `fl-curiosity/data/fiverr/request.json`:
 
 ```json
 {"item":{"url":"https://www.fiverr.com/SELLER/GIG"},"config":{"hub_provider":"opera-eu"}}
@@ -27,17 +27,17 @@
 Из корня earnings:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.gig_loader --input fl-parsing/data/fiverr/request.json --output fl-parsing/data/fiverr/raw/gig.json
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.gig --input ПУТЬ_ИЗ_LOADER --output fl-parsing/data/fiverr/parsed/gig.json
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.gig_writer --input ПУТЬ_ИЗ_PARSER --output fl-parsing/data/fiverr/saved/gig.json
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.gig_loader --input fl-curiosity/data/fiverr/request.json --output fl-curiosity/data/fiverr/raw/gig.json
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.gig --input ПУТЬ_ИЗ_LOADER --output fl-curiosity/data/fiverr/parsed/gig.json
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.gig_writer --input ПУТЬ_ИЗ_PARSER --output fl-curiosity/data/fiverr/saved/gig.json
 ```
 
 Сбор всей цепочкой:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.pipeline --help
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.bulk_details --help
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.media --help
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.pipeline --help
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.bulk_details --help
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.media --help
 ```
 
 Поставщик новых запусков — `hub`; `hub_provider` выбирает маршрут Hub. Прежние ScraperAPI/Decodo не являются запасным сетевым путём. Их имена сохранены только для чтения исторических данных и тестовых подмен. Конфигурацию старого незавершённого платного сбора нельзя выдавать за новый запуск Hub: создать новый сбор с явным происхождением.
@@ -88,7 +88,7 @@ IP без такого подтверждения и сменившийся по
 без платного solve. Решатель вызывается при фактическом challenge.
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.catalogue --directory fl-parsing/data/fiverr/catalogue --workers 8 --media-workers 4 --solve-challenges
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.catalogue --directory fl-curiosity/data/fiverr/catalogue --workers 8 --media-workers 4 --solve-challenges
 ```
 
 `catalogue.py` получает действующий каталог `/categories`, создаёт отдельный источник очереди для каждой найденной категории, обходит серверную пагинацию и чередует выдачи с подробными карточками. Одинаковый URL подробностей загружается один раз для всего сбора; каждое появление карточки в выдачах сохраняется отдельно. Параметры `--batch-requests` и `--pause` ограничивают приём работы; `--max-requests` задаёт необязательный предел одной команды, без начальной загрузки каталога. Без него обход продолжается до остановки или исчерпания наблюдаемой очереди. Предел общего пула — 64 HTTP-работника; локальный предел специализированных файловых сборщиков 256 к этой команде не относится.
@@ -125,13 +125,13 @@ HTTP 403/404, неизвестный acquire/solver и ошибки схемы �
 Для существующего сбора с 8 HTTP-работниками, 4 загрузчиками и включённым решателем:
 
 ```powershell
-& D:/coding-agents/tools/python311/python.exe -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.service --directory fl-parsing/data/fiverr/catalogue --workers 8 --media-workers 4 --solve-challenges
+& D:/coding-agents/tools/python311/python.exe -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.service --directory fl-curiosity/data/fiverr/catalogue --workers 8 --media-workers 4 --solve-challenges
 ```
 
 Автозапуск текущего пользователя после входа, без окна и без ограничения срока:
 
 ```powershell
-& ./fl-parsing/fiverr/autostart.ps1 -Start
+& ./fl-curiosity/fiverr/autostart.ps1 -Start
 ```
 
 Задача Windows называется `Earnings Fiverr Catalogue`; повторный экземпляр
@@ -158,7 +158,7 @@ HTTP 403/404, неизвестный acquire/solver и ошибки схемы �
 сброса attempts и переименования acquisition не создаётся.
 
 ```powershell
-& ./fl-parsing/fiverr/autostart.ps1 -Workers 1 -MediaWorkers 1 -BatchRequests 4 -Pause 5 -Category @('https://www.fiverr.com/categories/video-animation/video-art/ai-video-art?page=1','https://www.fiverr.com/categories/video-animation/ugc-videos/ai-ugc?page=1') -Start
+& ./fl-curiosity/fiverr/autostart.ps1 -Workers 1 -MediaWorkers 1 -BatchRequests 4 -Pause 5 -Category @('https://www.fiverr.com/categories/video-animation/video-art/ai-video-art?page=1','https://www.fiverr.com/categories/video-animation/ugc-videos/ai-ugc?page=1') -Start
 ```
 
 `--category` у service/catalogue можно повторять. URL берутся точно из сохранённого
@@ -213,8 +213,8 @@ Heartbeat или живой PID сами по себе не доказывают
 URL содержит `ref=ключ:значение`, `filter` и `page`, без `offset`.
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.campaign --queue fl-parsing/data/fiverr/catalogue/queue.sqlite --output fl-parsing/data/fiverr/catalogue/video-animation-campaign.json
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.service --directory fl-parsing/data/fiverr/catalogue --campaign fl-parsing/data/fiverr/catalogue/video-animation-campaign.json --workers 1 --media-workers 1 --batch-requests 4 --pause 5
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.campaign --queue fl-curiosity/data/fiverr/catalogue/queue.sqlite --output fl-curiosity/data/fiverr/catalogue/video-animation-campaign.json
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.service --directory fl-curiosity/data/fiverr/catalogue --campaign fl-curiosity/data/fiverr/catalogue/video-animation-campaign.json --workers 1 --media-workers 1 --batch-requests 4 --pause 5
 ```
 
 Это команды подготовки и запуска, не утверждение о работающей кампании.
@@ -257,7 +257,7 @@ Catalogue обновляет локальный `campaign-report.json`; новы
 Для отдельного локального отчёта и CSV, без HTTP:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.fiverr.rankings --queue fl-parsing/data/fiverr/catalogue/queue.sqlite --manifest fl-parsing/data/fiverr/catalogue/video-animation-campaign.json --output fl-parsing/data/fiverr/catalogue/campaign-report.json --positions fl-parsing/data/fiverr/catalogue/campaign-positions.csv
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.fiverr.rankings --queue fl-curiosity/data/fiverr/catalogue/queue.sqlite --manifest fl-curiosity/data/fiverr/catalogue/video-animation-campaign.json --output fl-curiosity/data/fiverr/catalogue/campaign-report.json --positions fl-curiosity/data/fiverr/catalogue/campaign-positions.csv
 ```
 
 Эта команда берёт тот же `.owner` lock; одновременно с Catalogue её не запускать.

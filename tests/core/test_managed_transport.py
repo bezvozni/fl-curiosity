@@ -5,8 +5,8 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from fl_parsing.gateway import GatewayError
-from fl_parsing.transport import HTTPFailure, HubLeaseUnavailable, HubMaintenance, HubTransport
+from fl_curiosity.gateway import GatewayError
+from fl_curiosity.transport import HTTPFailure, HubLeaseUnavailable, HubMaintenance, HubTransport
 
 URL = "https://www.upwork.com/jobs/~01"
 ADDRESS = "8.8.8.8"
@@ -114,7 +114,7 @@ class ManagedTransportTests(unittest.TestCase):
         http = HTTP({"local_proxy_url": "http://s1:pw@127.0.0.1:1234"})
         http.targets = 1
         with (
-            patch("fl_parsing.transport.requests.Session", return_value=http),
+            patch("fl_curiosity.transport.requests.Session", return_value=http),
             HubTransport(
                 Solver.domains, gateway=gateway, use_session=True, solve_challenges=True
             ) as transport,
@@ -137,7 +137,7 @@ class ManagedTransportTests(unittest.TestCase):
         ]
         http = HTTP({"local_proxy_url": "http://s1:pw@127.0.0.1:1234"})
         with (
-            patch("fl_parsing.transport.requests.Session", return_value=http),
+            patch("fl_curiosity.transport.requests.Session", return_value=http),
             HubTransport(
                 Solver.domains, gateway=gateway, use_session=True, solve_challenges=True
             ) as transport,
@@ -160,7 +160,7 @@ class ManagedTransportTests(unittest.TestCase):
         }
         http = HTTP({"local_proxy_url": "http://s1:pw@127.0.0.1:1234"})
         with (
-            patch("fl_parsing.transport.requests.Session", return_value=http),
+            patch("fl_curiosity.transport.requests.Session", return_value=http),
             HubTransport(
                 Solver.domains, gateway=gateway, use_session=True, solve_challenges=True
             ) as transport,
@@ -182,7 +182,7 @@ class ManagedTransportTests(unittest.TestCase):
         http2 = HTTP({"local_proxy_url": "http://s2:pw@127.0.0.1:1234"})
         http2.targets = 1
         with (
-            patch("fl_parsing.transport.requests.Session", side_effect=[http1, http2]),
+            patch("fl_curiosity.transport.requests.Session", side_effect=[http1, http2]),
             HubTransport(
                 Solver.domains, gateway=gateway, use_session=True, solve_challenges=True
             ) as transport,
@@ -202,7 +202,7 @@ class ManagedTransportTests(unittest.TestCase):
         }
         http = HTTP({"local_proxy_url": "http://s1:pw@127.0.0.1:1234"})
         with (
-            patch("fl_parsing.transport.requests.Session", return_value=http),
+            patch("fl_curiosity.transport.requests.Session", return_value=http),
             HubTransport(
                 Solver.domains, gateway=gateway, use_session=True, solve_challenges=True
             ) as transport,

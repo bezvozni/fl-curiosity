@@ -10,8 +10,8 @@ import sys
 import tempfile
 import unittest
 
-from fl_parsing.tests.paths import REPO_ROOT, STATE_TESTS
-from fl_parsing import migrate_paths
+from fl_curiosity.tests.paths import REPO_ROOT, STATE_TESTS
+from fl_curiosity import migrate_paths
 
 ROOT = REPO_ROOT
 
@@ -24,18 +24,18 @@ class LayoutTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.old = self.root / "parsing"
-        self.new = self.root / "fl-parsing"
+        self.new = self.root / "fl-curiosity"
 
     def test_single_package_has_no_old_import_or_filesystem_entry(self):
-        import fl_parsing
+        import fl_curiosity
 
-        self.assertEqual(ROOT, Path(fl_parsing.__file__).resolve().parent)
+        self.assertEqual(ROOT, Path(fl_curiosity.__file__).resolve().parent)
         self.assertIsNone(importlib.util.find_spec("parsing"))
         self.assertFalse((ROOT.parent / "parsing").exists())
         self.assertFalse((ROOT.parent / "parsing.py").exists())
 
     def test_native_cli_and_module_work_from_another_directory(self):
-        for arguments in (["--help"], ["--module", "fl_parsing.upwork.watch", "--help"]):
+        for arguments in (["--help"], ["--module", "fl_curiosity.upwork.watch", "--help"]):
             result = subprocess.run(
                 [sys.executable, "-X", "utf8", "-B", str(ROOT / "run.py"), *arguments],
                 cwd=self.root,
@@ -55,7 +55,7 @@ class LayoutTests(unittest.TestCase):
             timeout=10,
         )
         self.assertNotEqual(0, result.returncode)
-        self.assertIn("requires a fl_parsing module", result.stderr)
+        self.assertIn("requires a fl_curiosity module", result.stderr)
 
     def test_metadata_changes_only_local_path_fields(self):
         old = str(self.old / "state/raw.json")

@@ -8,16 +8,16 @@ import unittest
 
 from bs4 import BeautifulSoup
 
-from fl_parsing.model import ParseError
-from fl_parsing.store import Store
-from fl_parsing.fiverr.portfolio import (
+from fl_curiosity.model import ParseError
+from fl_curiosity.store import Store
+from fl_curiosity.fiverr.portfolio import (
     parse_api,
     portfolio_media,
     portfolio_requests,
     portfolio_summary,
 )
-from fl_parsing.fiverr.parser import _references, extract_json
-from fl_parsing.tests.paths import FIVERR_FIXTURES, STATE_TESTS
+from fl_curiosity.fiverr.parser import _references, extract_json
+from fl_curiosity.tests.paths import FIVERR_FIXTURES, STATE_TESTS
 
 CDN = "https://fiverr-res.cloudinary.com/image/upload/project.png"
 API = "https://www.fiverr.com/portfolio/api/sellers/editor/portfolio"

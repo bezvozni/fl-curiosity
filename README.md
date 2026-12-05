@@ -2,6 +2,14 @@
 
 Рабочий корень — `D:\coding-agents\earnings`. Код восстановлен из файлов `C:\captcha` и истории чатов «Стабилизировать Fiverr и Upwork», «Объяснить парсинг Fiverr». Старый браузерный фреймворк не переносился целиком.
 
+## Имя проекта: fl-curiosity
+
+05.12.2026 проект переименован из fl-parsing в fl-curiosity: папка `headless/fl-curiosity`, пакет Python `fl_curiosity`, переменные окружения `FL_CURIOSITY_DATA_DIR` и `FL_CURIOSITY_RESULTS_DIR`, репозиторий `bezvozni/fl-curiosity`.
+
+- Старое имя осталось намеренно в трёх местах. Телеметрия публикует `command` как `fl_parsing.<модуль>`, потому что по нему мониторы web-monitors узнают воркеры (см. MONITORING.md). Релизы Freelancehunt до переименования (`fh-2026.12.04-6` и раньше) deploy запускает под их пакетом `fl_parsing` и передаёт им обе пары переменных окружения. `RECOVERY-MODULES.json` и `RECOVERED-SOURCES.json` — история восстановления, их не меняли.
+- Ветки, начатые до переименования, конфликтуют с `main` почти в каждом файле, где есть импорты `fl_parsing`. На 05.12.2026 не влиты ветки `codex/*`: 1/32-readable-project-bids, 11-fiverr-retire-old-search, agent-run-marks, ci-distinct-queue-claims, ci-external-telemetry-tests, ci-freelancehunt-monitor-lock, ci-freelancehunt-priority-order, drop-task-timer, fh-file-layout, fh-frozen-context, fh-http-preparation, fiverr-category-reference, fiverr-category-run, fiverr-discovery-sdk, fiverr-entities, fiverr-readable, fiverr-reference-update, fiverr-runs-map, fl-parsing-developer-adhd, freelancehunt-queue-order, parser-core, standing-agent-workflow; а также `claude/main-test-versions` и `claude/project-thread-a5l36k`. Проще всего перед слиянием заменить в ветке `fl_parsing`→`fl_curiosity`, `fl-parsing`→`fl-curiosity` и `FL_PARSING`→`FL_CURIOSITY`, а затем решать оставшиеся конфликты.
+- Саму папку переименовывает скрипт `D:\coding-agents\earningsename-to-fl-curiosity.ps1`, а не код репозитория.
+
 ## Тесты, CI и архитектурные решения (ADR)
 
 Все тесты, проверки Freelancehunt и фикстуры находятся в [`tests/`](tests/) (`core/`, `fiverr/`, `freelancehunt/`, `upwork/`, `fixtures/`).
@@ -28,11 +36,11 @@ python -X utf8 -B check.py
 
 ## Канонический запуск после переименования
 
-Код и приватное состояние находятся в `D:/coding-agents/earnings/fl-parsing`.
-Единственный Python-вход — `fl-parsing/run.py`; внутреннее имя пакета — `fl_parsing`.
+Код и приватное состояние находятся в `D:/coding-agents/earnings/fl-curiosity`.
+Единственный Python-вход — `fl-curiosity/run.py`; внутреннее имя пакета — `fl_curiosity`.
 Старых каталогов, import aliases и `parsing.py` нет. Команды ниже выполняются из earnings.
-Для вызова отдельного модуля используйте `--module fl_parsing.<модуль>`,
-для выбранных unittest — `--tests fl_parsing.test_core`.
+Для вызова отдельного модуля используйте `--module fl_curiosity.<модуль>`,
+для выбранных unittest — `--tests fl_curiosity.test_core`.
 Из другой рабочей папки задавайте абсолютный путь к run.py.
 
 Переименование сохранило БД, raw, очереди и checkpoints. Локальные ссылки в metadata
@@ -55,7 +63,7 @@ CAPTCHA по-прежнему требует сверки её исхода.
 
 Пакеты экспортируют прежние `parse/start_url/DOMAINS`; команды общего сборщика ниже сохранены. Его `marketplaces.sqlite` (в корне заработка `D:/coding-agents/earnings`, `paths.SHARED_DB`) не заменена и не смешана с подробными схемами площадок. Схемы и пути собственных БД указаны в README каждого пакета; приватное состояние находится в `state`.
 
-Канонический вход каждой площадки — `<площадка>/parser.py`, общий интерфейс — `parse(body, url, kind) -> Page`. Правила стадий, HTTP-сеансов, ошибок, полноты, совместимости и стиля находятся в `AGENTS.md`. У Fiverr Page, таблицы v6 и исследовательский формат используют одно ядро. У Upwork HTML и сохранённые DOM-снимки используют общие чистые нормализаторы; `dom_parser.py` сохраняет каталог и импорт/экспорт. Старые дубли удалены, прежние БД и очереди сохранены. Файловая команда Fiverr — `python fl-parsing/run.py --module fl_parsing.fiverr.parser`; детали совместимости старых артефактов — в README Fiverr.
+Канонический вход каждой площадки — `<площадка>/parser.py`, общий интерфейс — `parse(body, url, kind) -> Page`. Правила стадий, HTTP-сеансов, ошибок, полноты, совместимости и стиля находятся в `AGENTS.md`. У Fiverr Page, таблицы v6 и исследовательский формат используют одно ядро. У Upwork HTML и сохранённые DOM-снимки используют общие чистые нормализаторы; `dom_parser.py` сохраняет каталог и импорт/экспорт. Старые дубли удалены, прежние БД и очереди сохранены. Файловая команда Fiverr — `python fl-curiosity/run.py --module fl_curiosity.fiverr.parser`; детали совместимости старых артефактов — в README Fiverr.
 
 Два отсутствующих исходника Fiverr реконструированы по тестам, реальным ответам и сохранённым таблицам: 2533 строки восьми таблиц совпали для 20 наблюдений. Остальные основные модули перенесены из исходников, с относительными импортами и текущим Hub вместо старых поставщиков. [Карта происхождения и границ](RECOVERY-MODULES.json) отличает перенос, реконструкцию и заменённые интеграции. Рабочий код не импортирует модули общего legacy.
 
@@ -67,15 +75,15 @@ CAPTCHA по-прежнему требует сверки её исхода.
 
 ```powershell
 python -m pip install -r requirements-parsing-browser.txt
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.verify_recovery --browser-fixtures --legacy-root D:/coding-agents/legacy
-Push-Location fl-parsing/upwork
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.verify_recovery --browser-fixtures --legacy-root D:/coding-agents/legacy
+Push-Location fl-curiosity/upwork
 node --test test_collect.mjs test_crawl.mjs test_hub_route.mjs
 Pop-Location
 ```
 
 Без `--legacy-root` один тест полного исторического снимка пропускается; остальные образцы находятся рядом с кодом. Без `--browser-fixtures` не запускаются три проверки Chrome. Тесты не запускают живые очереди или платные сервисы. На этой Windows запуск asyncio/Chrome и тестовых hardlink требует разрешения среды на локальные процессы/соединения.
 
-Единый стиль Python закреплён в `pyproject.toml` и `requirements-dev.txt`. Проверка: `python -X utf8 -B fl-parsing/run.py --module fl_parsing.check_style`; она не изменяет файлы и не пишет пользовательский кеш. Локальная установка инструмента: `python -m pip install --target fl-parsing/data/dev-tools -r fl-parsing/requirements-dev.txt`. Black не является зависимостью рабочего сбора. State и исходные HTML/JSON/исторические снимки исключены из форматирования.
+Единый стиль Python закреплён в `pyproject.toml` и `requirements-dev.txt`. Проверка: `python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.check_style`; она не изменяет файлы и не пишет пользовательский кеш. Локальная установка инструмента: `python -m pip install --target fl-curiosity/data/dev-tools -r fl-curiosity/requirements-dev.txt`. Black не является зависимостью рабочего сбора. State и исходные HTML/JSON/исторические снимки исключены из форматирования.
 
 Итоговая приёмка HTTP-перехода и стиля: **275 Python + 14 Node, все прошли**. Для 102 существовавших форматируемых Python-файлов синтаксические деревья и комментарии сохранены; новый проверяющий модуль оформлен тем же правилом. Проверка стиля текущей рабочей папки охватила 114 файлов, включая параллельно добавленный слой телеметрии. Его чужие изменения не включены в коммиты унификации. Повторные сравнения Fiverr (26 ответов, 1259 строк) и Upwork (10 снимков, 30 представлений) прошли без расхождений.
 
@@ -111,12 +119,12 @@ Python 3.10+, уже работающий Hub:
 
 ```powershell
 Set-Location D:\coding-agents\earnings
-python -m pip install -r requirements-fl_parsing.txt
-python -X utf8 -B fl-parsing/run.py collect freelancehunt --max-requests 20 --no-details
-python -X utf8 -B fl-parsing/run.py collect fiverr --query "video editing" --max-requests 5
-python -X utf8 -B fl-parsing/run.py collect fiverr --url https://www.fiverr.com/categories --max-requests 5 --no-details
-python -X utf8 -B fl-parsing/run.py collect upwork --query category:video-editing --max-requests 5
-python -X utf8 -B fl-parsing/run.py status
+python -m pip install -r requirements-fl_curiosity.txt
+python -X utf8 -B fl-curiosity/run.py collect freelancehunt --max-requests 20 --no-details
+python -X utf8 -B fl-curiosity/run.py collect fiverr --query "video editing" --max-requests 5
+python -X utf8 -B fl-curiosity/run.py collect fiverr --url https://www.fiverr.com/categories --max-requests 5 --no-details
+python -X utf8 -B fl-curiosity/run.py collect upwork --query category:video-editing --max-requests 5
+python -X utf8 -B fl-curiosity/run.py status
 ```
 
 Общий collect/monitor для Upwork поддерживает `--workers N` (1–64, по умолчанию 1).
@@ -136,25 +144,25 @@ Fiverr: `--url https://www.fiverr.com/categories` открывает катал�
 Конкретную карточку можно снять отдельно:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py collect fiverr --url "https://www.fiverr.com/seller/gig-slug" --kind detail --max-requests 1
+python -X utf8 -B fl-curiosity/run.py collect fiverr --url "https://www.fiverr.com/seller/gig-slug" --kind detail --max-requests 1
 ```
 
 Периодическое обновление без установки автозапуска Windows:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py monitor freelancehunt --interval 300 --max-requests 20
-python -X utf8 -B fl-parsing/run.py monitor upwork --query category:video-editing --interval 300 --max-requests 5
+python -X utf8 -B fl-curiosity/run.py monitor freelancehunt --interval 300 --max-requests 20
+python -X utf8 -B fl-curiosity/run.py monitor upwork --query category:video-editing --interval 300 --max-requests 5
 ```
 
 Монитор работает до Ctrl+C или появления указанного `--stop-file`. Он останавливается при блокировке/ошибке, сохраняя очередь. Новый полный цикл начинается после завершения предыдущего. На большом каталоге бюджет и продолжительность обхода определяют реальную задержку обновления.
 
-При восстановлении запущен **один фоновый монитор Freelancehunt**, интервал 300 секунд после завершения обхода, провайдер `opera-eu`. Первый обход завершился успешно. PID/параметры — `data/freelancehunt-monitor.json`, stdout/stderr — рядом. Автозапуска Windows нет. Штатная остановка: создать пустой файл `fl-parsing/data/stop-freelancehunt`; он проверяется между запросами циклов и каждую секунду ожидания. Перед повторным запуском убрать этот stop-файл и проверить завершение старого процесса. Upwork/Fiverr фоновые мониторы не запускались.
+При восстановлении запущен **один фоновый монитор Freelancehunt**, интервал 300 секунд после завершения обхода, провайдер `opera-eu`. Первый обход завершился успешно. PID/параметры — `data/freelancehunt-monitor.json`, stdout/stderr — рядом. Автозапуска Windows нет. Штатная остановка: создать пустой файл `fl-curiosity/data/stop-freelancehunt`; он проверяется между запросами циклов и каждую секунду ожидания. Перед повторным запуском убрать этот stop-файл и проверить завершение старого процесса. Upwork/Fiverr фоновые мониторы не запускались.
 
 Офлайн-разбор не обращается к сети:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --db fl-parsing/data/replay.sqlite replay freelancehunt recovery/fh-listing.json
-python -X utf8 -B fl-parsing/run.py --db fl-parsing/data/replay.sqlite replay upwork fl-parsing/data/upwork-video-editing.html --url https://www.upwork.com/freelance-jobs/video-editing/
+python -X utf8 -B fl-curiosity/run.py --db fl-curiosity/data/replay.sqlite replay freelancehunt recovery/fh-listing.json
+python -X utf8 -B fl-curiosity/run.py --db fl-curiosity/data/replay.sqlite replay upwork fl-curiosity/data/upwork-video-editing.html --url https://www.upwork.com/freelance-jobs/video-editing/
 ```
 
 ## Решатели
@@ -175,7 +183,7 @@ Hub не знает о CAPTCHA и сайтах.
 Ключи задаются локально по [инструкции Session Provider](../session_provider/README.md), без передачи в чат:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py collect upwork --query "video editing" --solve-challenges --max-requests 5 --retry-failed
+python -X utf8 -B fl-curiosity/run.py collect upwork --query "video editing" --solve-challenges --max-requests 5 --retry-failed
 ```
 
 Также поддерживаются `CAPTCHAAI_API_KEY`, `CAPTCHA_AI_KEY`, `THE_IMPULSE_API_KEY`. Файлы ключей защищены Windows DPAPI и исключены из Git.
@@ -201,7 +209,7 @@ python -X utf8 -B fl-parsing/run.py collect upwork --query "video editing" --sol
 ## Проверки и дорожная карта
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.verify_recovery
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.verify_recovery
 ```
 
 Проверки Session Provider описаны в [его README](../session_provider/README.md).

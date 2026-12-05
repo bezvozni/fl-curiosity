@@ -12,9 +12,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from fl_parsing.artifacts import read_json, run_lock, write_json
-from fl_parsing.fiverr import service
-from fl_parsing.tests.paths import REPO_ROOT, STATE_TESTS
+from fl_curiosity.artifacts import read_json, run_lock, write_json
+from fl_curiosity.fiverr import service
+from fl_curiosity.tests.paths import REPO_ROOT, STATE_TESTS
 
 CATEGORIES = [
     "https://www.fiverr.com/categories/video-animation/video-art/ai-video-art?page=1",
@@ -50,7 +50,7 @@ class ServiceTests(unittest.TestCase):
                 "-B",
                 str(Path(service.__file__).resolve().parents[1] / "run.py"),
                 "--module",
-                "fl_parsing.fiverr.catalogue",
+                "fl_curiosity.fiverr.catalogue",
                 "--directory",
                 str(self.root.resolve()),
                 "--workers",
@@ -318,7 +318,7 @@ $settings = @($commands | Where-Object { $_.GetCommandName() -eq 'New-ScheduledT
             "import os,runpy,sys\n"
             "from pathlib import Path\n"
             "runpy.run_path(sys.argv[2],run_name='fixture_import')\n"
-            "from fl_parsing.artifacts import run_lock,read_json,write_json\n"
+            "from fl_curiosity.artifacts import run_lock,read_json,write_json\n"
             "root=Path(sys.argv[1])\n"
             "with run_lock(root/'.owner'):\n"
             "    path=root/'calls.json'\n"

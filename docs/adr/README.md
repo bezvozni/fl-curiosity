@@ -1,6 +1,6 @@
 # Architecture Decision Records (ADR)
 
-Архитектурные решения `fl-parsing` в формате [MADR](https://adr.github.io/madr/) с обязательной привязкой к исполняемым проверкам (Architecture Fitness Functions).
+Архитектурные решения `fl-curiosity` в формате [MADR](https://adr.github.io/madr/) с обязательной привязкой к исполняемым проверкам (Architecture Fitness Functions).
 
 ## Реестр решений
 

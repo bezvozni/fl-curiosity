@@ -11,24 +11,24 @@
 автозапуске мониторов. Производители автоматически не запускаются.
 
 Телеметрия включается явно обёрткой над существующим Python CLI. Например,
-обычная команда `python fl-parsing/run.py collect freelancehunt ...` получает вид:
+обычная команда `python fl-curiosity/run.py collect freelancehunt ...` получает вид:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.monitored fl_parsing collect freelancehunt --max-requests 1
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity collect freelancehunt --max-requests 1
 ```
 
 Подробные команды запускаются тем же способом с исходным именем модуля:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.monitored fl_parsing.freelancehunt shot project URL --output FILE
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.monitored fl_parsing.fiverr.fiverr_bulk_details --input REQUEST --output RESULT
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.monitored fl_parsing.upwork.upwork collect --help
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity.freelancehunt shot project URL --output FILE
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity.fiverr.fiverr_bulk_details --input REQUEST --output RESULT
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity.upwork.upwork collect --help
 ```
 
 Это примеры использования, не поручение запустить сбор. Обёртка сохраняет аргументы,
 выходные данные и код завершения исходной команды. Она не меняет лимиты, очереди,
 маршрутизацию, платные разрешения или политику повторов. Для библиотечного вызова
-можно явно открыть `fl_parsing.telemetry.observe(platform, command)`.
+можно явно открыть `fl_curiosity.telemetry.observe(platform, command)`.
 
 Обычные библиотечные вызовы и команды без `monitored` не публикуют события.
 Работающие до подключения процессы не перезапускаются и не получают телеметрию
@@ -56,10 +56,10 @@ HTTP-вызовы, успешные операции сохранения, ош�
 Проверка инструментирования:
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --tests fl_parsing.test_telemetry fl_parsing.test_upwork_telemetry
+python -X utf8 -B fl-curiosity/run.py --tests fl_curiosity.test_telemetry fl_curiosity.test_upwork_telemetry
 ```
 
-Тесты используют собственные БД в `fl-parsing/data/telemetry-tests`, сохранённый
+Тесты используют собственные БД в `fl-curiosity/data/telemetry-tests`, сохранённый
 реальный ответ Freelancehunt и подменённый publisher. Рабочая история не засоряется
 искусственными событиями. Сервер, контракт, интерфейс и изолированная проверка
 доставки описаны в [README мониторов](D:/coding-agents/web-monitors/earnings/fl-parsing/parsers/README.md).
@@ -132,7 +132,7 @@ Cookies, авторизация, lease/proxy URL, solver payload и все local
 Новые проверки используют сохранённую реальную категорию Upwork, управляемые
 403/429/challenge и неизвестную/явно пустую страницу. Настоящие track.py и intake
 загружаются отдельными экземплярами с disposable ROOT и SQLite внутри
-`fl-parsing/data/telemetry-tests`; HTTP слушает случайный loopback-порт, без Mercure
+`fl-curiosity/data/telemetry-tests`; HTTP слушает случайный loopback-порт, без Mercure
 и production endpoint. Проверяется сохранение истории после повторного открытия
 БД, полей после step/snapshot/wait, неизменность времени шага от heartbeat и
 продолжение парсера при сломанном publisher. Искусственные события в рабочую
@@ -152,22 +152,22 @@ Cookies, авторизация, lease/proxy URL, solver payload и все local
 
 В начале следующего пула/цикла контексты queue:N создаются заново; cycle отличает итерацию, общая последняя ошибка/сохранение сохраняется в collector. Завершение queue:N означает закрытие принадлежащего ему транспорта. При ошибке задания его итог failed; результат пула и полнота очереди берутся отдельно. STOP/ошибка прекращают выдачу новой работы, уже активные операции заканчиваются перед закрытием lease.
 
-Регрессия `fl_parsing.test_parallel.ParallelTests.test_parallel_contexts_persist_through_real_sdk_and_isolated_intake` проверяет два конкурентных публичных объекта через настоящий SDK и отдельный intake с постоянной SQLite в fl-parsing/data/tests, после повторного открытия БД. Production-событий тест не отправляет. Рабочий последовательный процесс автоматически не получает этот контракт; включение нового пула — отдельное эксплуатационное действие после завершения старых solver-сессий.
+Регрессия `fl_curiosity.test_parallel.ParallelTests.test_parallel_contexts_persist_through_real_sdk_and_isolated_intake` проверяет два конкурентных публичных объекта через настоящий SDK и отдельный intake с постоянной SQLite в fl-curiosity/data/tests, после повторного открытия БД. Production-событий тест не отправляет. Рабочий последовательный процесс автоматически не получает этот контракт; включение нового пула — отдельное эксплуатационное действие после завершения старых solver-сессий.
 
 ## Подробные заказы Upwork
 
-Производитель fl_parsing.upwork.details использует project=upwork, semantic_version=1, enrichment_role=project_details и source_scope=discovered_upwork_ids. Поиск свежих карточек и подробные заказы являются отдельными producer/run в одном project: их нельзя перетирать одним «последним состоянием Upwork» или повторно складывать одни и те же ID.
+Производитель fl_curiosity.upwork.details использует project=upwork, semantic_version=1, enrichment_role=project_details и source_scope=discovered_upwork_ids. Поиск свежих карточек и подробные заказы являются отдельными producer/run в одном project: их нельзя перетирать одним «последним состоянием Upwork» или повторно складывать одни и те же ID.
 
 Collector передаёт точные числовые счётчики БД: source_jobs (обнаруженные ID), detailed_jobs (валидные detail), rich_detail_jobs (из них со строгим разбором расширенных DOM-секций), pending_jobs (pending + running), blocked_jobs, failed_jobs, not_found_jobs (HTTP404/410) и unavailable_jobs (явная снятая вакансия при HTTP200). Последние два являются подмножествами failed_jobs; не складывать их дважды. Отсутствующее поле старого производителя остаётся неизвестным, не нулём. detailed/rich не доказывают полноту каталога, истории или каждого необязательного поля; full_catalogue_complete=false и dynamic_expansion_supported=false сохраняются.
 
 Существующие queue:N/HTTP-работники сохраняют отдельные контексты страницы, проверок, ошибок и сохранения. Проверка job_availability использует действующий детектор parser.py: expected=available_job, actual=no_longer_available, marker=This job is no longer available. У настоящего ответа HTTP200 сохраняется 200; причина upwork_job_no_longer_available не маскируется под HTTP404/410. Это failed acquisition, а не успешный пустой проект. Controller продолжает другие ID, но неизвестная схема и неизвестный исход оплаты остаются основаниями остановки.
 
-События содержат публичные URL/ID, проверки и счётчики, без полных описаний/HTML/solver payload. Истина записи — транзакция в orders.sqlite; Catalogue является идемпотентной проекцией. Runtime PID/пути и реальный принятый пример сохраняются в существующей coordination и приватном fl-parsing/data/details-probe. Новый этап не меняет полномочия монитора: отображение и история, без управления производителем/Hub.
+События содержат публичные URL/ID, проверки и счётчики, без полных описаний/HTML/solver payload. Истина записи — транзакция в orders.sqlite; Catalogue является идемпотентной проекцией. Runtime PID/пути и реальный принятый пример сохраняются в существующей coordination и приватном fl-curiosity/data/details-probe. Новый этап не меняет полномочия монитора: отображение и история, без управления производителем/Hub.
 
 
 ## Глобальный Upwork watch
 
-fl_parsing.upwork.watch публикует semantic_version=1, source_scope=all_categories,
+fl_curiosity.upwork.watch публикует semantic_version=1, source_scope=all_categories,
 enrichment_role=global_watch. Это единый discovery/details/backfill controller,
 а не дополнительная независимая выборка к старому Video & Animation. Повторы
 producer/run и одни ID не складывать. Старые процессы перед включением завершаются.
@@ -194,12 +194,16 @@ capped_partitions — неразделённые выявленные огран
 Очереди queue:N продолжают разделять контексты и ошибки. Первая линия — head,
 вторая может читать перекрытие; остальные детали/фон. Внутренние IP, rates.json,
 lease/proxy URL, тела и серверные client/applicant данные в монитор не передаются.
-Реальный пример — fl-parsing/data/global-upwork-probe/bounded-start.log: blocked,
+Реальный пример — fl-curiosity/data/global-upwork-probe/bounded-start.log: blocked,
 77 найденных ранее ID, 21 detail, глобальных циклов 0. Это наблюдаемая остановка
 на прежнем unknown guard, не синтетическое событие успешного глобального сбора.
 
 ## Fiverr: массовый каталог
 
-Команда `python fl-parsing/run.py --module fl_parsing.fiverr.catalogue` сама открывает действующий `telemetry.observe`; обёртка `monitored` не требуется. Производитель `fiverr`, `role=catalogue`, `operation=catalogue_crawl`, `command=fl_parsing.fiverr.catalogue`. В `collector.values` передаются `status`, `updated_at`, `categories` (обнаруженные категории), `unique_gigs` (уникальные gig ID из выдач/деталей), `saved_gigs` (подробные гиги), `portfolio_projects` (полные ответы проектов), `media_files`/`media_bytes` (различные SHA-256 и их размеры), `unresolved_media`, `failed_media`, `tasks` со статусами общей очереди и `stop_reason`. Ноль — измеренный ноль; `full_catalogue_complete`, `all_reviews`, `all_seller_projects` остаются false. `frontier_exhausted` не означает полноту Fiverr. В `requests_this_invocation`, если поле присутствует, входят задания текущей команды без bootstrap каталога и CDN-файлов; общий HTTP-счётчик SDK имеет прежний смысл.
+Команда `python fl-curiosity/run.py --module fl_curiosity.fiverr.catalogue` сама открывает действующий `telemetry.observe`; обёртка `monitored` не требуется. Производитель `fiverr`, `role=catalogue`, `operation=catalogue_crawl`, `command=fl_parsing.fiverr.catalogue` (прежнее имя пакета, см. ниже). В `collector.values` передаются `status`, `updated_at`, `categories` (обнаруженные категории), `unique_gigs` (уникальные gig ID из выдач/деталей), `saved_gigs` (подробные гиги), `portfolio_projects` (полные ответы проектов), `media_files`/`media_bytes` (различные SHA-256 и их размеры), `unresolved_media`, `failed_media`, `tasks` со статусами общей очереди и `stop_reason`. Ноль — измеренный ноль; `full_catalogue_complete`, `all_reviews`, `all_seller_projects` остаются false. `frontier_exhausted` не означает полноту Fiverr. В `requests_this_invocation`, если поле присутствует, входят задания текущей команды без bootstrap каталога и CDN-файлов; общий HTTP-счётчик SDK имеет прежний смысл.
 
 Ошибки отдельных объектов не обнуляют найденные данные. `uncertain_acquisition_or_solver` прекращает всю новую сеть до сверки канонического состояния; `cache_missing_or_changed` не подтверждает наличие старых файлов. `paused/request_budget` означает конец ограниченной пробы, `paused/disk_space` — нехватку установленного запаса места. Публичный URL, ответы API, пути файлов, credentials и solver payload в этот контракт не входят. Порядок локальных БД и бинарных файлов остаётся у производителя.
+
+## Имя команды в телеметрии
+
+Пакет переименован из `fl_parsing` в `fl_curiosity` 05.12.2026. Мониторы в web-monitors узнают воркеры по `collector.values.command` со старым именем, поэтому телеметрия по-прежнему публикует `fl_parsing.<модуль>` (`telemetry.reported_command`). Новое имя модуля передаётся в поле `module`. Когда мониторы перейдут на новое имя, `LEGACY_COMMAND_PACKAGE` можно убрать.

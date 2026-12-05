@@ -21,11 +21,11 @@
 Из earnings, после установки `requirements-parsing.txt`. Рабочие команды получают HTML/JSON и файлы запросами через Hub; Chrome не запускается. Для YouTube дополнительно нужны yt-dlp и FFmpeg. Браузерные зависимости требуются только отдельным проверкам сохранённой совместимости.
 
 ```powershell
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.freelancehunt init
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.freelancehunt shot project https://freelancehunt.com/project/SLUG/ID.html --output fl-parsing/data/freelancehunt/project.json --db D:/coding-agents/earnings/freelancehunt.sqlite
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.freelancehunt parse project RAW_JSON --output fl-parsing/data/freelancehunt/project.json --db D:/coding-agents/earnings/freelancehunt.sqlite
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.freelancehunt api --url https://api.freelancehunt.com/v2/skills --max-requests 1
-python -X utf8 -B fl-parsing/run.py --module fl_parsing.freelancehunt.runs.main --help
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.freelancehunt init
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.freelancehunt shot project https://freelancehunt.com/project/SLUG/ID.html --output fl-curiosity/data/freelancehunt/project.json --db D:/coding-agents/earnings/freelancehunt.sqlite
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.freelancehunt parse project RAW_JSON --output fl-curiosity/data/freelancehunt/project.json --db D:/coding-agents/earnings/freelancehunt.sqlite
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.freelancehunt api --url https://api.freelancehunt.com/v2/skills --max-requests 1
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.freelancehunt.runs.main --help
 ```
 
 Типы `shot`/`parse`: `project`, `employer`, `freelancer`, `showcase`. `parse` читает сохранённый raw JSON шота и не открывает сеть. API-ресурсы сохраняют все нативные поля и используют общую устойчивую очередь; следующий URL проверяется по домену и пути ресурса. Эндпоинты с ограниченным доступом не становятся публичными от наличия сохранённого примера.
@@ -49,7 +49,7 @@ python -X utf8 -B fl-parsing/run.py --module fl_parsing.freelancehunt.runs.main 
 Для приложения с asyncio используется адаптер того же пула:
 
 ```python
-from fl_parsing.freelancehunt.async_shots import async_shot_pool
+from fl_curiosity.freelancehunt.async_shots import async_shot_pool
 
 async with async_shot_pool(workers=32) as run:
     async for event in run(jobs):
@@ -65,7 +65,7 @@ async with async_shot_pool(workers=32) as run:
 Поручение пользователя от 24.11.2026: длительный аккуратный многопоточный сбор новых проектов, заказчиков, ставок, участников и их портфолио. `watch.py` управляет очередью; прежние `shot_project`/`parse_project`/`save_project`, `shot_employer`/`parse_employer`/`save_employer`, `shot_freelancer`/`parse_freelancer`/`save_freelancer` и `shot_showcase`/`parse_showcase`/`save_showcase` сохраняют свои обязанности и подробные форматы. Ставки и их авторы извлекаются шотом проекта. API обнаруживает проекты по всем навыкам, без прежнего фильтра группы 8.
 
 ```powershell
-python -X utf8 -B D:/coding-agents/earnings/fl-parsing/run.py --module fl_parsing.freelancehunt.supervise --workers 8 --solve-challenges
+python -X utf8 -B D:/coding-agents/earnings/fl-curiosity/run.py --module fl_curiosity.freelancehunt.supervise --workers 8 --solve-challenges
 ```
 
 Успешный API HTTP-сеанс и исходная lease остаются у независимого API-работника между страницами и опросами. При сетевой ошибке контекст закрывается до повтора; срок lease не продлевается. При STOP завершение запроса и release выполняются в том же потоке владельца; неизвестное освобождение завершает контроллер с явной ошибкой, без повторного close.
@@ -90,7 +90,7 @@ python -X utf8 -B D:/coding-agents/earnings/fl-parsing/run.py --module fl_parsin
 
 ## Сеть, сон и перезапуск ПК
 
-`supervise.py` запускает один `watch.py` через тот же `fl-parsing/run.py`. После аварийного завершения работника повторяет запуск с паузой от 5 до 300 секунд, сохраняя очередь и настройки 8 HTML + независимый API. OS-lock очереди и отдельный lock supervisor исключают вторую копию; устаревший PID не служит основанием для убийства процесса. Ошибка записи служебного JSON не запускает второй живой процесс.
+`supervise.py` запускает один `watch.py` через тот же `fl-curiosity/run.py`. После аварийного завершения работника повторяет запуск с паузой от 5 до 300 секунд, сохраняя очередь и настройки 8 HTML + независимый API. OS-lock очереди и отдельный lock supervisor исключают вторую копию; устаревший PID не служит основанием для убийства процесса. Ошибка записи служебного JSON не запускает второй живой процесс.
 
 Контроллер поддерживает собственные активные queue claims. После сна ПК он может восстановить только тот же неизменённый owner/attempt/expiry под своим эксклюзивным OS-lock. Это не продлевает VPN lease и не повторяет HTTP или CAPTCHA. Сетевые ошибки API без полученного HTTP-кода повторяются не позже чем через 60 секунд после завершения предыдущей операции; ответы сайта с отказом доступа/ограничением сохраняют прежние паузы. Неизвестная выдача/освобождение lease и оплата не становятся обычной сетевой ошибкой. Для независимого API-работника восстановление неопределённой выдачи использует публичный SDK с `recovery_wait_seconds=60`: повторяется только тот же request ID. Уже начатый control HTTP-вызов дожидается собственного тайм-аута SDK, поэтому это не жёсткий предел всей операции в 60 секунд. После исчерпания бюджета неизвестная заявка сохраняется в карантине; следующий опрос создаёт независимый run. Для HTML и CAPTCHA этот бюджет не меняется.
 
@@ -99,8 +99,8 @@ python -X utf8 -B D:/coding-agents/earnings/fl-parsing/run.py --module fl_parsin
 Автозапуск после входа текущего пользователя Windows, без сохранения пароля:
 
 ```powershell
-& D:/coding-agents/earnings/fl-parsing/freelancehunt/startup.ps1 -Mode Plan -Workers 8 -SolveChallenges
-& D:/coding-agents/earnings/fl-parsing/freelancehunt/startup.ps1 -Mode Install -Workers 8 -SolveChallenges
+& D:/coding-agents/earnings/fl-curiosity/freelancehunt/startup.ps1 -Mode Plan -Workers 8 -SolveChallenges
+& D:/coding-agents/earnings/fl-curiosity/freelancehunt/startup.ps1 -Mode Install -Workers 8 -SolveChallenges
 Start-ScheduledTask -TaskName 'Earnings Freelancehunt'
 ```
 
@@ -111,7 +111,7 @@ Start-ScheduledTask -TaskName 'Earnings Freelancehunt'
 Проверка восстановления без сети и перезагрузки ПК:
 
 ```powershell
-python -X utf8 -B D:/coding-agents/earnings/fl-parsing/run.py --tests fl_parsing.freelancehunt.test_watch fl_parsing.freelancehunt.test_supervise fl_parsing.freelancehunt.test_http fl_parsing.freelancehunt.test_async_workers fl_parsing.freelancehunt.test_save_receipts
+python -X utf8 -B D:/coding-agents/earnings/fl-curiosity/run.py --tests fl_curiosity.freelancehunt.test_watch fl_curiosity.freelancehunt.test_supervise fl_curiosity.freelancehunt.test_http fl_curiosity.freelancehunt.test_async_workers fl_curiosity.freelancehunt.test_save_receipts
 ```
 
 В тесте отдельный процесс действительно завершается `os._exit(17)` после native commit до завершения очереди. Проверяются освобождение OS-lock, чтение WAL/capture и ровно одна нативная запись после восстановления. Это не проверка отключения питания физического диска и не резервная копия данных.
@@ -147,10 +147,10 @@ SELECT url, status FROM file_urls WHERE sha256 = '...';
 Рабочий сбор запускается из отдельной копии `D:/coding-agents/earnings/.prod-fh` на теге `fh-*`, а не из папки разработки. Служебные файлы (очередь, исходники, журналы) остаются в папке `data`, её путь передаётся через `--data`. Базы с собранными данными лежат в корне заработка `D:/coding-agents/earnings`. Каждый тег выкладывается со своей раскладкой: папка сбора `--folder` и база `--db`. Раскладка записывается в `release.json` для тега, поэтому откат запускает прежнюю версию с её папкой и базой, а старая версия не открывает базу новой схемы.
 
 ```powershell
-python -X utf8 -B run.py --module fl_parsing.freelancehunt.deploy cut --ref main
-python -X utf8 -B run.py --module fl_parsing.freelancehunt.deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-parsing/data --solve-challenges
-python -X utf8 -B run.py --module fl_parsing.freelancehunt.deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-parsing/data --folder D:/coding-agents/earnings/headless/fl-parsing/data/freelancehunt/v2 --db D:/coding-agents/earnings/freelancehunt-v2.sqlite --solve-challenges
-python -X utf8 -B run.py --module fl_parsing.freelancehunt.deploy rollback --data D:/coding-agents/earnings/headless/fl-parsing/data --solve-challenges
+python -X utf8 -B run.py --module fl_curiosity.freelancehunt.deploy cut --ref main
+python -X utf8 -B run.py --module fl_curiosity.freelancehunt.deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-curiosity/data --solve-challenges
+python -X utf8 -B run.py --module fl_curiosity.freelancehunt.deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-curiosity/data --folder D:/coding-agents/earnings/headless/fl-curiosity/data/freelancehunt/v2 --db D:/coding-agents/earnings/freelancehunt-v2.sqlite --solve-challenges
+python -X utf8 -B run.py --module fl_curiosity.freelancehunt.deploy rollback --data D:/coding-agents/earnings/headless/fl-curiosity/data --solve-challenges
 ```
 
-`test` и `cut` для каждого прогона создают новую папку `data/test-runs/<номер>` с пустыми тестовыми базами; на время прогона она же служит корнем баз (`FL_PARSING_RESULTS_DIR`) и запускают `check.py` в чистой копии. Каждый тест обязан работать со своей новой базой: `verify_recovery` останавливает тест, который открыл рабочую базу или базу другого теста. После успеха тестовые базы удаляются, после ошибки остаются для разбора. Рабочие базы не используются. `cut` после успеха ставит тег. `deploy` создаёт `DRAIN`, ждёт завершения принятых заданий, переключает копию, запускает сбор и проверяет его состояние; при неудаче возвращает прежний тег. `STOP` принадлежит пользователю: выкладка его не создаёт и не удаляет, а при его наличии не начинается.
+`test` и `cut` для каждого прогона создают новую папку `data/test-runs/<номер>` с пустыми тестовыми базами; на время прогона она же служит корнем баз (`FL_CURIOSITY_RESULTS_DIR`) и запускают `check.py` в чистой копии. Каждый тест обязан работать со своей новой базой: `verify_recovery` останавливает тест, который открыл рабочую базу или базу другого теста. После успеха тестовые базы удаляются, после ошибки остаются для разбора. Рабочие базы не используются. `cut` после успеха ставит тег. `deploy` создаёт `DRAIN`, ждёт завершения принятых заданий, переключает копию, запускает сбор и проверяет его состояние; при неудаче возвращает прежний тег. `STOP` принадлежит пользователю: выкладка его не создаёт и не удаляет, а при его наличии не начинается.

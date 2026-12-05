@@ -76,7 +76,7 @@ def main(argv=None):
             ]
             output({"database": str(args.db.resolve()), "runs": [store.summary(r) for r in ids]})
             return 0
-        adapter = importlib.import_module("fl_parsing." + args.platform)
+        adapter = importlib.import_module("fl_curiosity." + args.platform)
         if args.command == "replay":
             url = args.url or adapter.start_url(args.query)
             validate_url(url, adapter.DOMAINS)

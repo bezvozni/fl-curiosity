@@ -7,8 +7,8 @@ import time
 import unittest
 from unittest.mock import patch
 
-from fl_parsing.fiverr import search as search
-from fl_parsing.tests.paths import FIVERR_FIXTURES
+from fl_curiosity.fiverr import search as search
+from fl_curiosity.tests.paths import FIVERR_FIXTURES
 
 
 def html(page=1, more=True, gigs=None, query="video editing"):

@@ -9,11 +9,11 @@ import tempfile
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
-from fl_parsing.model import ParseError
-from fl_parsing.fiverr import gig, parser
-from fl_parsing.fiverr.contracts import RAW, VERSION, read_json, write_json, save_artifact
-from fl_parsing.fiverr.gig_writer import _save_gig
-from fl_parsing.tests.paths import FIVERR_FIXTURES, REPO_ROOT, STATE_TESTS
+from fl_curiosity.model import ParseError
+from fl_curiosity.fiverr import gig, parser
+from fl_curiosity.fiverr.contracts import RAW, VERSION, read_json, write_json, save_artifact
+from fl_curiosity.fiverr.gig_writer import _save_gig
+from fl_curiosity.tests.paths import FIVERR_FIXTURES, REPO_ROOT, STATE_TESTS
 
 URL = "https://www.fiverr.com/editor/video"
 
@@ -333,7 +333,7 @@ class UnifiedTests(unittest.TestCase):
         )
 
     def test_retired_implementations_are_removed(self):
-        from fl_parsing import fiverr
+        from fl_curiosity import fiverr
 
         self.assertIs(fiverr.parse, parser.parse)
         root = REPO_ROOT / "fiverr"

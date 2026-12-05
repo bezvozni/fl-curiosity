@@ -4,17 +4,17 @@ import sys
 import tempfile
 from contextlib import closing
 from pathlib import Path
-from fl_parsing.freelancehunt.collect_categories import ROOT, parse_categories, save_categories
-from fl_parsing.freelancehunt.collect_projects import parse_projects
-from fl_parsing.freelancehunt.save_projects import save_projects
-from fl_parsing.freelancehunt.save_project import save_project
-from fl_parsing.freelancehunt.save_files import prepare_database
-from fl_parsing.freelancehunt.project_categories import (
+from fl_curiosity.freelancehunt.collect_categories import ROOT, parse_categories, save_categories
+from fl_curiosity.freelancehunt.collect_projects import parse_projects
+from fl_curiosity.freelancehunt.save_projects import save_projects
+from fl_curiosity.freelancehunt.save_project import save_project
+from fl_curiosity.freelancehunt.save_files import prepare_database
+from fl_curiosity.freelancehunt.project_categories import (
     migrate_project_categories,
     known_project_categories,
 )
-from fl_parsing.freelancehunt.shot_project import parse_project
-from fl_parsing.tests.paths import FREELANCEHUNT_FIXTURES
+from fl_curiosity.freelancehunt.shot_project import parse_project
+from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES
 
 
 def check_project_category():

@@ -11,20 +11,20 @@ import subprocess
 import sys
 import unittest
 
-from fl_parsing.tests.paths import REPO_ROOT, STATE_TESTS
-from fl_parsing.model import Page, Record, Request
-from fl_parsing.runner import Acquisition, save_task
-from fl_parsing.store import Store
-from fl_parsing.transport import HTTPFailure
-from fl_parsing.upwork.polite import RateGate
-from fl_parsing.upwork.watch import SOURCE, Watch, partition_sources, run_watch
+from fl_curiosity.tests.paths import REPO_ROOT, STATE_TESTS
+from fl_curiosity.model import Page, Record, Request
+from fl_curiosity.runner import Acquisition, save_task
+from fl_curiosity.store import Store
+from fl_curiosity.transport import HTTPFailure
+from fl_curiosity.upwork.polite import RateGate
+from fl_curiosity.upwork.watch import SOURCE, Watch, partition_sources, run_watch
 
 
 class WatchTests(unittest.TestCase):
     def test_auto_admission_skips_cooldown_and_inflight_ip_aliases_until_close(self):
         from unittest.mock import patch
-        from fl_parsing.tests.core.test_managed_transport import HTTP, Hub
-        from fl_parsing.upwork.polite import PoliteTransport
+        from fl_curiosity.tests.core.test_managed_transport import HTTP, Hub
+        from fl_curiosity.upwork.polite import PoliteTransport
 
         class SnapshotHub(Hub):
             def __init__(self):
@@ -52,7 +52,7 @@ class WatchTests(unittest.TestCase):
         history = deepcopy(gate.state)
         transports = [PoliteTransport(("www.upwork.com",), gate=gate, hub=hub) for _ in range(3)]
         with patch(
-            "fl_parsing.transport.requests.Session", side_effect=lambda **kw: HTTP(hub.route)
+            "fl_curiosity.transport.requests.Session", side_effect=lambda **kw: HTTP(hub.route)
         ):
             try:
                 transports[0]._open()
@@ -99,8 +99,8 @@ class WatchTests(unittest.TestCase):
 
     def test_release_timeout_holds_ip_until_lease_ttl_instead_of_failing_close(self):
         from unittest.mock import patch
-        from fl_parsing.tests.core.test_managed_transport import ADDRESS, HTTP, Hub
-        from fl_parsing.upwork.polite import PoliteTransport
+        from fl_curiosity.tests.core.test_managed_transport import ADDRESS, HTTP, Hub
+        from fl_curiosity.upwork.polite import PoliteTransport
 
         hub = Hub()
         hub.status = lambda: {
@@ -110,11 +110,11 @@ class WatchTests(unittest.TestCase):
         }
         gate = RateGate(threading.Event())
         transport = PoliteTransport(("www.upwork.com",), gate=gate, hub=hub)
-        with patch("fl_parsing.transport.requests.Session", return_value=HTTP(hub.route)):
+        with patch("fl_curiosity.transport.requests.Session", return_value=HTTP(hub.route)):
             transport._open()
         with (
             patch.object(hub, "release", side_effect=TimeoutError()),
-            patch("fl_parsing.transport.time.sleep"),
+            patch("fl_curiosity.transport.time.sleep"),
         ):
             transport.close()
         self.assertIsNone(transport.route)
@@ -126,8 +126,8 @@ class WatchTests(unittest.TestCase):
 
     def test_auto_admission_snapshot_failure_keeps_existing_hub_path_and_explicit_provider(self):
         from unittest.mock import patch
-        from fl_parsing.tests.core.test_managed_transport import HTTP, Hub
-        from fl_parsing.upwork.polite import PoliteTransport
+        from fl_curiosity.tests.core.test_managed_transport import HTTP, Hub
+        from fl_curiosity.upwork.polite import PoliteTransport
 
         for requested, snapshot in (
             ("auto", TimeoutError()),
@@ -146,7 +146,7 @@ class WatchTests(unittest.TestCase):
                 hub.status = status
                 gate = RateGate(threading.Event())
                 with (
-                    patch("fl_parsing.transport.requests.Session", return_value=HTTP(hub.route)),
+                    patch("fl_curiosity.transport.requests.Session", return_value=HTTP(hub.route)),
                     PoliteTransport(
                         ("www.upwork.com",), gate=gate, hub=hub, provider=requested
                     ) as transport,
@@ -156,8 +156,8 @@ class WatchTests(unittest.TestCase):
 
     def test_auto_admission_cleans_failed_open_but_keeps_unreleased_route_pin(self):
         from unittest.mock import patch
-        from fl_parsing.tests.core.test_managed_transport import HTTP, Hub
-        from fl_parsing.upwork.polite import PoliteTransport
+        from fl_curiosity.tests.core.test_managed_transport import HTTP, Hub
+        from fl_curiosity.upwork.polite import PoliteTransport
 
         hub = Hub()
         hub.status = lambda: {
@@ -168,13 +168,13 @@ class WatchTests(unittest.TestCase):
         gate = RateGate(threading.Event())
         first = PoliteTransport(("www.upwork.com",), gate=gate, hub=hub)
         with patch(
-            "fl_parsing.transport.requests.Session", side_effect=RuntimeError("fixture_open")
+            "fl_curiosity.transport.requests.Session", side_effect=RuntimeError("fixture_open")
         ):
             with self.assertRaisesRegex(RuntimeError, "fixture_open"):
                 first._open()
         self.assertEqual(["managed-test"], hub.released)
         second = PoliteTransport(("www.upwork.com",), gate=gate, hub=hub)
-        with patch("fl_parsing.transport.requests.Session", return_value=HTTP(hub.route)):
+        with patch("fl_curiosity.transport.requests.Session", return_value=HTTP(hub.route)):
             second._open()
             self.assertEqual("warm", hub.acquired[-1]["provider"])
             with patch.object(hub, "release", side_effect=RuntimeError("fixture_release")):
@@ -191,8 +191,8 @@ class WatchTests(unittest.TestCase):
 
     def test_auto_admission_rechecks_actual_lease_ip_before_target_http(self):
         from unittest.mock import patch
-        from fl_parsing.tests.core.test_managed_transport import HTTP, Hub
-        from fl_parsing.upwork.polite import PoliteTransport
+        from fl_curiosity.tests.core.test_managed_transport import HTTP, Hub
+        from fl_curiosity.upwork.polite import PoliteTransport
 
         hub = Hub()
         hub.status = lambda: {
@@ -206,7 +206,7 @@ class WatchTests(unittest.TestCase):
         before = deepcopy(gate.state)
         http = HTTP(hub.route)
         with (
-            patch("fl_parsing.transport.requests.Session", return_value=http),
+            patch("fl_curiosity.transport.requests.Session", return_value=http),
             PoliteTransport(("www.upwork.com",), gate=gate, hub=hub) as transport,
         ):
             with self.assertRaisesRegex(HTTPFailure, "^Upwork route cooling down$"):
@@ -218,9 +218,9 @@ class WatchTests(unittest.TestCase):
 
     def test_gateway_closed_session_keeps_retry_contract_through_polite_transport(self):
         from unittest.mock import Mock, patch
-        from fl_parsing.tests.core.test_managed_transport import ADDRESS, HTTP
-        from fl_parsing.transport import HubLeaseUnavailable
-        from fl_parsing.upwork.polite import PoliteTransport
+        from fl_curiosity.tests.core.test_managed_transport import ADDRESS, HTTP
+        from fl_curiosity.transport import HubLeaseUnavailable
+        from fl_curiosity.upwork.polite import PoliteTransport
 
         gateway = Mock()
         gateway.create_session.return_value = {
@@ -242,7 +242,7 @@ class WatchTests(unittest.TestCase):
         http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
         gate = RateGate(threading.Event(), per_ip=0, global_pause=0)
         with (
-            patch("fl_parsing.transport.requests.Session", return_value=http),
+            patch("fl_curiosity.transport.requests.Session", return_value=http),
             PoliteTransport(
                 ("www.upwork.com",),
                 gate=gate,
@@ -469,7 +469,7 @@ class WatchTests(unittest.TestCase):
         )
         now = [1000.0]
         for index, reason in enumerate(reasons):
-            with self.subTest(reason=reason), patch("fl_parsing.store.time.time", lambda: now[0]):
+            with self.subTest(reason=reason), patch("fl_curiosity.store.time.time", lambda: now[0]):
                 watch = Watch(self.store, clock=lambda: now[0])
                 self.head(watch, [f"~0{index + 1}"], next_page=False)
                 role, task = watch.choose(1)
@@ -532,8 +532,8 @@ class WatchTests(unittest.TestCase):
 
     def test_pre_submit_refusals_leave_ip_failure_count_and_due_unchanged(self):
         from unittest.mock import patch
-        from fl_parsing.transport import HubTransport
-        from fl_parsing.upwork.polite import PoliteTransport
+        from fl_curiosity.transport import HubTransport
+        from fl_curiosity.upwork.polite import PoliteTransport
 
         for reason in (
             "Solver failed: SolverAdmissionBlocked",
@@ -555,8 +555,8 @@ class WatchTests(unittest.TestCase):
                 self.assertGreater(gate.reserve("192.0.2.1"), 0)
 
     def test_pre_submit_refusal_matching_does_not_allow_unknown_or_extended_reasons(self):
-        from fl_parsing.upwork.details import retryable_saved_error
-        from fl_parsing.upwork.watch import retryable
+        from fl_curiosity.upwork.details import retryable_saved_error
+        from fl_curiosity.upwork.watch import retryable
 
         for reason in (
             "Solver failed: SolverUnsettled",
@@ -572,7 +572,7 @@ class WatchTests(unittest.TestCase):
         import io
         from urllib.error import HTTPError
         from unittest.mock import Mock
-        from fl_parsing.transport import HubLeaseUnavailable, HubTransport
+        from fl_curiosity.transport import HubLeaseUnavailable, HubTransport
 
         hub = Mock()
         hub.acquire.side_effect = HTTPError(
@@ -591,8 +591,8 @@ class WatchTests(unittest.TestCase):
     def test_target_network_failure_is_deferred_without_stopping_other_jobs(self):
         from unittest.mock import patch
         from curl_cffi import requests
-        from fl_parsing.transport import HubTransport
-        from fl_parsing.upwork.polite import PoliteTransport
+        from fl_curiosity.transport import HubTransport
+        from fl_curiosity.upwork.polite import PoliteTransport
 
         gate = RateGate(threading.Event(), clock=lambda: 1000)
         transport = PoliteTransport(("www.upwork.com",), gate=gate, hub=object())
@@ -620,8 +620,8 @@ class WatchTests(unittest.TestCase):
     def test_target_error_after_solver_ready_does_not_repeat_solve(self):
         from unittest.mock import Mock, patch
         from curl_cffi import requests
-        from fl_parsing.tests.core.test_managed_transport import ADDRESS, HTTP
-        from fl_parsing.upwork.polite import PoliteTransport
+        from fl_curiosity.tests.core.test_managed_transport import ADDRESS, HTTP
+        from fl_curiosity.upwork.polite import PoliteTransport
 
         class TargetNetworkFailure(HTTP):
             def get(self, url, **options):
@@ -651,7 +651,7 @@ class WatchTests(unittest.TestCase):
         }
         http = TargetNetworkFailure({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
         with (
-            patch("fl_parsing.transport.requests.Session", return_value=http),
+            patch("fl_curiosity.transport.requests.Session", return_value=http),
             PoliteTransport(
                 ("www.upwork.com",),
                 gate=gate,
@@ -671,7 +671,7 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(http.closed, 1)
 
     def test_saved_target_network_failure_does_not_poison_detail_restart(self):
-        from fl_parsing.upwork.polite import TARGET_NETWORK_FAILURE
+        from fl_curiosity.upwork.polite import TARGET_NETWORK_FAILURE
 
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         self.head(watch, ["~01"], next_page=False)
@@ -685,8 +685,8 @@ class WatchTests(unittest.TestCase):
 
     def test_crash_after_saved_transient_detail_failure_recovers_claim_without_reset(self):
         from unittest.mock import patch
-        from fl_parsing.upwork import parser
-        from fl_parsing.upwork.polite import ROUTE_BLOCKED, TARGET_NETWORK_FAILURE
+        from fl_curiosity.upwork import parser
+        from fl_curiosity.upwork.polite import ROUTE_BLOCKED, TARGET_NETWORK_FAILURE
 
         now = [1000.0]
         cases = (
@@ -695,7 +695,10 @@ class WatchTests(unittest.TestCase):
             ("HTTP 503", 503, False, False),
         )
         for index, (message, status, blocked, permanent) in enumerate(cases):
-            with self.subTest(message=message), patch("fl_parsing.store.time.time", lambda: now[0]):
+            with (
+                self.subTest(message=message),
+                patch("fl_curiosity.store.time.time", lambda: now[0]),
+            ):
                 watch = Watch(self.store, minimum_poll=0, maximum_poll=0, clock=lambda: now[0])
                 self.head(watch, [f"~0{index + 1}"], next_page=False)
                 role, task = watch.choose(1)
@@ -756,10 +759,10 @@ class WatchTests(unittest.TestCase):
 
     def test_saved_retryable_head_failure_preserves_attempts_after_restart(self):
         from unittest.mock import patch
-        from fl_parsing.upwork import parser
+        from fl_curiosity.upwork import parser
 
         now = [1000.0]
-        with patch("fl_parsing.store.time.time", lambda: now[0]):
+        with patch("fl_curiosity.store.time.time", lambda: now[0]):
             watch = Watch(self.store, minimum_poll=0, maximum_poll=0, clock=lambda: now[0])
             _, task = watch.choose(0)
             with self.store.db:
@@ -811,9 +814,9 @@ class WatchTests(unittest.TestCase):
                 self.assertEqual(("blocked", message, 1), tuple(saved))
 
     def test_new_failure_reasons_are_exact_public_codes_without_server_text(self):
-        from fl_parsing.model import ParseError
-        from fl_parsing.transport import HubLeaseUnavailable
-        from fl_parsing.upwork.observations import safe_reason
+        from fl_curiosity.model import ParseError
+        from fl_curiosity.transport import HubLeaseUnavailable
+        from fl_curiosity.upwork.observations import safe_reason
 
         for error, code in (
             (HubLeaseUnavailable(), "hub_lease_temporarily_unavailable"),
@@ -975,7 +978,7 @@ class WatchTests(unittest.TestCase):
             )
 
     def test_legacy_pagination_bad_hash_or_parse_rolls_back_whole_batch(self):
-        from fl_parsing.model import ParseError
+        from fl_curiosity.model import ParseError
         from unittest.mock import patch
 
         for failure in ("hash", "parse"):
@@ -1120,7 +1123,7 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(continuation["id"], watch.choose(1)[1]["id"])
 
     def test_gap_head_commit_recovery_keeps_old_claim_and_reuses_completed_new_scope(self):
-        from fl_parsing.upwork import parser
+        from fl_curiosity.upwork import parser
 
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         self.head(watch, ["~01"])
@@ -1598,7 +1601,7 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(("blocked", reason, 1, b"original challenge", 403), tuple(saved))
 
     def test_unresolved_detail_stays_blocked_while_independent_detail_is_claimed(self):
-        from fl_parsing.upwork.details import detail_queue
+        from fl_curiosity.upwork.details import detail_queue
 
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         self.head(watch, ["~01", "~02"], next_page=False)
@@ -1806,7 +1809,7 @@ class WatchTests(unittest.TestCase):
         self.assertFalse(Watch(self.store).fatal)
 
     def test_temporary_hub_capacity_rejection_does_not_pause_healthy_head_lane(self):
-        from fl_parsing.transport import HubLeaseUnavailable
+        from fl_curiosity.transport import HubLeaseUnavailable
 
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         self.head(watch, ["~01"], next_page=False)
@@ -1833,7 +1836,7 @@ class WatchTests(unittest.TestCase):
     def test_local_cooldown_keeps_fresh_detail_priority_after_restart_without_resetting_attempts(
         self,
     ):
-        from fl_parsing.upwork import parser
+        from fl_curiosity.upwork import parser
 
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         self.head(watch, ["~01"], next_page=False)
@@ -2017,7 +2020,7 @@ class WatchTests(unittest.TestCase):
         self.assertIsNone(watch.candidate(task["run_id"], "never-retry", "detail"))
 
     def test_private_listing_is_unavailable_without_stopping_other_details(self):
-        from fl_parsing.upwork.details import detail_summary
+        from fl_curiosity.upwork.details import detail_summary
 
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         self.head(watch, ["~01", "~02"], next_page=False)
@@ -2034,10 +2037,10 @@ class WatchTests(unittest.TestCase):
 
     def test_native_private_listing_is_not_a_route_or_account_failure(self):
         from unittest.mock import patch
-        from fl_parsing.model import ParseError
-        from fl_parsing.transport import HubTransport
-        from fl_parsing.upwork.polite import PoliteTransport
-        from fl_parsing.upwork import parser
+        from fl_curiosity.model import ParseError
+        from fl_curiosity.transport import HubTransport
+        from fl_curiosity.upwork.polite import PoliteTransport
+        from fl_curiosity.upwork import parser
 
         url = "https://www.upwork.com/jobs/~01"
         body = (
@@ -2059,8 +2062,8 @@ class WatchTests(unittest.TestCase):
 
     def test_only_confirmed_cloudflare_403_is_a_route_block_with_long_cooldown(self):
         from unittest.mock import patch
-        from fl_parsing.transport import HubTransport
-        from fl_parsing.upwork.polite import PoliteTransport
+        from fl_curiosity.transport import HubTransport
+        from fl_curiosity.upwork.polite import PoliteTransport
 
         # Minimal public structure from the actual retained response for task294.
         blocked = (
@@ -2098,8 +2101,8 @@ class WatchTests(unittest.TestCase):
 
     def test_unknown_solver_error_is_never_reclassified_from_its_attached_403_body(self):
         from unittest.mock import patch
-        from fl_parsing.transport import HubTransport
-        from fl_parsing.upwork.polite import PoliteTransport
+        from fl_curiosity.transport import HubTransport
+        from fl_curiosity.upwork.polite import PoliteTransport
 
         for body in (
             b'<title>Attention Required! | Cloudflare</title><div id="cf-error-details">'
@@ -2140,7 +2143,7 @@ class WatchTests(unittest.TestCase):
 
     def test_commit_before_checkpoint_crash_recovers_head_and_orphan_partition(self):
         from copy import deepcopy
-        from fl_parsing.upwork import parser
+        from fl_curiosity.upwork import parser
 
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         role, task = watch.choose(0)
@@ -2162,7 +2165,7 @@ class WatchTests(unittest.TestCase):
         self.assertEqual("detail", recovered.choose(1)[0])
 
     def test_completed_head_restart_restores_one_catchup_run_from_persisted_state(self):
-        from fl_parsing.upwork import parser
+        from fl_curiosity.upwork import parser
 
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         self.head(watch, ["~01"])
@@ -2194,8 +2197,8 @@ class WatchTests(unittest.TestCase):
         script = """
 import json, runpy, sys
 runpy.run_path(sys.argv[1], run_name="_offline_bootstrap")
-from fl_parsing.store import Store
-from fl_parsing.upwork.watch import Watch
+from fl_curiosity.store import Store
+from fl_curiosity.upwork.watch import Watch
 store = Store(sys.argv[2])
 try:
     with open(sys.argv[3], encoding="utf-8") as handle:
@@ -2372,8 +2375,8 @@ finally:
         clock = SimpleNamespace(time=lambda: wall[0], monotonic=time.monotonic)
         try:
             with (
-                patch("fl_parsing.store.time", SimpleNamespace(time=lambda: wall[0])),
-                patch("fl_parsing.upwork.watch.time", clock),
+                patch("fl_curiosity.store.time", SimpleNamespace(time=lambda: wall[0])),
+                patch("fl_curiosity.upwork.watch.time", clock),
                 patch.object(self.store, "renew", side_effect=recorded_renew),
             ):
                 result = run_watch(
@@ -2406,7 +2409,7 @@ finally:
     def test_expired_claim_after_checkpoint_is_not_resurrected_or_dispatched(self):
         from types import SimpleNamespace
         from unittest.mock import patch
-        from fl_parsing.store import LostClaim
+        from fl_curiosity.store import LostClaim
 
         wall = [time.time()]
         calls = []
@@ -2417,8 +2420,8 @@ finally:
 
         clock = SimpleNamespace(time=lambda: wall[0], monotonic=time.monotonic)
         with (
-            patch("fl_parsing.store.time", SimpleNamespace(time=lambda: wall[0])),
-            patch("fl_parsing.upwork.watch.time", clock),
+            patch("fl_curiosity.store.time", SimpleNamespace(time=lambda: wall[0])),
+            patch("fl_curiosity.upwork.watch.time", clock),
             self.assertRaises(LostClaim),
         ):
             run_watch(
@@ -2520,7 +2523,7 @@ finally:
     def test_redirect_and_solver_target_retry_each_pass_the_ip_gate(self):
         import time
         from unittest.mock import patch
-        from fl_parsing.upwork.polite import PoliteTransport
+        from fl_curiosity.upwork.polite import PoliteTransport
 
         class Gate:
             def __init__(self):

@@ -8,12 +8,12 @@ import sqlite3
 import tempfile
 import unittest
 
-from fl_parsing.freelancehunt.save_employer import save_employer
-from fl_parsing.freelancehunt.save_files import prepare_database, save_showcase
-from fl_parsing.freelancehunt.save_freelancer import save_freelancer
-from fl_parsing.freelancehunt.save_project import save_project
-from fl_parsing.freelancehunt.shot_project import parse_project
-from fl_parsing.tests.paths import FREELANCEHUNT_FIXTURES
+from fl_curiosity.freelancehunt.save_employer import save_employer
+from fl_curiosity.freelancehunt.save_files import prepare_database, save_showcase
+from fl_curiosity.freelancehunt.save_freelancer import save_freelancer
+from fl_curiosity.freelancehunt.save_project import save_project
+from fl_curiosity.freelancehunt.shot_project import parse_project
+from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES
 
 
 class ReceiptTests(unittest.TestCase):

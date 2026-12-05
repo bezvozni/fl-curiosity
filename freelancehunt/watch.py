@@ -637,7 +637,7 @@ def run(
                 yield job
 
         try:
-            with telemetry.observe("freelancehunt", "fl_parsing.freelancehunt.watch"):
+            with telemetry.observe("freelancehunt", "fl_curiosity.freelancehunt.watch"):
                 with ThreadPoolExecutor(
                     max_workers=1, thread_name_prefix="fh-source"
                 ) as source_pool:

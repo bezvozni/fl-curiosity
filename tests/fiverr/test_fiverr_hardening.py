@@ -6,11 +6,11 @@ from unittest.mock import Mock, patch
 from copy import deepcopy
 from contextlib import redirect_stderr
 import io
-from fl_parsing.fiverr import gig_loader as loader
-from fl_parsing.fiverr.contracts import read_json, write_json, save_artifact
-from fl_parsing.fiverr.search import search_file
-from fl_parsing.fiverr.pipeline import run_pipeline
-from fl_parsing.tests.paths import FIVERR_FIXTURES
+from fl_curiosity.fiverr import gig_loader as loader
+from fl_curiosity.fiverr.contracts import read_json, write_json, save_artifact
+from fl_curiosity.fiverr.search import search_file
+from fl_curiosity.fiverr.pipeline import run_pipeline
+from fl_curiosity.tests.paths import FIVERR_FIXTURES
 
 BASE = FIVERR_FIXTURES
 URL = "https://www.fiverr.com/user173/do-professional-video-editing-or-whatever-you-want"
@@ -79,7 +79,7 @@ class HardeningTests(unittest.TestCase):
         with (
             patch("requests.get", side_effect=AssertionError("network")),
             patch(
-                "fl_parsing.fiverr.search.load_provider_credential",
+                "fl_curiosity.fiverr.search.load_provider_credential",
                 side_effect=AssertionError("key"),
             ),
         ):
@@ -120,8 +120,8 @@ class HardeningTests(unittest.TestCase):
         self.assertEqual(read_json(paths[0]), raw)
 
     def test_media_cache_uses_verified_file_without_network(self):
-        from fl_parsing.fiverr import observations as store
-        from fl_parsing.fiverr.media import download
+        from fl_curiosity.fiverr import observations as store
+        from fl_curiosity.fiverr.media import download
 
         database = self.root / "media.sqlite"
         oid = store.import_audit(BASE / "gig-audits" / "20261001T091125Z-video-editor", database)
@@ -162,7 +162,7 @@ class HardeningTests(unittest.TestCase):
         }
 
     def test_batch_recovers_missing_item_pointer_without_key_or_network(self):
-        from fl_parsing.fiverr.details import collect
+        from fl_curiosity.fiverr.details import collect
 
         config = self.batch_config()
         directory = self.root / "batch"
@@ -183,7 +183,7 @@ class HardeningTests(unittest.TestCase):
         self.assertEqual(first["items"][0]["observation_id"], second["items"][0]["observation_id"])
 
     def test_explicit_batch_retry_has_separate_transport_attempt_and_correct_cost(self):
-        from fl_parsing.fiverr.details import collect
+        from fl_curiosity.fiverr.details import collect
 
         config = {**self.batch_config(), "attempts": 2, "max_requests": 2}
         requester = Mock(

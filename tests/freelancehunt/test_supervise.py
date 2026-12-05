@@ -11,13 +11,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from fl_parsing.artifacts import run_lock
-from fl_parsing.freelancehunt import parser
-from fl_parsing.freelancehunt.store_v2 import JOURNAL_ROWS
-from fl_parsing.freelancehunt.supervise import supervise, supervisor_lock, worker_command
-from fl_parsing.tests.freelancehunt.test_watch import project
-from fl_parsing.freelancehunt.watch_store import WatchStore, entity
-from fl_parsing.tests.paths import REPO_ROOT, TMP_DIR
+from fl_curiosity.artifacts import run_lock
+from fl_curiosity.freelancehunt import parser
+from fl_curiosity.freelancehunt.store_v2 import JOURNAL_ROWS
+from fl_curiosity.freelancehunt.supervise import supervise, supervisor_lock, worker_command
+from fl_curiosity.tests.freelancehunt.test_watch import project
+from fl_curiosity.freelancehunt.watch_store import WatchStore, entity
+from fl_curiosity.tests.paths import REPO_ROOT, TMP_DIR
 
 STATE = TMP_DIR / "fh-resilience-tests"
 
@@ -51,9 +51,9 @@ class SupervisorTests(unittest.TestCase):
             return Child(len(commands) == 2)
 
         with (
-            patch("fl_parsing.freelancehunt.supervise.source_commit", return_value=None),
+            patch("fl_curiosity.freelancehunt.supervise.source_commit", return_value=None),
             patch(
-                "fl_parsing.freelancehunt.supervise.time.monotonic", side_effect=lambda: clock[0]
+                "fl_curiosity.freelancehunt.supervise.time.monotonic", side_effect=lambda: clock[0]
             ),
         ):
             state = supervise(
@@ -66,7 +66,7 @@ class SupervisorTests(unittest.TestCase):
             )
         self.assertEqual(len(commands), 2)
         self.assertEqual(commands[0], commands[1])
-        self.assertIn("fl_parsing.freelancehunt.watch", commands[0])
+        self.assertIn("fl_curiosity.freelancehunt.watch", commands[0])
         self.assertEqual(commands[0][4], str(REPO_ROOT / "run.py"))
         self.assertFalse(state["running"])
         self.assertEqual(state["last_exit"], 0)
@@ -99,7 +99,7 @@ class SupervisorTests(unittest.TestCase):
         self.assertEqual((self.folder / "STOP").read_text(), "do not resume")
 
     def test_status_write_failure_does_not_spawn_another_live_child(self):
-        from fl_parsing.artifacts import write_json
+        from fl_curiosity.artifacts import write_json
 
         class Child:
             pid, returncode, calls = 4321, None, 0
@@ -118,8 +118,8 @@ class SupervisorTests(unittest.TestCase):
             write_json(path, value)
 
         with (
-            patch("fl_parsing.freelancehunt.supervise.source_commit", return_value=None),
-            patch("fl_parsing.freelancehunt.supervise.write_json", side_effect=publish),
+            patch("fl_curiosity.freelancehunt.supervise.source_commit", return_value=None),
+            patch("fl_curiosity.freelancehunt.supervise.write_json", side_effect=publish),
             patch("subprocess.Popen", return_value=Child()) as spawn,
         ):
             state = supervise(folder=self.folder, database=self.database, sleep=lambda _: None)
@@ -134,7 +134,7 @@ class SupervisorTests(unittest.TestCase):
             "-B",
             str(REPO_ROOT / "run.py"),
             "--module",
-            "fl_parsing.tests.freelancehunt.test_supervise",
+            "fl_curiosity.tests.freelancehunt.test_supervise",
             "--crash-fixture",
             self.temp.name,
         ]

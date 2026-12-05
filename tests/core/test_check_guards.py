@@ -4,8 +4,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from fl_parsing import check
-from fl_parsing.tests.paths import REPO_ROOT, STATE_TESTS
+from fl_curiosity import check
+from fl_curiosity.tests.paths import REPO_ROOT, STATE_TESTS
 
 
 class CheckGuardTests(unittest.TestCase):

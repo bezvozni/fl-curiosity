@@ -5,10 +5,10 @@ import json
 from pathlib import Path
 import unittest
 
-from fl_parsing import fiverr, upwork, freelancehunt
-from fl_parsing.model import ParseError
-from fl_parsing.upwork.parser import money_display, price_mentions
-from fl_parsing.tests.paths import CORE_FIXTURES
+from fl_curiosity import fiverr, upwork, freelancehunt
+from fl_curiosity.model import ParseError
+from fl_curiosity.upwork.parser import money_display, price_mentions
+from fl_curiosity.tests.paths import CORE_FIXTURES
 
 FIXTURES = CORE_FIXTURES
 

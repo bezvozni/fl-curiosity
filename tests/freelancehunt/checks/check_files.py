@@ -4,11 +4,11 @@ from pathlib import Path
 import json
 import sqlite3
 import tempfile
-from fl_parsing.freelancehunt.shot_spec.download_files import download_files, readable
-from fl_parsing.freelancehunt.save_files import prepare_database, save_files
-from fl_parsing.freelancehunt.shot_showcase import shot_showcase
-from fl_parsing.freelancehunt.shot_project import shot_project
-from fl_parsing.tests.paths import REPO_ROOT
+from fl_curiosity.freelancehunt.shot_spec.download_files import download_files, readable
+from fl_curiosity.freelancehunt.save_files import prepare_database, save_files
+from fl_curiosity.freelancehunt.shot_showcase import shot_showcase
+from fl_curiosity.freelancehunt.shot_project import shot_project
+from fl_curiosity.tests.paths import REPO_ROOT
 
 
 def check_files():

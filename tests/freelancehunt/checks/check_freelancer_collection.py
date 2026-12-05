@@ -5,9 +5,9 @@ import tempfile
 from pathlib import Path
 from contextlib import closing
 from unittest.mock import patch
-from fl_parsing.freelancehunt.shot_freelancer import shot_freelancer, parse_freelancer
-from fl_parsing.freelancehunt.save_freelancer import save_freelancer
-from fl_parsing.tests.paths import REPO_ROOT
+from fl_curiosity.freelancehunt.shot_freelancer import shot_freelancer, parse_freelancer
+from fl_curiosity.freelancehunt.save_freelancer import save_freelancer
+from fl_curiosity.tests.paths import REPO_ROOT
 
 ROOT = REPO_ROOT / "freelancehunt"
 URL = "https://freelancehunt.com/freelancer/test.html"
@@ -46,7 +46,7 @@ def check_collection():
 
     fetch.spec = no_card_open
     with patch(
-        "fl_parsing.freelancehunt.shot_freelancer.parse_freelancer",
+        "fl_curiosity.freelancehunt.shot_freelancer.parse_freelancer",
         return_value=copy.deepcopy(data),
     ):
         result = shot_freelancer(URL, fetch=fetch)
