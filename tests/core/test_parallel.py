@@ -501,6 +501,10 @@ class ParallelTests(unittest.TestCase):
         }
         self.assertEqual({"queue:1", "queue:2"}, workers)
 
+    @unittest.skipUnless(
+        telemetry.SDK.is_file() and (telemetry.SDK.parent.parent / "event_bus/server.py").is_file(),
+        "requires the separate web-monitors project",
+    )
     def test_parallel_contexts_persist_through_real_sdk_and_isolated_intake(self):
         import importlib.util
         from http.server import ThreadingHTTPServer

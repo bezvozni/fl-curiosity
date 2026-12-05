@@ -250,6 +250,10 @@ class UpworkTelemetryTests(unittest.TestCase):
                 self.assertEqual(2, state.values["cycle"])
             self.assertIsNone(state.values["wait"])
 
+    @unittest.skipUnless(
+        telemetry.SDK.is_file() and (telemetry.SDK.parent.parent / "event_bus/server.py").is_file(),
+        "requires the separate web-monitors project",
+    )
     def test_real_sdk_and_isolated_intake_keep_context_history_and_waiting(self):
         from http.server import ThreadingHTTPServer
 
