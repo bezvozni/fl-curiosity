@@ -155,20 +155,34 @@ class V7(unittest.TestCase):
             patch("socket.socket", side_effect=AssertionError("network")),
             patch("fl_curiosity.fiverr.sdk.GatewayClient", side_effect=AssertionError),
         ):
-            result = replay.replay(replay.pages(archive), self.database)
+            result = replay.project(archive, self.database)
         self.assertEqual({"listing": 2, "gig": 1, "seller": 1}, result["saved"])
         self.assertEqual({"gig": 1}, result["failed"])
         self.assertEqual(1, result["skipped"])
         self.assertEqual(GIG, result["errors"][0]["url"])
         self.assertEqual(2, self.rows("SELECT count(*) FROM listings")[0][0])
         self.assertEqual(1, self.rows("SELECT count(*) FROM gig_snapshots")[0][0])
-        again = replay.replay(replay.pages(archive), self.database)
+        outcomes = dict(self.rows("SELECT outcome,count(*) FROM archive_pages GROUP BY outcome"))
+        self.assertEqual({"saved": 4, "failed": 1, "skipped": 1}, outcomes)
+        # A collector cycle later: only pages not yet in the database are parsed.
+        self.assertEqual(0, replay.project(archive, self.database)["pages"])
+        positions = self.rows("SELECT count(*) FROM listing_positions")[0][0]
+        again = replay.project(archive, self.database, again=True)
         self.assertEqual(result["saved"], again["saved"])
         self.assertEqual(1, self.rows("SELECT count(*) FROM gig_snapshots")[0][0])
-        self.assertEqual(
-            self.rows("SELECT count(*) FROM listing_positions")[0][0],
-            sum(1 for _ in self.rows("SELECT 1 FROM listing_positions")),
-        )
+        self.assertEqual(positions, self.rows("SELECT count(*) FROM listing_positions")[0][0])
+
+    def test_new_archived_pages_are_projected_incrementally(self):
+        path = self.root / "queue.sqlite"
+        queue(path, [(SEARCH, "listing", 1759237990, SEARCH_BODY)])
+        self.assertEqual({"listing": 1}, replay.project(path, self.database)["saved"])
+        db = sqlite3.connect(path)
+        db.execute("INSERT INTO tasks VALUES(2,?,?)", (GIG, "detail"))
+        db.execute("INSERT INTO responses VALUES(2,1759309885,200,'',?)", (GIG_BODY,))
+        db.commit()
+        db.close()
+        result = replay.project(path, self.database)
+        self.assertEqual(({"gig": 1}, 1), (result["saved"], result["pages"]))
 
     def test_other_database_versions_are_refused(self):
         other = self.root / "v6.sqlite"

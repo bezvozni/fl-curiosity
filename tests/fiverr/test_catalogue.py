@@ -1,7 +1,8 @@
 """Catalogue traversal, durable projection and real file download without external traffic."""
 
 import json
-from contextlib import contextmanager
+import sqlite3
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 import tempfile
@@ -1043,6 +1044,15 @@ class CatalogueTests(unittest.TestCase):
                 self.assertEqual(result["status"], "frontier_exhausted")
                 self.assertEqual(len(failures), 5)
                 self.assertEqual(result["saved_gigs"], 1)
+                # The same pages are in the v7 database, keyed by the gig id.
+                self.assertEqual(1, result["v7_pages"]["saved:gig"])
+                with closing(sqlite3.connect(catalogue.v7_database)) as v7:
+                    self.assertEqual(
+                        1,
+                        v7.execute(
+                            "SELECT count(*) FROM gigs WHERE detail_observed_at IS NOT NULL"
+                        ).fetchone()[0],
+                    )
                 self.assertEqual(factory.created, factory.closed)
                 self.assertEqual(
                     catalogue.queue.db.execute(

@@ -16,7 +16,7 @@ from requests import Response
 
 from ... import telemetry
 from ...artifacts import read_json, run_lock, write_json
-from ...paths import FIVERR_CATALOGUE_DB, FIVERR_DATA
+from ...paths import FIVERR_CATALOGUE_DB, FIVERR_DATA, FIVERR_V7_DB
 from ...parallel import execute_queue
 from ...runner import collect, wait_for_maintenance
 from ...network import get as hub_get
@@ -39,6 +39,7 @@ from .media import ALLOWED_HOSTS, download, quarantined_urls
 from ..db.producer_registry import register_parser
 from .scope import CategoryScope, ScopedStore, existing_detail_task, validate_categories
 from .rankings import CampaignParser, RankingStore
+from .. import replay as v7
 
 DIRECTORY = "https://www.fiverr.com/categories"
 SUCCESS = ("downloaded", "reused_in_run", "reused_cached")
@@ -69,6 +70,13 @@ def catalogue_database(directory):
     if Path(directory).resolve() == (FIVERR_DATA / "catalogue").resolve():
         return FIVERR_CATALOGUE_DB
     return Path(directory) / "observations.sqlite"
+
+
+def v7_database(directory):
+    """Where the catalogue projects its pages into the v7 database (keyed by Fiverr's ids)."""
+    if Path(directory).resolve() == (FIVERR_DATA / "catalogue").resolve():
+        return FIVERR_V7_DB
+    return Path(directory) / "fiverr-v7.sqlite"
 
 
 class Catalogue:
@@ -194,6 +202,8 @@ class Catalogue:
         if type(self.source_cursor) is not int or self.source_cursor < 0:
             raise ValueError("invalid_catalogue_source_cursor")
         self.media_retry_at = {"gig": None, "portfolio": None}
+        self.v7_database = v7_database(self.directory)
+        self.v7 = {}
         self.maintenance_reported_at = 0.0
         self.recover_transient_tasks()
 
@@ -591,6 +601,25 @@ class Catalogue:
             )
         return len(rows)
 
+    def project_v7(self, limit=500):
+        """Parse fetched pages not yet in v7 into it; v6 projections above stay as they are.
+
+        A v7 failure does not stop the collection: it is reported in the checkpoint as
+        v7_error, and the same pages are tried again on the next call.
+        """
+        try:
+            result = v7.project(self.directory / "queue.sqlite", self.v7_database, limit=limit)
+        except Exception as error:
+            self.v7 = {**self.v7, "v7_error": type(error).__name__ + ": " + str(error)[:200]}
+            return 0
+        totals = self.v7.get("v7_pages", {})
+        for outcome in ("saved", "failed"):
+            for kind, count in result[outcome].items():
+                key = outcome + ":" + kind
+                totals[key] = totals.get(key, 0) + count
+        self.v7 = {"v7_pages": totals, "v7_last_errors": result["errors"][:5]}
+        return result["pages"]
+
     def project_resources(self, limit=256):
         scoped = (
             "AND t.id IN (SELECT task_id FROM fiverr_category_scope_tasks WHERE scope_id=?) "
@@ -741,6 +770,7 @@ class Catalogue:
             row[0]: row[1]
             for row in self.queue.db.execute("SELECT status,COUNT(*) FROM tasks GROUP BY status")
         }
+        extra = {**self.v7, **extra}
         categories = self.queue.db.execute(
             "SELECT COUNT(*) FROM runs WHERE source!=?", (DIRECTORY,)
         ).fetchone()[0]
@@ -847,6 +877,7 @@ class Catalogue:
                 self.recover_transient_tasks()
             self.project_details()
             self.project_resources()
+            self.project_v7()
             if self.global_error():
                 return self.snapshot("blocked", stop_reason="uncertain_acquisition_or_solver")
             media_deferred = False
@@ -974,6 +1005,7 @@ class Catalogue:
                     break
         self.project_details()
         self.project_resources()
+        self.project_v7()
         return self.snapshot("stopped", stop_reason="stop_file")
 
     def protection_stop(self, status, task_id=None):
