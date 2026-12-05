@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from ..shot import FiverrDiscovery
+from ..sdk import FiverrDiscovery
 
 METHODS = ("sitemap", "category", "seller", "search", "related", "external")
 

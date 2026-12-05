@@ -6,10 +6,10 @@ import sqlite3
 import unittest
 from unittest.mock import patch
 
-from fl_curiosity.fiverr.shot import FiverrDiscovery
-from fl_curiosity.fiverr.parsing.listing import parse_listing
-from fl_curiosity.fiverr.parsing.related import parse_related
-from fl_curiosity.fiverr.parsing.seller import parse_seller
+from fl_curiosity.fiverr.sdk import FiverrDiscovery
+from fl_curiosity.fiverr.kinds.listing import parse_listing
+from fl_curiosity.fiverr.kinds.gig import parse_related
+from fl_curiosity.fiverr.kinds.seller import parse_seller
 from fl_curiosity.gateway import GatewayError
 from fl_curiosity.model import BlockedError, ParseError
 from fl_curiosity.transport import HTTPFailure
