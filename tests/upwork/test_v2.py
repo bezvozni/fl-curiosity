@@ -247,34 +247,36 @@ class UpworkV2Tests(unittest.TestCase):
         self.assertEqual(refresh_interval(600, 900), 900)
         self.assertEqual(refresh_interval(4 * 3600, 900), 3600)
         self.assertEqual(refresh_interval(30 * 86400, 900), 86400)
-        clock = [100000.0]
         store = Store(self.folder / "orders.sqlite")
         self.addCleanup(store.close)
+        target = self.folder / "v2.sqlite"
+        prepare(target)
+        kind = kind_of(JOB, "detail")
 
-        def detail(published):
-            run = store.start("upwork", JOB, fresh=True, kind="detail", scope="detail")
-            task = store.claim(run, "test", kinds=("detail",))
-            record = Record("~01", "job", "Job", JOB, "Brief", published_at=published)
-            record.data["capture_kind"] = "detail"
-            store.finish(task, Page([record], []), b"page", status_code=200)
-            store.db.execute("UPDATE responses SET fetched_at=?", (clock[0],))
-            store.db.commit()
+        def detail(published, read_at):
+            body = job_body().replace(b"2026-12-05T10:00:00Z", published.encode())
+            observed = datetime.fromtimestamp(read_at, timezone.utc).isoformat()
+            with transaction(target) as db:
+                kind.save(db, kind.parse(body, JOB), observed)
 
         import time as clock_module
 
         now = clock_module.time()
-        published = datetime.fromtimestamp(now - 4 * 3600, timezone.utc).isoformat()
-        clock[0] = now - 30 * 60
-        detail(published)
-        watch = Watch(store, clock=lambda: now)
-        watch.schedule_refreshes()
+        published = datetime.fromtimestamp(now - 4 * 3600, timezone.utc)
+        detail(published.strftime("%Y-%m-%dT%H:%M:%SZ"), now - 30 * 60)
         refresh = "SELECT count(*) FROM runs WHERE scope='detail_refresh'"
+        Watch(store, clock=lambda: now).schedule_refreshes()  # without v2 nothing is due
+        watch = Watch(store, clock=lambda: now, results=target)
+        watch.schedule_refreshes()
         self.assertEqual(store.db.execute(refresh).fetchone()[0], 0)  # read 30 min ago, due 1 h
-        watch = Watch(store, clock=lambda: now + 3600)
+        watch = Watch(store, clock=lambda: now + 3600, results=target)
         watch.schedule_refreshes()
         watch.schedule_refreshes()
         self.assertEqual(store.db.execute(refresh).fetchone()[0], 1)
-        old = Watch(store, clock=lambda: now + 30 * 86400)
+        again = Watch(store, clock=lambda: now + 7200, results=target)
+        again.schedule_refreshes()  # the queued read is not finished: never two at once
+        self.assertEqual(store.db.execute(refresh).fetchone()[0], 1)
+        old = Watch(store, clock=lambda: now + 30 * 86400, results=target)
         store.db.execute(
             "DELETE FROM tasks WHERE run_id IN (SELECT id FROM runs WHERE scope='detail_refresh')"
         )
