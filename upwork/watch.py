@@ -27,6 +27,7 @@ from ..transport import (
     HubMaintenance,
     HubLeaseUnavailable,
     RETRYABLE_CHALLENGES,
+    outcome_unknown,
 )
 from ..paths import UPWORK_V2_DB
 from . import parser
@@ -58,7 +59,6 @@ PAGINATION_REVISION = 1
 SHARING_ERRORS = (5, 32, 33)
 # Detail runs looked at per scheduling pass; the first claimable one wins.
 ROOTS_PER_PASS = 64
-UNKNOWN_HUB_ACQUISITION = "Hub lease acquisition outcome unknown"
 
 
 def search_url(params):
@@ -113,6 +113,7 @@ def refresh_interval(age, minimum):
 def retryable(error):
     return isinstance(error, HTTPFailure) and (
         str(error) in RETRYABLE_CHALLENGES | RETRYABLE_ROUTE_FAILURES | RETRYABLE_ADMISSION_FAILURES
+        or outcome_unknown(str(error))
         or not error.permanent
         and not error.blocked
     )
@@ -170,9 +171,7 @@ class Watch:
         )
         if self.state.get("version") != 1 or self.state.get("source") != SOURCE:
             raise ValueError("upwork_watch_state_identity_mismatch")
-        quarantine_fatal = self.validate_quarantined_tasks()
-        _, self.fatal = detail_queue(store, quarantined_tasks=self.quarantined_task_ids)
-        self.fatal.extend(quarantine_fatal)
+        _, self.fatal = detail_queue(store)
         # A crash can occur after a transaction but before the JSON checkpoint.
         # Reconcile from the source-of-truth queue, including newly split roots.
         for row in store.db.execute(
@@ -239,48 +238,6 @@ class Watch:
                     metadata = page.records[0].data.get("search_page", {}) if page.records else {}
                     self.finish_partition(partition, row["url"], metadata)
 
-    def validate_quarantined_tasks(self):
-        """Match operator-pinned failures without changing or replaying their tasks."""
-        self.quarantined_task_ids = set()
-        return self.validate_quarantine("detail", "detail", "detail") + self.validate_quarantine(
-            "backfill", "listing", "global_backfill", error=UNKNOWN_HUB_ACQUISITION
-        )
-
-    def validate_quarantine(self, lane, kind, scope, *, error=None):
-        configured = self.state.get(f"quarantined_{lane}_tasks", [])
-        failure = {"reason": f"upwork_quarantined_{lane}_task_mismatch"}
-        if not isinstance(configured, list):
-            return [failure]
-        fields = {"id", "run_id", "status", "error", "attempts", "kind", "platform", "scope"}
-        fatal = []
-        for pin in configured:
-            if (
-                not isinstance(pin, dict)
-                or set(pin) != fields
-                or type(pin["id"]) is not int
-                or pin["id"] <= 0
-                or not isinstance(pin["run_id"], str)
-                or not pin["run_id"]
-                or not isinstance(pin["error"], str)
-                or (error is not None and pin["error"] != error)
-                or type(pin["attempts"]) is not int
-                or pin["attempts"] < 0
-            ):
-                fatal.append(failure)
-                continue
-            row = self.store.db.execute(
-                "SELECT t.id,t.run_id,t.status,t.error,t.attempts,t.kind,r.platform,r.scope "
-                "FROM tasks t JOIN runs r ON r.id=t.run_id WHERE t.id=? "
-                "AND t.kind=? AND r.platform='upwork' AND r.scope=? AND r.mode='live' "
-                "AND t.status IN ('blocked','failed')",
-                (pin["id"], kind, scope),
-            ).fetchone()
-            if row is None or dict(row) != pin:
-                fatal.append(failure)
-                continue
-            self.quarantined_task_ids.add(pin["id"])
-        return fatal
-
     def restore_pagination(self):
         """Recover real next links omitted by the previous pagination selector."""
         resumed = []
@@ -328,9 +285,7 @@ class Watch:
         ):
             if row["error"] in STORAGE_ERRORS:
                 self.fatal.append(dict(task_id=row["id"], reason="unresolved_saved_failure"))
-            elif row["status"] in ("blocked", "failed") and (
-                row["id"] in self.quarantined_task_ids or not retryable_saved_error(row["error"])
-            ):
+            elif row["status"] in ("blocked", "failed") and not retryable_saved_error(row["error"]):
                 unresolved = True
         return unresolved
 
@@ -424,7 +379,7 @@ class Watch:
             "AND ready_at<=? ORDER BY id LIMIT 1",
             (run, kind, self.clock()),
         ).fetchone()
-        if row is None or row["id"] in self.quarantined_task_ids:
+        if row is None:
             return None
         if row["status"] in ("blocked", "failed"):
             if not retryable_saved_error(row["error"]):
@@ -464,7 +419,6 @@ class Watch:
         # Saved outcomes that are never retried (private, closed, 404) stay out in SQL:
         # the watch asks this on every pass, and reading each of them every time stalls it.
         retryable, reasons = retryable_saved_error_sql("error")
-        skipped = sorted(self.quarantined_task_ids)
         # Three branches, so that each one seeks the task_ready index instead of reading
         # every detail task the queue has ever held.
         roots = self.store.db.execute(
@@ -476,14 +430,12 @@ class Watch:
             "AND ready_at<=?"
             ") t CROSS JOIN runs r ON r.id=t.run_id "
             "WHERE r.platform='upwork' AND r.scope='detail' AND r.mode='live' "
-            f"AND t.id NOT IN ({','.join('?' for _ in skipped)}) "
             "ORDER BY (t.attempts>0 AND COALESCE(t.error,'')!=?),r.started_at DESC "
             "LIMIT ?",
             (
                 self.clock(),
                 *reasons,
                 self.clock(),
-                *skipped,
                 "Upwork route cooling down",
                 ROOTS_PER_PASS,
             ),
@@ -600,6 +552,9 @@ class Watch:
                     self.maintenance_until = now + error.retry_after_seconds
                 return
             if retryable(error):
+                if outcome_unknown(str(error)):
+                    # Retried below, but an unsolved CAPTCHA is still kept for debugging.
+                    self.record_incident(role, task, acquired, now)
                 with self.store.db:
                     self.store.db.execute(
                         "UPDATE tasks SET status='pending',ready_at=max(ready_at,?) WHERE id=?",
@@ -621,9 +576,7 @@ class Watch:
         if role == "detail":
             self.state["details_saved"] += len(ids)
             return
-        quarantine_fatal = self.validate_quarantined_tasks()
-        _, fatal = detail_queue(self.store, ids, quarantined_tasks=self.quarantined_task_ids)
-        fatal.extend(quarantine_fatal)
+        _, fatal = detail_queue(self.store, ids)
         if fatal:
             self.fatal = fatal
         if role == "head":

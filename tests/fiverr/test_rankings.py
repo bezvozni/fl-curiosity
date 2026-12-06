@@ -216,20 +216,6 @@ class RankingTests(unittest.TestCase):
         self.assertEqual(self.store.db.execute("SELECT body FROM responses").fetchone()[0], body)
         self.assertEqual(self.store.db.execute("SELECT count(*) FROM tasks").fetchone()[0], 1)
 
-    def test_existing_unresolved_task_does_not_prevent_campaign_bootstrap(self):
-        catalogue = Catalogue(self.root / "guarded", campaign_plan=self.plan)
-        try:
-            with (
-                patch.object(catalogue, "global_error", return_value=True),
-                patch.object(catalogue, "verify_files", return_value=True),
-                patch.object(catalogue, "bootstrap", return_value=False) as bootstrap,
-            ):
-                result = catalogue.run(workers=1, media_workers=1, pause=0)
-            bootstrap.assert_called_once()
-            self.assertNotEqual(result["stop_reason"], "uncertain_acquisition_or_solver")
-        finally:
-            catalogue.close()
-
     def test_service_passes_one_manifest_path_instead_of_expanding_all_urls(self):
         from fl_curiosity.fiverr.internals import service
         from fl_curiosity.artifacts import write_json

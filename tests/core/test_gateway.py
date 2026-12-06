@@ -1,13 +1,10 @@
 """Tests for Request Gateway HTTP client and HubTransport fetch/session modes."""
 
-from pathlib import Path
-import tempfile
 import time
 import unittest
 from unittest.mock import Mock, patch
 import urllib.error
 
-from fl_curiosity.fiverr.internals.catalogue import Catalogue
 from fl_curiosity.gateway import (
     GatewayClient,
     GatewayError,
@@ -17,7 +14,6 @@ from fl_curiosity.gateway import (
     site_for_domains,
 )
 from fl_curiosity.transport import HTTPFailure, HubLeaseUnavailable, HubMaintenance, HubTransport
-from fl_curiosity.tests.paths import STATE_TESTS
 
 
 class FakeResponse:
@@ -238,36 +234,6 @@ class GatewayTransportTests(unittest.TestCase):
             with HubTransport(domains, **extra) as transport:
                 self.assertIsInstance(transport.gateway, GatewayClient)
                 self.assertIsNone(transport.hub)
-
-    def test_fiverr_quarantined_task_pin_keeps_independent_work_admissible(self):
-        root = STATE_TESTS
-        root.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=root) as tmp:
-            directory = Path(tmp)
-            catalogue = Catalogue(directory)
-            try:
-                run_id = catalogue.queue.start(
-                    "fiverr", "https://www.fiverr.com/seller/gig", kind="detail"
-                )
-                task = catalogue.queue.claim(run_id, "owner-1")
-                catalogue.queue.fail(
-                    task, "Hub lease acquisition outcome unknown", blocked=True, permanent=True
-                )
-                self.assertTrue(catalogue.global_error())
-                catalogue.config["quarantined_tasks"] = [
-                    {
-                        "id": task["id"],
-                        "run_id": run_id,
-                        "status": "blocked",
-                        "error": "Hub lease acquisition outcome unknown",
-                        "attempts": 1,
-                    }
-                ]
-                self.assertFalse(catalogue.global_error())
-                catalogue.config["quarantined_tasks"][0]["attempts"] = 99
-                self.assertTrue(catalogue.global_error())
-            finally:
-                catalogue.close()
 
 
 if __name__ == "__main__":

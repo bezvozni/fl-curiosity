@@ -145,7 +145,7 @@ class DetailTests(unittest.TestCase):
         self.collect(workers=1)
         self.assertGreater(len(self.calls), first_calls)
 
-    def test_unknown_paid_outcome_keeps_failed_attempt_without_stopping_other_id(self):
+    def test_unknown_paid_outcome_is_retried_in_the_next_cycle_without_stopping_other_id(self):
         for record in self.records:
             self.responses[record.url] = HTTPFailure(
                 "Solver failed: SolverUnsettled", blocked=True, permanent=True
@@ -158,9 +158,10 @@ class DetailTests(unittest.TestCase):
         first_calls = len(self.calls)
         again = self.collect(workers=1)
         self.assertFalse(again["fatal"])
-        self.assertEqual(first_calls, len(self.calls))
+        # A CAPTCHA that may have been paid is retried anyway (ADR-0007).
+        self.assertGreater(len(self.calls), first_calls)
 
-    def test_typed_unresolved_attempt_does_not_retry_in_a_later_detail_cycle(self):
+    def test_typed_unresolved_attempt_is_retried_in_a_later_detail_cycle(self):
         first, second = self.records
         self.responses[first.url] = HTTPFailure(
             "Solver failed: SolverAttemptUnresolved", blocked=True, permanent=True
@@ -170,7 +171,7 @@ class DetailTests(unittest.TestCase):
         result = self.collect(workers=1)
         self.assertFalse(result["fatal"])
         self.assertEqual(1, result["detailed_jobs"])
-        self.assertEqual(1, self.calls.count(first.url))
+        self.assertEqual(2, self.calls.count(first.url))
         self.assertEqual(1, self.calls.count(second.url))
 
     def test_failed_detail_commit_stops_batch_and_restart_before_new_requests(self):
@@ -195,7 +196,7 @@ class DetailTests(unittest.TestCase):
         self.assertTrue(restarted["fatal"])
         self.assertEqual(before, self.calls)
 
-    def test_unknown_hub_acquisition_leaves_no_response_and_allows_other_detail(self):
+    def test_unknown_hub_acquisition_leaves_no_response_and_is_retried_later(self):
         first, second = self.records
         reason = "Hub lease acquisition outcome unknown"
         self.responses[first.url] = HTTPFailure(reason, blocked=True, permanent=True)
@@ -217,19 +218,11 @@ class DetailTests(unittest.TestCase):
                 "SELECT 1 FROM responses WHERE task_id=?", (failed["id"],)
             ).fetchone()
         )
-        before = list(self.calls)
         restarted = self.collect(workers=1)
         self.assertFalse(restarted["fatal"])
-        self.assertEqual(1, restarted["detailed_jobs"])
-        self.assertEqual(before, self.calls)
-        self.assertEqual(
-            failed,
-            dict(
-                self.store.db.execute("SELECT * FROM tasks WHERE id=?", (failed["id"],)).fetchone()
-            ),
-        )
+        self.assertEqual(2, self.calls.count(first.url))
 
-    def test_generic_solver_error_keeps_one_failure_and_saves_other_detail_in_same_batch(self):
+    def test_generic_solver_error_saves_other_detail_and_is_retried_later(self):
         first, second = self.records
         reason = "Solver failed: SolverError"
         self.responses[first.url] = HTTPFailure(
@@ -250,11 +243,9 @@ class DetailTests(unittest.TestCase):
             (first.url,),
         ).fetchone()
         self.assertEqual(("blocked", reason, 1, b"original detail challenge", 403), tuple(saved))
-        before = list(self.calls)
         restarted = self.collect(workers=1)
         self.assertFalse(restarted["fatal"])
-        self.assertEqual(1, restarted["detailed_jobs"])
-        self.assertEqual(before, self.calls)
+        self.assertEqual(2, self.calls.count(first.url))
 
     def test_http404_is_kept_explicit_and_does_not_resubmit_or_hide_other_projects(self):
         self.responses[self.records[0].url] = HTTPFailure(
