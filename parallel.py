@@ -14,6 +14,7 @@ import uuid
 
 from . import telemetry
 from .runner import Acquisition, acquire_task, save_task
+from .store import LostClaim
 from .model import BlockedError, ParseError
 from .transport import HTTPFailure, HubMaintenance, HubTransport
 
@@ -192,7 +193,8 @@ def execute_queue(
     owners = [f"{prefix}:{index}" for index in range(workers)]
     free = list(range(workers))
     active = {}
-    admitted = processed = saved_details = 0
+    lost = set()
+    admitted = processed = saved_details = lost_claims = 0
     source_index = 0
     stop_reason = None
     fatal = None
@@ -204,9 +206,22 @@ def execute_queue(
     def renew_active():
         nonlocal next_renewal
         if time.monotonic() >= next_renewal:
-            for task in active.values():
-                store.renew(task, seconds=claim_seconds)
+            for index, task in active.items():
+                if index in lost:
+                    continue
+                try:
+                    store.renew(task, seconds=claim_seconds)
+                except LostClaim:
+                    # The queue already gave this task back; its result is dropped on
+                    # arrival and the task is fetched again later. The rest go on.
+                    lose(index, task)
             next_renewal = time.monotonic() + CLAIM_RENEWAL_INTERVAL_SECONDS
+
+    def lose(index, task):
+        nonlocal lost_claims
+        lost.add(index)
+        lost_claims += 1
+        telemetry.stage("потерян claim задания", task_id=task["id"], kind=task["kind"])
 
     def has_terminal_error():
         return any(
@@ -324,14 +339,24 @@ def execute_queue(
                     index, task, acquired, observation = pool.results.get(timeout=0.2)
                 except queue.Empty:
                     continue
-                if isinstance(acquired.error, AdmissionStopped):
+                if index in lost:
+                    # Saving would overwrite whoever owns the task now.
+                    lost.discard(index)
+                elif isinstance(acquired.error, AdmissionStopped):
                     store.release(owners[index])
                 elif acquired.error is not None and not isinstance(acquired.error, Exception):
                     fatal = acquired.error
                     stop.set()
                     store.release(owners[index])
                 else:
-                    store.renew(task, seconds=claim_seconds)
+                    try:
+                        store.renew(task, seconds=claim_seconds)
+                    except LostClaim:
+                        lose(index, task)
+                        lost.discard(index)
+                        del active[index]
+                        free.append(index)
+                        continue
                     with telemetry.use_observation(observation):
                         saved = save_task(
                             store,
@@ -368,6 +393,7 @@ def execute_queue(
             solves_this_invocation=pool.solves,
             workers=workers,
             workers_used=pool.used,
+            lost_claims=lost_claims,
             stop_reason=stop_reason or ("request_budget" if admitted >= max_requests else None),
             next_kind=next_kind,
         )

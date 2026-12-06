@@ -18,7 +18,7 @@ from fl_curiosity.parallel import execute_queue
 from fl_curiosity.transport import HTTPFailure, HubMaintenance
 from fl_curiosity.fiverr.internals import gig
 from fl_curiosity.fiverr import parser
-from fl_curiosity.fiverr.internals.catalogue import Catalogue, DIRECTORY
+from fl_curiosity.fiverr.internals.catalogue import Catalogue, DIRECTORY, keep_collecting
 from fl_curiosity.fiverr.internals.catalogue_transport import catalogue_transport
 from fl_curiosity.fiverr.contracts import RAW, VERSION, read_json, save_artifact, write_json
 from fl_curiosity.tests.paths import TMP_DIR
@@ -1747,27 +1747,40 @@ class CatalogueTests(unittest.TestCase):
         finally:
             catalogue.close()
 
-    def test_worker_cleanup_failure_projects_captured_details_and_marks_checkpoint(self):
+    def test_worker_failure_projects_captured_details_records_incident_and_goes_on(self):
         factory = Factory()
         catalogue = Catalogue(self.root, transport_factory=factory)
+        failed = []
+        waits = []
 
         def execute_then_fail(*args, **kwargs):
             result = execute_queue(*args, **kwargs)
-            if result["details_this_invocation"]:
+            if result["details_this_invocation"] and not failed:
+                failed.append(True)
                 raise TimeoutError("release timed out")
             return result
 
+        def wait(seconds):
+            waits.append((seconds, read_json(self.root / "checkpoint.json")))
+            return len(waits) < 2
+
         try:
-            with patch(
-                "fl_curiosity.fiverr.internals.catalogue.execute_queue",
-                side_effect=execute_then_fail,
+            with (
+                patch(
+                    "fl_curiosity.fiverr.internals.catalogue.execute_queue",
+                    side_effect=execute_then_fail,
+                ),
+                patch.object(catalogue, "wait_for_retry", side_effect=wait),
             ):
-                with self.assertRaises(TimeoutError):
-                    catalogue.run(workers=1, pause=0)
-            checkpoint = read_json(self.root / "checkpoint.json")
-            self.assertEqual(checkpoint["status"], "blocked")
+                catalogue.run(workers=1, pause=0, media_requester=lambda *a, **k: MediaResponse())
+            seconds, checkpoint = waits[0]
+            self.assertEqual(30, seconds)
+            self.assertEqual(checkpoint["status"], "running")
             self.assertEqual(checkpoint["stop_reason"], "worker_error")
             self.assertEqual(checkpoint["saved_gigs"], 1)
+            incident = read_json(next((self.root / "incidents").glob("worker-*.json")))
+            self.assertEqual("TimeoutError", incident["error"])
+            self.assertEqual(1, incident["consecutive"])
             self.assertEqual(
                 catalogue.queue.db.execute(
                     "SELECT COUNT(*) FROM tasks WHERE owner IS NOT NULL"
@@ -1776,6 +1789,55 @@ class CatalogueTests(unittest.TestCase):
             )
         finally:
             catalogue.close()
+
+
+class KeepCollectingTests(unittest.TestCase):
+    def setUp(self):
+        TMP_DIR.mkdir(parents=True, exist_ok=True)
+        self.tmp = tempfile.TemporaryDirectory(dir=TMP_DIR)
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+
+    def test_any_error_or_block_is_reported_and_restarted_in_process(self):
+        write_json(self.root / "checkpoint.json", {"status": "running", "saved_gigs": 7})
+        outcomes = [
+            RuntimeError("Task claim changed or expired before renewal"),
+            {"status": "blocked", "stop_reason": "worker_error"},
+            {"status": "stopped", "stop_reason": "stop_file"},
+        ]
+        slept = []
+
+        def collect_once():
+            outcome = outcomes.pop(0)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
+
+        result = keep_collecting(self.root, collect_once, ["--workers", "2"], sleep=slept.append)
+        self.assertEqual("stopped", result["status"])
+        self.assertEqual([], outcomes)
+        reports = sorted((self.root / "incidents").glob("crash-*.json"))
+        self.assertEqual(2, len(reports))
+        first = read_json(reports[0])
+        self.assertEqual("RuntimeError", first["error"])
+        self.assertIn("renew", first["message"])
+        self.assertTrue(first["traceback"])
+        self.assertEqual(7, first["checkpoint"]["saved_gigs"])
+        self.assertEqual(["--workers", "2"], first["argv"])
+        self.assertEqual(30, first["restart_in_seconds"])
+        second = read_json(reports[1])
+        self.assertEqual("blocked", second["result"]["status"])
+        self.assertEqual(60, second["restart_in_seconds"])
+        self.assertTrue(slept)
+
+    def test_stop_request_ends_the_restart_wait(self):
+        def collect_once():
+            (self.root / "stop.requested").write_text("x")
+            raise OSError("disk")
+
+        result = keep_collecting(self.root, collect_once, sleep=lambda seconds: None)
+        self.assertEqual("stopped", result["status"])
+        self.assertEqual([], list((self.root / "incidents").glob("crash-*.json")))
 
 
 if __name__ == "__main__":
