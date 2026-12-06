@@ -383,6 +383,12 @@ class ServiceTests(unittest.TestCase):
         command = service.command(args)
         self.assertEqual(command[6:8], ["fl_curiosity.monitored", "fl_curiosity.upwork.watch"])
         self.assertTrue(Path(command[4]).is_absolute())
+        # The launcher of this very checkout, whatever its folder is called.
+        self.assertEqual(Path(command[4]), Path(service.__file__).resolve().parents[1] / "run.py")
+        self.assertTrue(Path(command[4]).is_file())
+        other = Path("D:/coding-agents/earnings/headless/fl-curiosity-main")
+        with patch.object(service, "CHECKOUT", other):
+            self.assertEqual(service.command(args)[4], str(other / "run.py"))
         index = command.index("--db")
         restored = watch.arguments(command[index:])
         self.assertEqual(restored.db, args.db.resolve())
