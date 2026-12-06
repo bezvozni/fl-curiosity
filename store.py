@@ -1,7 +1,7 @@
 """SQLite is the source of truth for requests, responses and records.
 
-Workers claim expiring tasks. A response, all its records, discovered tasks
-and task completion commit in a single transaction. No historical DB is opened
+One program works on a queue at a time. A response, all its records, discovered
+tasks and task completion commit in a single transaction. No historical DB is opened
 or changed: this schema belongs to the restored collector only.
 """
 
@@ -64,7 +64,7 @@ CREATE TABLE tasks(
  id INTEGER PRIMARY KEY, run_id TEXT NOT NULL REFERENCES runs(id),
  url TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
  attempts INTEGER NOT NULL DEFAULT 0, ready_at REAL NOT NULL DEFAULT 0,
- owner TEXT, lease_until REAL, error TEXT,
+ owner TEXT, error TEXT,
  UNIQUE(run_id,url,kind));
 CREATE INDEX task_queue ON tasks(run_id,status,ready_at,id);
 CREATE INDEX task_url ON tasks(url,kind,status);
@@ -97,7 +97,6 @@ class Store:
         time, so a later re-parse needs a parser fix and a fresh request, not an archive.
         """
         self.keep_bodies = None if keep_bodies is None else frozenset(keep_bodies)
-        self._issued = set()
         self.path = Path(path)
         instance.check_database(self.path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -208,7 +207,19 @@ class Store:
             self.db.rollback()
             raise
 
-    def claim(self, run_id, owner, *, seconds=120, now=None, kinds=None, task_id=None):
+    def reset_running(self, run_ids):
+        """Return tasks that a killed program left marked as running to the queue.
+
+        Call it before the first claim: one program works on a queue at a time,
+        so nothing can really be running yet.
+        """
+        with self.db:
+            self.db.executemany(
+                "UPDATE tasks SET status='pending',owner=NULL WHERE run_id=? AND status='running'",
+                [(run_id,) for run_id in run_ids],
+            )
+
+    def claim(self, run_id, owner, *, now=None, kinds=None, task_id=None):
         if task_id is not None and (type(task_id) is not int or task_id < 1):
             raise ValueError("invalid_claim_task_id")
         if kinds is not None and (
@@ -218,10 +229,6 @@ class Store:
         now = time.time() if now is None else now
         self.db.execute("BEGIN IMMEDIATE")
         try:
-            self.db.execute(
-                "UPDATE tasks SET status='pending',owner=NULL,lease_until=NULL WHERE run_id=? AND status='running' AND lease_until<=?",
-                (run_id, now),
-            )
             condition = (
                 "" if kinds is None else " AND kind IN (" + ",".join("?" for _ in kinds) + ")"
             )
@@ -234,10 +241,9 @@ class Store:
                 (run_id, now, *(kinds or ()), *((task_id,) if task_id is not None else ())),
             ).fetchone()
             if row:
-                expires = self.new_expiry(now + seconds, now)
                 self.db.execute(
-                    "UPDATE tasks SET status='running',owner=?,lease_until=?,attempts=attempts+1 WHERE id=?",
-                    (owner, expires, row["id"]),
+                    "UPDATE tasks SET status='running',owner=?,attempts=attempts+1 WHERE id=?",
+                    (owner, row["id"]),
                 )
                 row = dict(
                     self.db.execute("SELECT * FROM tasks WHERE id=?", (row["id"],)).fetchone()
@@ -248,58 +254,13 @@ class Store:
             self.db.rollback()
             raise
 
-    def new_expiry(self, expires, now):
-        """Return an expiry this open Store has not used for a live claim.
-
-        The expiry identifies a claim, and the Windows clock can repeat.
-        A repeated value moves down by the smallest step.
-        """
-        self._issued = {value for value in self._issued if value > now}
-        while expires in self._issued:
-            expires = math.nextafter(expires, -math.inf)
-        self._issued.add(expires)
-        return expires
-
-    def renew(self, task, *, seconds=120, now=None):
-        """Extend this exact live claim without resurrecting an expired owner.
-
-        The queue controller alone calls this method. Keep its shared task object
-        in sync so a later maintenance handoff compares the renewed expiry.
-        """
-        if type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds <= 0:
-            raise ValueError("invalid_claim_renewal_seconds")
-        now = time.time() if now is None else now
-        if type(now) not in (int, float) or not math.isfinite(now):
-            raise ValueError("invalid_claim_renewal_time")
-        expires = now + seconds
-        if expires > task["lease_until"]:
-            expires = self.new_expiry(expires, now)
-        else:
-            expires = task["lease_until"]
-        with self.db:
-            changed = self.db.execute(
-                "UPDATE tasks SET lease_until=? WHERE id=? AND status='running' "
-                "AND owner=? AND attempts=? AND lease_until=? AND lease_until>?",
-                (
-                    expires,
-                    task["id"],
-                    task["owner"],
-                    task["attempts"],
-                    task["lease_until"],
-                    now,
-                ),
-            )
-            if changed.rowcount != 1:
-                raise LostClaim("Task claim changed or expired before renewal")
-        task["lease_until"] = expires
-
     def _owned(self, task):
         row = self.db.execute(
-            "SELECT t.*,r.platform FROM tasks t JOIN runs r ON r.id=t.run_id WHERE t.id=? AND t.status='running' AND t.owner=? AND t.lease_until>?",
-            (task["id"], task["owner"], time.time()),
+            "SELECT t.*,r.platform FROM tasks t JOIN runs r ON r.id=t.run_id WHERE t.id=? AND t.status='running' AND t.owner=?",
+            (task["id"], task["owner"]),
         ).fetchone()
         if not row:
-            raise LostClaim("Task claim expired or belongs to another worker")
+            raise LostClaim("Task is not claimed by this worker")
         return row
 
     def kept(self, kind, body):
@@ -377,7 +338,7 @@ class Store:
                         (task["run_id"], request.url, request.kind),
                     )
             self.db.execute(
-                "UPDATE tasks SET status='done',owner=NULL,lease_until=NULL,error=NULL WHERE id=?",
+                "UPDATE tasks SET status='done',owner=NULL,error=NULL WHERE id=?",
                 (task["id"],),
             )
             self.db.execute("UPDATE runs SET updated_at=? WHERE id=?", (now, task["run_id"]))
@@ -392,7 +353,7 @@ class Store:
                 else ("failed" if permanent or row["attempts"] >= 3 else "pending")
             )
             self.db.execute(
-                "UPDATE tasks SET status=?,error=?,owner=NULL,lease_until=NULL,ready_at=? WHERE id=?",
+                "UPDATE tasks SET status=?,error=?,owner=NULL,ready_at=? WHERE id=?",
                 (status, message[:500], time.time() + min(30, 2 ** row["attempts"]), task["id"]),
             )
             if body is not None:
@@ -413,18 +374,10 @@ class Store:
             raise ValueError("invalid_maintenance_ready_at")
         with self.db:
             changed = self.db.execute(
-                "UPDATE tasks SET status='pending',owner=NULL,lease_until=NULL,"
+                "UPDATE tasks SET status='pending',owner=NULL,"
                 "attempts=attempts-1,ready_at=max(ready_at,?) "
-                "WHERE id=? AND status='running' AND owner=? AND attempts=? "
-                "AND attempts>0 AND lease_until=? AND lease_until>?",
-                (
-                    ready_at,
-                    task["id"],
-                    task["owner"],
-                    task["attempts"],
-                    task["lease_until"],
-                    time.time(),
-                ),
+                "WHERE id=? AND status='running' AND owner=? AND attempts=? AND attempts>0",
+                (ready_at, task["id"], task["owner"], task["attempts"]),
             )
             if changed.rowcount != 1:
                 raise LostClaim("Task claim changed before maintenance handoff")
@@ -432,7 +385,7 @@ class Store:
     def release(self, owner):
         with self.db:
             self.db.execute(
-                "UPDATE tasks SET status='pending',owner=NULL,lease_until=NULL WHERE status='running' AND owner=?",
+                "UPDATE tasks SET status='pending',owner=NULL WHERE status='running' AND owner=?",
                 (owner,),
             )
 

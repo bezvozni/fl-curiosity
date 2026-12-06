@@ -227,12 +227,13 @@ class ScopeTests(unittest.TestCase):
         broad = self.store.claim(self.run_b, "normal")
         self.assertEqual(broad["kind"], "listing")
 
-    def test_expired_authorized_claim_uses_original_store_recovery(self):
+    def test_killed_authorized_claim_is_taken_after_restart(self):
         scope, shared, other = self.linked_pending()
         self.store.scope = scope
-        first = self.store.claim(self.run_b, "crashed", now=100, seconds=1)
+        first = self.store.claim(self.run_b, "crashed", now=100)
         self.assertEqual(first["id"], shared)
-        self.assertIsNone(self.store.claim(self.run_b, "early", now=100.5))
+        self.assertIsNone(self.store.claim(self.run_b, "early", now=10**9))
+        self.store.reset_running([self.run_b])
         resumed = self.store.claim(self.run_b, "resumed", now=102)
         self.assertEqual(resumed["id"], shared)
         self.assertEqual(resumed["attempts"], 2)
@@ -400,7 +401,7 @@ class ScopeTests(unittest.TestCase):
     def test_scheduling_running_owner_remains_ready_without_an_early_claim(self):
         scope = CategoryScope(self.store, [CATEGORY_A], self.collection_id)
         self.store.scope = scope
-        task = self.store.claim(self.run_a, "active", now=100, seconds=30)
+        task = self.store.claim(self.run_a, "active", now=100)
         changes = self.store.db.total_changes
         with patch("fl_curiosity.fiverr.internals.scope.time.time", return_value=110):
             self.assertTrue(scope.ready())
@@ -409,9 +410,9 @@ class ScopeTests(unittest.TestCase):
             self.assertIsNone(self.store.claim(self.run_a, "early", now=110))
         self.assertEqual(
             self.store.db.execute(
-                "SELECT owner,lease_until,attempts FROM tasks WHERE id=?", (task["id"],)
+                "SELECT owner,attempts FROM tasks WHERE id=?", (task["id"],)
             ).fetchone()[:],
-            ("active", 130, 1),
+            ("active", 1),
         )
         self.assertEqual(self.store.db.total_changes, changes)
 

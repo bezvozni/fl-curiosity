@@ -258,7 +258,6 @@ class HubTransport:
         self.deadline = 0
         self.solves = 0
         self.solved = False
-        self.claim_seconds = 600 if self.solve_challenges else 120
         self.maintenance_wait_seconds = 600
         self._challenge_response = None
         self._challenge_headers = None

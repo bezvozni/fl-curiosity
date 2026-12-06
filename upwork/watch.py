@@ -54,12 +54,10 @@ from ..paths import UPWORK_DATA
 
 DEFAULT_STATE = UPWORK_DATA / "all-orders"
 PAGINATION_REVISION = 1
-CLAIM_SECONDS = 900
 # Windows sharing violations: access denied, file in use, lock violation.
 SHARING_ERRORS = (5, 32, 33)
 # Detail runs looked at per scheduling pass; the first claimable one wins.
 ROOTS_PER_PASS = 64
-CLAIM_RENEWAL_MARGIN_SECONDS = 300
 UNKNOWN_HUB_ACQUISITION = "Hub lease acquisition outcome unknown"
 
 
@@ -422,9 +420,9 @@ class Watch:
 
     def candidate(self, run, owner, kind="listing"):
         row = self.store.db.execute(
-            "SELECT * FROM tasks WHERE run_id=? AND kind=? AND (status IN ('pending','blocked','failed') OR status='running' AND lease_until<=?) "
+            "SELECT * FROM tasks WHERE run_id=? AND kind=? AND status IN ('pending','blocked','failed') "
             "AND ready_at<=? ORDER BY id LIMIT 1",
-            (run, kind, self.clock(), self.clock()),
+            (run, kind, self.clock()),
         ).fetchone()
         if row is None or row["id"] in self.quarantined_task_ids:
             return None
@@ -440,7 +438,7 @@ class Watch:
                     "UPDATE runs SET status='running',updated_at=? WHERE id=?",
                     (self.clock(), run),
                 )
-        return self.store.claim(run, owner, seconds=CLAIM_SECONDS, kinds=(kind,))
+        return self.store.claim(run, owner, kinds=(kind,))
 
     def choose(self, index):
         if self.clock() < self.maintenance_until:
@@ -475,9 +473,7 @@ class Watch:
             "WHERE kind='detail' AND status='pending' AND ready_at<=? "
             "UNION ALL SELECT id,run_id,attempts,error FROM tasks "
             f"WHERE kind='detail' AND status IN ('blocked','failed') AND {retryable} "
-            "AND ready_at<=? "
-            "UNION ALL SELECT id,run_id,attempts,error FROM tasks "
-            "WHERE kind='detail' AND status='running' AND lease_until<=? AND ready_at<=?"
+            "AND ready_at<=?"
             ") t CROSS JOIN runs r ON r.id=t.run_id "
             "WHERE r.platform='upwork' AND r.scope='detail' AND r.mode='live' "
             f"AND t.id NOT IN ({','.join('?' for _ in skipped)}) "
@@ -486,8 +482,6 @@ class Watch:
             (
                 self.clock(),
                 *reasons,
-                self.clock(),
-                self.clock(),
                 self.clock(),
                 *skipped,
                 "Upwork route cooling down",
@@ -852,18 +846,13 @@ def run_watch(
     active = {}
     admitted = 0
     fatal_error = None
-
-    def renew_active():
-        now = time.time()
-        for _, task in active.values():
-            if task["lease_until"] - now <= CLAIM_RENEWAL_MARGIN_SECONDS:
-                store.renew(task, seconds=CLAIM_SECONDS, now=now)
+    # One program works on the queue: whatever a killed run left running goes back at once.
+    runs = store.db.execute("SELECT id FROM runs WHERE platform='upwork' AND mode='live'")
+    store.reset_running([row[0] for row in runs])
 
     def checkpoint_result(result):
-        renew_active()
         if checkpoint:
             checkpoint(watch.state, result)
-        renew_active()
 
     try:
         # One database summary at start and at the end; counts_sampled_at dates it.
@@ -873,7 +862,6 @@ def run_watch(
             workers, transport_factory, 0, None, stop, halt_on_error=False, recycle_on_error=True
         ) as pool:
             while True:
-                renew_active()
                 if watch.fatal or stop.is_set() or pool.close_errors:
                     stop.set()
                 for index in range(workers):
@@ -899,7 +887,6 @@ def run_watch(
                     index, task, acquired, observation = pool.results.get(timeout=0.2)
                 except queue.Empty:
                     continue
-                renew_active()
                 role, _ = active.pop(index)
                 if isinstance(acquired.error, AdmissionStopped):
                     store.release(task["owner"])

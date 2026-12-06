@@ -18,7 +18,6 @@ from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES, STATE_TESTS, TMP_DI
 from fl_curiosity.artifacts import run_lock
 from fl_curiosity.model import Page
 from fl_curiosity.transport import HubMaintenance, HTTPFailure, HubTransport
-from fl_curiosity.store import LostClaim
 
 
 class ResourceSessionError(RuntimeError):
@@ -678,25 +677,6 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(legacy["reason"], "watch_schema")
         self.assertIsNone(legacy["retry_after"])
 
-    def test_claim_keepalive_after_sleep_preserves_attempt_and_rejects_changed_owner(self):
-        self.seed(project()["url"])
-        task = self.queue.next_job()["task"]
-        original_attempt = task["attempts"]
-        now = task["lease_until"] + 7200
-        self.queue.keep_claim(task, now=now)
-        row = self.queue.store.db.execute(
-            "SELECT * FROM tasks WHERE id=?", (task["id"],)
-        ).fetchone()
-        self.assertEqual(row["attempts"], original_attempt)
-        self.assertEqual(row["lease_until"], task["lease_until"])
-        self.assertGreater(task["lease_until"], now)
-        with self.queue.store.db:
-            self.queue.store.db.execute(
-                "UPDATE tasks SET owner='another' WHERE id=?", (task["id"],)
-            )
-        with self.assertRaises(LostClaim):
-            self.queue.keep_claim(task, now=task["lease_until"] + 1)
-
     def test_crash_recovery_quarantines_uncaptured_calls_and_keeps_new_api_polls_possible(self):
         source = self.queue.discovery_task(60)
         self.seed(project()["url"])
@@ -887,12 +867,12 @@ class WatchTests(unittest.TestCase):
         job = self.queue.next_job()
         self.queue.fail(job["task"], {"reason": "watch_maintenance", "retry_after": 30})
         row = self.queue.store.db.execute(
-            "SELECT status,attempts,owner,lease_until,ready_at,error FROM tasks WHERE id=?",
+            "SELECT status,attempts,owner,ready_at,error FROM tasks WHERE id=?",
             (job["task"]["id"],),
         ).fetchone()
-        self.assertEqual(tuple(row[:4]), ("pending", 0, None, None))
-        self.assertGreater(row[4], time.time())
-        self.assertIsNone(row[5])
+        self.assertEqual(tuple(row[:3]), ("pending", 0, None))
+        self.assertGreater(row[3], time.time())
+        self.assertIsNone(row[4])
 
     def test_source_refresh_does_not_postpone_project_bid_refresh(self):
         data = project()

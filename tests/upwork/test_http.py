@@ -336,26 +336,6 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(result["selected_ids"], [record.id])
         self.assertEqual(result["stop_reason"], "detail_capture_limit")
 
-    def test_claim_covers_pause_and_full_request_deadline(self):
-        from fl_curiosity.store import Store
-
-        claim = Store.claim
-        seconds = []
-
-        def owned(store, *args, **options):
-            seconds.append(options["seconds"])
-            return claim(store, *args, **options)
-
-        with patch.object(Store, "claim", owned):
-            collect_run(
-                self.root / "slow",
-                [URL],
-                transport=Transport({URL: FIXTURE.read_bytes()}),
-                pause=120,
-                max_requests=1,
-            )
-        self.assertGreaterEqual(seconds[0], 120 + 70)
-
     def test_routes_keep_each_card_but_acquire_shared_detail_once(self):
         sources = [parser.start_url("video"), parser.start_url("editing")]
         detail = "https://www.upwork.com/jobs/~01"

@@ -2188,11 +2188,10 @@ class WatchTests(unittest.TestCase):
                         transport.get("https://www.upwork.com/jobs/~01")
                 self.assertIs(caught.exception, original)
 
-    def test_crashed_claim_resumes_after_lease_and_saved_head_unknown_stays_isolated(self):
+    def test_crashed_claim_resumes_after_restart_and_saved_head_unknown_stays_isolated(self):
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         role, task = watch.choose(0)
-        with self.store.db:
-            self.store.db.execute("UPDATE tasks SET lease_until=0 WHERE id=?", (task["id"],))
+        self.store.reset_running([task["run_id"]])
         resumed = Watch(self.store, watch.state, minimum_poll=0, maximum_poll=0)
         self.assertEqual(task["id"], resumed.choose(0)[1]["id"])
         owned = dict(
@@ -2390,8 +2389,7 @@ finally:
         wall = [time.time()]
         initial_time = wall[0]
         controller = threading.get_ident()
-        renewals, closed = [], []
-        renew = self.store.renew
+        closed = []
 
         class Stop(threading.Event):
             def is_set(self):
@@ -2430,17 +2428,11 @@ finally:
             if started.is_set() and not finished.is_set():
                 wall[0] += 200
 
-        def recorded_renew(task, **options):
-            self.assertEqual(controller, threading.get_ident())
-            renew(task, **options)
-            renewals.append(task["lease_until"])
-
         clock = SimpleNamespace(time=lambda: wall[0], monotonic=time.monotonic)
         try:
             with (
                 patch("fl_curiosity.store.time", SimpleNamespace(time=lambda: wall[0])),
                 patch("fl_curiosity.upwork.watch.time", clock),
-                patch.object(self.store, "renew", side_effect=recorded_renew),
             ):
                 result = run_watch(
                     self.store,
@@ -2456,7 +2448,6 @@ finally:
         finally:
             release.set()
         self.assertGreaterEqual(wall[0] - initial_time, 1100)
-        self.assertGreaterEqual(len(renewals), 2)
         self.assertFalse(result["fatal"])
         self.assertEqual(2, len(closed))
         detail = self.store.db.execute(
@@ -2467,38 +2458,6 @@ finally:
         self.assertEqual("done", detail["status"])
         self.assertEqual(1, detail["attempts"])
         self.assertIsNone(detail["owner"])
-        self.assertIsNone(detail["lease_until"])
-
-    def test_expired_claim_after_checkpoint_is_not_resurrected_or_dispatched(self):
-        from types import SimpleNamespace
-        from unittest.mock import patch
-        from fl_curiosity.store import LostClaim
-
-        wall = [time.time()]
-        calls = []
-
-        def checkpoint(state, result):
-            if self.store.db.execute("SELECT 1 FROM tasks WHERE status='running'").fetchone():
-                wall[0] += 1000
-
-        clock = SimpleNamespace(time=lambda: wall[0], monotonic=time.monotonic)
-        with (
-            patch("fl_curiosity.store.time", SimpleNamespace(time=lambda: wall[0])),
-            patch("fl_curiosity.upwork.watch.time", clock),
-            self.assertRaises(LostClaim),
-        ):
-            run_watch(
-                self.store,
-                lambda: calls.append(True),
-                workers=2,
-                max_requests=1,
-                checkpoint=checkpoint,
-            )
-        self.assertEqual([], calls)
-        task = self.store.db.execute("SELECT * FROM tasks").fetchone()
-        self.assertEqual("pending", task["status"])
-        self.assertEqual(1, task["attempts"])
-        self.assertIsNone(task["lease_until"])
 
     def test_global_live_loop_saves_without_waiting_for_a_whole_batch(self):
         entered = threading.Event()

@@ -74,7 +74,6 @@ def run(
     future = source_task = None
     source_context = source_transport = None
     saved_at = refreshed_at = 0
-    active = {}
 
     with run_lock(folder):
         queue = WatchStore(
@@ -82,10 +81,6 @@ def run(
         )
         queue.recover()
         gate = RequestGate(folder, stop, pause, per_ip_pause)
-
-        def keep_claims():
-            for task in tuple(active.values()):
-                queue.keep_claim(task)
 
         def stopping():
             if (folder / "STOP").exists() or (stop_requested is not None and stop_requested()):
@@ -137,7 +132,7 @@ def run(
             if failure["reason"] == "watch_stopped":
                 with queue.store.db:
                     queue.store.db.execute(
-                        "UPDATE tasks SET status='pending',owner=NULL,lease_until=NULL WHERE id=?",
+                        "UPDATE tasks SET status='pending',owner=NULL WHERE id=?",
                         (task["id"],),
                     )
             else:
@@ -156,9 +151,7 @@ def run(
             body, status = None, 0
             try:
                 while not completed.done():
-                    keep_claims()
                     time.sleep(0.1)
-                queue.keep_claim(task)
                 body, status, effective = completed.result()
                 queue.finish_discovery(task, body, status, effective)
             except Exception as error:
@@ -167,8 +160,6 @@ def run(
                         "watch_source_schema", body=body, status_code=status, permanent=True
                     )
                 record_error(task, error)
-            finally:
-                active.pop(task["id"], None)
 
         def snapshot(force=False):
             nonlocal saved_at
@@ -192,7 +183,6 @@ def run(
         def tick():
             nonlocal future, source_task, refreshed_at
             stopping()
-            keep_claims()
             if future is not None and future.done():
                 completed, task = future, source_task
                 future = source_task = None
@@ -204,7 +194,6 @@ def run(
             if not stop.is_set() and future is None:
                 source_task = queue.discovery_task(interval)
                 if source_task:
-                    active[source_task["id"]] = source_task
                     future = source_pool.submit(copy_context().run, fetch_source, source_task)
             snapshot()
 
@@ -218,8 +207,6 @@ def run(
                     except Exception as error:
                         record_error(job["task"], error)
                     continue
-                if job is not None:
-                    active[job["task"]["id"]] = job["task"]
                 yield job
 
         try:
@@ -240,7 +227,6 @@ def run(
                         ) as collect:
                             for event in collect(jobs()):
                                 job, task = event["job"], event["job"]["task"]
-                                queue.keep_claim(task)
                                 if "data" in event:
                                     try:
                                         kind = queue.finish_entity(job, event["data"])
@@ -281,7 +267,6 @@ def run(
                                                 k: v for k, v in failure.items() if k != "body_path"
                                             },
                                         }
-                                active.pop(task["id"], None)
                                 snapshot(force=True)
                     finally:
                         stop.set()

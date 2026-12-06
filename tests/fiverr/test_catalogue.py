@@ -681,9 +681,7 @@ class CatalogueTests(unittest.TestCase):
                 try:
                     self.assertTrue(catalogue.bootstrap())
                     run = catalogue.eligible_runs()[0]
-                    original = catalogue.queue.claim(
-                        run, "old-owner", seconds=1, now=time.time() - 30
-                    )
+                    original = catalogue.queue.claim(run, "old-owner")
 
                     def media(**options):
                         if options.get("namespace", "gig") != deferred_namespace:
@@ -920,7 +918,7 @@ class CatalogueTests(unittest.TestCase):
         try:
             self.assertTrue(catalogue.bootstrap())
             for run in catalogue.eligible_runs():
-                catalogue.queue.claim(run, "crashed-fixture", seconds=600)
+                catalogue.queue.claim(run, "crashed-fixture")
             calls = []
 
             def empty_batch(*args, **options):
@@ -961,11 +959,11 @@ class CatalogueTests(unittest.TestCase):
             catalogue = Catalogue(self.root, transport_factory=Factory())
             try:
                 row = catalogue.queue.db.execute(
-                    "SELECT status,attempts,error,ready_at,owner,lease_until FROM tasks WHERE id=?",
+                    "SELECT status,attempts,error,ready_at,owner FROM tasks WHERE id=?",
                     (task["id"],),
                 ).fetchone()
                 self.assertEqual(tuple(row[:3]), ("pending", 3, "HTTP 503"))
-                self.assertEqual(tuple(row[4:]), (None, None))
+                self.assertIsNone(row[4])
                 self.assertEqual(row[3], clock[0] + 4)
                 self.assertEqual(
                     tuple(
@@ -1151,25 +1149,20 @@ class CatalogueTests(unittest.TestCase):
         finally:
             catalogue.close()
 
-    def test_bootstrap_running_claim_waits_without_new_transport(self):
+    def test_bootstrap_takes_a_killed_runs_directory_at_once(self):
         factory = Factory()
         catalogue = Catalogue(self.root, transport_factory=factory)
         try:
             run = catalogue.run_id(DIRECTORY)
-            task = catalogue.queue.claim(run, "old-owner", seconds=600)
-
-            def wait(seconds):
-                (self.root / "stop.requested").touch()
-                return False
-
-            with patch.object(catalogue, "wait_for_retry", side_effect=wait):
-                result = catalogue.run(workers=1, pause=0)
-            self.assertEqual(result["status"], "stopped")
-            self.assertEqual(factory.calls, [])
+            task = catalogue.queue.claim(run, "killed-owner")
+            with patch.object(catalogue, "wait_for_retry") as waiting:
+                self.assertTrue(catalogue.bootstrap())
+            waiting.assert_not_called()
+            self.assertEqual(factory.calls, [DIRECTORY])
             row = catalogue.queue.db.execute(
-                "SELECT status,owner,lease_until FROM tasks WHERE id=?", (task["id"],)
+                "SELECT status,owner FROM tasks WHERE id=?", (task["id"],)
             ).fetchone()
-            self.assertEqual(tuple(row), ("running", "old-owner", task["lease_until"]))
+            self.assertEqual(tuple(row), ("done", None))
         finally:
             catalogue.close()
 

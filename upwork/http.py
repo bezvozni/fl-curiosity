@@ -12,7 +12,7 @@ from ..artifacts import read_json, run_lock, write_json
 from .. import telemetry
 from ..runner import collect
 from ..store import Store
-from ..transport import HubTransport, REQUEST_DEADLINE_SECONDS, validate_url
+from ..transport import HubTransport, validate_url
 from . import parser
 
 
@@ -260,12 +260,7 @@ def collect_run(
 
             from types import SimpleNamespace
 
-            paced = SimpleNamespace(
-                get=paced_get,
-                claim_seconds=max(
-                    getattr(owner, "claim_seconds", 120), int(pause + REQUEST_DEADLINE_SECONDS + 31)
-                ),
-            )
+            paced = SimpleNamespace(get=paced_get)
             ids = list(config["run_ids"].values())
 
             def detail_count():

@@ -65,8 +65,8 @@ class MaintenanceTests(unittest.TestCase):
         def waiting(stop_requested=None, seconds=5):
             row = self.store.db.execute("SELECT * FROM tasks").fetchone()
             self.assertEqual(
-                ("pending", 0, None, None),
-                tuple(row[k] for k in ("status", "attempts", "owner", "lease_until")),
+                ("pending", 0, None),
+                tuple(row[k] for k in ("status", "attempts", "owner")),
             )
             http.get.assert_not_called()
             waits.append(clock[0])
@@ -115,8 +115,8 @@ class MaintenanceTests(unittest.TestCase):
         with closing(Store(self.database)) as reopened:
             row = reopened.db.execute("SELECT * FROM tasks").fetchone()
             self.assertEqual(
-                ("pending", 0, None, None),
-                tuple(row[k] for k in ("status", "attempts", "owner", "lease_until")),
+                ("pending", 0, None),
+                tuple(row[k] for k in ("status", "attempts", "owner")),
             )
             self.assertEqual(0, reopened.db.execute("SELECT count(*) FROM responses").fetchone()[0])
 
@@ -257,9 +257,7 @@ class MaintenanceTests(unittest.TestCase):
                 and len(calls) == 2
                 and all(row["status"] == "pending" and row["attempts"] == 0 for row in pending)
             ):
-                self.assertTrue(
-                    all(row["owner"] is None and row["lease_until"] is None for row in pending)
-                )
+                self.assertTrue(all(row["owner"] is None for row in pending))
                 self.assertFalse(gets)
                 waits.append(True)
                 maintenance[0] = False
@@ -297,7 +295,7 @@ class MaintenanceTests(unittest.TestCase):
             ],
         )
 
-    def test_refund_preserves_prior_failure_and_rejects_stale_handoff(self):
+    def test_refund_preserves_prior_failure_and_rejects_a_second_handoff(self):
         run = self.store.start("upwork", SOURCE)
         task = self.store.claim(run, "worker")
         self.store.fail(task, "earlier HTTP failure", body=b"previous response", status_code=500)
@@ -312,79 +310,9 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(
             b"previous response", self.store.db.execute("SELECT body FROM responses").fetchone()[0]
         )
+        # A task already handed back is not handed back twice.
         with self.assertRaises(LostClaim):
             self.store.defer_maintenance(task, ready_at=0)
-        with self.store.db:
-            self.store.db.execute("UPDATE tasks SET ready_at=0")
-        current = self.store.claim(run, "worker")
-        with self.assertRaises(LostClaim):
-            self.store.defer_maintenance(task, ready_at=0)
-        self.assertEqual(2, current["attempts"])
-
-    def test_claims_in_one_clock_tick_stay_distinct(self):
-        run = self.store.start("upwork", SOURCE)
-        with patch("fl_curiosity.store.time.time", return_value=1_800_000_000.0):
-            stale = self.store.claim(run, "worker")
-            self.store.defer_maintenance(stale, ready_at=0)
-            current = self.store.claim(run, "worker")
-            with self.assertRaises(LostClaim):
-                self.store.defer_maintenance(stale, ready_at=0)
-            self.store.defer_maintenance(current, ready_at=0)
-
-    def test_renewed_claims_in_one_clock_tick_stay_distinct(self):
-        for renew_first in (False, True):
-            with (
-                self.subTest(renew_first=renew_first),
-                patch("fl_curiosity.store.time.time", return_value=1_800_000_000.0),
-            ):
-                run = self.store.start("upwork", SOURCE, fresh=True)
-                stale = self.store.claim(run, "worker", seconds=60 if renew_first else 120)
-                if renew_first:
-                    self.store.renew(stale)
-                self.store.defer_maintenance(dict(stale), ready_at=0)
-                current = self.store.claim(run, "worker", seconds=120 if renew_first else 60)
-                self.store.renew(current)
-                with self.assertRaises(LostClaim):
-                    self.store.defer_maintenance(stale, ready_at=0)
-                self.store.defer_maintenance(current, ready_at=0)
-
-    def test_concurrent_reclaim_cannot_be_refunded_by_old_worker(self):
-        run = self.store.start("upwork", SOURCE)
-        task = self.store.claim(run, "old", seconds=1)
-        clock = [task["lease_until"] - 0.5]
-        connection = self.store.db
-        replaced = []
-        with closing(Store(self.database)) as other:
-
-            class InterleavedConnection:
-                def __getattr__(self, name):
-                    return getattr(connection, name)
-
-                def __enter__(self):
-                    connection.__enter__()
-                    return self
-
-                def __exit__(self, *args):
-                    return connection.__exit__(*args)
-
-                def execute(self, sql, parameters=()):
-                    if sql.startswith("UPDATE tasks SET status='pending'") and not replaced:
-                        clock[0] = task["lease_until"] + 1
-                        replaced.append(other.claim(run, "new"))
-                    return connection.execute(sql, parameters)
-
-            self.store.db = InterleavedConnection()
-            try:
-                with patch("fl_curiosity.store.time.time", side_effect=lambda: clock[0]):
-                    with self.assertRaises(LostClaim):
-                        self.store.defer_maintenance(task, ready_at=clock[0] + 5)
-                row = other.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()
-                self.assertEqual(
-                    ("running", "new", 2), (row["status"], row["owner"], row["attempts"])
-                )
-                self.assertEqual(replaced[0]["lease_until"], row["lease_until"])
-            finally:
-                self.store.db = connection
 
     def test_paid_solver_failure_never_enters_maintenance_handoff(self):
         from fl_curiosity.tests.core.test_managed_transport import HTTP

@@ -122,16 +122,14 @@ class ScopedStore(Store):
         ).fetchall()
         return [(Request(row[0], row[1]), row[2]) for row in rows]
 
-    def claim(self, run_id, owner, *, seconds=120, now=None, kinds=None, task_id=None):
+    def claim(self, run_id, owner, *, now=None, kinds=None, task_id=None):
         if self.scope is None:
-            return super().claim(
-                run_id, owner, seconds=seconds, now=now, kinds=kinds, task_id=task_id
-            )
+            return super().claim(run_id, owner, now=now, kinds=kinds, task_id=task_id)
         now = time.time() if now is None else now
         selected = self.scope.select_task(run_id, kinds=kinds, now=now, task_id=task_id)
         if selected is None:
             return None
-        return super().claim(run_id, owner, seconds=seconds, now=now, kinds=kinds, task_id=selected)
+        return super().claim(run_id, owner, now=now, kinds=kinds, task_id=selected)
 
 
 class CategoryScope:
@@ -374,7 +372,7 @@ class CategoryScope:
         if task_id is not None and (type(task_id) is not int or task_id < 1):
             raise ValueError("invalid_claim_task_id")
         now = time.time() if now is None else now
-        condition, parameters = "", [self.scope_id, run_id, now, now]
+        condition, parameters = "", [self.scope_id, run_id, now]
         if kinds is not None:
             condition += " AND t.kind IN (" + ",".join("?" for _ in kinds) + ")"
             parameters.extend(kinds)
@@ -384,8 +382,7 @@ class CategoryScope:
         row = self.db.execute(
             "SELECT t.id,t.url,t.kind FROM fiverr_category_scope_tasks s "
             "JOIN tasks t ON t.id=s.task_id WHERE s.scope_id=? AND t.run_id=? "
-            "AND ((t.status='pending' AND t.ready_at<=?) "
-            "OR (t.status='running' AND t.lease_until<=?))"
+            "AND t.status='pending' AND t.ready_at<=?"
             + condition
             + " ORDER BY (t.kind='listing') DESC,t.id LIMIT 1",
             parameters,
