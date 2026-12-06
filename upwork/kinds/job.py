@@ -9,7 +9,7 @@ from ...model import ParseError
 from ...snapshots import content_hash, encode
 from .. import parser
 from ..db.core import snapshot
-from ..kind import Kind
+from ...kind import Kind
 
 UPSERT_JOB = """
 INSERT INTO jobs(job_id,url,title,description,published_at,contract_model,budget,hourly_min,

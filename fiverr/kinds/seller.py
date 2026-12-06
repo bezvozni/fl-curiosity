@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from ...model import ParseError
 from ..db.core import gig_stub, seller_data, seller_name
 from ..discovery import DiscoveryResult, Gig, decode, native_id, unique_gigs
-from ..kind import Kind
+from ...kind import Kind
 from ..urls import gig_url, seller_reviews_url, seller_url
 
 

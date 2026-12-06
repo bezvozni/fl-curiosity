@@ -13,7 +13,7 @@ from ...model import ParseError
 from ...snapshots import encode
 from ..db.core import category, gig_stub, seller_name, snapshot
 from ..discovery import DiscoveryResult, Followup, Gig, unique_gigs
-from ..kind import Kind
+from ...kind import Kind
 from ..parsing.page import _decode, _listing
 from ..parsing.page import parse as parse_page
 from ..urls import category_listing_url, gig_url, page_url, search_url

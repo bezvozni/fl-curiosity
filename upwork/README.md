@@ -24,7 +24,7 @@
 |---|---|
 | `kinds/job.py` | страница заказа: разбор (`parser.parse(..., "detail")`), SQL записи, полнота |
 | `kinds/search.py` | выдача и публичная категория: карточки по порядку, paging, следующая страница |
-| `kinds/__init__.py`, `kind.py` | реестр видов и поля строки `KIND` |
+| `kinds/__init__.py`, `../kind.py` | реестр сущностей `ENTITIES` и общий контракт строки `Kind`; образцы страниц — `tests/fixtures/upwork/samples/` (`../samples.py`) |
 | `db/schema_v2.sql`, `db/core.py` | схема, открытие базы, транзакция, журналы (`../snapshots.py`) |
 | `replay.py`, `../runs/upwork_replay.py` | заполнить v2 из страниц, которые очередь ещё хранит (выдача и старые архивы), без запросов |
 

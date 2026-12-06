@@ -7,7 +7,7 @@ has_next. A review without its gig id stays only in the raw page (reviews.gig_id
 from ...model import ParseError
 from ...snapshots import content_hash, encode
 from ..db.core import snapshot
-from ..kind import Kind
+from ...kind import Kind
 from ..parsing.page import parse_reviews_api
 from ..urls import reviews_user, seller_reviews_url
 

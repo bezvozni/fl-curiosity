@@ -1,36 +1,33 @@
 # Карты сущностей fl-curiosity
 
-Отдельная карта сущностей на каждый ресурс. Каждая — полная схема: все сущности,
-поля с типами данных и ограничениями, связи с кардинальностью и описанием.
-Диаграммы в формате Mermaid (`erDiagram`) рендерятся на GitHub/GitLab/VS Code.
+Карта площадки — что она собирает: сущности (по одной на файл `kinds/<сущность>.py`),
+таблицы базы, которые каждая пишет, к каким сущностям ведут её страницы, связи таблиц
+(Mermaid `erDiagram`) и поля с типами и ограничениями.
 
-| Ресурс | Файл | Сущностей |
+| Ресурс | Файл | Как получена |
 |---|---|---|
-| Ядро коллектора (`model.py`, `store.py`, `transport.py`, `gateway.py`, …) | [core.md](core.md) | 37 |
-| Freelancehunt | [freelancehunt.md](freelancehunt.md) | 37 |
-| Fiverr | [fiverr.md](fiverr.md) | 89 |
-| Upwork | [upwork.md](upwork.md) | 62 |
-
-## Как читать
-
-- **Диаграмма связей** — визуальный граф: стрелка `A ||--o{ B` означает
-  «одна A ↔ много B» (`||--||` — один-к-одному, `}o--o{` — многие-ко-многим).
-- **Справочник сущностей и полей** — таблица для каждой сущности: поле, тип
-  (`TEXT`/`INTEGER`/`REAL`/`BLOB` для SQLite, аннотация Python для dataclass),
-  ограничения (`PK`, `FK→Таблица.колонка`, `NOT NULL`, `UNIQUE`, `CHECK`, `DEFAULT`)
-  и смысл поля.
+| Fiverr | [fiverr.md](fiverr.md) | генерируется из кода |
+| Upwork | [upwork.md](upwork.md) | генерируется из кода |
+| Freelancehunt | [freelancehunt.md](freelancehunt.md) | генерируется из кода |
+| Ядро коллектора (`model.py`, `store.py`, `transport.py`, …) | [core.md](core.md) | ручная, состояние кода на 05.12.2026 |
 
 ## Обновление
 
-Разборы-источники: `data/entity-map/{core,freelancehunt,fiverr,upwork}.json`.
-Генератор Markdown: `data/entity-map/generate_maps.py`.
+Карты площадок строит `entity_map.py` из реестра `kinds/`, схемы `db/schema_v*.sql`
+(комментарии `--` над таблицей и после столбца становятся описаниями) и образцов
+`tests/fixtures/<площадка>/samples/`. Руками их не править: CI
+(`tests/core/test_entity_map.py`) падает, если карта отличается от кода.
 
 ```powershell
-python -X utf8 -B data\entity-map\generate_maps.py
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.entity_map          # перезаписать
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.entity_map --check  # только сравнить
 ```
 
-Экспорт диаграммы в PNG/SVG/PDF (mermaid-cli):
+Описание поля добавляется комментарием в схеме базы, описание сущности — первой
+фразой docstring её файла в `kinds/`. Контракт сущности и правила — ADR-0006.
+
+Экспорт диаграммы в SVG (mermaid-cli):
 
 ```powershell
-npx -y @mermaid-js/mermaid-cli -i entity-map\core.md -o entity-map\core.svg
+npx -y @mermaid-js/mermaid-cli -i entity-map\fiverr.md -o entity-map\fiverr.svg
 ```

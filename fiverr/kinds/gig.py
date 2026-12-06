@@ -8,7 +8,7 @@ from ...model import ParseError
 from ...snapshots import content_hash, encode
 from ..db.core import category, media_urls, seller_data, seller_name, snapshot
 from ..discovery import DiscoveryResult, Followup, Gig, decode, native_id, unique_gigs
-from ..kind import Kind
+from ...kind import Kind
 from ..parsing.page import _decode, _detail
 from .reviews import save_review
 from ..urls import gig_url, page_url, seller_of_gig

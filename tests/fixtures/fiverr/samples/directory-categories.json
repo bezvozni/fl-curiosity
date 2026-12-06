@@ -1,0 +1,18 @@
+{
+ "body": "core/fiverr-directory-20261121.html",
+ "expected": {
+  "listings": [
+   "https://www.fiverr.com/categories/graphics-design/creative-logo-design?page=1",
+   "https://www.fiverr.com/categories/graphics-design/brand-style-guides?page=1",
+   "https://www.fiverr.com/categories/graphics-design/game-art?page=1",
+   "https://www.fiverr.com/categories/graphics-design/game-art/character-design?page=1",
+   "https://www.fiverr.com/categories/graphics-design/game-art/game-marketing-artwork?page=1",
+   "https://www.fiverr.com/categories/graphics-design/game-art/props-objects-design?page=1",
+   "https://www.fiverr.com/categories/graphics-design/game-art/backgrounds-environments-design?page=1",
+   "https://www.fiverr.com/categories/programming-tech/software-development/CRM-Development?page=1"
+  ],
+  "url": "https://www.fiverr.com/categories"
+ },
+ "kind": "directory",
+ "url": "https://www.fiverr.com/categories"
+}

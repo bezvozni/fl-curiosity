@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from ...snapshots import content_hash, encode
 from ..db.core import media_urls, seller_name, snapshot
-from ..kind import Kind
+from ...kind import Kind
 from ..parsing.page import parse as parse_page
 
 UPSERT_PROJECT = """
