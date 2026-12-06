@@ -212,7 +212,7 @@ class RankingTests(unittest.TestCase):
         state = self.store.db.execute(
             "SELECT status,error FROM tasks WHERE id=?", (task["id"],)
         ).fetchone()
-        self.assertEqual(tuple(state), ("failed", "fiverr_campaign_response_context_mismatch"))
+        self.assertEqual(tuple(state), ("pending", "fiverr_campaign_response_context_mismatch"))
         self.assertEqual(self.store.db.execute("SELECT body FROM responses").fetchone()[0], body)
         self.assertEqual(self.store.db.execute("SELECT count(*) FROM tasks").fetchone()[0], 1)
 

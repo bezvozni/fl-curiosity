@@ -60,7 +60,7 @@ erDiagram
         TEXT source "Стартовый URL/источник запуска"
         REAL started_at "Время старта (unix epoch)"
         REAL updated_at "Время последнего обновления"
-        TEXT status "Статус запуска (running, complete, failed, blocked, pending)"
+        TEXT status "Статус запуска (running, complete, pending)"
         TEXT mode "Режим: live или replay"
         TEXT scope "Объём сбора (full, discovery, detail); миграция v1→v2 добавляет DEFAULT 'full'"
     }
@@ -69,7 +69,7 @@ erDiagram
         TEXT run_id FK "Ссылка на запуск"
         TEXT url "URL задания"
         TEXT kind "Тип задания (listing, detail)"
-        TEXT status "Статус (pending, running, done, failed, blocked)"
+        TEXT status "Статус (pending, running, done, failed; failed = страницы нет, HTTP 404/410)"
         INTEGER attempts "Число попыток"
         REAL ready_at "Время готовности (unix epoch)"
         TEXT owner "Кто взял задание (id работника)"
@@ -297,7 +297,6 @@ erDiagram
         int queue_running "Счётчик задач в статусе running"
         int queue_done "Счётчик задач в статусе done"
         int queue_failed "Счётчик задач в статусе failed"
-        int queue_blocked "Счётчик задач в статусе blocked"
     }
     Modules {
         string fl_curiosity.freelancehunt
@@ -411,7 +410,7 @@ erDiagram
 | source | `TEXT` | NOT NULL | Стартовый URL/источник запуска |
 | started_at | `REAL` | NOT NULL | Время старта (unix epoch) |
 | updated_at | `REAL` | NOT NULL | Время последнего обновления |
-| status | `TEXT` | NOT NULL | Статус запуска (running, complete, failed, blocked, pending) |
+| status | `TEXT` | NOT NULL | Статус запуска (running, complete, pending) |
 | mode | `TEXT` | NOT NULL CHECK(mode IN ('live','replay')) | Режим: live или replay |
 | scope | `TEXT` | NOT NULL | Объём сбора (full, discovery, detail); миграция v1→v2 добавляет DEFAULT 'full' |
 
@@ -427,7 +426,7 @@ erDiagram
 | run_id | `TEXT` | NOT NULL FK→runs.id (REFERENCES runs(id)) | Ссылка на запуск |
 | url | `TEXT` | NOT NULL | URL задания |
 | kind | `TEXT` | NOT NULL | Тип задания (listing, detail) |
-| status | `TEXT` | NOT NULL DEFAULT 'pending' | Статус (pending, running, done, failed, blocked) |
+| status | `TEXT` | NOT NULL DEFAULT 'pending' | Статус (pending, running, done, failed; failed = страницы нет, HTTP 404/410) |
 | attempts | `INTEGER` | NOT NULL DEFAULT 0 | Число попыток |
 | ready_at | `REAL` | NOT NULL DEFAULT 0 | Время готовности (unix epoch) |
 | owner | `TEXT` |  | Кто взял задание (id работника) |
@@ -816,7 +815,6 @@ HTTP-транспорт коллектора исключительно чере
 | queue_running | `int` |  | Счётчик задач в статусе running |
 | queue_done | `int` |  | Счётчик задач в статусе done |
 | queue_failed | `int` |  | Счётчик задач в статусе failed |
-| queue_blocked | `int` |  | Счётчик задач в статусе blocked |
 
 ### Modules
 

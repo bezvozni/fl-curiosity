@@ -124,212 +124,13 @@ class WatchTests(unittest.TestCase):
             self.queue.store.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()
         )
 
-    def test_explicit_schema_repair_preserves_original_and_allows_later_refresh(self):
-        original = self.failed_profile()
-        replacement = self.queue.replace_schema_failure(original)
-        self.assertNotEqual(replacement, original["id"])
-        self.assertEqual(self.queue.replace_schema_failure(original), replacement)
-        row = self.queue.store.db.execute(
-            "SELECT * FROM tasks WHERE id=?", (replacement,)
-        ).fetchone()
-        self.assertEqual((row["status"], row["attempts"]), ("pending", 0))
-        self.assertNotEqual(row["run_id"], original["run_id"])
-        audit = self.queue.store.db.execute(
-            "SELECT original_json FROM fh_watch_replacements"
-        ).fetchone()
-        self.assertEqual(json.loads(audit[0]), original)
-        self.assertFalse(self.queue.wanted(original["url"]))
-        job = self.queue.next_job()
-        self.assertEqual(job["task"]["id"], replacement)
-        self.queue.store.finish(job["task"], Page([], []), b"accepted")
-        self.assertTrue(self.queue.wanted(original["url"]))
-        self.assertEqual(
-            dict(
-                self.queue.store.db.execute(
-                    "SELECT * FROM tasks WHERE id=?", (original["id"],)
-                ).fetchone()
-            ),
-            original,
-        )
-        self.seed(original["url"])
-        unknown = self.queue.next_job()["task"]
-        self.queue.fail(unknown, {"reason": "watch_acquire_unknown", "blocked": True})
-        self.assertFalse(self.queue.wanted(original["url"]))
-
-    def test_schema_repair_rejects_changed_snapshot_and_other_failure_classes(self):
-        original = self.failed_profile()
-        changed = {**original, "attempts": original["attempts"] + 1}
-        with self.assertRaisesRegex(ValueError, "snapshot_changed"):
-            self.queue.replace_schema_failure(changed)
-        for reason in ("watch_payment_unknown", "watch_acquire_unknown", "watch_interrupted"):
-            with self.queue.store.db:
-                self.queue.store.db.execute(
-                    "UPDATE tasks SET error=? WHERE id=?", (reason, original["id"])
-                )
-            current = dict(
-                self.queue.store.db.execute(
-                    "SELECT * FROM tasks WHERE id=?", (original["id"],)
-                ).fetchone()
-            )
-            with self.assertRaisesRegex(ValueError, "requires_failed_profile"):
-                self.queue.replace_schema_failure(current)
-        self.assertEqual(
-            self.queue.store.db.execute("SELECT count(*) FROM fh_watch_replacements").fetchone()[0],
-            0,
-        )
-
-    def test_schema_repair_rolls_back_job_creation_if_audit_cannot_commit(self):
-        original = self.failed_profile()
-        before = [
-            self.queue.store.db.execute("SELECT count(*) FROM " + table).fetchone()[0]
-            for table in ("tasks", "runs")
-        ]
-        with self.queue.store.db:
-            self.queue.store.db.execute(
-                "CREATE TRIGGER reject_repair BEFORE INSERT ON fh_watch_replacements "
-                "BEGIN SELECT RAISE(ABORT,'audit unavailable'); END"
-            )
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.queue.replace_schema_failure(original)
-        after = [
-            self.queue.store.db.execute("SELECT count(*) FROM " + table).fetchone()[0]
-            for table in ("tasks", "runs")
-        ]
-        self.assertEqual(after, before)
-        self.assertEqual(
-            self.queue.store.db.execute("SELECT count(*) FROM fh_watch_priority").fetchone()[0], 0
-        )
-
     def interrupted_profile(self):
         data = json.loads((DATA / "freelancer-data.json").read_text(encoding="utf-8"))
         self.seed(data["url"])
         task = self.queue.next_job()["task"]
-        self.queue.fail(task, {"reason": "watch_interrupted", "blocked": True})
+        self.queue.fail(task, {"reason": "watch_interrupted"})
         return dict(
             self.queue.store.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()
-        )
-
-    def test_explicit_interrupted_repair_preserves_old_attempt_and_new_run(self):
-        original = self.interrupted_profile()
-        replacement = self.queue.replace_interrupted_profile(original)
-        self.assertEqual(self.queue.replace_interrupted_profile(original), replacement)
-        new = self.queue.store.db.execute(
-            "SELECT * FROM tasks WHERE id=?", (replacement,)
-        ).fetchone()
-        self.assertNotEqual(new["run_id"], original["run_id"])
-        self.assertEqual((new["status"], new["attempts"]), ("pending", 0))
-        self.assertFalse(self.queue.wanted(original["url"]))
-        data = json.loads((DATA / "freelancer-data.json").read_text(encoding="utf-8"))
-        job = self.queue.next_job()
-        self.assertEqual(job["task"]["id"], replacement)
-        self.queue.finish_entity(job, data)
-        self.assertEqual(
-            dict(
-                self.queue.store.db.execute(
-                    "SELECT * FROM tasks WHERE id=?", (original["id"],)
-                ).fetchone()
-            ),
-            original,
-        )
-        self.assertEqual(
-            self.queue.store.db.execute(
-                "SELECT status FROM tasks WHERE id=?", (replacement,)
-            ).fetchone()[0],
-            "done",
-        )
-        with closing(sqlite3.connect(self.database)) as native:
-            self.assertEqual(
-                native.execute(
-                    "SELECT count(*) FROM freelancers WHERE url=? AND data_json IS NOT NULL",
-                    (original["url"],),
-                ).fetchone()[0],
-                1,
-            )
-            self.assertEqual(
-                native.execute("SELECT count(*) FROM acquisition_receipts").fetchone()[0], 1
-            )
-
-    def test_completed_repair_chain_survives_restart_and_keeps_other_unknown(self):
-        original = self.failed_profile()
-        middle = self.queue.replace_schema_failure(original)
-        task = self.queue.next_job()["task"]
-        self.assertEqual(task["id"], middle)
-        self.queue.fail(task, {"reason": "watch_interrupted", "blocked": True})
-        snapshot = dict(
-            self.queue.store.db.execute("SELECT * FROM tasks WHERE id=?", (middle,)).fetchone()
-        )
-        final = self.queue.replace_interrupted_profile(snapshot)
-        self.queue.close()
-        self.queue = WatchStore(self.folder, self.database)
-        self.addCleanup(self.queue.close)
-        self.assertFalse(self.queue.wanted(original["url"]))
-        task = self.queue.next_job()["task"]
-        self.assertEqual(task["id"], final)
-        self.queue.store.finish(task, Page([], []), b"accepted")
-        self.assertTrue(self.queue.wanted(original["url"]))
-        for pinned in (original, snapshot):
-            self.assertEqual(
-                dict(
-                    self.queue.store.db.execute(
-                        "SELECT * FROM tasks WHERE id=?", (pinned["id"],)
-                    ).fetchone()
-                ),
-                pinned,
-            )
-        self.seed(original["url"])
-        unknown = self.queue.next_job()["task"]
-        self.queue.fail(unknown, {"reason": "watch_payment_unknown", "blocked": True})
-        self.assertFalse(self.queue.wanted(original["url"]))
-
-    def test_interrupted_repair_rejects_changed_snapshot_and_other_unknown(self):
-        original = self.interrupted_profile()
-        with self.assertRaisesRegex(ValueError, "snapshot_changed"):
-            self.queue.replace_interrupted_profile({**original, "attempts": 100})
-        for reason in (
-            "watch_payment_unknown",
-            "watch_acquire_unknown",
-            "watch_release_unknown",
-            "watch_schema",
-        ):
-            with self.queue.store.db:
-                self.queue.store.db.execute(
-                    "UPDATE tasks SET error=? WHERE id=?", (reason, original["id"])
-                )
-            snapshot = dict(
-                self.queue.store.db.execute(
-                    "SELECT * FROM tasks WHERE id=?", (original["id"],)
-                ).fetchone()
-            )
-            with self.assertRaisesRegex(ValueError, "requires_interrupted_profile"):
-                self.queue.replace_interrupted_profile(snapshot)
-        self.assertEqual(
-            self.queue.store.db.execute("SELECT count(*) FROM fh_watch_replacements").fetchone()[0],
-            0,
-        )
-
-    def test_interrupted_repair_rejects_saved_capture_for_offline_recovery(self):
-        original = self.interrupted_profile()
-        capture = self.queue.capture_path(original)
-        capture.parent.mkdir(parents=True, exist_ok=True)
-        capture.write_text("{}", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "capture_requires_recovery"):
-            self.queue.replace_interrupted_profile(original)
-
-    def test_interrupted_repair_rolls_back_if_audit_cannot_commit(self):
-        original = self.interrupted_profile()
-        with self.queue.store.db:
-            self.queue.store.db.execute(
-                "CREATE TRIGGER reject_repair BEFORE INSERT ON fh_watch_replacements "
-                "BEGIN SELECT RAISE(ABORT,'audit unavailable'); END"
-            )
-        before = self.queue.store.db.execute("SELECT count(*) FROM tasks").fetchone()[0]
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.queue.replace_interrupted_profile(original)
-        self.assertEqual(
-            self.queue.store.db.execute("SELECT count(*) FROM tasks").fetchone()[0], before
-        )
-        self.assertEqual(
-            self.queue.store.db.execute("SELECT count(*) FROM fh_watch_focus").fetchone()[0], 0
         )
 
     def test_dependency_priority_survives_restart_and_does_not_admit_unknown_tasks(self):
@@ -343,7 +144,7 @@ class WatchTests(unittest.TestCase):
         self.addCleanup(self.queue.close)
         job = self.queue.next_job()
         self.assertEqual(job["target"], newer)
-        self.queue.fail(job["task"], {"reason": "watch_payment_unknown", "blocked": True})
+        self.queue.fail(job["task"], {"reason": "watch_payment_unknown"})
         self.assertEqual(self.queue.next_job()["target"], old)
 
     def test_successful_dependency_save_clears_priority(self):
@@ -362,28 +163,6 @@ class WatchTests(unittest.TestCase):
                 "SELECT 1 FROM fh_watch_focus WHERE url=?", (url,)
             ).fetchone()
         )
-
-    def test_operator_focus_precedes_other_lanes_but_keeps_retry_deadlines(self):
-        original = self.failed_profile()
-        self.seed(project()["url"])
-        replacement = self.queue.replace_schema_failure(original)
-        selected = self.queue.next_job()
-        self.assertEqual(selected["task"]["id"], replacement)
-        self.queue.fail(selected["task"], {"reason": "watch_network", "retry_after": 60})
-        self.queue.retry_due()
-        self.assertEqual(self.queue.next_job()["kind"], "project")
-
-    def test_operator_focus_survives_restart_without_releasing_unknown(self):
-        original = self.failed_profile()
-        self.seed(project()["url"])
-        replacement = self.queue.replace_schema_failure(original)
-        self.queue.close()
-        self.queue = WatchStore(self.folder, self.database)
-        self.addCleanup(self.queue.close)
-        selected = self.queue.next_job()
-        self.assertEqual(selected["task"]["id"], replacement)
-        self.queue.fail(selected["task"], {"reason": "watch_payment_unknown", "blocked": True})
-        self.assertEqual(self.queue.next_job()["kind"], "project")
 
     def test_deferred_priority_rotates_behind_untried_ready_profiles(self):
         for focus in (False, True):
@@ -414,7 +193,7 @@ class WatchTests(unittest.TestCase):
 
     def assert_independent_api_poll(self, reason):
         first = self.queue.discovery_task(60)
-        self.queue.fail(first, {"reason": reason, "blocked": True})
+        self.queue.fail(first, {"reason": reason})
         before = tuple(
             self.queue.store.db.execute("SELECT * FROM tasks WHERE id=?", (first["id"],)).fetchone()
         )
@@ -455,7 +234,6 @@ class WatchTests(unittest.TestCase):
             captured = error
             failure = failure_info(error, self.folder)
         self.assertEqual(failure["reason"], "watch_solver_known_failure")
-        self.assertEqual(failure["retry_after"], 300)
         self.assertEqual((self.folder / failure["body_path"]).read_bytes(), captured.body)
         paths = list((self.folder / "failures").glob("*.solver.json"))
         self.assertEqual(len(paths), 1)
@@ -472,7 +250,6 @@ class WatchTests(unittest.TestCase):
         error = HTTPFailure("Solver failed: ResourceSessionError", blocked=True, permanent=True)
         failure = failure_info(error, self.folder)
         self.assertEqual(failure["reason"], "watch_solver_unresolved")
-        self.assertEqual(failure["retry_after"], 300)
 
     def test_solver_failure_provenance_does_not_keep_private_exception_text(self):
         try:
@@ -510,15 +287,11 @@ class WatchTests(unittest.TestCase):
 
         failure = failure_info(wrapped(SolverError("solver_queue_timeout")), self.folder)
         self.assertEqual(failure["reason"], "watch_solver_wait")
-        self.assertEqual(failure["retry_after"], 60)
-        self.assertFalse(failure["blocked"])
         self.assertEqual(failure["solver_reason"], "solver_queue_timeout")
         # Any other generic solver failure is retried later (ADR-0007).
         for cause in (SolverError("solver_deadline_exceeded"), SolverError("private")):
             other = failure_info(wrapped(cause), self.folder)
             self.assertEqual(other["reason"], "watch_solver_unresolved")
-            self.assertFalse(other["blocked"])
-            self.assertEqual(other["retry_after"], 300)
         attempted = SolverError("solver_queue_timeout")
         attempted.submission_attempted = True
         self.assertEqual(
@@ -529,7 +302,6 @@ class WatchTests(unittest.TestCase):
         for message in ("hub_lease_expired", "http_session_lease_changed"):
             failure = failure_info(RuntimeError(message), self.folder)
             self.assertEqual(failure["reason"], "watch_lease_expired")
-            self.assertEqual(failure["retry_after"], 30)
         self.assertEqual(failure_info(RuntimeError("other"), self.folder)["reason"], "watch_schema")
 
     def test_unresolved_attempt_allows_later_request_without_reclassifying_legacy(self):
@@ -541,13 +313,14 @@ class WatchTests(unittest.TestCase):
                 failure = failure_info(error, self.folder)
                 self.assertEqual(failure["reason"], "watch_solver_attempt_unresolved")
                 self.assertEqual(failure["solver_reason"], "attempt_unresolved")
-                self.assertEqual(failure["retry_after"], 300)
-                self.assertFalse(failure["blocked"])
         for error in (
             SolverUnsettled("private"),
             HTTPFailure("Solver failed: SolverAttemptUnresolved: unverified"),
         ):
-            self.assertEqual(failure_info(error, self.folder)["retry_after"], 300)
+            self.assertIn(
+                failure_info(error, self.folder)["reason"],
+                ("watch_solver_unresolved", "watch_solver_attempt_unresolved"),
+            )
 
     def test_unknown_paid_and_unresolved_attempts_are_both_retried(self):
         data = project()
@@ -558,11 +331,9 @@ class WatchTests(unittest.TestCase):
         job = self.queue.next_job()
         self.queue.fail(job["task"], failure_info(SolverAttemptUnresolved("private"), self.folder))
         self.assertFalse((self.folder / "unknown-attempts").exists())
-        self.queue.retry_due()
         self.assertIsNone(self.queue.next_job())
         with self.queue.store.db:
             self.queue.store.db.execute("UPDATE tasks SET ready_at=0")
-        self.queue.retry_due()
         retried = {self.queue.next_job()["task"]["id"], self.queue.next_job()["task"]["id"]}
         self.assertEqual(retried, {legacy["task"]["id"], job["task"]["id"]})
 
@@ -615,41 +386,33 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(diagnostic["exception_type"], "ValueError")
         self.assertEqual(diagnostic["frames"][-1]["function"], self._testMethodName)
         self.assertNotIn(b"private-proxy-password", body)
-        self.assertIsNone(failure["retry_after"])
         self.assertEqual(failure["reason"], "watch_schema")
         self.seed(project()["url"])
         job = self.queue.next_job()
         self.queue.fail(job["task"], failure)
-        self.queue.retry_due()
         row = self.queue.store.db.execute(
             "SELECT status,error FROM tasks WHERE id=?", (job["task"]["id"],)
         ).fetchone()
-        self.assertEqual(tuple(row), ("failed", "watch_schema"))
+        self.assertEqual(tuple(row), ("pending", "watch_schema"))
 
     def test_typed_credential_bootstrap_wait_retries_without_reclassifying_unknown(self):
         failure = failure_info(SolverCredentialsUnavailable(), self.folder)
         self.assertEqual(failure["reason"], "watch_solver_wait")
-        self.assertEqual(failure["retry_after"], 60)
         self.assertIsNone(failure["solver_reason"])
         self.assertIsNone(failure["http_status"])
-        self.assertFalse(failure["blocked"])
         self.seed(project()["url"])
         job = self.queue.next_job()
         self.queue.fail(job["task"], failure)
-        self.queue.retry_due()
         self.assertIsNone(self.queue.next_job())
         with self.queue.store.db:
             self.queue.store.db.execute("UPDATE tasks SET ready_at=0")
-        self.queue.retry_due()
         self.assertEqual(self.queue.next_job()["task"]["id"], job["task"]["id"])
         unknown = failure_info(SolverUnsettled("private"), self.folder)
         self.assertEqual(unknown["reason"], "watch_solver_unresolved")
-        self.assertEqual(unknown["retry_after"], 300)
         legacy = failure_info(CredentialError("private"), self.folder)
         self.assertEqual(legacy["reason"], "watch_schema")
-        self.assertIsNone(legacy["retry_after"])
 
-    def test_crash_recovery_quarantines_uncaptured_calls_and_keeps_new_api_polls_possible(self):
+    def test_crash_recovery_retries_uncaptured_calls(self):
         source = self.queue.discovery_task(60)
         self.seed(project()["url"])
         detail = self.queue.next_job()["task"]
@@ -658,13 +421,14 @@ class WatchTests(unittest.TestCase):
             row = self.queue.store.db.execute(
                 "SELECT status,error FROM tasks WHERE id=?", (task["id"],)
             ).fetchone()
-            self.assertEqual(tuple(row), ("blocked", "watch_interrupted"))
-        self.assertIsNone(self.queue.next_job())
+            self.assertEqual(tuple(row), ("pending", "watch_interrupted"))
+        # ADR-0007: an interrupted page is simply taken again.
+        self.assertEqual(detail["id"], self.queue.next_job()["task"]["id"])
         with self.queue.store.db:
             self.queue.store.db.execute("UPDATE runs SET started_at=0")
-        fresh = self.queue.discovery_task(60)
-        self.assertNotEqual(fresh["id"], source["id"])
-        self.assertEqual(fresh["attempts"], 1)
+        again = self.queue.discovery_task(60)
+        self.assertEqual(again["id"], source["id"])
+        self.assertEqual(again["attempts"], 2)
 
     def test_actual_api_source_seeds_html_jobs_without_confusing_sources_and_details(self):
         body = (FREELANCEHUNT_FIXTURES / "api-samples/projects_list_192.json").read_bytes()
@@ -747,17 +511,13 @@ class WatchTests(unittest.TestCase):
             failure = failure_info(
                 HTTPFailure(text, status_code=403, blocked=True, permanent=True), self.folder
             )
-            self.assertEqual(failure["retry_after"], pause)
-            self.assertFalse(failure["blocked"])
             self.seed(url)
             job = self.queue.next_job()
             self.queue.fail(job["task"], failure)
             failed.append(job["task"]["id"])
-        self.queue.retry_due()
         self.assertIsNone(self.queue.next_job())
         with self.queue.store.db:
             self.queue.store.db.execute("UPDATE tasks SET ready_at=0")
-        self.queue.retry_due()
         retried = {self.queue.next_job()["task"]["id"], self.queue.next_job()["task"]["id"]}
         self.assertEqual(set(failed), retried)
 
@@ -769,16 +529,13 @@ class WatchTests(unittest.TestCase):
             self.folder,
         )
         self.assertEqual(failure["reason"], "watch_solver_wait")
-        self.assertEqual(failure["retry_after"], 60)
         self.assertEqual(failure["solver_reason"], "previous_task_unsettled")
         self.seed(project()["url"])
         job = self.queue.next_job()
         self.queue.fail(job["task"], failure)
-        self.queue.retry_due()
         self.assertIsNone(self.queue.next_job())
         self.queue.store.db.execute("UPDATE tasks SET ready_at=0")
         self.queue.store.db.commit()
-        self.queue.retry_due()
         retried = self.queue.next_job()
         self.assertEqual(retried["task"]["id"], job["task"]["id"])
         self.assertEqual(retried["task"]["attempts"], 2)
@@ -789,11 +546,9 @@ class WatchTests(unittest.TestCase):
         self.queue.fail(
             job["task"], failure_info(HTTPFailure("HTTP 403", status_code=403), self.folder)
         )
-        self.queue.retry_due()
         self.assertIsNone(self.queue.next_job())
         self.queue.store.db.execute("UPDATE tasks SET ready_at=0")
         self.queue.store.db.commit()
-        self.queue.retry_due()
         retried = self.queue.next_job()
         self.assertEqual(retried["task"]["id"], job["task"]["id"])
         self.assertEqual(retried["task"]["attempts"], 2)
@@ -809,15 +564,12 @@ class WatchTests(unittest.TestCase):
                 failure = failure_info(error, self.folder)
                 self.assertEqual(failure["reason"], "watch_lease_expired")
                 self.assertEqual(failure["solver_reason"], "lease_too_short")
-                self.assertEqual(failure["retry_after"], 30)
         self.seed(project()["url"])
         job = self.queue.next_job()
         self.queue.fail(job["task"], failure)
-        self.queue.retry_due()
         self.assertIsNone(self.queue.next_job())
         self.queue.store.db.execute("UPDATE tasks SET ready_at=0")
         self.queue.store.db.commit()
-        self.queue.retry_due()
         self.assertEqual(self.queue.next_job()["task"]["id"], job["task"]["id"])
 
     def test_solves_are_counted_per_day_and_survive_restart(self):
@@ -978,7 +730,6 @@ class WatchTests(unittest.TestCase):
         raised.exception.status_code = 200
         failure = failure_info(raised.exception, self.folder)
         self.assertEqual(failure["reason"], "watch_release_unknown")
-        self.assertIsNone(failure["retry_after"])
         self.assertEqual((self.folder / failure["body_path"]).read_bytes(), b"original body")
 
     def test_process_lock_prevents_second_controller(self):
@@ -1085,7 +836,7 @@ class PoolLifecycleTests(unittest.TestCase):
                 self.run_with_status_fault(Path(tmp) / "watch", 112)
             self.assertEqual(failure.exception.winerror, 112)
 
-    def test_api_recovers_from_a_long_outage_without_a_sixteen_minute_retry_delay(self):
+    def test_api_failure_after_a_long_outage_waits_by_the_one_retry_rule(self):
         calls = []
 
         class Source:
@@ -1137,8 +888,8 @@ class PoolLifecycleTests(unittest.TestCase):
                 ).fetchone()
             self.assertEqual(error, "watch_network")
             self.assertEqual(attempts, 21)
-            self.assertGreater(ready, time.time())
-            self.assertLessEqual(ready, time.time() + 60)
+            self.assertGreater(ready, time.time() + 7200)
+            self.assertLessEqual(ready, time.time() + 86400)
 
     def test_active_network_work_survives_wall_clock_jump_without_another_attempt(self):
         wall = [time.time()]
@@ -1525,14 +1276,13 @@ class PoolLifecycleTests(unittest.TestCase):
                 failure = failure_info(
                     HTTPFailure(message, status_code=403, blocked=True, permanent=True), tmp
                 )
-                self.assertEqual((failure["reason"], failure["retry_after"]), (reason, delay))
+                self.assertEqual(failure["reason"], reason)
                 self.assertIn(
                     failure["solver_reason"],
                     ("route_network", "lease_too_short", "provider_proxy_failed"),
                 )
             failure = failure_info(HTTPFailure("Solver failed: private credential"), tmp)
             self.assertIsNone(failure["solver_reason"])
-            self.assertEqual(failure["retry_after"], 300)
 
     def test_pre_submit_block_does_not_mark_a_route_bad_but_http_403_still_does(self):
         rejected = []
@@ -1595,7 +1345,6 @@ class PoolLifecycleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             failure = failure_info(HTTPFailure(unsolvable, status_code=403), tmp)
             self.assertEqual(failure["reason"], "watch_solver_known_failure")
-            self.assertEqual(failure["retry_after"], 300)
             self.assertEqual(failure["solver_reason"], "provider_unsolvable")
 
     def test_api_transport_ignores_html_cooldown_but_preserves_its_own_rejection(self):
@@ -1640,7 +1389,6 @@ class PoolLifecycleTests(unittest.TestCase):
                     restored.admit(fingerprint, scope=scope)
             unknown = failure_info(HTTPFailure("Solver failed: SolverUnsettled"), tmp)
             self.assertEqual(unknown["reason"], "watch_solver_unresolved")
-            self.assertEqual(unknown["retry_after"], 300)
 
     def test_native_transport_admits_every_redirect_on_the_same_route(self):
         admissions = []

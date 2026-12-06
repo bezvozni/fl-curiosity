@@ -260,7 +260,7 @@ class ParallelTests(unittest.TestCase):
         self.assertEqual(("pending", 0, None), (row["status"], row["attempts"], row["owner"]))
         self.assertEqual(405, row["ready_at"])
 
-    def test_unknown_solver_outcome_stops_admission_and_saves_active_success(self):
+    def test_unknown_solver_outcome_waits_for_retry_and_others_go_on(self):
         run, urls = self.seed(8)
         network = Network(
             {urls[0]: HTTPFailure("Solver failed: SolverUnsettled", blocked=True, permanent=True)},
@@ -274,9 +274,9 @@ class ParallelTests(unittest.TestCase):
             transport_factory=network.factory,
             max_requests=8,
         )
-        self.assertEqual("task_error", result["stop_reason"])
-        self.assertEqual(2, len(network.calls))
-        self.assertEqual({"blocked": 1, "done": 2, "pending": 6}, self.store.summary(run)["tasks"])
+        self.assertEqual("request_budget", result["stop_reason"])
+        self.assertEqual(8, len(network.calls))
+        self.assertEqual({"done": 8, "pending": 1}, self.store.summary(run)["tasks"])
         self.assertEqual(Counter(network.sessions), Counter(network.closed))
 
     def test_pacing_applies_across_workers(self):

@@ -6,7 +6,7 @@ import json
 import math
 import os
 from pathlib import Path
-import re
+
 import time
 
 from .. import telemetry
@@ -14,11 +14,10 @@ from ..artifacts import run_lock, write_json
 from ..model import ParseError
 from ..parallel import execute_queue
 from ..store import Store
-from ..transport import HubTransport, LEASE_OUTCOME_UNKNOWN, RETRYABLE_CHALLENGES, outcome_unknown
+from ..transport import HubTransport
 from . import parser
 from .dom_parser import Catalogue
 from .http import project_catalogue
-from .polite import RETRYABLE_ADMISSION_FAILURES, RETRYABLE_ROUTE_FAILURES
 
 ROOT = Path(__file__).resolve().parent
 from ..paths import UPWORK_DATA, UPWORK_DETAILS_DB, UPWORK_ORDERS_DB
@@ -41,36 +40,6 @@ STORAGE_ERRORS = frozenset(
         "LostClaim",
     }
 )
-
-
-def retryable_saved_error(reason):
-    """Outcomes a completed queue attempt may retry; an unknown paid one too (ADR-0007)."""
-    return (
-        reason in RETRYABLE_CHALLENGES | RETRYABLE_ROUTE_FAILURES | RETRYABLE_ADMISSION_FAILURES
-        or outcome_unknown(reason)
-        or reason == "Upwork route cooling down"
-        or isinstance(reason, str)
-        and re.fullmatch(r"HTTP (?:408|429|5[0-9]{2})", reason) is not None
-    )
-
-
-def retryable_saved_error_sql(column):
-    """SQL twin of retryable_saved_error for a queue column: (condition, parameters).
-
-    Lets the scheduler skip outcomes that are never retried (private, closed, 404) inside
-    SQLite instead of reading every one of them on each scheduling pass.
-    """
-    reasons = sorted(
-        RETRYABLE_CHALLENGES
-        | RETRYABLE_ROUTE_FAILURES
-        | RETRYABLE_ADMISSION_FAILURES
-        | {"Upwork route cooling down", "HTTP 408", "HTTP 429"}
-    )
-    condition = (
-        f"({column} IN ({','.join('?' for _ in reasons)}) OR {column} GLOB 'HTTP 5[0-9][0-9]' "
-        f"OR {column} GLOB 'Solver failed:*' OR {column}=?)"
-    )
-    return condition, (*reasons, LEASE_OUTCOME_UNKNOWN)
 
 
 def detail_queue(store, identities=None):
@@ -107,12 +76,12 @@ def detail_queue(store, identities=None):
         if previous and previous["error"] in STORAGE_ERRORS:
             fatal.append(dict(id=identity, status=previous["status"], error=previous["error"]))
             continue
-        if previous and previous["error"] in UNAVAILABLE:
-            continue
-        if previous and previous["status"] in ("blocked", "failed"):
-            if not retryable_saved_error(previous["error"]):
-                continue
-            retries.append((previous["ready_at"], previous["id"]))
+        if previous and previous["status"] == "failed":
+            continue  # The site said the job is gone (404/410, closed or private).
+        if previous and previous["status"] == "pending" and previous["error"] is not None:
+            # A failed try waits for its retry pause (store.RETRY_PAUSES).
+            if previous["ready_at"] <= time.time():
+                retries.append((previous["ready_at"], previous["id"]))
             continue
         run_id = store.start(
             "upwork",
@@ -148,19 +117,17 @@ def detail_summary(store):
         "WHERE r.platform='upwork' AND r.scope='detail' AND t.kind='detail' AND t.error IN (?,?)",
         (parser.JOB_UNAVAILABLE, parser.JOB_PRIVATE),
     ).fetchone()[0]
-    # A private or closed job answers 403 with a full page: an outcome, not a block.
-    blocked_unavailable = store.db.execute(
+    retrying = store.db.execute(
         "SELECT count(*) FROM tasks t JOIN runs r ON r.id=t.run_id "
         "WHERE r.platform='upwork' AND r.scope='detail' AND t.kind='detail' "
-        "AND t.status='blocked' AND t.error IN (?,?)",
-        (parser.JOB_UNAVAILABLE, parser.JOB_PRIVATE),
+        "AND t.status='pending' AND t.error IS NOT NULL"
     ).fetchone()[0]
     return dict(
         source_jobs=source_jobs,
         detailed_jobs=detailed_jobs,
         rich_detail_jobs=rich_detail_jobs,
         pending_jobs=counts.get("pending", 0) + counts.get("running", 0),
-        blocked_jobs=counts.get("blocked", 0) - blocked_unavailable,
+        retrying_jobs=retrying,
         failed_jobs=counts.get("failed", 0),
         not_found_jobs=not_found,
         unavailable_jobs=unavailable,
@@ -210,16 +177,7 @@ def collect_details(
         selected = run_ids[:max_requests]
         for run_id in selected:
             row = store.db.execute("SELECT source FROM runs WHERE id=?", (run_id,)).fetchone()
-            # Reset only the admitted retry batch. Deferred blocked IDs retain
-            # their last failure time, so a difficult job cannot starve the queue.
-            store.start(
-                "upwork",
-                row["source"],
-                scope="detail",
-                kind="detail",
-                run_id=run_id,
-                retry_failed=True,
-            )
+            store.start("upwork", row["source"], scope="detail", kind="detail", run_id=run_id)
 
         def retain_failure(task, _next_kind):
             row = store.db.execute(
@@ -242,7 +200,6 @@ def collect_details(
             phase="details",
             stop_requested=stopping,
             after_task=retain_failure,
-            continue_on_error=True,
         )
         if fatal:
             stats["stop_reason"] = "task_error"

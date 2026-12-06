@@ -95,14 +95,30 @@ class CoreTests(unittest.TestCase):
         self.assertLess(time.monotonic() - started, 5)
         self.assertEqual("complete", self.store.summary(run)["status"])
 
-    def test_failure_does_not_complete_and_explicit_retry(self):
+    def test_failure_waits_for_one_retry_rule_and_only_gone_is_final(self):
+        from fl_curiosity.store import RETRY_PAUSES, retry_pause
+
+        self.assertEqual([60, 300, 1800, 7200, 86400, 86400], [retry_pause(n) for n in range(1, 7)])
         run, task = self.task()
-        self.store.fail(task, "challenge", blocked=True, body=b"blocked", status_code=403)
-        self.assertEqual("blocked", self.store.summary(run)["status"])
-        self.assertEqual(run, self.store.start("freelancehunt", self.source))
+        before = time.time()
+        self.store.fail(task, "challenge", body=b"blocked", status_code=403)
+        row = self.store.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()
+        self.assertEqual(("pending", "challenge"), (row["status"], row["error"]))
+        self.assertGreaterEqual(row["ready_at"], before + RETRY_PAUSES[0])
+        self.assertEqual("pending", self.store.summary(run)["status"])
         self.assertIsNone(self.store.claim(run, "other"))
-        self.store.start("freelancehunt", self.source, retry_failed=True)
-        self.assertIsNotNone(self.store.claim(run, "other"))
+        retry = self.store.claim(run, "other", now=row["ready_at"])
+        self.assertEqual(2, retry["attempts"])
+        self.store.fail(retry, "HTTP 404", status_code=404)
+        self.assertEqual(
+            "failed",
+            self.store.db.execute("SELECT status FROM tasks WHERE id=?", (task["id"],)).fetchone()[
+                0
+            ],
+        )
+        self.assertEqual("complete", self.store.summary(run)["status"])
+        self.store.start("freelancehunt", self.source, run_id=run, retry_failed=True)
+        self.assertIsNotNone(self.store.claim(run, "again"))
 
     def test_cross_platform_id_collision_and_detail_preserved(self):
         for platform in ("freelancehunt", "upwork"):
@@ -175,13 +191,13 @@ class CoreTests(unittest.TestCase):
             with self.assertRaises(ParseError):
                 validate_url(url, freelancehunt.DOMAINS)
 
-    def test_runner_block_preserves_body_and_stops(self):
+    def test_runner_block_preserves_body_and_waits_for_retry(self):
         class Transport:
             def get(self, url):
                 raise HTTPFailure("HTTP 403", body=b"challenge", status_code=403, blocked=True)
 
         result = collect(self.store, freelancehunt, Transport(), pause=0)
-        self.assertEqual("blocked", result["status"])
+        self.assertEqual("pending", result["status"])
         self.assertEqual(1, result["requests_this_invocation"])
         self.assertEqual(
             b"challenge", self.store.db.execute("SELECT body FROM responses").fetchone()[0]
@@ -480,7 +496,7 @@ class CoreTests(unittest.TestCase):
                         db.execute("SELECT count(*) FROM tasks WHERE status!='done'").fetchone()[0],
                     )
 
-    def test_latest_monitor_retries_only_known_challenge_outcomes(self):
+    def test_latest_monitor_retries_every_challenge_outcome(self):
         from contextlib import redirect_stdout
         import io
         from types import SimpleNamespace
@@ -492,9 +508,9 @@ class CoreTests(unittest.TestCase):
             ("Not enough lease lifetime for solver", True),
             ("Solver failed: SolverError: ERROR_CAPTCHA_UNSOLVABLE", True),
             ("Solver failed: SolverError: ERROR_NO_SLOT_AVAILABLE", True),
-            ("Solver failed: SolverUnsettled", False),
-            ("Solver failed: SolverError: ERROR_ZERO_BALANCE", False),
-            ("Solver failed: SolverError: ERROR_KEY_DOES_NOT_EXIST", False),
+            ("Solver failed: SolverUnsettled", True),
+            ("Solver failed: SolverError: ERROR_ZERO_BALANCE", True),
+            ("Solver failed: SolverError: ERROR_KEY_DOES_NOT_EXIST", True),
         )
         for index, (error, retry) in enumerate(outcomes):
             with self.subTest(error=error):
@@ -630,7 +646,7 @@ class CoreTests(unittest.TestCase):
         self.assertEqual([("fetch", 1000.0, "1"), ("fetch", 1030.0, "2")], events)
         results = [json.loads(line) for line in stdout.getvalue().splitlines()]
         summaries = [row for row in results if "requests_this_invocation" in row]
-        self.assertEqual(["blocked", "complete"], [row["status"] for row in summaries])
+        self.assertEqual(["pending", "complete"], [row["status"] for row in summaries])
         self.assertEqual([0, 1], [row["observed_records"] for row in summaries])
 
     def test_monitor_stop_file_prevents_any_network(self):

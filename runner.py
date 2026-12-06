@@ -95,13 +95,7 @@ def collect(
                 break
             summary = store.summary(run_id)
             telemetry.progress(summary)
-            if summary["status"] == "complete" or summary["status"] == "blocked":
-                break
-            if (
-                summary["status"] == "failed"
-                and not summary["tasks"].get("pending")
-                and not summary["tasks"].get("running")
-            ):
+            if summary["status"] == "complete":
                 break
             task = store.claim(
                 run_id,
@@ -109,11 +103,8 @@ def collect(
                 **({"kinds": task_kinds} if task_kinds is not None else {}),
             )
             if not task:
-                if task_kinds is not None:
-                    break
-                with telemetry.waiting("повторная проверка готовности очереди", 1):
-                    time.sleep(1)
-                continue
+                # The rest waits for its retry pause; a later run takes it.
+                break
             acquired = acquire_task(adapter, transport, task)
             save_task(
                 store,
@@ -217,10 +208,9 @@ def save_task(store, adapter, task, result, *, details=True, followup_policy=Non
         store.fail(
             task,
             str(exc),
+            gone=str(exc) in getattr(adapter, "GONE_ERRORS", ()),
             body=exc.body,
             status_code=exc.status_code,
-            blocked=exc.blocked,
-            permanent=exc.permanent,
         )
     except (BlockedError, ParseError) as exc:
         telemetry.check("page_contract", "recognized_page", "rejected_page", passed=False)
@@ -228,10 +218,9 @@ def save_task(store, adapter, task, result, *, details=True, followup_policy=Non
         store.fail(
             task,
             str(exc),
+            gone=str(exc) in getattr(adapter, "GONE_ERRORS", ()),
             body=body,
             status_code=status,
-            blocked=isinstance(exc, BlockedError),
-            permanent=True,
         )
     except Exception as exc:
         # Network errors can contain a proxy URL with lease credentials.

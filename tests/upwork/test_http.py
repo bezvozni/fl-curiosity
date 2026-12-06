@@ -238,7 +238,7 @@ class HttpTests(unittest.TestCase):
         )
         result = collect_run(self.root / "run", [URL], transport=transport, max_requests=1, pause=0)
         self.assertFalse(result["phase_complete"])
-        self.assertEqual(result["runs"][0]["status"], "blocked")
+        self.assertEqual(result["runs"][0]["status"], "pending")
         self.assertEqual(result["runs"][0]["observed_records"], 0)
 
     def test_legacy_run_and_changed_source_are_not_silently_resumed(self):

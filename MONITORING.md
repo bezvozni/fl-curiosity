@@ -158,7 +158,7 @@ Cookies, авторизация, lease/proxy URL, solver payload и все local
 
 Производитель fl_curiosity.upwork.details использует project=upwork, semantic_version=1, enrichment_role=project_details и source_scope=discovered_upwork_ids. Поиск свежих карточек и подробные заказы являются отдельными producer/run в одном project: их нельзя перетирать одним «последним состоянием Upwork» или повторно складывать одни и те же ID.
 
-Collector передаёт точные числовые счётчики БД: source_jobs (обнаруженные ID), detailed_jobs (валидные detail), rich_detail_jobs (из них со строгим разбором расширенных DOM-секций), pending_jobs (pending + running), blocked_jobs, failed_jobs, not_found_jobs (HTTP404/410) и unavailable_jobs (явная снятая вакансия при HTTP200). Последние два являются подмножествами failed_jobs; не складывать их дважды. Отсутствующее поле старого производителя остаётся неизвестным, не нулём. detailed/rich не доказывают полноту каталога, истории или каждого необязательного поля; full_catalogue_complete=false и dynamic_expansion_supported=false сохраняются.
+Collector передаёт точные числовые счётчики БД: source_jobs (обнаруженные ID), detailed_jobs (валидные detail), rich_detail_jobs (из них со строгим разбором расширенных DOM-секций), pending_jobs (pending + running), retrying_jobs (из них ждут повтора после ошибки), failed_jobs, not_found_jobs (HTTP404/410) и unavailable_jobs (явная снятая вакансия при HTTP200). Последние два являются подмножествами failed_jobs; не складывать их дважды. Отсутствующее поле старого производителя остаётся неизвестным, не нулём. detailed/rich не доказывают полноту каталога, истории или каждого необязательного поля; full_catalogue_complete=false и dynamic_expansion_supported=false сохраняются.
 
 Существующие queue:N/HTTP-работники сохраняют отдельные контексты страницы, проверок, ошибок и сохранения. Проверка job_availability использует действующий детектор parser.py: expected=available_job, actual=no_longer_available, marker=This job is no longer available. У настоящего ответа HTTP200 сохраняется 200; причина upwork_job_no_longer_available не маскируется под HTTP404/410. Это failed acquisition, а не успешный пустой проект. Controller продолжает другие ID, но неизвестная схема и неизвестный исход оплаты остаются основаниями остановки.
 
@@ -172,7 +172,7 @@ enrichment_role=global_watch. Это единый discovery/details/backfill con
 а не дополнительная независимая выборка к старому Video & Animation. Повторы
 producer/run и одни ID не складывать. Старые процессы перед включением завершаются.
 
-source/detailed/rich/pending/blocked/failed/not_found/unavailable имеют смысл
+source/detailed/rich/pending/retrying/failed/not_found/unavailable имеют смысл
 предыдущего контракта; числовая выборка БД обновляется максимум раз в 15 секунд и
 обязательно при завершении. counts_sampled_at — её UTC Unix timestamp: это не
 время последнего HTTP/публикации. Сохранение каждой страницы имеет прежний реальный

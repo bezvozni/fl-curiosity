@@ -22,6 +22,18 @@ from .model import ParseError
 # ten times smaller for HTML. Rows without it are read as they are. sha256 is of the raw body.
 PACKED = b"\x00zlib\x00"
 
+# One retry rule for every page (Ars, 2026-12-06): any failure returns the page to the
+# queue after 1 min, 5 min, 30 min, 2 h and then once a day. Only a page the site says
+# does not exist (HTTP 404/410, or a platform's own GONE_ERRORS such as a closed job) is
+# final and becomes 'failed'.
+RETRY_PAUSES = (60, 300, 1800, 7200, 86400)
+GONE_STATUSES = (404, 410)
+
+
+def retry_pause(attempts):
+    """Pause before the next try after this many attempts (at least one)."""
+    return RETRY_PAUSES[min(max(attempts, 1), len(RETRY_PAUSES)) - 1]
+
 
 def pack(body):
     return PACKED + zlib.compress(body, 6)
@@ -186,7 +198,7 @@ class Store:
                 run_id = row["id"]
                 if retry_failed:
                     self.db.execute(
-                        "UPDATE tasks SET status='pending',attempts=0,ready_at=0,error=NULL WHERE run_id=? AND status IN ('failed','blocked')",
+                        "UPDATE tasks SET status='pending',attempts=0,ready_at=0,error=NULL WHERE run_id=? AND status='failed'",
                         (run_id,),
                     )
                 self.db.execute(
@@ -344,17 +356,13 @@ class Store:
             self.db.execute("UPDATE runs SET updated_at=? WHERE id=?", (now, task["run_id"]))
 
     @telemetry.failed_task
-    def fail(self, task, message, *, blocked=False, permanent=False, body=None, status_code=0):
+    def fail(self, task, message, *, gone=False, body=None, status_code=0):
         with self.db:
             row = self._owned(task)
-            status = (
-                "blocked"
-                if blocked
-                else ("failed" if permanent or row["attempts"] >= 3 else "pending")
-            )
+            status = "failed" if gone or status_code in GONE_STATUSES else "pending"
             self.db.execute(
                 "UPDATE tasks SET status=?,error=?,owner=NULL,ready_at=? WHERE id=?",
-                (status, message[:500], time.time() + min(30, 2 ** row["attempts"]), task["id"]),
+                (status, message[:500], time.time() + retry_pause(row["attempts"]), task["id"]),
             )
             if body is not None:
                 self.db.execute(
@@ -398,15 +406,7 @@ class Store:
                     "SELECT status,COUNT(*) FROM tasks WHERE run_id=? GROUP BY status", (run_id,)
                 )
             }
-            status = (
-                "blocked"
-                if counts.get("blocked")
-                else (
-                    "failed"
-                    if counts.get("failed")
-                    else "pending" if counts.get("pending") or counts.get("running") else "complete"
-                )
-            )
+            status = "pending" if counts.get("pending") or counts.get("running") else "complete"
             self.db.execute(
                 "UPDATE runs SET status=?,updated_at=? WHERE id=?", (status, time.time(), run_id)
             )

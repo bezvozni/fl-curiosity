@@ -22,13 +22,7 @@ from ..model import ParseError
 from ..parallel import AdmissionStopped, FetchPool
 from ..runner import save_task
 from ..store import Store
-from ..transport import (
-    HTTPFailure,
-    HubMaintenance,
-    HubLeaseUnavailable,
-    RETRYABLE_CHALLENGES,
-    outcome_unknown,
-)
+from ..transport import HTTPFailure, HubMaintenance, HubLeaseUnavailable
 from ..paths import UPWORK_V2_DB
 from . import parser
 from .db.core import prepare as prepare_results, transaction as results_transaction
@@ -40,15 +34,8 @@ from .details import (
     UNAVAILABLE,
     detail_queue,
     detail_summary,
-    retryable_saved_error,
-    retryable_saved_error_sql,
 )
-from .polite import (
-    PoliteTransport,
-    RateGate,
-    RETRYABLE_ADMISSION_FAILURES,
-    RETRYABLE_ROUTE_FAILURES,
-)
+from .polite import PoliteTransport, RateGate
 
 SOURCE = parser.BASE + "/nx/search/jobs/?sort=recency&page=1"
 from ..paths import UPWORK_DATA
@@ -108,15 +95,6 @@ def refresh_interval(age, minimum):
     age, so every 15 min in the first hour, hourly at 4 h, every 6 h at a day, then daily.
     Proposals and client activity change mostly in a job's first hours."""
     return max(minimum, min(age / 4, 86400))
-
-
-def retryable(error):
-    return isinstance(error, HTTPFailure) and (
-        str(error) in RETRYABLE_CHALLENGES | RETRYABLE_ROUTE_FAILURES | RETRYABLE_ADMISSION_FAILURES
-        or outcome_unknown(str(error))
-        or not error.permanent
-        and not error.blocked
-    )
 
 
 class Watch:
@@ -285,7 +263,8 @@ class Watch:
         ):
             if row["error"] in STORAGE_ERRORS:
                 self.fatal.append(dict(task_id=row["id"], reason="unresolved_saved_failure"))
-            elif row["status"] in ("blocked", "failed") and not retryable_saved_error(row["error"]):
+            elif row["status"] == "failed" or run == self.state.get("head_run"):
+                # A gone page, or a failed head page: the next poll starts a fresh head.
                 unresolved = True
         return unresolved
 
@@ -374,26 +353,7 @@ class Watch:
             )
 
     def candidate(self, run, owner, kind="listing"):
-        row = self.store.db.execute(
-            "SELECT * FROM tasks WHERE run_id=? AND kind=? AND status IN ('pending','blocked','failed') "
-            "AND ready_at<=? ORDER BY id LIMIT 1",
-            (run, kind, self.clock()),
-        ).fetchone()
-        if row is None:
-            return None
-        if row["status"] in ("blocked", "failed"):
-            if not retryable_saved_error(row["error"]):
-                return None
-            with self.store.db:
-                self.store.db.execute(
-                    "UPDATE tasks SET status='pending' WHERE id=? AND status IN ('blocked','failed')",
-                    (row["id"],),
-                )
-                self.store.db.execute(
-                    "UPDATE runs SET status='running',updated_at=? WHERE id=?",
-                    (self.clock(), run),
-                )
-        return self.store.claim(run, owner, kinds=(kind,))
+        return self.store.claim(run, owner, now=self.clock(), kinds=(kind,))
 
     def choose(self, index):
         if self.clock() < self.maintenance_until:
@@ -416,29 +376,15 @@ class Watch:
         # Unattempted new details precede older retries and historical discovery.
         # A local IP refusal did not reach the target; retain its freshness
         # without rewriting the durable attempt count.
-        # Saved outcomes that are never retried (private, closed, 404) stay out in SQL:
-        # the watch asks this on every pass, and reading each of them every time stalls it.
-        retryable, reasons = retryable_saved_error_sql("error")
-        # Three branches, so that each one seeks the task_ready index instead of reading
-        # every detail task the queue has ever held.
+        # The query seeks the task_ready index instead of reading every detail task the
+        # queue has ever held.
         roots = self.store.db.execute(
-            "SELECT r.id FROM ("
-            "SELECT id,run_id,attempts,error FROM tasks "
-            "WHERE kind='detail' AND status='pending' AND ready_at<=? "
-            "UNION ALL SELECT id,run_id,attempts,error FROM tasks "
-            f"WHERE kind='detail' AND status IN ('blocked','failed') AND {retryable} "
-            "AND ready_at<=?"
-            ") t CROSS JOIN runs r ON r.id=t.run_id "
-            "WHERE r.platform='upwork' AND r.scope='detail' AND r.mode='live' "
+            "SELECT r.id FROM tasks t CROSS JOIN runs r ON r.id=t.run_id "
+            "WHERE t.kind='detail' AND t.status='pending' AND t.ready_at<=? "
+            "AND r.platform='upwork' AND r.scope='detail' AND r.mode='live' "
             "ORDER BY (t.attempts>0 AND COALESCE(t.error,'')!=?),r.started_at DESC "
             "LIMIT ?",
-            (
-                self.clock(),
-                *reasons,
-                self.clock(),
-                "Upwork route cooling down",
-                ROOTS_PER_PASS,
-            ),
+            (self.clock(), "Upwork route cooling down", ROOTS_PER_PASS),
         ).fetchall()
         for row in roots:
             task = self.candidate(row[0], owner, "detail")
@@ -551,26 +497,16 @@ class Watch:
                 if not isinstance(error, HubLeaseUnavailable):
                     self.maintenance_until = now + error.retry_after_seconds
                 return
-            if retryable(error):
-                if outcome_unknown(str(error)):
-                    # Retried below, but an unsolved CAPTCHA is still kept for debugging.
-                    self.record_incident(role, task, acquired, now)
-                with self.store.db:
-                    self.store.db.execute(
-                        "UPDATE tasks SET status='pending',ready_at=max(ready_at,?) WHERE id=?",
-                        (now + max(60, self.state["poll_interval"]), task["id"]),
-                    )
-                return
             if error is None:
                 # The page arrived but the queue could not commit it: a storage fault,
                 # not a site or solver problem. Stop before the next commit fails too.
                 self.fatal = [dict(task_id=task["id"], reason="queue_commit_failed")]
                 return
-            # An unsolved CAPTCHA, a protection page, an unknown solver outcome or an
-            # unexpected error is recorded for debugging; collection goes on. The task
-            # keeps its failed state and the queue keeps the response it got.
+            # Any failure is recorded for debugging and collection goes on. The page waits
+            # for its retry pause (store.RETRY_PAUSES); a gone job is final. A failed head
+            # page is not waited for: the next poll starts a fresh head run.
             self.record_incident(role, task, acquired, now)
-            if role != "detail":
+            if role == "head":
                 self.leave_listing_unresolved(task["run_id"])
             return
         if role == "detail":
@@ -811,9 +747,7 @@ def run_watch(
         # One database summary at start and at the end; counts_sampled_at dates it.
         telemetry.stage("весь Upwork: проверка сохранённого состояния", **watch.result(force=True))
         checkpoint_result(watch.result())
-        with FetchPool(
-            workers, transport_factory, 0, None, stop, halt_on_error=False, recycle_on_error=True
-        ) as pool:
+        with FetchPool(workers, transport_factory, 0, None, stop) as pool:
             while True:
                 if watch.fatal or stop.is_set() or pool.close_errors:
                     stop.set()

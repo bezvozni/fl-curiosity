@@ -114,7 +114,7 @@ class TelemetryTests(unittest.TestCase):
         with self.database() as store, telemetry.observe("upwork", "failure", Publisher()) as state:
             run = store.start("upwork", "https://www.upwork.com/nx/search/jobs/")
             task = store.claim(run, "test")
-            store.fail(task, "blocked", blocked=True)
+            store.fail(task, "blocked")
             self.assertEqual(1, state.values["task_errors"])
             self.assertEqual(0, state.values["request_errors"])
 
