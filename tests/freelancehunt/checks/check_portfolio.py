@@ -7,9 +7,9 @@ from unittest.mock import patch
 from fl_curiosity.freelancehunt.kinds.showcase import parse_showcase
 from fl_curiosity.freelancehunt.kinds.showcase import shot_showcase
 from fl_curiosity.freelancehunt.urls import youtube_url
-from fl_curiosity.freelancehunt.internals.youtube import obtain_youtube
+from fl_curiosity.freelancehunt import fetch
 from fl_curiosity.freelancehunt.internals.files import download_files
-from fl_curiosity.freelancehunt.legacy.browser import IncompleteFile
+from fl_curiosity.files import IncompleteFile
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES
 
 URL = "https://freelancehunt.com/ua/showcase/work/example/123.html"
@@ -77,7 +77,7 @@ def check_portfolio():
 
 
 def check_downloader():
-    proxy = {"server": "http://proxy.test:10001", "username": "a@b", "password": "x:y"}
+    proxy = "http://a%40b:x%3Ay@proxy.test:10001"
     seen = {}
 
     class Client:
@@ -105,23 +105,25 @@ def check_downloader():
 
     with (
         patch.dict(sys.modules, {"yt_dlp": SimpleNamespace(YoutubeDL=Client)}),
-        patch("fl_curiosity.freelancehunt.internals.youtube.shutil.which", return_value="ffmpeg"),
+        patch("fl_curiosity.freelancehunt.fetch.shutil.which", return_value="ffmpeg"),
+        patch("fl_curiosity.freelancehunt.fetch.youtube_proxy", return_value=proxy),
     ):
-        value = obtain_youtube(VIDEO, proxy=proxy, max_bytes=100)
+        value = fetch.youtube(VIDEO, max_bytes=100)
         assert (
             value["body"] == b"completed-file" and value["suggested_filename"] == "Video title.mp4"
         )
         assert seen["proxy"] == "http://a%40b:x%3Ay@proxy.test:10001" and seen["noplaylist"]
         assert value["media_metadata"]["id"] == "W0gpJClxeQo"
         assert not Path(seen["outtmpl"]).parent.exists()
+        with patch("fl_curiosity.freelancehunt.fetch.youtube_proxy", return_value=None):
+            try:
+                fetch.youtube(VIDEO, max_bytes=100)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Direct connection permitted without gateway proxy")
         try:
-            obtain_youtube(VIDEO, proxy=None, max_bytes=100)
-        except ValueError:
-            pass
-        else:
-            raise AssertionError("Direct connection permitted without session proxy")
-        try:
-            obtain_youtube(VIDEO, proxy=proxy, max_bytes=5)
+            fetch.youtube(VIDEO, max_bytes=5)
         except ValueError:
             pass
         else:
@@ -133,41 +135,15 @@ def check_downloader():
 
     with (
         patch.dict(sys.modules, {"yt_dlp": SimpleNamespace(YoutubeDL=Blocked)}),
-        patch("fl_curiosity.freelancehunt.internals.youtube.shutil.which", return_value="ffmpeg"),
+        patch("fl_curiosity.freelancehunt.fetch.shutil.which", return_value="ffmpeg"),
+        patch("fl_curiosity.freelancehunt.fetch.youtube_proxy", return_value=proxy),
     ):
         try:
-            obtain_youtube(VIDEO, proxy=proxy, max_bytes=100)
+            fetch.youtube(VIDEO, max_bytes=100)
         except IncompleteFile as error:
             assert error.details == {"provider": "youtube", "reason": "bot_check"}
         else:
             raise AssertionError("Blocked video accepted")
     print(
-        "PASS: downloader contract, session proxy, size bound, metadata, temporary cleanup, sanitized bot_check (mocked transport)"
+        "PASS: downloader contract, gateway proxy, size bound, metadata, temporary cleanup, sanitized bot_check (mocked transport)"
     )
-
-
-def check_page_spec():
-    from playwright.sync_api import sync_playwright
-    from fl_curiosity.freelancehunt.kinds.showcase import prepare_portfolio
-
-    with sync_playwright() as api:
-        browser = api.chromium.launch(channel="chrome", headless=True)
-        page = browser.new_page()
-        page.route("**/*", lambda route: route.abort())
-        page.set_content(
-            raw_page(
-                '<div style="height:1200px"></div><iframe src="about:blank"></iframe><button>Reveal another file</button>'
-            )["html"]
-        )
-        issues = []
-        result = prepare_portfolio(page, [], issues, lambda: None, time.monotonic() + 10)
-        assert result["elements"][0]["tag"] == "iframe" and result["actions"]
-        assert issues[0]["portfolio_controls_need_handler"][0]["text"] == "Reveal another file"
-        browser.close()
-    print("PASS: actual Chrome spec, media reveal and explicit unhandled controls")
-
-
-if __name__ == "__main__":
-    check_portfolio()
-    check_downloader()
-    check_page_spec()

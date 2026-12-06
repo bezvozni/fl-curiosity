@@ -1,6 +1,6 @@
 # ADR-0001: Request Gateway как единственный сетевой слой парсеров
 
-- **Status:** Accepted
+- **Status:** Accepted; устройство клиента (транспорт, сессии) уточнено [ADR-0010](0010-site-adapters.md) (2026-12-06)
 - **Date:** 2026-12-02
 
 ## Context
@@ -25,6 +25,6 @@
 ## Verification
 
 - `check.py` — статические guard-правила `direct_vpn_hub` (запрет `18889`) и `session_provider_forbidden` (запрет `session_provider`) в рабочем коде.
-- `tests/core/test_gateway.py` — контракт `GatewayClient`, сессий `/v1/sessions`, `/v1/fetch` и loopback-перезаписи контейнерного прокси.
+- `tests/core/test_gateway.py` — контракт `gateway.fetch` (`/v1/fetch`), заглушки сессий `/v1/sessions` и loopback-перезаписи контейнерного прокси.
 - `tests/core/test_check_guards.py` — регрессия самих guard-правил на синтетических нарушениях.
 - `tests/upwork/test_service.py` — проверка готовности строго через `18890/v1/health`.

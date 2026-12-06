@@ -4,7 +4,6 @@ from contextlib import closing, contextmanager, nullcontext
 from copy import deepcopy
 from datetime import datetime, timezone
 import base64
-from hashlib import sha256
 import json
 from pathlib import Path
 import sqlite3
@@ -14,24 +13,19 @@ import time
 import unittest
 from unittest.mock import patch
 
-from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES, STATE_TESTS, TMP_DIR
+from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES, TMP_DIR
 from fl_curiosity.artifacts import run_lock
 from fl_curiosity.model import Page
-from fl_curiosity.transport import HubMaintenance, HTTPFailure
+from fl_curiosity.gateway import GatewayBusy, HTTPFailure
 
 
 from fl_curiosity.freelancehunt import parser
-from fl_curiosity.freelancehunt.internals.http import fetch_session
 from fl_curiosity.freelancehunt.kinds.project import parse_project
 from fl_curiosity.freelancehunt.internals.pool import shot_pool
 from fl_curiosity.freelancehunt.db.core import JOURNAL_ROWS
-from fl_curiosity.tests.freelancehunt.test_http import Transport, response
-from fl_curiosity.freelancehunt.internals.polite import PoliteTransport, RequestGate
-from fl_curiosity.freelancehunt.internals.failures import (
-    RouteCoolingDown,
-    ReleaseUnknown,
-    failure_info,
-)
+from fl_curiosity.tests.freelancehunt.test_http import Site, fetch_session, response
+from fl_curiosity.tests.fake import site
+from fl_curiosity.freelancehunt.internals.failures import failure_info
 from fl_curiosity.freelancehunt.kinds import capture_complete
 from fl_curiosity.freelancehunt.urls import public_url
 from fl_curiosity.freelancehunt.internals.watch import run
@@ -151,43 +145,12 @@ class WatchTests(unittest.TestCase):
                         queue.store.db.execute("UPDATE tasks SET ready_at=0")
                     self.assertEqual(queue.next_job()["target"], urls[1])
 
-    def test_unknown_api_acquire_does_not_block_later_independent_poll(self):
-        self.assert_independent_api_poll("watch_acquire_unknown")
-
-    def test_unknown_api_release_does_not_block_later_independent_poll(self):
-        self.assert_independent_api_poll("watch_release_unknown")
-
-    def assert_independent_api_poll(self, reason):
-        first = self.queue.discovery_task(60)
-        self.queue.fail(first, {"reason": reason})
-        before = tuple(
-            self.queue.store.db.execute("SELECT * FROM tasks WHERE id=?", (first["id"],)).fetchone()
-        )
-        self.assertIsNone(self.queue.discovery_task(60))
-        with self.queue.store.db:
-            self.queue.store.db.execute("UPDATE runs SET started_at=started_at-61")
-        later = self.queue.discovery_task(60)
-        self.assertIsNotNone(later)
-        self.assertNotEqual(later["id"], first["id"])
-        self.assertNotEqual(later["run_id"], first["run_id"])
-        self.assertEqual(later["attempts"], 1)
-        after = tuple(
-            self.queue.store.db.execute("SELECT * FROM tasks WHERE id=?", (first["id"],)).fetchone()
-        )
-        self.assertEqual(after, before)
-
-    def test_unknown_api_schema_stays_explicit_and_blocks_another_poll(self):
+    def test_failed_api_poll_is_retried_before_another_poll(self):
         first = self.queue.discovery_task(60)
         self.queue.fail(first, {"reason": "watch_schema"})
         with self.queue.store.db:
             self.queue.store.db.execute("UPDATE runs SET started_at=started_at-61")
         self.assertIsNone(self.queue.discovery_task(60))
-
-    def test_changed_http_session_lease_retries_with_new_session(self):
-        for message in ("hub_lease_expired", "http_session_lease_changed"):
-            failure = failure_info(RuntimeError(message), self.folder)
-            self.assertEqual(failure["reason"], "watch_lease_expired")
-        self.assertEqual(failure_info(RuntimeError("other"), self.folder)["reason"], "watch_schema")
 
     def test_unexpected_failure_keeps_private_trace_without_exception_message(self):
         try:
@@ -276,37 +239,18 @@ class WatchTests(unittest.TestCase):
     def test_raw_document_keeps_exact_bom_bytes_for_offline_reparse(self):
         raw = json.loads((DATA / "project-category-raw.json").read_text(encoding="utf-8"))
         body = b"\xef\xbb\xbf" + raw["html"].encode("utf-8")
-        transport = Transport({raw["url"]: response(body)})
-        with fetch_session(transport=transport) as fetch:
+        with fetch_session(Site({raw["url"]: response(body)})) as fetch:
             capture = fetch(raw["url"])
         self.assertEqual(base64.b64decode(capture["body_b64"]), body)
         self.assertEqual(parse_project(capture)["project_id"], 1657908)
 
-    def test_accepted_challenge_evidence_is_cleared_on_normal_get(self):
-        url = project()["url"]
-        body = b"<html><main>Accepted document</main></html>"
-        transport = PoliteTransport(("freelancehunt.com",), None)
-        transport.challenge_acceptance = {"same_lease": True}
-        with patch(
-            "fl_curiosity.freelancehunt.internals.polite.HubTransport.get",
-            return_value=(body, 200, url),
-        ):
-            self.assertEqual(transport.get(url), (body, 200, url))
-        self.assertIsNone(transport.challenge_acceptance)
-
-    def test_unsolved_challenge_and_unknown_acquire_are_retried_after_a_pause(self):
+    def test_unsolved_challenge_and_rate_limit_are_retried_after_a_pause(self):
         failed = []
-        for text, pause, url in (
-            ("Browser challenge", 300, project()["url"]),
-            (
-                "Hub lease acquisition outcome unknown",
-                60,
-                "https://freelancehunt.com/employer/acquire_unknown.html",
-            ),
+        for text, status, url in (
+            ("Browser challenge", 403, project()["url"]),
+            ("HTTP 429", 429, "https://freelancehunt.com/employer/rate_limited.html"),
         ):
-            failure = failure_info(
-                HTTPFailure(text, status_code=403, blocked=True, permanent=True), self.folder
-            )
+            failure = failure_info(HTTPFailure(text, status_code=status), self.folder)
             self.seed(url)
             job = self.queue.next_job()
             self.queue.fail(job["task"], failure)
@@ -332,11 +276,10 @@ class WatchTests(unittest.TestCase):
 
     def test_maintenance_keeps_only_a_fixed_cause_code(self):
         for error, cause in (
-            (RouteCoolingDown(), "route_cooldown"),
-            (HubMaintenance("gateway_timeout"), "gateway_timeout"),
-            (HubMaintenance("ERROR_X: detail"), "ERROR_X"),
-            (HubMaintenance("http://user:secret@host"), "unknown_HubMaintenance"),
-            (HubMaintenance(), "unknown_HubMaintenance"),
+            (GatewayBusy("pool_busy"), "pool_busy"),
+            (GatewayBusy("request_failed:Timeout"), "request_failed"),
+            (GatewayBusy("free text, maybe private"), "unknown_GatewayBusy"),
+            (GatewayBusy(None), "unknown_GatewayBusy"),
         ):
             with self.subTest(cause=cause):
                 failure = failure_info(error, self.folder)
@@ -462,19 +405,6 @@ class WatchTests(unittest.TestCase):
         self.assertFalse(capture_complete("project", {"load": None, "bids": {"complete": False}}))
         self.assertFalse(capture_complete("project", project()))
 
-    def test_release_failure_is_quarantined_even_after_a_received_http_200(self):
-        transport = PoliteTransport(("freelancehunt.com",), None)
-        with patch(
-            "fl_curiosity.transport.HubTransport.close", side_effect=TimeoutError("private")
-        ):
-            with self.assertRaises(ReleaseUnknown) as raised:
-                transport.close()
-        raised.exception.body = b"original body"
-        raised.exception.status_code = 200
-        failure = failure_info(raised.exception, self.folder)
-        self.assertEqual(failure["reason"], "watch_release_unknown")
-        self.assertEqual((self.folder / failure["body_path"]).read_bytes(), b"original body")
-
     def test_process_lock_prevents_second_controller(self):
         with run_lock(self.folder):
             with self.assertRaises(OSError):
@@ -529,7 +459,7 @@ class PoolLifecycleTests(unittest.TestCase):
             actual_write(path, value)
 
         with (
-            patch("fl_curiosity.freelancehunt.internals.watch.PoliteTransport", Source),
+            patch("fl_curiosity.freelancehunt.fetch.get", site(Source())),
             patch("fl_curiosity.freelancehunt.internals.watch.shot_pool", side_effect=pool),
             patch(
                 "fl_curiosity.freelancehunt.internals.watch.telemetry.reporter", return_value=None
@@ -614,7 +544,7 @@ class PoolLifecycleTests(unittest.TestCase):
                 queue.store.db.execute("UPDATE tasks SET attempts=20")
             queue.close()
             with (
-                patch("fl_curiosity.freelancehunt.internals.watch.PoliteTransport", Source),
+                patch("fl_curiosity.freelancehunt.fetch.get", site(Source())),
                 patch("fl_curiosity.freelancehunt.internals.watch.shot_pool", side_effect=pool),
                 patch(
                     "fl_curiosity.freelancehunt.internals.watch.telemetry.reporter",
@@ -675,7 +605,7 @@ class PoolLifecycleTests(unittest.TestCase):
             queue.store.start(parser.NAME, entity(project()["url"])[2], kind="detail", fresh=True)
             queue.close()
             with (
-                patch("fl_curiosity.freelancehunt.internals.watch.PoliteTransport", Source),
+                patch("fl_curiosity.freelancehunt.fetch.get", site(Source())),
                 patch("fl_curiosity.freelancehunt.internals.watch.shot_pool", side_effect=pool),
                 patch(
                     "fl_curiosity.freelancehunt.internals.watch.telemetry.reporter",
@@ -692,132 +622,6 @@ class PoolLifecycleTests(unittest.TestCase):
             self.assertFalse(state["fatal"])
             with closing(sqlite3.connect(folder / "queue.sqlite")) as db:
                 self.assertEqual(db.execute("SELECT max(attempts) FROM tasks").fetchone()[0], 1)
-
-    def test_api_unknown_release_stops_controller_without_repeating_close(self):
-        calls, closed = [], []
-
-        class Source:
-            def __init__(self, *args, **kwargs):
-                pass
-
-            def __enter__(self):
-                return self
-
-            def get(self, url):
-                calls.append(url)
-                return b'{"data": []}', 200, url
-
-            def __exit__(self, *args):
-                closed.append(threading.get_ident())
-                raise ReleaseUnknown()
-
-        with tempfile.TemporaryDirectory() as tmp:
-            folder = Path(tmp) / "watch"
-            with (
-                patch("fl_curiosity.freelancehunt.internals.watch.PoliteTransport", Source),
-                patch(
-                    "fl_curiosity.freelancehunt.internals.watch.telemetry.reporter",
-                    return_value=None,
-                ),
-            ):
-                with self.assertRaises(ReleaseUnknown):
-                    run(
-                        folder=folder,
-                        database=Path(tmp) / "db.sqlite",
-                        workers=1,
-                        stop_requested=lambda: bool(calls),
-                    )
-            state = json.loads((folder / "process.json").read_text(encoding="utf-8"))
-            self.assertFalse(state["running"])
-            self.assertTrue(state["fatal"])
-        self.assertEqual(len(closed), 1)
-        self.assertNotEqual(closed[0], threading.get_ident())
-
-    def test_api_pages_reuse_one_owned_context_and_close_on_its_worker(self):
-        opened, closed, calls = [], [], []
-        fail_once = False
-
-        class Source:
-            def __init__(self, *args, **kwargs):
-                if "hub" in kwargs:
-                    raise AssertionError("source must use Request Gateway, not direct Hub")
-
-            def __enter__(self):
-                opened.append(threading.get_ident())
-                self.closed = False
-                return self
-
-            def __exit__(self, *args):
-                self.closed = True
-                closed.append(threading.get_ident())
-
-            def get(self, url):
-                if self.closed:
-                    raise AssertionError("closed source reused")
-                calls.append((threading.get_ident(), url))
-                if fail_once and len(calls) == 2:
-                    raise HTTPFailure("Request exceeded total time limit")
-                body = {
-                    "data": [
-                        {
-                            "id": len(calls),
-                            "type": "project",
-                            "attributes": {"name": "test"},
-                            "links": {
-                                "self": {
-                                    "web": f"https://freelancehunt.com/project/test/{len(calls)}.html"
-                                }
-                            },
-                        }
-                    ],
-                    "links": {"next": "https://api.freelancehunt.com/v2/projects?page[number]=2"},
-                }
-                return json.dumps(body).encode(), 200, url
-
-        @contextmanager
-        def pool(**options):
-            def collect(jobs):
-                for job in jobs:
-                    time.sleep(0.005)
-                    if job is not None:
-                        yield {"job": job, "failure": {"reason": "watch_stopped"}}
-
-            yield collect
-
-        def immediate_failure(error, folder, attempts=1):
-            value = failure_info(error, folder, attempts)
-            if value["reason"] == "watch_network":
-                value["retry_after"] = 0
-            return value
-
-        for fail_once in (False, True):
-            opened.clear()
-            closed.clear()
-            calls.clear()
-            with self.subTest(network_failure=fail_once), tempfile.TemporaryDirectory() as tmp:
-                with (
-                    patch("fl_curiosity.freelancehunt.internals.watch.PoliteTransport", Source),
-                    patch("fl_curiosity.freelancehunt.internals.watch.shot_pool", side_effect=pool),
-                    patch(
-                        "fl_curiosity.freelancehunt.internals.watch.telemetry.reporter",
-                        return_value=None,
-                    ),
-                    patch(
-                        "fl_curiosity.freelancehunt.internals.watch.failure_info",
-                        side_effect=immediate_failure,
-                    ),
-                ):
-                    run(
-                        folder=Path(tmp) / "watch",
-                        database=Path(tmp) / "db.sqlite",
-                        workers=1,
-                        stop_requested=lambda: len(calls) >= (3 if fail_once else 2),
-                    )
-            self.assertEqual(len(calls), 3 if fail_once else 2)
-            self.assertEqual(opened, [calls[0][0]] * (2 if fail_once else 1))
-            self.assertEqual(closed, opened)
-            self.assertTrue(all(item[0] == calls[0][0] for item in calls))
-            self.assertNotEqual(calls[0][0], threading.get_ident())
 
     def test_idle_snapshots_report_liveness_without_advancing_collection_steps(self):
         events = []
@@ -845,7 +649,7 @@ class PoolLifecycleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             started = time.monotonic()
             with (
-                patch("fl_curiosity.freelancehunt.internals.watch.PoliteTransport", Source),
+                patch("fl_curiosity.freelancehunt.fetch.get", site(Source())),
                 patch(
                     "fl_curiosity.freelancehunt.internals.watch.telemetry.reporter",
                     return_value=Publisher(),
@@ -871,51 +675,6 @@ class PoolLifecycleTests(unittest.TestCase):
             if item[0] == "event" and item[2].get("fh_watch", {}).get("running") is True
         ]
         self.assertGreaterEqual(len(snapshots), 2)
-
-    def test_gateway_mode_passes_extra_media_domains_for_freelancehunt(self):
-        from unittest.mock import Mock
-
-        gateway = Mock()
-        gateway.create_session.return_value = {
-            "session_id": "fh-session-1",
-            "site": "freelancehunt",
-            "route": "opera-eu",
-            "exit_ip": "1.2.3.4",
-            "expires_at": time.time() + 900,
-            "proxy_url": "http://fh:pw@127.0.0.1:18888",
-            "cookies": [],
-            "user_agent": "ChromeTest",
-        }
-        gateway.check_session.return_value = {"action": "continue", "reason": "clean"}
-        gate = RequestGate(
-            Path(tempfile.mkdtemp(dir=STATE_TESTS)),
-            threading.Event(),
-            pause=0,
-            per_ip_pause=0,
-        )
-        http = Mock()
-        http.headers = {}
-        http.cookies = Mock()
-        resp = Mock(
-            status_code=200, headers={}, url="https://freelancehunt.com/project/test/1.html"
-        )
-        resp.iter_content.return_value = iter([b"<html>ok</html>"])
-        http.get.return_value = resp
-        with (
-            patch("fl_curiosity.transport.requests.Session", return_value=http),
-            PoliteTransport(
-                ("freelancehunt.com", "content.freelancehunt.com", "youtube.com"),
-                gate,
-                gateway=gateway,
-                use_session=True,
-            ) as transport,
-        ):
-            body, status, _ = transport.get("https://freelancehunt.com/project/test/1.html")
-            self.assertEqual((body, status), (b"<html>ok</html>", 200))
-        gateway.create_session.assert_called_once_with(
-            "freelancehunt", ttl_seconds=900, domains=("youtube.com",)
-        )
-        gateway.close_session.assert_called_once_with("fh-session-1")
 
     def test_dynamic_dependencies_use_ready_worker_while_another_job_is_slow(self):
         pending = [{"kind": "employer", "target": "slow"}, {"kind": "employer", "target": "fast"}]
@@ -945,29 +704,23 @@ class PoolLifecycleTests(unittest.TestCase):
                         pending.append({"kind": "employer", "target": "child"})
         self.assertEqual(finished, {"slow", "fast", "child"})
 
-    def test_error_releases_session_before_reusing_worker_and_preserves_status(self):
-        opened, closed = [], []
+    def test_error_keeps_worker_session_and_preserves_status(self):
+        opened = []
 
         @contextmanager
         def session(**options):
-            number = len(opened)
-            opened.append(number)
+            opened.append(True)
 
             def collect(target, **kwargs):
                 if target == "bad":
-                    raise HTTPFailure("HTTP 403", status_code=403, blocked=True)
-                self.assertEqual(closed, [0])
+                    raise HTTPFailure("HTTP 403", status_code=403)
                 return target
 
-            try:
-                yield collect
-            finally:
-                closed.append(number)
+            yield collect
 
         with patch("fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session):
             with shot_pool(
                 workers=1,
-                recycle_on_error=True,
                 on_failure=lambda number, job, error: {"status": error.status_code},
             ) as collect:
                 events = list(
@@ -979,130 +732,8 @@ class PoolLifecycleTests(unittest.TestCase):
                     )
                 )
         self.assertEqual(events[0]["failure"], {"status": 403})
-        self.assertEqual(closed, [0, 1])
-
-    def test_gate_spaces_requests_and_preserves_rejected_ip_across_restart(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            gate = RequestGate(tmp, threading.Event(), 0.02, 0.04)
-            gate.admit("one")
-            start = time.monotonic()
-            gate.admit("one")
-            self.assertGreaterEqual(time.monotonic() - start, 0.035)
-            start = time.monotonic()
-            gate.admit("one", scope="api")
-            self.assertGreaterEqual(time.monotonic() - start, 0.035)
-            gate.reject("one", 1800)
-            restored = RequestGate(tmp, threading.Event(), 0, 0)
-            with self.assertRaises(RouteCoolingDown):
-                restored.admit("one")
-
-    def test_html_rejection_does_not_starve_api_but_api_keeps_its_own_cooldown(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            gate = RequestGate(tmp, threading.Event(), 0, 0)
-            gate.reject("same-ip", 1800)
-            gate.admit("same-ip", scope="api")
-            with self.assertRaises(RouteCoolingDown):
-                gate.admit("same-ip")
-            gate.reject("same-ip", 1800, scope="api")
-            restored = RequestGate(tmp, threading.Event(), 0, 0)
-            with self.assertRaises(RouteCoolingDown):
-                restored.admit("same-ip", scope="api")
-
-    def test_access_refusals_and_unsolved_challenges_cool_the_route_down(self):
-        rejected = []
-
-        class Gate:
-            def reject(self, *args, **kwargs):
-                rejected.append((args, kwargs))
-
-        transport = PoliteTransport(("freelancehunt.com",), Gate(), hub=object())
-        transport.route = {"session_report": {"exit_ip": "192.0.2.1"}}
-        for message, status, expected in (
-            ("HTTP 500", 500, 0),
-            ("Browser challenge", 403, 1),
-            ("HTTP 403", 403, 2),
-            ("HTTP 429", 429, 3),
-            ("HTTP 401", 401, 4),
-        ):
-            with patch(
-                "fl_curiosity.freelancehunt.internals.polite.HubTransport.get",
-                side_effect=HTTPFailure(message, status_code=status),
-            ):
-                with self.assertRaises(HTTPFailure):
-                    transport.get("https://freelancehunt.com/project/test/1.html")
-            self.assertEqual(len(rejected), expected)
-
-    def test_api_transport_ignores_html_cooldown_but_preserves_its_own_rejection(self):
-        class Reply:
-            headers = {}
-
-            def __init__(self, status):
-                self.status_code = status
-
-            def iter_content(self, chunk_size):
-                yield b'{"data": []}'
-
-            def close(self):
-                pass
-
-        class HTTP:
-            status = 200
-            calls = 0
-
-            def get(self, *args, **kwargs):
-                self.calls += 1
-                return Reply(self.status)
-
-        with tempfile.TemporaryDirectory() as tmp:
-            gate = RequestGate(tmp, threading.Event(), 0, 0)
-            fingerprint = sha256(b"192.0.2.1").hexdigest()
-            gate.reject(fingerprint, 1800)
-            transport = PoliteTransport(parser.DOMAINS, gate, hub=object())
-            transport.route = {"session_report": {"exit_ip": "192.0.2.1"}}
-            transport.http, transport.deadline = HTTP(), time.monotonic() + 900
-            with patch.object(transport, "_open"):
-                self.assertEqual(transport.get(parser.start_url())[1], 200)
-                transport.http.status = 429
-                with self.assertRaises(HTTPFailure):
-                    transport.get(parser.start_url())
-                with self.assertRaises(RouteCoolingDown):
-                    transport.get(parser.start_url())
-            self.assertEqual(transport.http.calls, 2)
-            restored = RequestGate(tmp, threading.Event(), 0, 0)
-            for scope in ("html", "api"):
-                with self.assertRaises(RouteCoolingDown):
-                    restored.admit(fingerprint, scope=scope)
-
-    def test_native_transport_admits_every_redirect_on_the_same_route(self):
-        admissions = []
-
-        class Gate:
-            def admit(self, fingerprint):
-                admissions.append(fingerprint)
-
-        class Reply:
-            def __init__(self, status, headers):
-                self.status_code, self.headers = status, headers
-
-            def iter_content(self, chunk_size):
-                yield b"<main>Content</main>"
-
-            def close(self):
-                pass
-
-        class HTTP:
-            def get(self, url, **options):
-                return replies.pop(0)
-
-        replies = [Reply(302, {"Location": "https://freelancehunt.com/other"}), Reply(200, {})]
-        transport = PoliteTransport(("freelancehunt.com",), Gate(), hub=object())
-        transport.route = {"session_report": {"exit_ip": "192.0.2.1"}}
-        transport.deadline, transport.http = time.monotonic() + 900, HTTP()
-        with patch.object(transport, "_open"):
-            body, status, effective = transport.get("https://freelancehunt.com/start")
-        self.assertEqual(status, 200)
-        self.assertEqual(len(admissions), 2)
-        self.assertEqual(admissions[0], admissions[1])
+        self.assertEqual(events[1]["data"], "ok")
+        self.assertEqual(opened, [True])
 
     def test_watch_saves_all_native_entity_types_and_drains_on_stop(self):
         data = project()
@@ -1181,7 +812,7 @@ class PoolLifecycleTests(unittest.TestCase):
             folder, database = Path(tmp) / "watch", Path(tmp) / "entities.sqlite"
             deadline = time.monotonic() + 8
             with (
-                patch("fl_curiosity.freelancehunt.internals.watch.PoliteTransport", Source),
+                patch("fl_curiosity.freelancehunt.fetch.get", site(Source())),
                 patch(
                     "fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session
                 ),
@@ -1194,8 +825,6 @@ class PoolLifecycleTests(unittest.TestCase):
                     folder=folder,
                     database=database,
                     workers=4,
-                    pause=0,
-                    per_ip_pause=0,
                     stop_requested=lambda: len(fetched) == 4 or time.monotonic() > deadline,
                 )
             self.assertEqual(

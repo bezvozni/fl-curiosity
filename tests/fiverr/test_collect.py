@@ -8,11 +8,11 @@ import time
 import unittest
 from unittest.mock import patch
 
-from fl_curiosity.fiverr import collect
+from fl_curiosity.fiverr import collect, fetch
 from fl_curiosity.fiverr.kinds import directory
 from fl_curiosity.store import RETRY_PAUSES
 from fl_curiosity.tests.paths import REPO_ROOT
-from fl_curiosity.transport import HTTPFailure, HubMaintenance
+from fl_curiosity.gateway import GatewayBusy, HTTPFailure, Response
 
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
 CATEGORY = "https://www.fiverr.com/categories/programming-tech/website-development?page=1"
@@ -33,25 +33,20 @@ DIRECTORY_BODY = (FIXTURES / "core" / "fiverr-directory-20261121.html").read_byt
 
 
 class Site:
-    """A fake transport: known pages answer 200, anything else 404."""
+    """A fake Fiverr adapter: known pages answer 200, anything else 404."""
 
     def __init__(self, pages, error=None):
         self.pages = pages
         self.error = error
-        self.last_headers = {"content-type": "text/html"}
         self.requests = []
-        self.closed = 0
 
-    def get(self, url, *, headers=None):
+    def get(self, url):
         self.requests.append(url)
         if self.error is not None:
             raise self.error
         if url in self.pages:
-            return self.pages[url], 200, url
-        raise HTTPFailure("HTTP 404", body=b"gone", status_code=404, permanent=True)
-
-    def close(self):
-        self.closed += 1
+            return Response(200, url, self.pages[url], {"content-type": "text/html"})
+        raise HTTPFailure("HTTP 404", body=b"gone", status_code=404)
 
 
 class Database(unittest.TestCase):
@@ -75,7 +70,7 @@ class Database(unittest.TestCase):
 
     def run_site(self, site, workers=1, **options):
         collector = collect.Collector(
-            self.database, self.root / "state", lambda: site, workers=workers, pause=0
+            self.database, self.root / "state", workers=workers, page=site.get
         )
         return collector.run(until_idle=True, **options)
 
@@ -150,7 +145,6 @@ class CollectTest(Database):
         self.assertEqual(("pending", 1, "HTTP 503"), (status, attempts, error))
         self.assertGreater(ready_at, time.time() + RETRY_PAUSES[0] - 5)
         self.assertEqual(1, result["failed"])
-        self.assertGreaterEqual(site.closed, 1)
         record = next((self.root / "state" / "incidents").glob("*.json"))
         self.assertEqual(GIG, json.loads(record.read_text(encoding="utf-8"))["url"])
 
@@ -165,10 +159,10 @@ class CollectTest(Database):
         )
         self.assertIsNotNone(record["body_file"])
 
-    def test_hub_maintenance_spends_no_attempt(self):
+    def test_busy_gateway_spends_no_attempt(self):
         self.queue(GIG)
-        with patch.object(collect, "MAINTENANCE_PAUSE", 0):
-            self.run_site(Site({}, HubMaintenance()), max_requests=1)
+        with patch.object(collect, "BUSY_PAUSE", 0):
+            self.run_site(Site({}, GatewayBusy("pool_busy")), max_requests=1)
         status, attempts, _, _ = self.row(GIG)
         self.assertEqual(("pending", 0), (status, attempts))
 
@@ -190,22 +184,21 @@ class CDN:
     def __init__(self, files, content_type="video/mp4"):
         self.files = files
         self.content_type = content_type
-        self.last_headers = {}
         self.requests = []
 
-    def get(self, url, *, headers=None):
+    def get(self, url, headers):
         self.requests.append((url, headers))
         data = self.files[url]
         start, end = (int(x) for x in headers["Range"][6:].split("-"))
         end = min(end, len(data) - 1)
-        self.last_headers = {
+        headers = {
             "Content-Type": self.content_type,
             "Content-Range": f"bytes {start}-{end}/{len(data)}",
         }
-        return data[start : end + 1], 206, url
+        return Response(206, url, data[start : end + 1], headers)
 
-    def close(self):
-        pass
+    def media(self, url):
+        return fetch.media(url, get=self.get)
 
 
 class MediaTest(Database):
@@ -255,11 +248,10 @@ class MediaTest(Database):
         collector = collect.Collector(
             self.database,
             self.root / "state",
-            lambda: Site({}),
             workers=1,
             media_workers=1,
-            media_transport_factory=lambda: cdn,
-            pause=0,
+            page=Site({}).get,
+            media=cdn.media,
         )
         result = collector.run(until_idle=True)
         self.assertEqual(1, result["media"])
@@ -278,11 +270,10 @@ class MediaTest(Database):
         collector = collect.Collector(
             self.database,
             self.root / "state",
-            lambda: Site({}),
             workers=1,
             media_workers=1,
-            media_transport_factory=lambda: cdn,
-            pause=0,
+            page=Site({}).get,
+            media=cdn.media,
         )
         collector.run(until_idle=True)
         status, attempts, _, error = self.row(url)

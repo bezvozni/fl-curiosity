@@ -1,33 +1,10 @@
-import json
 import sqlite3
 from pathlib import Path
 
-from ...paths import FREELANCEHUNT_DATA, FREELANCEHUNT_DB
+from ...paths import FREELANCEHUNT_DB
 
 ROOT = Path(__file__).resolve().parent
 SOURCE = "https://api.freelancehunt.com/v2/skills"
-
-
-def collect_categories(*, database=None, fetch=None):
-    from .save_files import DATABASE, prepare_database
-    from ...network import get
-
-    database = Path(database or DATABASE)
-    database.parent.mkdir(parents=True, exist_ok=True)
-    if not database.exists():
-        database.touch()
-    prepare_database(database)
-    if fetch is None:
-        response = get(SOURCE, domains=("api.freelancehunt.com",))
-        response.raise_for_status()
-        payload = response.json()
-    else:
-        payload = fetch(SOURCE)
-    groups, categories = parse_categories(payload)
-    output = FREELANCEHUNT_DATA / "skills-response.json"
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    return save_categories(groups, categories, database)
 
 
 def parse_categories(payload):
@@ -96,7 +73,3 @@ def save_categories(groups, categories, database=FREELANCEHUNT_DB):
         }
     finally:
         connection.close()
-
-
-if __name__ == "__main__":
-    print(json.dumps(collect_categories(), ensure_ascii=False, indent=2))

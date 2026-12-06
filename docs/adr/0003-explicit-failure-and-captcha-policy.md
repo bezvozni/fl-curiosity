@@ -1,6 +1,6 @@
 # ADR-0003: Явные границы ошибок, lease и политика платных CAPTCHA
 
-- **Status:** Accepted; пункт 3 в части неизвестного исхода lease/CAPTCHA и компромисс о нём superseded by [ADR-0007](0007-retry-unknown-captcha-outcomes.md) (2026-12-06); политика платных CAPTCHA superseded by [ADR-0009](0009-captcha-belongs-to-the-gateway.md) (2026-12-06)
+- **Status:** Accepted; пункт 3 в части неизвестного исхода lease/CAPTCHA и компромисс о нём superseded by [ADR-0007](0007-retry-unknown-captcha-outcomes.md) (2026-12-06); политика платных CAPTCHA superseded by [ADR-0009](0009-captcha-belongs-to-the-gateway.md) (2026-12-06); пункт 2 (lease) superseded by [ADR-0010](0010-site-adapters.md) (2026-12-06): маршрут и сессию держит шлюз
 - **Date:** 2026-12-02
 
 ## Context
@@ -21,7 +21,7 @@
 
 ## Verification
 
-- `tests/core/test_captcha_policy.py` — границы политики решения challenge и запрет лишних вызовов решателя.
-- `tests/core/test_maintenance.py` — обработка планового обслуживания без потери задачи и без ложного прогресса.
-- `tests/core/test_managed_transport.py` — границы HTTP-транспорта, неизвестный исход lease и изоляция сбоев.
-- `tests/upwork/test_crawl.mjs` — остановка при challenge и невозможность пометить неполный обход как исчерпанный.
+- `tests/core/test_core.py` — ошибка доступа и неизвестная схема не становятся пустым успехом; занятый шлюз (`GatewayBusy`) возвращает задачу без траты попытки.
+- `tests/upwork/test_fetch.py` — приватный заказ и чужой переход — явные причины, а не пустая страница.
+- `tests/freelancehunt/test_watch.py` — занятый шлюз хранит только фиксированный код причины.
+(Прежние test_captcha_policy.py, test_maintenance.py, test_managed_transport.py, test_crawl.mjs удалены вместе с транспортом 06.12.2026, ADR-0010.)

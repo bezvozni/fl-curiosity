@@ -190,7 +190,7 @@ class UpworkV2Tests(unittest.TestCase):
     def test_unexpected_failure_is_recorded_and_collection_goes_on(self):
         from fl_curiosity.runner import Acquisition
         from fl_curiosity.store import Store
-        from fl_curiosity.transport import HTTPFailure
+        from fl_curiosity.gateway import HTTPFailure
         from fl_curiosity.upwork.watch import Watch
 
         store = Store(self.folder / "orders.sqlite")
@@ -206,7 +206,7 @@ class UpworkV2Tests(unittest.TestCase):
         self.assertIsNone(task)  # the next head poll waits for its interval, it is not stopped
         challenge = Acquisition()
         challenge.error = HTTPFailure(
-            "Solver failed: SolverUnsettled", body=b"<challenge>", status_code=403, blocked=True
+            "Solver failed: SolverUnsettled", body=b"<challenge>", status_code=403
         )
         watch.state["head_due"] = 0
         role, task = watch.choose(0)

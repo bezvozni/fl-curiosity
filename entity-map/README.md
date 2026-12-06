@@ -9,7 +9,7 @@
 | Fiverr | [fiverr.md](fiverr.md) | генерируется из кода |
 | Upwork | [upwork.md](upwork.md) | генерируется из кода |
 | Freelancehunt | [freelancehunt.md](freelancehunt.md) | генерируется из кода |
-| Ядро коллектора (`model.py`, `store.py`, `transport.py`, …) | [core.md](core.md) | ручная, состояние кода на 05.12.2026 |
+| Ядро коллектора (`model.py`, `store.py`, `gateway.py`, …) | [core.md](core.md) | ручная, сеть — на 06.12.2026 |
 
 ## Обновление
 

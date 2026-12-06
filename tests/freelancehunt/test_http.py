@@ -6,16 +6,15 @@ import io
 import html
 import json
 from pathlib import Path
-import time
 import tempfile
 import unittest
 from unittest.mock import patch
 from bs4 import BeautifulSoup
 
 from fl_curiosity.files import IncompleteFile
-from fl_curiosity.model import BlockedError, ParseError
-from fl_curiosity.transport import HTTPFailure
-from fl_curiosity.freelancehunt.internals.http import fetch_session
+from fl_curiosity.model import ParseError
+from fl_curiosity.gateway import HTTPFailure, Response
+from fl_curiosity.freelancehunt.internals.http import HttpFetch
 from fl_curiosity.freelancehunt.kinds.employer import parse_employer
 from fl_curiosity.freelancehunt.kinds.freelancer import parse_freelancer
 from fl_curiosity.freelancehunt.kinds.project import parse_project
@@ -32,30 +31,37 @@ def saved(name):
     return json.loads((DATA / name).read_text(encoding="utf-8"))
 
 
-class Transport:
+class Site:
+    """A fake freelancehunt/fetch.py: get/reviews/file answer from a table of responses."""
+
     def __init__(self, responses):
         self.responses, self.calls = responses, []
-        self.route = {
-            "lease_id": "one-lease",
-            "local_proxy_url": "http://fake:password@127.0.0.1:18888",
-        }
-        self.deadline = time.monotonic() + 3600
-        self.timeout, self.max_body_bytes, self.last_headers = 35, 16777216, {}
-        self.closed = 0
-        self.request_headers = []
 
-    def get(self, url, **options):
-        self.calls.append((url, self.max_body_bytes, self.route["lease_id"]))
-        self.request_headers.append(options.get("headers"))
+    def answer(self, url, how):
+        self.calls.append((url, how))
         value = self.responses[url]
         if isinstance(value, Exception):
             raise value
         body, status, headers, effective = value
-        self.last_headers = headers
-        return body, status, effective or url
+        return Response(status=status, url=effective or url, body=body, headers=headers)
 
-    def close(self):
-        self.closed += 1
+    def get(self, url):
+        return self.answer(url, "get")
+
+    def reviews(self, url):
+        return self.answer(url, "reviews")
+
+    def file(self, url):
+        return self.answer(url, "file")
+
+    def youtube(self, url, *, max_bytes):
+        self.calls.append((url, "youtube"))
+        return {"body": b"video"}
+
+
+@contextmanager
+def fetch_session(site, **options):
+    yield HttpFetch(site, **options)
 
 
 def response(body, status=200, headers=None, effective=None):
@@ -102,23 +108,12 @@ def profile(name):
 
 
 class HTTPTests(unittest.TestCase):
-    def test_raw_preserves_accepted_challenge_evidence_without_sharing_transport_state(self):
-        url = "https://freelancehunt.com/employer/test.html"
-        transport = Transport({url: response("<html><main>Profile</main></html>")})
-        proof = {"same_lease": True, "challenge_http_status": 403, "accepted_http_status": 200}
-        transport.challenge_acceptance = deepcopy(proof)
-        with fetch_session(transport=transport) as fetch:
-            raw = fetch(url)
-        transport.challenge_acceptance["accepted_http_status"] = 403
-        self.assertEqual(raw["interaction"]["challenge_acceptance"], proof)
 
-    def test_real_project_and_current_paginate_use_one_transport(self):
+    def test_real_project_and_current_paginate_use_site_pages(self):
         source = saved("project-category-raw.json")
         other = source["url"].replace("/ua/", "/en/")
-        transport = Transport(
-            {source["url"]: response(source["html"]), other: response(source["html"])}
-        )
-        with fetch_session(transport=transport) as fetch:
+        site = Site({source["url"]: response(source["html"]), other: response(source["html"])})
+        with fetch_session(site) as fetch:
             with self.assertRaises(RuntimeError):
                 fetch.paginate(source["url"])
             raw = fetch(source["url"], ready="h1.assignment-title")
@@ -131,20 +126,19 @@ class HTTPTests(unittest.TestCase):
             next_raw = fetch.paginate(other, ready="h1.assignment-title")
             self.assertIs(fetch.current(), next_raw)
             self.assertFalse(raw["interaction"]["browser_prepare_executed"])
-        self.assertEqual(transport.closed, 1)
-        self.assertEqual({r[2] for r in transport.calls}, {"one-lease"})
+        self.assertEqual({how for _, how in site.calls}, {"get"})
 
     def test_actual_employer_review_json_reaches_existing_parser(self):
         data, body, endpoint = profile("employer-data.json")
         native = data["review_pages"][0]["data"]
-        transport = Transport(
+        site = Site(
             {
                 data["url"]: response(body),
                 endpoint
                 + "?page=1": response(native, headers={"content-type": "application/json"}),
             }
         )
-        with fetch_session(transport=transport) as fetch:
+        with fetch_session(site) as fetch:
             raw = fetch(data["url"], ready=".profile-details .name", prepare=prepare_employer)
             self.assertTrue(raw["load"]["complete"])
             self.assertEqual(json.loads(raw["responses"][0]["body"]), native)
@@ -152,11 +146,8 @@ class HTTPTests(unittest.TestCase):
             self.assertEqual(parsed["reviews"]["collected_count"], 20)
             self.assertTrue(parsed["reviews"]["complete"])
             self.assertIs(fetch.spec(prepare_employer), raw)
-        self.assertEqual(len(transport.calls), 2)
-        self.assertEqual(
-            transport.request_headers[1],
-            {"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"},
-        )
+        self.assertEqual(len(site.calls), 2)
+        self.assertEqual([how for _, how in site.calls], ["get", "reviews"])
 
     def test_no_review_block_and_no_rating_is_inferred_empty(self):
         for name, parse, prepare in (
@@ -187,8 +178,8 @@ class HTTPTests(unittest.TestCase):
                     if tab:
                         parts.append('<div id="tab-reviews"></div>')
                     main.append(BeautifulSoup("".join(parts), "html.parser"))
-                    transport = Transport({data["url"]: response(str(soup).encode())})
-                    with fetch_session(transport=transport) as fetch:
+                    site = Site({data["url"]: response(str(soup).encode())})
+                    with fetch_session(site) as fetch:
                         raw = fetch(data["url"], prepare=prepare)
                     reviews = parse(raw)["reviews"]
                     self.assertIs(reviews["complete"], expected)
@@ -203,7 +194,7 @@ class HTTPTests(unittest.TestCase):
     def test_review_page_one_canonical_redirect_is_allowed_with_xhr(self):
         data, body, endpoint = profile("employer-data.json")
         native = data["review_pages"][0]["data"]
-        transport = Transport(
+        site = Site(
             {
                 data["url"]: response(body),
                 endpoint
@@ -212,19 +203,19 @@ class HTTPTests(unittest.TestCase):
                 ),
             }
         )
-        with fetch_session(transport=transport) as fetch:
+        with fetch_session(site) as fetch:
             raw = fetch(data["url"], prepare=prepare_employer)
             self.assertTrue(parse_employer(raw)["reviews"]["complete"])
 
     def test_actual_freelancer_reviews_preserve_portfolio_uncertainty(self):
         data, body, endpoint = profile("freelancer-data.json")
-        transport = Transport(
+        site = Site(
             {
                 data["url"]: response(body),
                 endpoint + "?page=1": response(data["review_pages"][0]["data"]),
             }
         )
-        with fetch_session(transport=transport) as fetch:
+        with fetch_session(site) as fetch:
             raw = fetch(data["url"], prepare=prepare_freelancer)
             parsed = parse_freelancer(raw)
         self.assertEqual(parsed["reviews"]["collected_count"], 10)
@@ -247,16 +238,16 @@ class HTTPTests(unittest.TestCase):
         variants.append(("review_item_identity_invalid", wrong))
         for issue, next_page in variants:
             with self.subTest(issue=issue):
-                transport = Transport(
+                site = Site(
                     {
                         data["url"]: response(body),
                         endpoint + "?page=1": response(first),
                         endpoint + "?page=2": response(next_page),
                     }
                 )
-                with fetch_session(transport=transport) as fetch:
+                with fetch_session(site) as fetch:
                     raw = fetch(data["url"], prepare=prepare_employer)
-                self.assertEqual(len(transport.calls), 3)
+                self.assertEqual(len(site.calls), 3)
                 if issue:
                     self.assertIn(issue, raw["load"]["issues"])
                     self.assertFalse(raw["load"]["complete"])
@@ -267,32 +258,30 @@ class HTTPTests(unittest.TestCase):
     def test_review_limit_filtered_requests_and_403_are_not_complete(self):
         data, body, endpoint = profile("employer-data.json")
         native = {**data["review_pages"][0]["data"], "pageCount": 2}
-        transport = Transport({data["url"]: response(body), endpoint + "?page=1": response(native)})
-        with fetch_session(transport=transport, max_review_pages=1) as fetch:
+        site = Site({data["url"]: response(body), endpoint + "?page=1": response(native)})
+        with fetch_session(site, max_review_pages=1) as fetch:
             raw = fetch(data["url"], prepare=prepare_employer)
         self.assertFalse(raw["load"]["complete"])
         self.assertIn("review_collection_limit", raw["load"]["issues"])
-        transport = Transport({data["url"]: response(body)})
-        with fetch_session(transport=transport) as fetch:
+        site = Site({data["url"]: response(body)})
+        with fetch_session(site) as fetch:
             raw = fetch(data["url"], prepare=prepare_employer, select_request=lambda _: False)
         self.assertIn("review_request_filtered", raw["load"]["issues"])
-        transport = Transport(
+        site = Site(
             {
                 data["url"]: response(body),
                 endpoint
-                + "?page=1": HTTPFailure(
-                    "HTTP 403", body=b"<html>Denied</html>", status_code=403, blocked=True
-                ),
+                + "?page=1": HTTPFailure("HTTP 403", body=b"<html>Denied</html>", status_code=403),
             }
         )
-        with fetch_session(transport=transport) as fetch:
+        with fetch_session(site) as fetch:
             raw = fetch(data["url"], prepare=prepare_employer)
         self.assertFalse(raw["load"]["complete"])
         self.assertEqual(raw["responses"][0]["status"], 403)
 
     def test_review_endpoint_redirect_cannot_change_profile(self):
         data, body, endpoint = profile("employer-data.json")
-        transport = Transport(
+        site = Site(
             {
                 data["url"]: response(body),
                 endpoint
@@ -301,27 +290,27 @@ class HTTPTests(unittest.TestCase):
                 ),
             }
         )
-        with fetch_session(transport=transport) as fetch:
+        with fetch_session(site) as fetch:
             raw = fetch(data["url"], prepare=prepare_employer)
         self.assertIn("review_response_identity_changed", raw["load"]["issues"])
 
     def test_missing_profile_config_never_guesses_a_review_endpoint(self):
         data, body, endpoint = profile("employer-data.json")
-        transport = Transport({data["url"]: response(body.replace("profileId", "unknownId"))})
-        with fetch_session(transport=transport) as fetch:
+        site = Site({data["url"]: response(body.replace("profileId", "unknownId"))})
+        with fetch_session(site) as fetch:
             raw = fetch(data["url"], prepare=prepare_employer)
-        self.assertEqual(len(transport.calls), 1)
+        self.assertEqual(len(site.calls), 1)
         self.assertIn("review_profile_identity_invalid", raw["load"]["issues"])
 
     def test_review_network_error_keeps_partial_document_and_no_secret(self):
         data, body, endpoint = profile("employer-data.json")
-        transport = Transport(
+        site = Site(
             {
                 data["url"]: response(body),
                 endpoint + "?page=1": OSError("http://private:password@proxy"),
             }
         )
-        with fetch_session(transport=transport) as fetch:
+        with fetch_session(site) as fetch:
             raw = fetch(data["url"], prepare=prepare_employer)
         self.assertEqual(raw["html"], body)
         self.assertFalse(raw["load"]["complete"])
@@ -330,35 +319,35 @@ class HTTPTests(unittest.TestCase):
 
     def test_real_showcase_retains_youtube_reference_without_running_it(self):
         source = saved("portfolio-youtube-raw.json")
-        transport = Transport({source["url"]: response(source["html"])})
-        with fetch_session(transport=transport) as fetch:
+        site = Site({source["url"]: response(source["html"])})
+        with fetch_session(site) as fetch:
             raw = fetch(source["url"], prepare=prepare_portfolio)
             parsed = parse_showcase(raw)
         self.assertEqual(parsed["source_id"], 2030495)
         self.assertEqual(parsed["files"][0]["provider"], "youtube")
         self.assertNotIn("downloads", parsed)
-        self.assertEqual(len(transport.calls), 1)
+        self.assertEqual(len(site.calls), 1)
 
     def test_unknown_prepare_blob_and_readiness_stay_unresolved(self):
         url = "https://freelancehunt.com/project/example/1.html"
-        transport = Transport({url: response('<main><video src="blob:unfinished"></video></main>')})
+        site = Site({url: response('<main><video src="blob:unfinished"></video></main>')})
 
         def unsupported(*args):
             self.fail("Browser callback executed")
 
-        with fetch_session(transport=transport) as fetch:
+        with fetch_session(site) as fetch:
             raw = fetch(url, ready="h1", prepare=unsupported)
         self.assertFalse(raw["load"]["complete"])
         self.assertIn("unsupported_http_prepare", raw["load"]["issues"])
         self.assertIn("dynamic_media_source_unresolved", raw["load"]["issues"])
 
-    def test_file_same_lease_size_mime_partial_and_untrusted_redirect(self):
+    def test_file_size_mime_partial_and_untrusted_redirect(self):
         url = "https://content.freelancehunt.com/project/example/file.png"
         variants = [
             (response(b"PNG!", headers={"content-type": "image/png", "content-length": "4"}), None),
             (response(b"oversized"), HTTPFailure),
             (response(b"PNG!"), IncompleteFile),
-            (response(b"<html>Denied</html>"), HTTPFailure),
+            (response(b"<b>", headers={"content-type": "text/html"}), IncompleteFile),
             (
                 response(b"AB", 206, {"content-type": "video/mp4", "content-range": "bytes 0-1/4"}),
                 IncompleteFile,
@@ -367,27 +356,20 @@ class HTTPTests(unittest.TestCase):
         ]
         for reply, error in variants:
             with self.subTest(error=error):
-                transport = Transport({url: reply})
-                with fetch_session(transport=transport) as fetch:
+                site = Site({url: reply})
+                with fetch_session(site) as fetch:
                     if error:
                         with self.assertRaises(error):
                             fetch.file({"url": url}, 4)
                     else:
                         result = fetch.file({"url": url}, 4)
                         self.assertEqual(result["body"], b"PNG!")
-                        self.assertEqual(result["method"], "http_same_lease")
-                    self.assertEqual(transport.max_body_bytes, 16777216)
-                self.assertEqual(transport.closed, 1)
+                        self.assertEqual(result["method"], "http_gateway")
+                self.assertEqual([(url, "file")], site.calls)
 
-    def test_youtube_uses_same_lease_proxy_with_injected_http_reader(self):
-        transport = Transport({})
-        calls = []
-
-        def reader(url, **options):
-            calls.append(options)
-            return {"body": b"video"}
-
-        with fetch_session(transport=transport, youtube_reader=reader) as fetch:
+    def test_youtube_video_is_asked_from_the_site_adapter(self):
+        site = Site({})
+        with fetch_session(site) as fetch:
             self.assertEqual(
                 fetch.file(
                     {"provider": "youtube", "url": "https://www.youtube.com/watch?v=W0gpJClxeQo"},
@@ -395,20 +377,9 @@ class HTTPTests(unittest.TestCase):
                 ),
                 {"body": b"video"},
             )
-        self.assertEqual(calls[0]["proxy"]["server"], "http://127.0.0.1:18888")
-        self.assertEqual(calls[0]["max_bytes"], 100)
-        self.assertEqual(transport.calls, [])
+        self.assertEqual(site.calls, [("https://www.youtube.com/watch?v=W0gpJClxeQo", "youtube")])
 
-    def test_expiring_lease_fails_before_transport_can_rotate(self):
-        transport = Transport({})
-        transport.deadline = time.monotonic() + 1
-        with fetch_session(transport=transport) as fetch:
-            with self.assertRaisesRegex(RuntimeError, "^hub_lease_expired$"):
-                fetch("https://freelancehunt.com/project/example/1.html")
-        self.assertEqual(transport.calls, [])
-        self.assertEqual(transport.closed, 1)
-
-    def test_document_redirect_and_challenge_fail_closed(self):
+    def test_document_redirect_fails_closed(self):
         url = "https://freelancehunt.com/employer/example.html"
         for reply, error in [
             (
@@ -417,11 +388,10 @@ class HTTPTests(unittest.TestCase):
                 ),
                 ParseError,
             ),
-            (response("<title>Just a moment...</title>"), BlockedError),
         ]:
             with self.subTest(error=error):
-                transport = Transport({url: reply})
-                with fetch_session(transport=transport) as fetch:
+                site = Site({url: reply})
+                with fetch_session(site) as fetch:
                     with self.assertRaises(error):
                         fetch(url)
 
@@ -436,16 +406,12 @@ class HTTPTests(unittest.TestCase):
             responses[asset["url"]] = response(
                 b"%PDF-1.4\nfixture\n%%EOF", headers={"content-type": "application/pdf"}
             )
-        transport = Transport(responses)
+        site = Site(responses)
         captures = []
         state = STATE_TESTS
         state.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=state) as temporary:
             with (
-                patch(
-                    "fl_curiosity.freelancehunt.legacy.browser.browser_session",
-                    side_effect=AssertionError("No Chrome"),
-                ),
                 patch(
                     "fl_curiosity.freelancehunt.kinds.project.download_files",
                     side_effect=lambda value, **options: download_files(
@@ -453,11 +419,10 @@ class HTTPTests(unittest.TestCase):
                     ),
                 ),
             ):
-                with shot_session(transport=transport) as collect:
+                with shot_session(site=site) as collect:
                     result = collect([raw["url"]], on_raw=captures.append)
         self.assertEqual(len(result), 1)
         self.assertEqual(captures[0]["interaction"]["mode"], "http")
-        self.assertEqual(transport.closed, 1)
 
     def test_actual_work_owner_survives_media_and_login_links(self):
         raw = saved("portfolio-youtube-raw.json")
@@ -492,42 +457,6 @@ class HTTPTests(unittest.TestCase):
             self.assertEqual(len(files), 1)
             self.assertEqual(json.loads(files[0].read_bytes()), raw)
             self.assertEqual(json.loads(target.read_bytes()), {"project_id": 1657908})
-
-    def test_parallel_worker_reopens_expired_session_before_next_project(self):
-        from fl_curiosity.freelancehunt.internals.pool import parallel_shots
-
-        opened = []
-        closed = []
-
-        @contextmanager
-        def session(**options):
-            number = len(opened)
-            opened.append(number)
-
-            def collect(target):
-                if number == 0:
-                    raise RuntimeError("hub_lease_expired")
-                return [{"url": target[0]}]
-
-            try:
-                yield collect
-            finally:
-                closed.append(number)
-
-        with patch("fl_curiosity.freelancehunt.internals.pool.shot_session", session):
-            result = list(
-                parallel_shots(
-                    [
-                        "https://freelancehunt.com/project/test/1.html",
-                        "https://freelancehunt.com/project/test/2.html",
-                    ],
-                    profile_ids=(0,),
-                )
-            )
-        self.assertIn("error", result[0])
-        self.assertIn("data", result[1])
-        self.assertEqual(opened, [0, 1])
-        self.assertEqual(closed, [0, 1])
 
 
 if __name__ == "__main__":

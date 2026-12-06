@@ -89,13 +89,8 @@ def saved_records(page):
 
 HTTP_REASONS = {
     "Browser challenge": "browser_challenge",
-    "Request exceeded total time limit": "request_timeout",
-    "Response exceeded total time limit": "response_timeout",
     "Response exceeds byte limit": "response_too_large",
-    "Redirect has no Location": "redirect_location_missing",
-    "Too many redirects": "redirect_limit",
-    "Upwork route cooling down": "upwork_route_cooling_down",
-    "Upwork Cloudflare route blocked": "upwork_cloudflare_route_blocked",
+    "Redirect outside Upwork": "redirect_outside_site",
     "upwork_job_private_listing": "upwork_job_private_listing",
 }
 
@@ -103,10 +98,10 @@ HTTP_REASONS = {
 def safe_reason(error):
     # Exact public contract identifiers only; arbitrary exception text is never emitted.
     from ..model import BlockedError, ParseError
-    from ..transport import HTTPFailure, HubLeaseUnavailable
+    from ..gateway import GatewayBusy, HTTPFailure
 
-    if isinstance(error, HubLeaseUnavailable):
-        return "hub_lease_temporarily_unavailable"
+    if isinstance(error, GatewayBusy):
+        return "gateway_busy"
 
     if isinstance(error, HTTPFailure):
         if str(error) in HTTP_REASONS:

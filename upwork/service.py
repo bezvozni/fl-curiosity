@@ -8,7 +8,6 @@ killing the process tree (fl_curiosity.stop upwork, issue #85); there is no STOP
 
 from hashlib import sha256
 import errno
-import http.client
 import json
 import os
 from pathlib import Path
@@ -16,9 +15,8 @@ import re
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 
+from .. import gateway
 from ..artifacts import absolute_path, run_lock, write_json
 from ..stop import kill_tree
 from ..artifacts import write_json as write_report
@@ -28,23 +26,6 @@ from .watch import arguments
 # the PC); the earnings root above it stays the working directory.
 CHECKOUT = Path(__file__).resolve().parents[1]
 ROOT = CHECKOUT.parent
-GATEWAY_HEALTH = (
-    os.environ.get("REQUEST_GATEWAY_URL", "http://127.0.0.1:18890").rstrip("/") + "/v1/health"
-)
-
-
-def hub_ready():
-    """A local gateway readiness read issues no session, lease or target request."""
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    try:
-        with opener.open(GATEWAY_HEALTH, timeout=3) as response:
-            raw = response.read(65537)
-            if response.status != 200 or len(raw) > 65536:
-                return False
-            gw = json.loads(raw)
-            return isinstance(gw, dict) and gw.get("ok") is True and gw.get("draining") is not True
-    except (OSError, ValueError, urllib.error.URLError, http.client.HTTPException):
-        return False
 
 
 def command(args):
@@ -64,16 +45,12 @@ def command(args):
         str(absolute_path(args.state)),
         "--results",
         str(absolute_path(args.results)),
-        "--provider",
-        args.provider,
         "--workers",
         str(args.workers),
         "--poll",
         str(args.poll),
         "--max-poll",
         str(args.max_poll),
-        "--per-ip",
-        str(args.per_ip),
     ]
     result.extend(("--refresh-days", str(args.refresh_days)))
     if args.max_requests is not None:
@@ -220,7 +197,7 @@ def run_service(
     args,
     *,
     launch=subprocess.Popen,
-    ready=hub_ready,
+    ready=gateway.ready,
     sleep=time.sleep,
     monotonic=time.monotonic,
     clock=time.time,
@@ -257,7 +234,7 @@ def run_service(
         try:
             while True:
                 if not ready():
-                    publish(status="waiting_hub", next_retry_at=clock() + 5)
+                    publish(status="waiting_gateway", next_retry_at=clock() + 5)
                     pause(5)
                     continue
                 if not worker_available(args):

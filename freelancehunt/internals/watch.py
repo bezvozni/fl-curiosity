@@ -14,18 +14,15 @@ from pathlib import Path
 from ... import telemetry
 from ...artifacts import run_lock, write_json
 from ...paths import FREELANCEHUNT_DATA, FREELANCEHUNT_V2_DB, FREELANCEHUNT_V2_WATCH
-from ...transport import HTTPFailure
-from .. import parser
+from ...gateway import HTTPFailure
+from .. import fetch
 from .failures import StopRequested, failure_info
-from .http import DOMAINS
-from .polite import PoliteTransport, RequestGate
 from .jobs import WatchStore
 from ..kinds import capture_complete
 from .pool import shot_pool
 from ..urls import entity, public_url
 
 ROOT = FREELANCEHUNT_DATA
-HTML_LEASE_SECONDS = 3600
 
 
 def run(
@@ -34,19 +31,14 @@ def run(
     database=FREELANCEHUNT_V2_DB,
     workers=8,
     interval=60,
-    pause=1,
-    per_ip_pause=5,
     project_refresh=900,
     profile_refresh=86400,
-    provider="auto",
     stop_requested=None,
 ):
     if type(workers) is not int or not 1 <= workers <= 256:
         raise ValueError("invalid_worker_count")
     for value, minimum in (
         (interval, 30),
-        (pause, 0),
-        (per_ip_pause, 0),
         (project_refresh, 60),
         (profile_refresh, 60),
     ):
@@ -70,7 +62,6 @@ def run(
         commit if len(commit) == 40 and all(c in "0123456789abcdef" for c in commit) else None
     )
     future = source_task = None
-    source_context = source_transport = None
     saved_at = refreshed_at = 0
 
     with run_lock(folder):
@@ -78,39 +69,15 @@ def run(
             folder, database, project_refresh=project_refresh, profile_refresh=profile_refresh
         )
         queue.recover()
-        gate = RequestGate(folder, stop, pause, per_ip_pause)
 
         def stopping():
             if stop_requested is not None and stop_requested():
                 stop.set()
             return stop.is_set()
 
-        def transport_factory(number, selected):
-            return PoliteTransport(
-                DOMAINS,
-                gate,
-                provider=selected or provider,
-                ttl_seconds=HTML_LEASE_SECONDS,
-                use_session=True,
-            )
-
-        def close_source():
-            nonlocal source_context, source_transport
-            context = source_context
-            source_context = source_transport = None
-            if context is not None:
-                context.__exit__(None, None, None)
-
         def fetch_source(task):
-            nonlocal source_context, source_transport
-            if source_context is None:
-                source_context = PoliteTransport(parser.DOMAINS, gate, provider=provider)
-                source_transport = source_context.__enter__()
-            try:
-                return source_transport.get(task["url"])
-            except BaseException:
-                close_source()
-                raise
+            response = fetch.get(task["url"])
+            return response.body, response.status, response.url
 
         def count_cause(failure):
             cause = failure.get("maintenance_cause")
@@ -147,9 +114,7 @@ def run(
                 queue.finish_discovery(task, body, status, effective)
             except Exception as error:
                 if body is not None:
-                    error = HTTPFailure(
-                        "watch_source_schema", body=body, status_code=status, permanent=True
-                    )
+                    error = HTTPFailure("watch_source_schema", body=body, status_code=status)
                 record_error(task, error)
 
         def snapshot(force=False):
@@ -206,9 +171,7 @@ def run(
                     try:
                         with shot_pool(
                             workers=workers,
-                            transport_factory=transport_factory,
                             on_raw=queue.archive_raw,
-                            recycle_on_error=True,
                             on_tick=tick,
                             on_failure=lambda number, job, error: failure_info(
                                 error, folder, job["task"]["attempts"]
@@ -231,9 +194,7 @@ def run(
                                         record_error(task, error)
                                 else:
                                     failure = event.get("failure", {"reason": "watch_schema"})
-                                    if event.get("cleanup_error"):
-                                        failure = {"reason": "watch_release_unknown"}
-                                    elif event.get("failure_observer_error"):
+                                    if event.get("failure_observer_error"):
                                         failure = {"reason": "watch_failure_capture"}
                                     if failure["reason"] == "watch_stopped":
                                         record_error(task, StopRequested())
@@ -253,11 +214,8 @@ def run(
                                 snapshot(force=True)
                     finally:
                         stop.set()
-                        try:
-                            if future is not None:
-                                complete_source(future, source_task)
-                        finally:
-                            source_pool.submit(copy_context().run, close_source).result()
+                        if future is not None:
+                            complete_source(future, source_task)
                 state["running"] = False
                 snapshot(force=True)
         except BaseException:
@@ -275,10 +233,7 @@ def main(argv=None):
     parser_cli.add_argument("--workers", type=int, default=8)
     parser_cli.add_argument("--folder", type=Path, default=FREELANCEHUNT_V2_WATCH)
     parser_cli.add_argument("--db", type=Path, default=FREELANCEHUNT_V2_DB)
-    parser_cli.add_argument("--provider", default="auto")
     parser_cli.add_argument("--interval", type=float, default=60)
-    parser_cli.add_argument("--pause", type=float, default=1)
-    parser_cli.add_argument("--per-ip-pause", type=float, default=5)
     parser_cli.add_argument("--project-refresh", type=float, default=900)
     parser_cli.add_argument("--profile-refresh", type=float, default=86400)
     args = parser_cli.parse_args(argv)
@@ -287,11 +242,8 @@ def main(argv=None):
         database=args.db,
         workers=args.workers,
         interval=args.interval,
-        pause=args.pause,
-        per_ip_pause=args.per_ip_pause,
         project_refresh=args.project_refresh,
         profile_refresh=args.profile_refresh,
-        provider=args.provider,
     )
     print(json.dumps(result, ensure_ascii=False))
 

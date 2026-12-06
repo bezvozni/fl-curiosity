@@ -26,6 +26,6 @@
 ## Verification
 
 - `tests/core/test_core.py`
-- `tests/core/test_parallel.py`
+- `tests/upwork/test_watch.py`
 - `tests/upwork/test_details.py`
 - `tests/freelancehunt/test_watch.py`

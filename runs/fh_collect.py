@@ -12,7 +12,7 @@ through runs/fh_deploy.py; this command is for a manual start:
 
     python -X utf8 -B run.py --module fl_curiosity.runs.fh_collect --workers 8
 
-Options: --workers N, --folder PATH, --db PATH, --provider ID. CAPTCHA is the gateway's job.
+Options: --workers N, --folder PATH, --db PATH. Network, pauses and CAPTCHA are the gateway's job.
 """
 
 from ..freelancehunt.internals.supervise import main

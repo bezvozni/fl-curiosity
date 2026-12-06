@@ -1,11 +1,10 @@
-"""Unified quality gate for fl-curiosity: guards, Black style, Node tests, and Python suite."""
+"""Unified quality gate for fl-curiosity: guards, Black style and the Python suite."""
 
 import argparse
 from dataclasses import dataclass
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -17,6 +16,15 @@ LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "routes", "example.com", "proxy", "h
 
 DIRECT_HUB_RE = re.compile(r"\b18889\b")
 SESSION_PROVIDER_RE = re.compile(r"\bsession_provider\b")
+# Three layers (ADR-0010): only gateway.py talks to the network, only a site adapter
+# <site>/fetch.py asks it for pages; parsers, collectors and stores never do.
+NETWORK_LIBRARY_RE = re.compile(
+    r"^\s*(?:import|from)\s+(?:requests|curl_cffi|httpx|aiohttp|urllib3|yt_dlp|playwright"
+    r"|socket|http\.client|urllib\.request)\b|^\s*from\s+urllib\s+import\s+.*\brequest\b"
+)
+GATEWAY_FETCH_RE = re.compile(
+    r"^\s*from\s+\.+gateway\s+import\s+.*\b(?:fetch|fetch_with_headers|session_proxy)\b"
+)
 SECRET_PATTERNS = (
     ("private_key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
     ("github_token", re.compile(r"\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b")),
@@ -97,6 +105,22 @@ def run_guards(root: Path = ROOT) -> list[Violation]:
                             "session_provider is retired; use fl_curiosity.gateway",
                         )
                     )
+
+                if path.suffix == ".py" and rel_posix != "gateway.py":
+                    adapter = path.name == "fetch.py" and len(rel.parts) == 2
+                    # yt-dlp is allowed in an adapter: it runs through a gateway proxy.
+                    library = NETWORK_LIBRARY_RE.search(line)
+                    if (library and not (adapter and "yt_dlp" in line)) or (
+                        not adapter and GATEWAY_FETCH_RE.search(line)
+                    ):
+                        violations.append(
+                            Violation(
+                                "network_outside_gateway",
+                                rel_posix,
+                                lineno,
+                                "Network belongs to gateway.py; sites ask it in <site>/fetch.py",
+                            )
+                        )
 
                 if path.suffix in {".py", ".ps1"}:
                     for name in REPO_DATABASE_RE.findall(line):
@@ -220,7 +244,8 @@ def step_guards(root: Path) -> bool:
     violations = run_guards(root)
     if not violations:
         print(
-            "Guards OK: 0 violations (layout, Gateway-only, no session_provider, no secrets, "
+            "Guards OK: 0 violations (layout, Gateway-only, network only in gateway.py and site "
+            "adapters, no session_provider, no secrets, "
             "result databases outside the repo, ADR links)."
         )
         return True
@@ -243,20 +268,7 @@ def step_style(root: Path) -> bool:
     return subprocess.run(cmd, cwd=root).returncode == 0
 
 
-def step_node(root: Path) -> bool:
-    node = shutil.which("node.exe") or shutil.which("node")
-    if not node:
-        print("node executable not found on PATH.", file=sys.stderr)
-        return False
-    files = sorted((root / "tests").rglob("test_*.mjs"))
-    if not files:
-        print("No Node test files found under tests/.", file=sys.stderr)
-        return False
-    cmd = [node, "--test", *(str(p.relative_to(root)) for p in files)]
-    return subprocess.run(cmd, cwd=root).returncode == 0
-
-
-def step_python(root: Path, browser_fixtures: bool, legacy_root: Path | None) -> bool:
+def step_python(root: Path, legacy_root: Path | None) -> bool:
     cmd = [
         sys.executable,
         "-X",
@@ -266,8 +278,6 @@ def step_python(root: Path, browser_fixtures: bool, legacy_root: Path | None) ->
         "--module",
         "fl_curiosity.verify_recovery",
     ]
-    if browser_fixtures:
-        cmd.append("--browser-fixtures")
     if legacy_root is not None:
         cmd.extend(["--legacy-root", str(legacy_root)])
     return subprocess.run(cmd, cwd=root).returncode == 0
@@ -278,29 +288,27 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--quick",
         action="store_true",
-        help="Run fast local checks only: guards + Black style + Node tests",
+        help="Run fast local checks only: guards + Black style",
     )
     parser.add_argument(
         "--only",
-        choices=("guards", "style", "node", "python"),
+        choices=("guards", "style", "python"),
         help="Run a single check stage",
     )
-    parser.add_argument("--browser-fixtures", action="store_true")
     parser.add_argument("--legacy-root", type=Path)
     args = parser.parse_args(argv)
 
     if args.only:
         stages = [args.only]
     elif args.quick:
-        stages = ["guards", "style", "node"]
+        stages = ["guards", "style"]
     else:
-        stages = ["guards", "style", "node", "python"]
+        stages = ["guards", "style", "python"]
 
     runners = {
         "guards": lambda: step_guards(ROOT),
         "style": lambda: step_style(ROOT),
-        "node": lambda: step_node(ROOT),
-        "python": lambda: step_python(ROOT, args.browser_fixtures, args.legacy_root),
+        "python": lambda: step_python(ROOT, args.legacy_root),
     }
 
     results = [run_step(stage, runners[stage]) for stage in stages]

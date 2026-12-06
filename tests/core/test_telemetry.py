@@ -12,7 +12,8 @@ from fl_curiosity import freelancehunt, telemetry
 from fl_curiosity.model import Page, ParseError, Record
 from fl_curiosity.runner import collect
 from fl_curiosity.store import Store
-from fl_curiosity.transport import HTTPFailure
+from fl_curiosity.gateway import HTTPFailure
+from fl_curiosity.tests.fake import response, site
 from fl_curiosity.tests.paths import CORE_FIXTURES, TMP_DIR
 
 
@@ -54,16 +55,14 @@ class TelemetryTests(unittest.TestCase):
         class Transport:
             @telemetry.http_request
             def get(self, url):
-                return body, 200, url
+                return response(body, 200, url)
 
         publisher = Publisher()
         with (
             self.database() as store,
             telemetry.observe("freelancehunt", "fixture", publisher) as state,
         ):
-            result = collect(
-                store, freelancehunt, Transport(), max_requests=1, details=False, pause=0
-            )
+            result = collect(store, freelancehunt, Transport().get, max_requests=1, details=False)
             self.assertEqual(50, result["observed_records"])
             self.assertEqual(50, state.values["saved_records"])
             self.assertEqual(1, state.values["saves"])
@@ -92,9 +91,7 @@ class TelemetryTests(unittest.TestCase):
 
     def test_request_error_is_sanitized_and_original_error_survives(self):
         publisher = Publisher()
-        error = HTTPFailure(
-            "https://user:password@proxy/?token=private", status_code=403, blocked=True
-        )
+        error = HTTPFailure("https://user:password@proxy/?token=private", status_code=403)
 
         @telemetry.http_request
         def fail():
@@ -121,7 +118,7 @@ class TelemetryTests(unittest.TestCase):
     def test_parallel_http_calls_share_safe_counters(self):
         @telemetry.http_request
         def get():
-            return b"data", 200, "https://www.fiverr.com/"
+            return response(b"data", 200, "https://www.fiverr.com/")
 
         async def run():
             await asyncio.gather(*(asyncio.to_thread(get) for _ in range(20)))
@@ -144,10 +141,10 @@ class TelemetryTests(unittest.TestCase):
 
         @telemetry.http_request
         def get():
-            return b"ok", 200, "url"
+            return response(b"ok", 200, "url")
 
         with telemetry.observe("fiverr", "test", Broken()):
-            self.assertEqual(b"ok", get()[0])
+            self.assertEqual(b"ok", get().body)
 
     def test_snapshot_preserves_zero_false_and_excludes_private_fields(self):
         with telemetry.observe("fiverr", "test", Publisher()) as state:

@@ -38,6 +38,18 @@ class CheckGuardTests(unittest.TestCase):
         rules = {v.rule for v in check.run_guards(self.root)}
         self.assertIn("session_provider_forbidden", rules)
 
+    def test_network_outside_gateway_and_site_adapters_is_rejected(self):
+        self.write("upwork/parser.py", "import requests\n")
+        self.write("fiverr/collect.py", "from ..gateway import HTTPFailure, fetch\n")
+        self.write("freelancehunt/internals/http.py", "from urllib import request\n")
+        self.write("fiverr/fetch.py", "from ..gateway import HTTPFailure, fetch\n")
+        self.write("gateway.py", "from curl_cffi import requests\n")
+        self.write("upwork/watch.py", "from ..gateway import GatewayBusy, HTTPFailure\n")
+        found = {v.path for v in check.run_guards(self.root) if v.rule == "network_outside_gateway"}
+        self.assertEqual(
+            found, {"upwork/parser.py", "fiverr/collect.py", "freelancehunt/internals/http.py"}
+        )
+
     def test_secrets_and_remote_proxy_creds_are_rejected(self):
         self.write("config.json", '{"proxy": "http://realuser:realpass@proxy.example.org:8000"}\n')
         self.write("tests/fixtures/core/leak.json", '{"token": "' + "ghp_" + "1" * 30 + '"}\n')

@@ -1,0 +1,32 @@
+# ADR-0010: Три слоя — шлюз, адаптер сайта, парсер
+
+- **Status:** Accepted, Supersedes пункты 1–2 ADR-0003 в части lease и транспорта; уточняет ADR-0001
+- **Date:** 2026-12-06
+
+## Context
+
+После перехода на Request Gateway (ADR-0001) в парсерах и сборщиках оставалось много своего сетевого кода: `transport.py` с `HubTransport` (сессии шлюза, curl_cffi, lease, cookies, разбор challenge), `network.py`, `upwork/polite.py` и `freelancehunt/internals/polite.py` (паузы и остывание по выходному IP, `rates.json`), выбор маршрута Upwork и опции `--provider`, `--per-ip`, `--pause`, `--workers` у общего CLI, мёртвый прямой путь к Hub, браузерные обёртки и Node-скрипты Upwork. Каждая площадка решала одни и те же сетевые вопросы по-своему, а правка защиты или пауз требовала правки сборщиков.
+
+06.12.2026 Ars ([issue #105](https://github.com/bezvozni/fl-curiosity/issues/105)): специфика ресурса, которая не касается шлюза и не является разбором, — третий модуль; задача шлюза остаётся прежней; старое удалять нещадно, без «франкенштейна».
+
+## Decision
+
+1. **Шлюз** (`bezvozni/request-gateway`, его ведёт отдельный чат, мы его не правим): сеть, маршруты, сессии, cookies, защита, CAPTCHA, паузы и остывание. В коде к нему ходит только `gateway.py`: `fetch(url) -> Response` через `GET /v1/fetch`, `ready()` через `/v1/health`. `GatewayBusy` — шлюз занят или недоступен (попытка не тратится), `HTTPFailure` — ответ сайта не 2xx или окончательный отказ.
+2. **Адаптер сайта** — `<площадка>/fetch.py`: хосты, API, заголовки запроса (Range, Accept, XHR), докачка медиа, смысл особых ответов сайта (приватный заказ Upwork). Наружу — `get(url) -> Response`; у Fiverr ещё `media(url)`, у Freelancehunt — `reviews`, `file`, `youtube`.
+3. **Парсеры, сборщики, очереди и базы** сети не знают: получают `get` адаптера (в тестах — подменный), разбирают и пишут. Guard `network_outside_gateway` в `check.py` запрещает сетевые библиотеки вне `gateway.py` (yt-dlp — только в адаптере, он идёт через прокси шлюза) и `gateway.fetch*` вне адаптеров.
+4. Чего шлюз пока не умеет, закрывает **заглушка** в `gateway.py`, помеченная `STUB` и номером требования в [docs/gateway-requests.md](../gateway-requests.md): `fetch_with_headers` (заголовки и чужие хосты через сессию шлюза), `session_proxy` (прокси для yt-dlp), `Pace` (минимальный промежуток между запросами площадки). Когда шлюз научится, заглушка удаляется, адаптер переходит на `fetch`.
+5. Удалены без совместимости: `transport.py`, `network.py`, оба `polite.py`, `freelancehunt/internals/async_pool.py`, `youtube.py`, браузерные обёртки FH (`legacy/browser*.py`, `runs_main.py`, `backfill_profiles.py`, `profiles.py`), `upwork/upwork.py`, `upwork/http.py`, Node-скрипты Upwork, опции `--provider`, `--per-ip`, `--pause`, `--workers` общего CLI, `--browser-fixtures` проверки.
+
+## Consequences
+
+- **Плюсы:** одно место для сети и одно место для специфики площадки; смена защиты, маршрутов или пауз не трогает сборщики; новый сайт = адаптер + парсер.
+- **Компромиссы / ограничения:** пока шлюз не ставит паузы, адаптер ждёт сам и только внутри одного процесса (Upwork 2 с, Freelancehunt 1 с, Fiverr 0,2 с между началами запросов); прежнего учёта по выходному IP и остывания после 403/429 нет до требования 2. Заголовки запроса и CDN Fiverr идут через сессию шлюза (curl_cffi в `gateway.py`) до требования 1. Команды запуска на ПК со старыми флагами (`start-collectors.ps1`) нужно поправить вместе с выкладкой.
+
+## Verification
+
+- `check.py` — guard `network_outside_gateway`: сеть только в `gateway.py`, `gateway.fetch*` только в `<площадка>/fetch.py`.
+- `tests/core/test_check_guards.py` — guard на синтетических нарушениях.
+- `tests/core/test_gateway.py` — `fetch`, `GatewayBusy`/`HTTPFailure`, заглушки сессии с заголовками и `Pace`.
+- `tests/upwork/test_fetch.py` — адаптер Upwork: приватный заказ, переход за пределы сайта, публичные причины.
+- `tests/freelancehunt/test_http.py` — raw-шот Freelancehunt поверх подменного адаптера (`get`, `reviews`, `file`, `youtube`).
+- `tests/fiverr/test_collect.py` — сборщик Fiverr с подменными `page` и `media`.

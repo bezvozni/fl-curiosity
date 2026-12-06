@@ -15,7 +15,7 @@ from ...artifacts import run_lock, write_json
 from ...paths import FREELANCEHUNT_V2_DB, FREELANCEHUNT_V2_WATCH
 
 
-def worker_command(folder, database, workers, provider):
+def worker_command(folder, database, workers):
     command = [
         sys.executable,
         "-X",
@@ -30,8 +30,6 @@ def worker_command(folder, database, workers, provider):
         str(database),
         "--workers",
         str(workers),
-        "--provider",
-        provider,
     ]
     return command
 
@@ -84,7 +82,6 @@ def supervise(
     folder=FREELANCEHUNT_V2_WATCH,
     database=FREELANCEHUNT_V2_DB,
     workers=8,
-    provider="auto",
     popen=None,
     sleep=time.sleep,
     available=queue_available,
@@ -128,7 +125,7 @@ def supervise(
                 break
             state.update(phase="starting", next_retry_at=None)
             publish()
-            command = worker_command(folder, database, workers, provider)
+            command = worker_command(folder, database, workers)
             stamp = str(time.time_ns())
             stdout, stderr = folder / f"stdout-{stamp}.log", folder / f"stderr-{stamp}.log"
             env = dict(os.environ)
@@ -200,14 +197,12 @@ def main(argv=None):
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--folder", type=Path, default=FREELANCEHUNT_V2_WATCH)
     parser.add_argument("--db", type=Path, default=FREELANCEHUNT_V2_DB)
-    parser.add_argument("--provider", default="auto")
     args = parser.parse_args(argv)
     try:
         supervise(
             folder=args.folder,
             database=args.db,
             workers=args.workers,
-            provider=args.provider,
         )
     except OSError:
         # Another supervisor may already own its OS lock. No process is killed.
