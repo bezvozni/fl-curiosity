@@ -247,6 +247,41 @@ class ParallelTests(unittest.TestCase):
                 self.assertIsNone(row["owner"])
                 self.assertIsNone(row["lease_until"])
 
+    def test_lost_claim_drops_that_result_and_the_queue_goes_on(self):
+        run, urls = self.seed(3)
+        network = Network()
+        renew = self.store.renew
+        lost = []
+
+        def renew_or_lose(task, **kwargs):
+            if task["url"] == urls[0] and not lost:
+                lost.append(task["id"])
+                # What an expired lease looks like: the queue already took it back.
+                with self.store.db:
+                    self.store.db.execute(
+                        "UPDATE tasks SET status='pending',owner=NULL,lease_until=NULL "
+                        "WHERE id=?",
+                        (task["id"],),
+                    )
+                raise LostClaim("Task claim changed or expired before renewal")
+            return renew(task, **kwargs)
+
+        with patch.object(self.store, "renew", side_effect=renew_or_lose):
+            result = execute_queue(
+                self.store,
+                self.adapter,
+                [run],
+                workers=1,
+                transport_factory=network.factory,
+                max_requests=10,
+            )
+        self.assertEqual(1, result["lost_claims"])
+        self.assertEqual(2, network.calls.count(urls[0]))
+        rows = self.store.db.execute(
+            "SELECT status,owner FROM tasks WHERE run_id=? AND kind='detail'", (run,)
+        ).fetchall()
+        self.assertEqual([("done", None)] * 3, [tuple(row) for row in rows])
+
     def test_renewal_cannot_resurrect_expired_reclaimed_or_stale_claim(self):
         run, _ = self.seed(1)
         task = self.store.claim(run, "original", seconds=600, now=100)

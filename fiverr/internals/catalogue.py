@@ -6,11 +6,13 @@ from datetime import datetime, timezone
 import gzip
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
 import threading
 import time
+import traceback
 import uuid
 
 from requests import Response
@@ -70,6 +72,7 @@ UNRESOLVED_SOLVER_ATTEMPT = "Solver failed: SolverAttemptUnresolved"
 # repeated on its own; only the directory, without which nothing can be walked, is retried.
 DIRECTORY_RETRY_MAX_SECONDS = 24 * 3600
 INCIDENTS = "incidents"
+MEDIA_EVERY = 4
 
 
 def unresolved(error):
@@ -1044,6 +1047,8 @@ class Catalogue:
             except ValueError:
                 return self.snapshot("blocked", stop_reason="category_scope_unavailable")
         processed = 0
+        worker_errors = 0
+        cycle = 0
         while not self.stopped():
             if shutil.disk_usage(self.directory).free < min_free_bytes:
                 return self.snapshot("paused", stop_reason="disk_space")
@@ -1056,7 +1061,11 @@ class Catalogue:
             self.record_incidents()
             media_deferred = False
             media_progress = False
-            media_limit = min(32, batch_requests)
+            # Pages first: gigs, sellers and reviews are the data; media only every
+            # MEDIA_EVERY cycles while pages wait, and every cycle once they are done.
+            cycle += 1
+            pages_first = cycle % MEDIA_EVERY != 1 and bool(self.eligible_runs())
+            media_limit = 0 if pages_first else min(32, batch_requests)
             media_result = self.download_media(
                 workers=media_workers, requester=media_requester, limit=media_limit
             )
@@ -1156,15 +1165,22 @@ class Catalogue:
                     continue_on_error=True,
                     on_maintenance=self.report_maintenance,
                 )
-            except Exception:
-                # Workers have drained before execute_queue raises. Preserve
-                # their committed captures and replace the stale running state.
+            except Exception as exc:
+                # Workers have drained before execute_queue raises. Preserve their
+                # committed captures, keep the evidence and go on: a failed batch is
+                # not a reason to stop (Ars, 2026-12-05). Expired claims return to
+                # the queue by themselves.
+                worker_errors += 1
                 try:
                     self.project_details()
                     self.project_resources()
                 finally:
-                    self.snapshot("blocked", stop_reason="worker_error")
-                raise
+                    self.worker_incident(exc, worker_errors)
+                    self.snapshot("running", stop_reason="worker_error")
+                if not self.wait_for_retry(min(300, 15 * 2 ** min(worker_errors, 5))):
+                    break
+                continue
+            worker_errors = 0
             processed += result["requests_this_invocation"]
             self.requests_this_invocation = processed
             self.source_cursor += max(1, result["requests_this_invocation"])
@@ -1176,6 +1192,25 @@ class Catalogue:
         self.project_resources()
         self.project_v7()
         return self.snapshot("stopped", stop_reason="stop_file")
+
+    def worker_incident(self, error, repeated):
+        """A failed page batch: kept in incidents/ for debugging, never a stop."""
+        name = "worker-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        try:
+            (self.directory / INCIDENTS).mkdir(exist_ok=True)
+            write_json(
+                self.directory / INCIDENTS / (name + ".json"),
+                {
+                    "recorded_at": datetime.now(timezone.utc).isoformat(),
+                    "error": type(error).__name__,
+                    "message": str(error)[:2000],
+                    "traceback": traceback.format_exception(error)[-20:],
+                    "consecutive": repeated,
+                    "collection": self.config["id"],
+                },
+            )
+        except OSError:
+            pass
 
     def media_protection(self, url, status, failure):
         """A protected media response: kept in incidents/ for debugging, never a stop."""
@@ -1243,27 +1278,92 @@ def main(argv=None):
     def make_transport():
         return catalogue_transport(solve_challenges=args.solve_challenges, ledger=args.directory)
 
+    def collect_once():
+        catalogue = Catalogue(
+            args.directory,
+            transport_factory=make_transport,
+            category_urls=args.category,
+            campaign_plan=plan,
+        )
+        try:
+            return catalogue.run(
+                workers=args.workers,
+                media_workers=args.media_workers,
+                batch_requests=args.batch_requests,
+                max_requests=args.max_requests,
+                pause=args.pause,
+                min_free_bytes=int(args.min_free_gib * 1024**3),
+            )
+        finally:
+            catalogue.close()
+
     with run_lock(args.directory / ".owner"):
         with telemetry.observe("fiverr", "fl_curiosity.fiverr.catalogue"):
-            catalogue = Catalogue(
-                args.directory,
-                transport_factory=make_transport,
-                category_urls=args.category,
-                campaign_plan=plan,
-            )
-            try:
-                result = catalogue.run(
-                    workers=args.workers,
-                    media_workers=args.media_workers,
-                    batch_requests=args.batch_requests,
-                    max_requests=args.max_requests,
-                    pause=args.pause,
-                    min_free_bytes=int(args.min_free_gib * 1024**3),
-                )
-                print(json.dumps(result, ensure_ascii=False), flush=True)
-                return 0 if result["status"] in ("stopped", "frontier_exhausted", "paused") else 2
-            finally:
-                catalogue.close()
+            result = keep_collecting(args.directory, collect_once, argv)
+            print(json.dumps(result, ensure_ascii=False), flush=True)
+            return 0 if result["status"] in ("stopped", "frontier_exhausted", "paused") else 2
+
+
+RESTART_MAX_SECONDS = 900
+
+
+def keep_collecting(directory, collect_once, argv=None, sleep=time.sleep):
+    """Run the collection until it ends on purpose; any failure is a report and a restart.
+
+    Ars, 2026-12-06: whatever goes wrong, the parser saves a detailed report and restarts
+    itself, without an outside watchdog. Only stop.requested, a finished frontier or the
+    request budget end it. A blocked result or an exception rebuilds the whole collection
+    from its queue after a growing pause; each one leaves incidents/crash-*.json.
+    """
+    failures = 0
+    while True:
+        try:
+            result = collect_once()
+            error = None
+        except Exception as exc:
+            result = None
+            error = exc
+        if result is not None and result.get("status") != "blocked":
+            return result
+        if (directory / "stop.requested").exists():
+            return result or {"status": "stopped", "stop_reason": "stop_file"}
+        failures += 1
+        delay = min(RESTART_MAX_SECONDS, 30 * 2 ** min(failures - 1, 5))
+        crash_report(directory, error, result, failures, delay, argv)
+        for _ in range(delay):
+            if (directory / "stop.requested").exists():
+                return {"status": "stopped", "stop_reason": "stop_file"}
+            sleep(1)
+
+
+def crash_report(directory, error, result, failures, delay, argv=None):
+    """incidents/crash-<time>.json: everything an agent needs to debug one restart."""
+    now = datetime.now(timezone.utc)
+    try:
+        checkpoint = read_json(directory / "checkpoint.json")
+    except (OSError, ValueError):
+        checkpoint = None
+    report = {
+        "recorded_at": now.isoformat(),
+        "error": type(error).__name__ if error is not None else None,
+        "message": str(error)[:4000] if error is not None else None,
+        "traceback": traceback.format_exception(error) if error is not None else None,
+        "result": result,
+        "checkpoint": checkpoint,
+        "consecutive_failures": failures,
+        "restart_in_seconds": delay,
+        "argv": list(argv) if argv is not None else None,
+        "pid": os.getpid(),
+    }
+    try:
+        (directory / INCIDENTS).mkdir(parents=True, exist_ok=True)
+        write_json(
+            directory / INCIDENTS / ("crash-" + now.strftime("%Y%m%dT%H%M%S%fZ") + ".json"),
+            report,
+        )
+    except (OSError, TypeError, ValueError):
+        pass
+    telemetry.stage("перезапуск после сбоя", error=report["error"], restart_in=delay)
 
 
 if __name__ == "__main__":
