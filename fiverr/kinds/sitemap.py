@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from ...model import ParseError
 from ..urls import SITEMAP_PATH, gig_url, public_url, search_url, seller_url, sitemap_url
 from ..discovery import DiscoveryResult, Followup, Gig, unique_gigs
-from ..kind import Kind
+from ...kind import Kind
 
 NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 MAX_XML_BYTES = 64 * 1024 * 1024

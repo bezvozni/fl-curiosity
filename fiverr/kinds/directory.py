@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from ..kind import Kind
+from ...kind import Kind
 from ..parsing.page import parse as parse_page
 
 
