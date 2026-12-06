@@ -9,13 +9,14 @@ must look like.
 import re
 from urllib.parse import urlsplit
 
-from ..gateway import HTTPFailure, Pace, fetch, fetch_with_headers
+from ..gateway import HTTPFailure, Pace, fetch
 from .urls import DOMAINS
 
 MEDIA_HOSTS = ("fiverr-res.cloudinary.com",)
 MEDIA_MAX_BYTES = 256 * 1024 * 1024
 MEDIA_CHUNK = 8 * 1024 * 1024
-# STUB until the gateway paces Fiverr itself (docs/gateway-requests.md, request 2).
+# STUB until the gateway paces Fiverr itself (docs/gateway-requests.md, request 2;
+# gateway issues #49 and #50).
 PACE = Pace(0.2)
 
 
@@ -26,6 +27,11 @@ def get(url):
     if urlsplit(response.url).hostname not in DOMAINS:
         raise HTTPFailure("Redirect outside Fiverr", body=response.body, status_code=302)
     return response
+
+
+def ranged(url, headers):
+    PACE.wait()
+    return fetch(url, headers=headers)
 
 
 def media_type(headers):
@@ -50,18 +56,10 @@ def content_range(value):
 
 
 def media(url, *, get=None):
-    """(bytes, content type) of a whole CDN file, read in MEDIA_CHUNK ranges.
-
-    STUB: the CDN host and the Range header need a gateway session until /v1/fetch takes
-    both (docs/gateway-requests.md, request 1).
-    """
+    """(bytes, content type) of a whole CDN file, read in MEDIA_CHUNK ranges."""
     if urlsplit(url).hostname not in MEDIA_HOSTS:
         raise ValueError("not_a_fiverr_media_host")
-    get = get or (
-        lambda address, headers: fetch_with_headers(
-            "fiverr", address, headers=headers, domains=MEDIA_HOSTS, max_bytes=MEDIA_MAX_BYTES
-        )
-    )
+    get = get or ranged
     chunks, offset, kind = [], 0, None
     while True:
         response = get(url, {"Range": f"bytes={offset}-{offset + MEDIA_CHUNK - 1}"})

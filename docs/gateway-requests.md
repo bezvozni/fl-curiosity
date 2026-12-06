@@ -4,15 +4,28 @@
 
 Что шлюз умеет сейчас (прочитано в `headless/request_gateway` на ПК 06.12.2026): `GET /v1/fetch?url=…&key=…` → `{status, url, headers, text | content_base64, route, exit_ip, solved, replaced}`; только GET, без заголовков запроса; хост — только домены сайта (`www.fiverr.com`, `fiverr.com`; `www.upwork.com`, `upwork.com`; `freelancehunt.com` с поддоменами); тело до 50 МБ; ошибки `{error, retryable}` (`400 unknown_site`, `503 pool_busy`). Сессии: `POST /v1/sessions`, `POST /v1/sessions/{id}/check`, `DELETE /v1/sessions/{id}`; готовность — `GET /v1/health`.
 
-| № | Что нужно | Заглушка сейчас | Где |
+| № | Что нужно | Состояние | Где |
 |---|---|---|---|
-| 1 | Заголовки запроса и дополнительные хосты в `/v1/fetch` | сессия шлюза + curl_cffi в нашем процессе (`fetch_with_headers`) | медиа Fiverr (`Range`, CDN `fiverr-res.cloudinary.com`), отзывы Freelancehunt (`X-Requested-With`, `Accept`) |
-| 2 | Паузы по сайту и выходному IP, остывание IP после отказов | `Pace` в адаптере: один процесс, без учёта IP (Upwork 2 с, Freelancehunt 1 с, Fiverr 0,2 с) | все три адаптера |
+| 1 | Заголовки запроса и дополнительные хосты в `/v1/fetch` | **готово** в шлюзе (sha-3ad627c): `POST /v1/fetch {"url", "key", "headers"}`; заглушка удалена (issue #107) | медиа Fiverr (`Range`), отзывы Freelancehunt (`X-Requested-With`, `Accept`) |
+| 2 | Паузы по сайту и выходному IP, остывание IP после отказов; подсказка, когда повторить | ждём шлюз #49 и #50; до них `Pace` в адаптере: один процесс, без учёта IP (Upwork 2 с, Freelancehunt 1 с, Fiverr 0,2 с) | все три адаптера |
 | 3 | Прокси шлюза для yt-dlp на хосты YouTube | `session_proxy`: сессия шлюза с доменами YouTube | видео портфолио Freelancehunt |
 
-## Готовый текст для чата шлюза
+Ответы шлюза на `/v1/fetch`: 200 — страница сайта (status как у сайта, включая 206 и 404); 503 (`shutting_down`, `pool_busy`, нет маршрута, `session_ended`) — `GatewayBusy`, ждём, попытку не тратим; 502 (`request_failed:*`, `attempts_exhausted`) и 400 — `HTTPFailure("Gateway: <код>")`, страница ждёт повтора по ADR-0008; отказ соединения — шлюз не запущен (`GatewayBusy`). Нельзя передавать Cookie, User-Agent, Sec-CH-UA*, Accept-Encoding, Host, Proxy-*, заголовки соединения, Content-Length, Expect.
 
-Ниже — сообщение целиком; его можно переслать в чат шлюза как есть.
+## Ответ шлюзу про API Upwork (06.12.2026)
+
+Готовый текст для чата шлюза:
+
+```text
+Спасибо за /v1/fetch с заголовками: перевели на него медиа Fiverr (Range) и отзывы Freelancehunt (X-Requested-With, Accept), свою сессию с curl_cffi удалили (fl-curiosity #107). Свои паузы оставили до #49/#50.
+
+Про Upwork: нам нужен только GET, POST и GraphQL сейчас не используем. Сборщик читает две публичные HTML-страницы:
+- выдача https://www.upwork.com/nx/search/jobs/?sort=recency&page=N (и та же выдача с фильтрами категорий);
+- страница заказа https://www.upwork.com/jobs/~<id>.
+Все нужные данные берём из HTML и встроенного в него __NUXT_DATA__ / JSON-LD, без отдельного API. Особых заголовков запроса не нужно: хватает того, что шлюз ставит сам (браузерный User-Agent, Accept, cookies сессии). Один особый ответ: страница заказа «This job is a private listing.» приходит с HTTP 403 — её надо отдавать нам как страницу (status 403 и тело), а не как блокировку, мы считаем такой заказ закрытым. Если когда-нибудь понадобится GraphQL Upwork (POST с токеном), напишем отдельно с точными заголовками.
+```
+
+## Первое сообщение чату шлюза (06.12.2026, отправлено; пункт 1 выполнен)
 
 ```text
 Привет! Это чат парсеров fl-curiosity. Сборщики (Fiverr, Upwork, Freelancehunt) с 06.12.2026 ходят в сеть только через шлюз: у них больше нет своих сессий, прокси, пауз по IP и разбора защиты (fl-curiosity, issue #105, ADR-0010). Чтобы убрать три временные заглушки на нашей стороне, нужно три доработки шлюза. Порядок — по важности.

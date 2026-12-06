@@ -1,12 +1,11 @@
-"""The gateway client: /v1/fetch, its errors, the header/foreign-host stub and the pacing stub."""
+"""The gateway client: /v1/fetch with headers, its errors, the proxy stub and the pacing stub."""
 
-import base64
 import io
 import json
 import threading
 import time
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 import urllib.error
 
 from fl_curiosity import gateway
@@ -34,17 +33,17 @@ def refusal(status, value):
 
 
 class FetchTests(unittest.TestCase):
-    def fetch(self, answer, url="https://www.upwork.com/jobs/~01"):
+    def fetch(self, answer, url="https://www.upwork.com/jobs/~01", **options):
         opened = []
 
         def open_(request, timeout):
-            opened.append(request.full_url)
+            opened.append((request.get_method(), request.full_url, json.loads(request.data)))
             if isinstance(answer, BaseException):
                 raise answer
             return Answer(answer)
 
         with patch.object(gateway.OPENER, "open", side_effect=open_):
-            return gateway.fetch(url), opened
+            return gateway.fetch(url, **options), opened
 
     def test_text_page_is_a_response_with_the_gateway_route(self):
         response, opened = self.fetch(
@@ -59,7 +58,33 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(b"<html>ok</html>", response.body)
         self.assertEqual("warp", response.route)
         self.assertEqual("text/html", response.header("content-type"))
-        self.assertIn("/v1/fetch?url=https%3A%2F%2Fwww.upwork.com%2Fjobs%2F~01", opened[0])
+        self.assertEqual(
+            ("POST", "http://127.0.0.1:18890/v1/fetch", {"url": "https://www.upwork.com/jobs/~01"}),
+            opened[0],
+        )
+
+    def test_request_headers_and_key_go_to_the_gateway_and_206_is_a_page(self):
+        response, opened = self.fetch(
+            {
+                "status": 206,
+                "url": "https://fiverr-res.cloudinary.com/v.mp4",
+                "headers": {"Content-Range": "bytes 0-2/9"},
+                "content_base64": "AAEC",
+            },
+            "https://fiverr-res.cloudinary.com/v.mp4",
+            key="k1",
+            headers={"Range": "bytes=0-2"},
+        )
+        self.assertEqual(206, response.status)
+        self.assertEqual("bytes 0-2/9", response.header("content-range"))
+        self.assertEqual(
+            {
+                "url": "https://fiverr-res.cloudinary.com/v.mp4",
+                "key": "k1",
+                "headers": {"Range": "bytes=0-2"},
+            },
+            opened[0][2],
+        )
 
     def test_binary_page_is_decoded(self):
         response, _ = self.fetch(
@@ -74,18 +99,23 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(403, caught.exception.status_code)
         self.assertEqual(b"private", caught.exception.body)
 
-    def test_gateway_trouble_is_busy_and_a_final_refusal_is_a_failure(self):
+    def test_503_and_no_gateway_wait_and_400_or_502_are_page_failures(self):
         for answer in (
-            refusal(503, {"error": "pool_busy"}),
-            refusal(502, {"error": "attempts_exhausted", "retryable": True}),
+            refusal(503, {"error": "pool_busy", "retryable": True}),
+            refusal(503, {"error": "session_ended", "retryable": True}),
             urllib.error.URLError(ConnectionRefusedError()),
             TimeoutError(),
         ):
             with self.subTest(answer=answer), self.assertRaises(GatewayBusy):
                 self.fetch(answer)
-        with self.assertRaises(HTTPFailure) as caught:
-            self.fetch(refusal(400, {"error": "unknown_site", "retryable": False}))
-        self.assertEqual("Gateway: unknown_site", str(caught.exception))
+        for status, code in (
+            (502, "attempts_exhausted"),
+            (502, "request_failed:Timeout"),
+            (400, "header_not_allowed:Cookie"),
+        ):
+            with self.subTest(code=code), self.assertRaises(HTTPFailure) as caught:
+                self.fetch(refusal(status, {"error": code, "retryable": status == 502}))
+            self.assertEqual("Gateway: " + code, str(caught.exception))
 
     def test_ready_reads_health_only(self):
         with patch.object(gateway, "call", return_value={"ok": True, "draining": False}) as call:
@@ -112,85 +142,39 @@ class ProxyTests(unittest.TestCase):
             )
 
 
-class FakeHTTP:
-    def __init__(self, answers):
-        self.answers = list(answers)
-        self.headers = {}
-        self.cookies = Mock()
-        self.calls = []
-
-    def get(self, url, **options):
-        self.calls.append((url, options))
-        return self.answers.pop(0)
-
-    def close(self):
-        pass
-
-
-def http_answer(status, body, headers=None, url="https://fiverr-res.cloudinary.com/v.mp4"):
-    return Mock(status_code=status, content=body, url=url, headers=headers or {})
-
-
-class SessionStubTests(unittest.TestCase):
+class ProxyStubTests(unittest.TestCase):
     def setUp(self):
-        gateway.close_sessions()
+        gateway.PROXIES.clear()
 
     def tearDown(self):
-        gateway.SESSIONS.clear()
+        gateway.PROXIES.clear()
 
-    def run_stub(self, answers, verdicts):
-        http = FakeHTTP(answers)
+    def test_session_proxy_is_reused_and_closed_at_exit(self):
         calls = []
 
         def call(method, path, payload=None, **options):
             calls.append((method, path, payload))
-            if method == "POST" and path == "/v1/sessions":
+            if method == "POST":
                 return {"session_id": "s1", "proxy_url": "http://u:p@routes:1", "expires_at": 1e12}
-            if path.endswith("/check"):
-                return verdicts.pop(0)
             return {}
 
-        with (
-            patch.object(gateway, "call", side_effect=call),
-            patch("curl_cffi.requests.Session", return_value=http),
-        ):
-            try:
-                return gateway.fetch_with_headers(
-                    "fiverr",
-                    "https://fiverr-res.cloudinary.com/v.mp4",
-                    headers={"Range": "bytes=0-9"},
-                    domains=("fiverr-res.cloudinary.com",),
-                    key="test",
-                )
-            finally:
-                self.http, self.calls = http, calls
-
-    def test_binary_range_needs_no_check_and_sends_the_headers(self):
-        response = self.run_stub(
-            [http_answer(206, b"0123456789", {"Content-Type": "video/mp4"})], []
-        )
-        self.assertEqual(206, response.status)
-        self.assertEqual({"Range": "bytes=0-9"}, self.http.calls[0][1]["headers"])
+        with patch.object(gateway, "call", side_effect=call):
+            first = gateway.session_proxy("freelancehunt", domains=("youtube.com",), key="k")
+            second = gateway.session_proxy("freelancehunt", domains=("youtube.com",), key="k")
+            gateway.close_sessions()
+        self.assertEqual("http://u:p@127.0.0.1:1", first)
+        self.assertEqual(first, second)
         self.assertEqual(
-            {"site": "fiverr", "ttl_seconds": 900, "domains": ["fiverr-res.cloudinary.com"]},
-            self.calls[0][2],
+            [
+                (
+                    "POST",
+                    "/v1/sessions",
+                    {"site": "freelancehunt", "ttl_seconds": 900, "domains": ["youtube.com"]},
+                ),
+                ("DELETE", "/v1/sessions/s1", None),
+            ],
+            calls,
         )
-        self.assertFalse([c for c in self.calls if c[1].endswith("/check")])
-
-    def test_a_solved_page_is_asked_again_and_a_closed_session_is_busy(self):
-        response = self.run_stub(
-            [http_answer(403, b"challenge"), http_answer(200, b"<html>ok</html>")],
-            [{"action": "continue", "reason": "solved"}, {"action": "continue"}],
-        )
-        self.assertEqual(b"<html>ok</html>", response.body)
-        self.assertEqual(2, len(self.http.calls))
-        gateway.SESSIONS.clear()
-        with self.assertRaises(GatewayBusy):
-            self.run_stub(
-                [http_answer(403, b"blocked")],
-                [{"action": "closed", "error": "route_blocked"}],
-            )
-        self.assertNotIn("test", gateway.SESSIONS)
 
 
 class PaceTests(unittest.TestCase):
