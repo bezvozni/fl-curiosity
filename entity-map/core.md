@@ -434,7 +434,7 @@ erDiagram
 
 **Вид:** контракт / interface · **Источник:** `<площадка>/fetch.py`
 
-Адаптер сайта (ADR-0010): знает хосты, API, заголовки и докачку медиа своей площадки и спрашивает шлюз через `gateway.fetch` (или заглушки `fetch_with_headers`, `session_proxy`). Сборщики получают от него только `get(url) -> Response`; Fiverr добавляет `media(url)`, Freelancehunt — `reviews`, `file`, `youtube`.
+Адаптер сайта (ADR-0010): знает хосты, API, заголовки и докачку медиа своей площадки и спрашивает шлюз через `gateway.fetch(url, headers=...)` (или заглушку `session_proxy` для yt-dlp). Сборщики получают от него только `get(url) -> Response`; Fiverr добавляет `media(url)`, Freelancehunt — `reviews`, `file`, `youtube`.
 
 ### Acquisition
 

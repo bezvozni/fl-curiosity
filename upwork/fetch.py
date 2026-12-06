@@ -10,7 +10,8 @@ from urllib.parse import urlsplit
 from ..gateway import HTTPFailure, Pace, fetch
 from . import parser
 
-# STUB until the gateway paces Upwork itself (docs/gateway-requests.md, request 2): about one
+# STUB until the gateway paces Upwork itself (docs/gateway-requests.md, request 2; gateway
+# issues #49 and #50): about one
 # request per 15 s on each of 8 exits was the old per-IP rule, so one start every 2 s.
 PACE = Pace(2)
 
