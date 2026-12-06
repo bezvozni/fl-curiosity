@@ -39,7 +39,7 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatt
     -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) `
     -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -Hidden
 $task = New-ScheduledTask -Action $action -Trigger $trigger -Principal $principal -Settings $settings `
-    -Description 'Durable Freelancehunt collection after user logon. STOP persists; no duplicate workers or payment replay.'
+    -Description 'Durable Freelancehunt collection after user logon; no duplicate workers. Disable this task to keep it down.'
 if ($Mode -eq 'Plan') {
     $folder = Join-Path (Split-Path -Parent $PSScriptRoot) 'data/freelancehunt/watch'
     [System.IO.Directory]::CreateDirectory($folder) | Out-Null

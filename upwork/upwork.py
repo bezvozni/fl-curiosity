@@ -103,7 +103,6 @@ def main(argv=None):
     p.add_argument("--max-requests", type=int)
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--solve-challenges", action="store_true")
-    p.add_argument("--stop-file", type=Path)
     a = p.parse_args(argv)
     if a.command != "export" and not a.run:
         p.error("--run is required")
@@ -156,7 +155,6 @@ def main(argv=None):
                 excluded_ids=excluded if a.command == "collect" else (),
                 workers=a.workers,
                 solve_challenges=a.solve_challenges,
-                stop_file=a.stop_file,
             )
             print(json.dumps(result, ensure_ascii=False))
             code = 0 if result["phase_complete"] else 2

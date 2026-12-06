@@ -161,7 +161,7 @@ class ParallelTests(unittest.TestCase):
             max_requests=12,
             stop_requested=stop.is_set,
         )
-        self.assertEqual("stop_file", result["stop_reason"])
+        self.assertEqual("stopped", result["stop_reason"])
         self.assertEqual(3, result["requests_this_invocation"])
         self.assertEqual({"done": 4, "pending": 9}, self.store.summary(run)["tasks"])
         self.assertEqual(Counter(network.sessions), Counter(network.closed))
@@ -227,7 +227,7 @@ class ParallelTests(unittest.TestCase):
                 self.assertGreaterEqual(elapsed[0], 700)
                 self.assertTrue(closed.is_set())
                 self.assertEqual([urls[0]], calls)
-                self.assertEqual("stop_file", result["stop_reason"])
+                self.assertEqual("stopped", result["stop_reason"])
                 row = self.store.db.execute(
                     "SELECT * FROM tasks WHERE run_id=? AND kind='detail'", (run,)
                 ).fetchone()

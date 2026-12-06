@@ -228,9 +228,9 @@ def execute_queue(
             stop,
         ) as pool:
             while True:
-                # STOP closes admission, but started HTTP/solver owners still drain.
+                # A stop request closes admission; started HTTP/solver owners still finish.
                 if stop_requested is not None and stop_requested():
-                    stop_reason = "stop_file"
+                    stop_reason = "stopped"
                     stop.set()
                 if stop_after is not None and saved_details >= stop_after:
                     stop_reason = "detail_capture_limit"

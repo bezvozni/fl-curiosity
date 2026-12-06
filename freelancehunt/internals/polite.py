@@ -1,4 +1,4 @@
-"""Request pacing shared by all workers: global and per-IP pauses, saved cooldowns, STOP."""
+"""Request pacing shared by all workers: global and per-IP pauses, saved cooldowns."""
 
 import threading
 import time

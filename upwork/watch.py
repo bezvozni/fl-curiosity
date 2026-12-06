@@ -851,7 +851,6 @@ def main(argv=None):
             source=SOURCE,
             workers=args.workers,
             database=str(args.db.resolve()),
-            stop_file=str((args.state / "STOP").resolve()),
         )
         write_json(args.state / "worker.json", receipt)
         # Job pages are not archived: their data is taken now. Search pages stay (compressed)
@@ -877,15 +876,6 @@ def main(argv=None):
                 if getattr(error, "winerror", None) not in SHARING_ERRORS:
                     raise
 
-        def stopping():
-            while not stop.wait(0.2):
-                if (args.state / "STOP").exists():
-                    stop.set()
-
-        sentinel = threading.Thread(target=stopping, daemon=True)
-        if (args.state / "STOP").exists():
-            stop.set()
-        sentinel.start()
         try:
             state = (
                 read_json(args.state / "schedule.json")
@@ -908,15 +898,10 @@ def main(argv=None):
             )
             print(json.dumps(result, ensure_ascii=False), flush=True)
             code = 2 if result["fatal"] else 0
-            outcome = (
-                "blocked"
-                if result["fatal"]
-                else "stopped" if (args.state / "STOP").exists() else "complete"
-            )
+            outcome = "blocked" if result["fatal"] else "complete"
             return code
         finally:
             stop.set()
-            sentinel.join()
             try:
                 store.close()
             finally:

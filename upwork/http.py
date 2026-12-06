@@ -135,7 +135,6 @@ def collect_run(
     transport_factory=None,
     solver_factory=None,
     solve_challenges=False,
-    stop_file=None,
 ):
     """Resume an identified HTTP run; discovery/details share one durable queue."""
     if (
@@ -298,7 +297,6 @@ def collect_run(
                     after_task=after_task,
                     stop_after=stop_after,
                     next_kind=config["next_kind"],
-                    stop_requested=(lambda: Path(stop_file).exists()) if stop_file else None,
                 )
                 remaining -= stats["requests_this_invocation"]
                 stop_reason = stats["stop_reason"]
@@ -306,9 +304,6 @@ def collect_run(
                 write_json(config_file, config)
             else:
                 while remaining:
-                    if stop_file and Path(stop_file).exists():
-                        stop_reason = "stop_file"
-                        break
                     progress = 0
                     for source in sources:
                         if (
