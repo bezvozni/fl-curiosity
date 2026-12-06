@@ -175,8 +175,6 @@ erDiagram
         int timeout "Таймаут запроса"
         int max_body_bytes "Лимит размера тела (16 МБ)"
         dict last_headers "Заголовки последнего ответа"
-        object | None solver "Solver (опционально)"
-        bool solve_challenges "Флаг решения challenge"
         str | None site "Имя площадки шлюза (site | site_for_domains(domains))"
         bool use_session "Использовать сессию вместо /v1/fetch"
         object | None hub "Инъектированный Hub (только legacy test double)"
@@ -185,20 +183,9 @@ erDiagram
         dict | None route "Активный маршрут/lease"
         curl_cffi.requests.Session | None http "HTTP-сессия curl_cffi"
         float deadline "Монотонный дедлайн lease"
-        int solves "Число решённых challenge"
-        bool solved "Признак решения"
         int maintenance_wait_seconds "Ожидание обслуживания Hub"
         object | None _challenge_response "Отложенный ответ challenge"
         object | None _challenge_headers "Отложенные заголовки challenge"
-    }
-    RETRYABLE_CHALLENGES {
-        string Browser challenge
-        string Not enough lease lifetime for solver
-        string Solver failed: ResourceSessionError before submission
-        string Solver failed: SolverError: ERROR_CAPTCHA_UNSOLVABLE
-        string Solver failed: SolverError: ERROR_NO_SLOT_AVAILABLE
-        string Solver failed: SolverError: ERROR_PROXY_CONNECTION_FAILED
-        string Solver route network failure
     }
     BINARY_MEDIA_TYPES {
         string image/
@@ -224,7 +211,6 @@ erDiagram
         threading.Event stop "Событие остановки"
         threading.Lock gate "Замок допуска"
         float | None last_start "Время последнего старта"
-        int solves "Счётчик решённых challenge"
         int used "Счётчик использованных транспортов"
         list close_errors "Ошибки закрытия транспортов"
         Observation | None parent "Родительское телеметрическое наблюдение"
@@ -597,7 +583,7 @@ HTTP-клиент Request Gateway и Session Service (127.0.0.1:18890).
 
 **Вид:** класс · **Источник:** `transport.py`
 
-Отсрочка до получения ресурса: нет lease, GET ресурса или отправки в solver. Наследует TimeoutError.
+Отсрочка до получения ресурса: нет lease и GET ресурса. Наследует TimeoutError.
 
 | Поле | Тип | Ограничения | Описание |
 |---|---|---|---|
@@ -643,8 +629,6 @@ HTTP-транспорт коллектора исключительно чере
 | timeout | `int` | DEFAULT 35 | Таймаут запроса |
 | max_body_bytes | `int` | DEFAULT 16777216 | Лимит размера тела (16 МБ) |
 | last_headers | `dict` | DEFAULT {} | Заголовки последнего ответа |
-| solver | `object \| None` | DEFAULT None | Solver (опционально) |
-| solve_challenges | `bool` |  | Флаг решения challenge |
 | site | `str \| None` |  | Имя площадки шлюза (site \| site_for_domains(domains)) |
 | use_session | `bool` | DEFAULT False | Использовать сессию вместо /v1/fetch |
 | hub | `object \| None` | DEFAULT None | Инъектированный Hub (только legacy test double) |
@@ -653,20 +637,9 @@ HTTP-транспорт коллектора исключительно чере
 | route | `dict \| None` | DEFAULT None | Активный маршрут/lease |
 | http | `curl_cffi.requests.Session \| None` | DEFAULT None | HTTP-сессия curl_cffi |
 | deadline | `float` | DEFAULT 0 | Монотонный дедлайн lease |
-| solves | `int` | DEFAULT 0 | Число решённых challenge |
-| solved | `bool` | DEFAULT False | Признак решения |
 | maintenance_wait_seconds | `int` | DEFAULT 600 | Ожидание обслуживания Hub |
 | _challenge_response | `object \| None` | DEFAULT None | Отложенный ответ challenge |
 | _challenge_headers | `object \| None` | DEFAULT None | Отложенные заголовки challenge |
-
-### RETRYABLE_CHALLENGES
-
-**Вид:** enum / классификатор · **Источник:** `transport.py`
-
-Классификатор повторяемых исходов challenge: известные завершённые исходы или preflight-отказ до оплаченной отправки. Неизвестные исходы solver/оплаты в этот набор не входят.
-
-Значения: `Browser challenge`, `Not enough lease lifetime for solver`, `Solver failed: ResourceSessionError before submission`, `Solver failed: SolverError: ERROR_CAPTCHA_UNSOLVABLE`, `Solver failed: SolverError: ERROR_NO_SLOT_AVAILABLE`, `Solver failed: SolverError: ERROR_PROXY_CONNECTION_FAILED`, `Solver route network failure`
-
 
 ### BINARY_MEDIA_TYPES
 
@@ -714,7 +687,6 @@ HTTP-транспорт коллектора исключительно чере
 | stop | `threading.Event` |  | Событие остановки |
 | gate | `threading.Lock` |  | Замок допуска |
 | last_start | `float \| None` | DEFAULT None | Время последнего старта |
-| solves | `int` | DEFAULT 0 | Счётчик решённых challenge |
 | used | `int` | DEFAULT 0 | Счётчик использованных транспортов |
 | close_errors | `list` | DEFAULT [] | Ошибки закрытия транспортов |
 | parent | `Observation \| None` | DEFAULT None | Родительское телеметрическое наблюдение |

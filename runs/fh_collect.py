@@ -10,9 +10,9 @@ D:/coding-agents/earnings/freelancehunt-v2.sqlite. To stop it, kill its process 
 run.py --module fl_curiosity.stop freelancehunt (and disable its autostart to keep it down). A production start goes
 through runs/fh_deploy.py; this command is for a manual start:
 
-    python -X utf8 -B run.py --module fl_curiosity.runs.fh_collect --workers 8 --solve-challenges
+    python -X utf8 -B run.py --module fl_curiosity.runs.fh_collect --workers 8
 
-Options: --workers N, --folder PATH, --db PATH, --provider ID, --solve-challenges.
+Options: --workers N, --folder PATH, --db PATH, --provider ID. CAPTCHA is the gateway's job.
 """
 
 from ..freelancehunt.internals.supervise import main

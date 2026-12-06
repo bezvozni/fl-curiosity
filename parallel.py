@@ -39,7 +39,6 @@ class FetchPool:
         self.stop = stop
         self.gate = threading.Lock()
         self.last_start = None
-        self.solves = 0
         self.used = 0
         self.close_errors = []
         self.parent = telemetry.CURRENT.get()
@@ -99,8 +98,6 @@ class FetchPool:
                         acquired.error = error
                     # Any failure gets a fresh session; the page itself waits for its retry.
                     if acquired.error is not None and transport is not None:
-                        with self.gate:
-                            self.solves += getattr(transport, "solves", 0)
                         try:
                             transport.close()
                         except BaseException as error:
@@ -109,8 +106,6 @@ class FetchPool:
                     self.results.put((index, task, acquired, observation))
             finally:
                 if transport is not None:
-                    with self.gate:
-                        self.solves += getattr(transport, "solves", 0)
                     try:
                         transport.close()
                     except BaseException as error:
@@ -228,7 +223,7 @@ def execute_queue(
             stop,
         ) as pool:
             while True:
-                # A stop request closes admission; started HTTP/solver owners still finish.
+                # A stop request closes admission; started HTTP owners still finish.
                 if stop_requested is not None and stop_requested():
                     stop_reason = "stopped"
                     stop.set()
@@ -322,7 +317,6 @@ def execute_queue(
         return dict(
             requests_this_invocation=processed,
             details_this_invocation=saved_details,
-            solves_this_invocation=pool.solves,
             workers=workers,
             workers_used=pool.used,
             stop_reason=stop_reason or ("request_budget" if admitted >= max_requests else None),

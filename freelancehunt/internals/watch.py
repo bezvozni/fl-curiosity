@@ -39,7 +39,6 @@ def run(
     project_refresh=900,
     profile_refresh=86400,
     provider="auto",
-    solve_challenges=False,
     stop_requested=None,
 ):
     if type(workers) is not int or not 1 <= workers <= 256:
@@ -61,7 +60,6 @@ def run(
         "started_at": started,
         "running": True,
         "workers": workers,
-        "solve_challenges": solve_challenges,
         "fatal": False,
         "last_error": None,
         "last_save": None,
@@ -92,7 +90,6 @@ def run(
                 DOMAINS,
                 gate,
                 provider=selected or provider,
-                solve_challenges=solve_challenges,
                 ttl_seconds=HTML_LEASE_SECONDS,
                 use_session=True,
             )
@@ -158,7 +155,6 @@ def run(
         def snapshot(force=False):
             nonlocal saved_at
             if force or time.monotonic() - saved_at >= 2:
-                state["captcha"] = {"solves_by_day": dict(gate.solves), "cost": None}
                 state.update(queue.snapshot(), updated_at=time.time(), uptime=time.time() - started)
                 try:
                     write_json(folder / "process.json", state)
@@ -285,7 +281,6 @@ def main(argv=None):
     parser_cli.add_argument("--per-ip-pause", type=float, default=5)
     parser_cli.add_argument("--project-refresh", type=float, default=900)
     parser_cli.add_argument("--profile-refresh", type=float, default=86400)
-    parser_cli.add_argument("--solve-challenges", action="store_true")
     args = parser_cli.parse_args(argv)
     result = run(
         folder=args.folder,
@@ -297,7 +292,6 @@ def main(argv=None):
         project_refresh=args.project_refresh,
         profile_refresh=args.profile_refresh,
         provider=args.provider,
-        solve_challenges=args.solve_challenges,
     )
     print(json.dumps(result, ensure_ascii=False))
 

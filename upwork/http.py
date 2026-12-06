@@ -133,8 +133,6 @@ def collect_run(
     sleep=time.sleep,
     workers=1,
     transport_factory=None,
-    solver_factory=None,
-    solve_challenges=False,
 ):
     """Resume an identified HTTP run; discovery/details share one durable queue."""
     if (
@@ -188,8 +186,6 @@ def collect_run(
             return HubTransport(
                 parser.DOMAINS,
                 provider=provider,
-                solver=solver_factory() if solver_factory is not None else None,
-                solve_challenges=solve_challenges,
             )
 
         owner = transport if transport is not None else (make_transport() if workers == 1 else None)
@@ -396,12 +392,7 @@ def collect_run(
                 "runs": summaries,
             }
             if workers > 1:
-                result.update(
-                    {
-                        key: stats[key]
-                        for key in ("workers", "workers_used", "solves_this_invocation")
-                    }
-                )
+                result.update({key: stats[key] for key in ("workers", "workers_used")})
             write_json(directory / "http-result.json", result)
             return result
         finally:

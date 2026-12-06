@@ -23,12 +23,11 @@ from .gateway import (
 from .model import BlockedError, ParseError
 
 REQUEST_DEADLINE_SECONDS = 70
-SOLVER_TIMEOUT_SECONDS = 240
 GATEWAY_MAX_ATTEMPTS = 3
 
 
 class HubMaintenance(TimeoutError):
-    """Pre-resource acquisition only: no lease, resource GET or solver submission."""
+    """Pre-resource acquisition only: no lease or resource GET."""
 
     retry_after_seconds = 5
     reason = "hub_maintenance"
@@ -45,30 +44,7 @@ class HubLeaseUnavailable(HubMaintenance):
     reason = "hub_lease_temporarily_unavailable"
 
 
-# Known completed outcomes, or preflight rejection before any paid submission.
-RETRYABLE_CHALLENGES = frozenset(
-    {
-        "Browser challenge",
-        "Not enough lease lifetime for solver",
-        "Solver failed: ResourceSessionError before submission",
-        "Solver failed: SolverError: ERROR_CAPTCHA_UNSOLVABLE",
-        "Solver failed: SolverError: ERROR_NO_SLOT_AVAILABLE",
-        "Solver failed: SolverError: ERROR_PROXY_CONNECTION_FAILED",
-        "Solver route network failure",
-    }
-)
 LEASE_OUTCOME_UNKNOWN = "Hub lease acquisition outcome unknown"
-
-
-def outcome_unknown(text):
-    """A solver failure or a lease whose outcome is unknown: a CAPTCHA may have been paid.
-
-    Ars, 2026-12-06 (ADR-0007): the sums are pennies, so such a page is retried later like
-    any other failure instead of being blocked until someone checks the payment.
-    """
-    return isinstance(text, str) and (
-        text == LEASE_OUTCOME_UNKNOWN or text.startswith("Solver failed:")
-    )
 
 
 def validate_url(url, domains):
@@ -240,8 +216,6 @@ class HubTransport:
         gateway=None,
         site=None,
         use_session=False,
-        solver=None,
-        solve_challenges=False,
         max_body_bytes=16 * 1024 * 1024,
         ttl_seconds=900,
     ):
@@ -255,8 +229,6 @@ class HubTransport:
             raise ValueError("invalid_response_byte_limit")
         self.max_body_bytes = max_body_bytes
         self.last_headers = {}
-        self.solver = solver
-        self.solve_challenges = bool(solve_challenges or solver is not None)
         self.site = site or site_for_domains(self.domains)
         self.use_session = bool(use_session)
         self.hub = hub
@@ -267,8 +239,6 @@ class HubTransport:
         self.route = None
         self.http = None
         self.deadline = 0
-        self.solves = 0
-        self.solved = False
         self.maintenance_wait_seconds = 600
         self._challenge_response = None
         self._challenge_headers = None
@@ -301,7 +271,6 @@ class HubTransport:
         }
         remaining = min(self.ttl_seconds, max(0.0, expires_at - time.time()))
         self.deadline = time.monotonic() + remaining
-        self.solved = bool(session.get("solved_at_issue"))
         try:
             http = requests.Session(
                 impersonate="chrome",
@@ -347,8 +316,6 @@ class HubTransport:
         except (TimeoutError, HTTPException, OSError):
             raise HubLeaseUnavailable("gateway_timeout") from None
         try:
-            if session.get("solved_at_issue"):
-                self.solves += 1
             self._load_gateway_session(session)
         except ValueError:
             raise HTTPFailure(LEASE_OUTCOME_UNKNOWN) from None
@@ -363,7 +330,6 @@ class HubTransport:
                 provider=self.provider,
                 ttl_seconds=self.ttl_seconds,
                 allowed_domains=self.domains,
-                external=self.solve_challenges,
                 wait_seconds=15,
                 maintenance_wait_seconds=self.maintenance_wait_seconds,
             )
@@ -416,7 +382,6 @@ class HubTransport:
             float(self.route.get("expires_at", time.time() + self.ttl_seconds)) - time.time(),
         )
         self.deadline = time.monotonic() + remaining
-        self.solved = False
         try:
             self.http = requests.Session(
                 impersonate="chrome",
@@ -481,9 +446,6 @@ class HubTransport:
             "session_report": {"exit_ip": page.get("exit_ip")},
             "gateway_fetch": True,
         }
-        if page.get("solved"):
-            self.solves += 1
-            self.solved = True
         telemetry.http_response(status, effective, len(body))
         telemetry.check("http_status", "200..299", status, passed=200 <= status < 300)
         telemetry.check("browser_challenge", "absent", "absent", markers=[], passed=True)
@@ -531,14 +493,11 @@ class HubTransport:
                 self._validate_status(body, status)
                 return body, status, effective
             if action == "continue":
-                self.solves += 1
-                self.solved = True
+                # The gateway solved a CAPTCHA on this session: fetch again with its cookies.
                 _apply_session_state(self.http, result)
                 continue
             if action == "replaced":
                 new_session = result.get("session")
-                if isinstance(new_session, dict) and new_session.get("solved_at_issue"):
-                    self.solves += 1
                 try:
                     self._load_gateway_session(new_session)
                 except ValueError:
@@ -664,7 +623,7 @@ class HubTransport:
             )
 
     def _before_http_request(self):
-        """Optional owning scheduler admission, including redirects and solver retry."""
+        """Optional owning scheduler admission, including redirects and refetches."""
 
     @staticmethod
     def _protection(body, headers, *, url=None, status=200):

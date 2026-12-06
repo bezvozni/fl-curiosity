@@ -17,41 +17,7 @@ from unittest.mock import patch
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES, STATE_TESTS, TMP_DIR
 from fl_curiosity.artifacts import run_lock
 from fl_curiosity.model import Page
-from fl_curiosity.transport import HubMaintenance, HTTPFailure, HubTransport
-
-
-class ResourceSessionError(RuntimeError):
-    def __init__(self, code):
-        self.code = code
-        super().__init__(code)
-
-
-class SolverError(RuntimeError):
-    pass
-
-
-class SolverAttemptUnresolved(SolverError):
-    pass
-
-
-class SolverUnsettled(SolverError):
-    pass
-
-
-class SolverAdmissionBlocked(SolverError):
-    pass
-
-
-class SolverSubmissionWindowTooShort(SolverError):
-    pass
-
-
-class SolverCredentialsUnavailable(SolverError):
-    pass
-
-
-class CredentialError(RuntimeError):
-    pass
+from fl_curiosity.transport import HubMaintenance, HTTPFailure
 
 
 from fl_curiosity.freelancehunt import parser
@@ -217,163 +183,11 @@ class WatchTests(unittest.TestCase):
             self.queue.store.db.execute("UPDATE runs SET started_at=started_at-61")
         self.assertIsNone(self.queue.discovery_task(60))
 
-    def test_solver_failure_keeps_public_cause_and_original_response(self):
-        captured = None
-        try:
-            try:
-                raise ResourceSessionError("resource_context_binding_invalid")
-            except ResourceSessionError:
-                raise HTTPFailure(
-                    "Solver failed: ResourceSessionError before submission",
-                    body=b"original challenge bytes",
-                    status_code=403,
-                    blocked=True,
-                    permanent=True,
-                ) from None
-        except HTTPFailure as error:
-            captured = error
-            failure = failure_info(error, self.folder)
-        self.assertEqual(failure["reason"], "watch_solver_known_failure")
-        self.assertEqual((self.folder / failure["body_path"]).read_bytes(), captured.body)
-        paths = list((self.folder / "failures").glob("*.solver.json"))
-        self.assertEqual(len(paths), 1)
-        metadata = json.loads(paths[0].read_text(encoding="utf-8"))
-        self.assertEqual(metadata["cause_type"], "ResourceSessionError")
-        self.assertEqual(metadata["cause_code"], "resource_context_binding_invalid")
-        self.assertIsNone(metadata["submission_attempted"])
-        self.assertEqual(metadata["body_path"], failure["body_path"])
-        original = paths[0].read_bytes()
-        failure_info(captured, self.folder)
-        self.assertEqual(paths[0].read_bytes(), original)
-
-    def test_resource_session_failure_after_submission_is_retried(self):
-        error = HTTPFailure("Solver failed: ResourceSessionError", blocked=True, permanent=True)
-        failure = failure_info(error, self.folder)
-        self.assertEqual(failure["reason"], "watch_solver_unresolved")
-
-    def test_solver_failure_provenance_does_not_keep_private_exception_text(self):
-        try:
-            try:
-                raise SolverError("https://user:PRIVATE_PASSWORD@proxy.invalid/?key=PRIVATE_KEY")
-            except SolverError:
-                raise HTTPFailure(
-                    "Solver failed: SolverError: ERROR_BAD_PROXY", body=b"challenge"
-                ) from None
-        except HTTPFailure as error:
-            failure_info(error, self.folder)
-        paths = list((self.folder / "failures").glob("*.solver.json"))
-        self.assertEqual(len(paths), 1)
-        metadata = json.loads(paths[0].read_text(encoding="utf-8"))
-        self.assertEqual(metadata["cause_type"], "SolverError")
-        self.assertIsNone(metadata["cause_code"])
-        self.assertEqual(metadata["provider_error"], "ERROR_BAD_PROXY")
-        self.assertNotIn("PRIVATE", paths[0].read_text(encoding="utf-8"))
-
-    def test_local_solver_slot_timeout_waits_instead_of_quarantine(self):
-        def wrapped(cause):
-            try:
-                try:
-                    raise cause
-                except SolverError:
-                    raise HTTPFailure(
-                        "Solver failed: SolverError",
-                        body=b"challenge",
-                        status_code=403,
-                        blocked=True,
-                        permanent=True,
-                    ) from None
-            except HTTPFailure as error:
-                return error
-
-        failure = failure_info(wrapped(SolverError("solver_queue_timeout")), self.folder)
-        self.assertEqual(failure["reason"], "watch_solver_wait")
-        self.assertEqual(failure["solver_reason"], "solver_queue_timeout")
-        # Any other generic solver failure is retried later (ADR-0007).
-        for cause in (SolverError("solver_deadline_exceeded"), SolverError("private")):
-            other = failure_info(wrapped(cause), self.folder)
-            self.assertEqual(other["reason"], "watch_solver_unresolved")
-        attempted = SolverError("solver_queue_timeout")
-        attempted.submission_attempted = True
-        self.assertEqual(
-            failure_info(wrapped(attempted), self.folder)["reason"], "watch_solver_unresolved"
-        )
-
     def test_changed_http_session_lease_retries_with_new_session(self):
         for message in ("hub_lease_expired", "http_session_lease_changed"):
             failure = failure_info(RuntimeError(message), self.folder)
             self.assertEqual(failure["reason"], "watch_lease_expired")
         self.assertEqual(failure_info(RuntimeError("other"), self.folder)["reason"], "watch_schema")
-
-    def test_unresolved_attempt_allows_later_request_without_reclassifying_legacy(self):
-        for error in (
-            SolverAttemptUnresolved("private"),
-            HTTPFailure("Solver failed: SolverAttemptUnresolved", status_code=403, blocked=True),
-        ):
-            with self.subTest(error=type(error).__name__):
-                failure = failure_info(error, self.folder)
-                self.assertEqual(failure["reason"], "watch_solver_attempt_unresolved")
-                self.assertEqual(failure["solver_reason"], "attempt_unresolved")
-        for error in (
-            SolverUnsettled("private"),
-            HTTPFailure("Solver failed: SolverAttemptUnresolved: unverified"),
-        ):
-            self.assertIn(
-                failure_info(error, self.folder)["reason"],
-                ("watch_solver_unresolved", "watch_solver_attempt_unresolved"),
-            )
-
-    def test_unknown_paid_and_unresolved_attempts_are_both_retried(self):
-        data = project()
-        self.seed("https://freelancehunt.com/employer/history_unknown.html")
-        legacy = self.queue.next_job()
-        self.queue.fail(legacy["task"], failure_info(SolverUnsettled("private"), self.folder))
-        self.seed(data["url"])
-        job = self.queue.next_job()
-        self.queue.fail(job["task"], failure_info(SolverAttemptUnresolved("private"), self.folder))
-        self.assertFalse((self.folder / "unknown-attempts").exists())
-        self.assertIsNone(self.queue.next_job())
-        with self.queue.store.db:
-            self.queue.store.db.execute("UPDATE tasks SET ready_at=0")
-        retried = {self.queue.next_job()["task"]["id"], self.queue.next_job()["task"]["id"]}
-        self.assertEqual(retried, {legacy["task"]["id"], job["task"]["id"]})
-
-    def test_unresolved_attempt_closes_worker_session_before_next_independent_job(self):
-        opened, closed, requests = [], [], []
-
-        @contextmanager
-        def session(**options):
-            number = len(opened)
-            opened.append(number)
-
-            def collect(target, **kwargs):
-                requests.append((number, target))
-                if target == "uncertain":
-                    raise SolverAttemptUnresolved("private")
-                self.assertEqual(closed, [0])
-                return target
-
-            try:
-                yield collect
-            finally:
-                closed.append(number)
-
-        with patch("fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session):
-            with shot_pool(
-                workers=1,
-                recycle_on_error=True,
-                on_failure=lambda number, job, error: failure_info(error, self.folder),
-            ) as collect:
-                events = list(
-                    collect(
-                        [
-                            {"kind": "employer", "target": "uncertain"},
-                            {"kind": "employer", "target": "next"},
-                        ]
-                    )
-                )
-        self.assertEqual(events[0]["failure"]["reason"], "watch_solver_attempt_unresolved")
-        self.assertEqual(requests, [(0, "uncertain"), (1, "next")])
-        self.assertEqual(closed, [0, 1])
 
     def test_unexpected_failure_keeps_private_trace_without_exception_message(self):
         try:
@@ -394,23 +208,6 @@ class WatchTests(unittest.TestCase):
             "SELECT status,error FROM tasks WHERE id=?", (job["task"]["id"],)
         ).fetchone()
         self.assertEqual(tuple(row), ("pending", "watch_schema"))
-
-    def test_typed_credential_bootstrap_wait_retries_without_reclassifying_unknown(self):
-        failure = failure_info(SolverCredentialsUnavailable(), self.folder)
-        self.assertEqual(failure["reason"], "watch_solver_wait")
-        self.assertIsNone(failure["solver_reason"])
-        self.assertIsNone(failure["http_status"])
-        self.seed(project()["url"])
-        job = self.queue.next_job()
-        self.queue.fail(job["task"], failure)
-        self.assertIsNone(self.queue.next_job())
-        with self.queue.store.db:
-            self.queue.store.db.execute("UPDATE tasks SET ready_at=0")
-        self.assertEqual(self.queue.next_job()["task"]["id"], job["task"]["id"])
-        unknown = failure_info(SolverUnsettled("private"), self.folder)
-        self.assertEqual(unknown["reason"], "watch_solver_unresolved")
-        legacy = failure_info(CredentialError("private"), self.folder)
-        self.assertEqual(legacy["reason"], "watch_schema")
 
     def test_crash_recovery_retries_uncaptured_calls(self):
         source = self.queue.discovery_task(60)
@@ -497,11 +294,10 @@ class WatchTests(unittest.TestCase):
             self.assertEqual(transport.get(url), (body, 200, url))
         self.assertIsNone(transport.challenge_acceptance)
 
-    def test_unknown_payment_and_acquire_are_retried_after_a_pause(self):
-        # ADR-0007: retried even though a CAPTCHA may have been paid.
+    def test_unsolved_challenge_and_unknown_acquire_are_retried_after_a_pause(self):
         failed = []
         for text, pause, url in (
-            ("Solver failed: SolverUnsettled", 300, project()["url"]),
+            ("Browser challenge", 300, project()["url"]),
             (
                 "Hub lease acquisition outcome unknown",
                 60,
@@ -521,25 +317,6 @@ class WatchTests(unittest.TestCase):
         retried = {self.queue.next_job()["task"]["id"], self.queue.next_job()["task"]["id"]}
         self.assertEqual(set(failed), retried)
 
-    def test_pre_submit_solver_block_waits_without_becoming_an_unknown_payment(self):
-        direct = failure_info(SolverAdmissionBlocked(), self.folder)
-        self.assertEqual(direct["reason"], "watch_solver_wait")
-        failure = failure_info(
-            HTTPFailure("Solver failed: SolverAdmissionBlocked", status_code=403, blocked=True),
-            self.folder,
-        )
-        self.assertEqual(failure["reason"], "watch_solver_wait")
-        self.assertEqual(failure["solver_reason"], "previous_task_unsettled")
-        self.seed(project()["url"])
-        job = self.queue.next_job()
-        self.queue.fail(job["task"], failure)
-        self.assertIsNone(self.queue.next_job())
-        self.queue.store.db.execute("UPDATE tasks SET ready_at=0")
-        self.queue.store.db.commit()
-        retried = self.queue.next_job()
-        self.assertEqual(retried["task"]["id"], job["task"]["id"])
-        self.assertEqual(retried["task"]["attempts"], 2)
-
     def test_network_and_target_cooldown_preserve_attempts_and_cannot_retry_early(self):
         self.seed(project()["url"])
         job = self.queue.next_job()
@@ -553,45 +330,11 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(retried["task"]["id"], job["task"]["id"])
         self.assertEqual(retried["task"]["attempts"], 2)
 
-    def test_short_submission_window_waits_without_quarantining_unsubmitted_work(self):
-        for error in (
-            SolverSubmissionWindowTooShort(),
-            HTTPFailure(
-                "Solver failed: SolverSubmissionWindowTooShort", status_code=403, blocked=True
-            ),
-        ):
-            with self.subTest(type=type(error).__name__):
-                failure = failure_info(error, self.folder)
-                self.assertEqual(failure["reason"], "watch_lease_expired")
-                self.assertEqual(failure["solver_reason"], "lease_too_short")
-        self.seed(project()["url"])
-        job = self.queue.next_job()
-        self.queue.fail(job["task"], failure)
-        self.assertIsNone(self.queue.next_job())
-        self.queue.store.db.execute("UPDATE tasks SET ready_at=0")
-        self.queue.store.db.commit()
-        self.assertEqual(self.queue.next_job()["task"]["id"], job["task"]["id"])
-
-    def test_solves_are_counted_per_day_and_survive_restart(self):
-        gate = RequestGate(self.folder, threading.Event(), 0, 0)
-        transport = PoliteTransport(("freelancehunt.com",), gate)
-
-        def fake_get(*args, **options):
-            transport.solves += 2
-            raise HTTPFailure("HTTP 500", status_code=500)
-
-        with patch.object(HubTransport, "get", side_effect=fake_get):
-            with self.assertRaises(HTTPFailure):
-                transport.get("https://freelancehunt.com/")
-        self.assertEqual(sum(gate.solves.values()), 2)
-        restarted = RequestGate(self.folder, threading.Event(), 0, 0)
-        self.assertEqual(restarted.solves, gate.solves)
-
     def test_maintenance_keeps_only_a_fixed_cause_code(self):
         for error, cause in (
             (RouteCoolingDown(), "route_cooldown"),
             (HubMaintenance("gateway_timeout"), "gateway_timeout"),
-            (HubMaintenance("SolverError: ERROR_X"), "SolverError"),
+            (HubMaintenance("ERROR_X: detail"), "ERROR_X"),
             (HubMaintenance("http://user:secret@host"), "unknown_HubMaintenance"),
             (HubMaintenance(), "unknown_HubMaintenance"),
         ):
@@ -1013,7 +756,7 @@ class PoolLifecycleTests(unittest.TestCase):
                     raise AssertionError("closed source reused")
                 calls.append((threading.get_ident(), url))
                 if fail_once and len(calls) == 2:
-                    raise HTTPFailure("Solver route network failure")
+                    raise HTTPFailure("Request exceeded total time limit")
                 body = {
                     "data": [
                         {
@@ -1165,7 +908,6 @@ class PoolLifecycleTests(unittest.TestCase):
                 gate,
                 gateway=gateway,
                 use_session=True,
-                solve_challenges=True,
             ) as transport,
         ):
             body, status, _ = transport.get("https://freelancehunt.com/project/test/1.html")
@@ -1266,25 +1008,7 @@ class PoolLifecycleTests(unittest.TestCase):
             with self.assertRaises(RouteCoolingDown):
                 restored.admit("same-ip", scope="api")
 
-    def test_solver_route_failures_and_short_leases_do_not_wait_five_minutes(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            for message, reason, delay in (
-                ("Solver route network failure", "watch_network", 60),
-                ("Not enough lease lifetime for solver", "watch_lease_expired", 30),
-                ("Solver failed: SolverError: ERROR_PROXY_CONNECTION_FAILED", "watch_network", 60),
-            ):
-                failure = failure_info(
-                    HTTPFailure(message, status_code=403, blocked=True, permanent=True), tmp
-                )
-                self.assertEqual(failure["reason"], reason)
-                self.assertIn(
-                    failure["solver_reason"],
-                    ("route_network", "lease_too_short", "provider_proxy_failed"),
-                )
-            failure = failure_info(HTTPFailure("Solver failed: private credential"), tmp)
-            self.assertIsNone(failure["solver_reason"])
-
-    def test_pre_submit_block_does_not_mark_a_route_bad_but_http_403_still_does(self):
+    def test_access_refusals_and_unsolved_challenges_cool_the_route_down(self):
         rejected = []
 
         class Gate:
@@ -1294,16 +1018,11 @@ class PoolLifecycleTests(unittest.TestCase):
         transport = PoliteTransport(("freelancehunt.com",), Gate(), hub=object())
         transport.route = {"session_report": {"exit_ip": "192.0.2.1"}}
         for message, status, expected in (
-            ("Solver failed: SolverAdmissionBlocked", 403, 0),
-            ("Solver failed: SolverAttemptUnresolved", 403, 0),
-            ("Solver failed: SolverSubmissionWindowTooShort", 403, 0),
-            ("Solver route network failure", 403, 0),
-            ("Solver failed: SolverError: ERROR_PROXY_CONNECTION_FAILED", 403, 0),
+            ("HTTP 500", 500, 0),
             ("Browser challenge", 403, 1),
             ("HTTP 403", 403, 2),
             ("HTTP 429", 429, 3),
-            ("Solver failed: SolverError: ERROR_PROXY_CONNECTION_FAILED", 429, 4),
-            ("Solver route network failure", 401, 5),
+            ("HTTP 401", 401, 4),
         ):
             with patch(
                 "fl_curiosity.freelancehunt.internals.polite.HubTransport.get",
@@ -1312,40 +1031,6 @@ class PoolLifecycleTests(unittest.TestCase):
                 with self.assertRaises(HTTPFailure):
                     transport.get("https://freelancehunt.com/project/test/1.html")
             self.assertEqual(len(rejected), expected)
-
-    def test_unsolvable_solver_attempt_does_not_ban_ip_but_site_rejections_still_do(self):
-        rejected = []
-
-        class Gate:
-            def reject(self, *args, **kwargs):
-                rejected.append((args, kwargs))
-
-        transport = PoliteTransport(("freelancehunt.com",), Gate(), hub=object())
-        transport.route = {"session_report": {"exit_ip": "192.0.2.1"}}
-        unsolvable = "Solver failed: SolverError: ERROR_CAPTCHA_UNSOLVABLE"
-        for message, status, expected in (
-            (unsolvable, 403, 0),
-            (unsolvable, 401, 1),
-            (unsolvable, 429, 1),
-            ("HTTP 403", 403, 1),
-            ("Browser challenge", 403, 1),
-            ("Solver failed: unknown", 403, 1),
-        ):
-            rejected.clear()
-            error = HTTPFailure(message, status_code=status)
-            with self.subTest(message=message, status=status):
-                with patch(
-                    "fl_curiosity.freelancehunt.internals.polite.HubTransport.get",
-                    side_effect=error,
-                ):
-                    with self.assertRaises(HTTPFailure) as caught:
-                        transport.get("https://freelancehunt.com/project/test/1.html")
-                self.assertIs(caught.exception, error)
-                self.assertEqual(len(rejected), expected)
-        with tempfile.TemporaryDirectory() as tmp:
-            failure = failure_info(HTTPFailure(unsolvable, status_code=403), tmp)
-            self.assertEqual(failure["reason"], "watch_solver_known_failure")
-            self.assertEqual(failure["solver_reason"], "provider_unsolvable")
 
     def test_api_transport_ignores_html_cooldown_but_preserves_its_own_rejection(self):
         class Reply:
@@ -1387,8 +1072,6 @@ class PoolLifecycleTests(unittest.TestCase):
             for scope in ("html", "api"):
                 with self.assertRaises(RouteCoolingDown):
                     restored.admit(fingerprint, scope=scope)
-            unknown = failure_info(HTTPFailure("Solver failed: SolverUnsettled"), tmp)
-            self.assertEqual(unknown["reason"], "watch_solver_unresolved")
 
     def test_native_transport_admits_every_redirect_on_the_same_route(self):
         admissions = []

@@ -15,7 +15,7 @@ from fl_curiosity.freelancehunt.internals.pool import shot_pool
 
 
 class ModularTests(unittest.TestCase):
-    def test_known_unissued_hub_lease_rejections_defer_without_resource_or_solver(self):
+    def test_known_unissued_hub_lease_rejections_defer_without_resource(self):
         from io import BytesIO
         from urllib.error import HTTPError
         from fl_curiosity.transport import HubTransport, HubMaintenance
@@ -26,10 +26,7 @@ class ModularTests(unittest.TestCase):
             (503, "external_bridge_unavailable"),
         ):
             with self.subTest(status=status, code=code):
-                hub, solver = Mock(), Mock()
-                solver.domains = solver.proxy_domains = ()
-                # Real solvers carry a numeric timeout; _open reserves it as lease headroom.
-                solver.timeout = 240
+                hub = Mock()
                 hub.acquire.side_effect = HTTPError(
                     "http://127.0.0.1:18889/v1/leases",
                     status,
@@ -39,14 +36,12 @@ class ModularTests(unittest.TestCase):
                 )
                 with (
                     patch("fl_curiosity.transport.requests.Session") as http,
-                    HubTransport(("www.upwork.com",), hub=hub, solver=solver) as transport,
+                    HubTransport(("www.upwork.com",), hub=hub) as transport,
                 ):
                     with self.assertRaises(HubMaintenance):
                         transport.get("https://www.upwork.com/jobs/~01")
                     http.assert_not_called()
-                    solver.solve.assert_not_called()
                     self.assertIsNone(transport.route)
-                    self.assertEqual(transport.solves, 0)
 
     def test_other_hub_errors_and_ambiguous_payloads_never_become_safe_deferrals(self):
         from io import BytesIO
@@ -91,9 +86,7 @@ class ModularTests(unittest.TestCase):
         http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
         with (
             patch("fl_curiosity.transport.requests.Session", return_value=http),
-            HubTransport(
-                ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
-            ) as transport,
+            HubTransport(("www.upwork.com",), gateway=gateway, use_session=True) as transport,
         ):
             with self.assertRaises(HubLeaseUnavailable):
                 transport.get(URL)
@@ -122,9 +115,7 @@ class ModularTests(unittest.TestCase):
         http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
         with (
             patch("fl_curiosity.transport.requests.Session", return_value=http),
-            HubTransport(
-                ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
-            ) as transport,
+            HubTransport(("www.upwork.com",), gateway=gateway, use_session=True) as transport,
         ):
             with self.assertRaises(HTTPFailure) as caught:
                 transport.get(URL)

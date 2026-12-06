@@ -5,8 +5,7 @@ For each platform it answers "is the growth since evening complete and correct?"
 - the collector: running or stopped and why, last heartbeat;
 - growth: rows added to each result table and journal in the period;
 - freshness and coverage (Upwork): how fast new jobs were found and how many got a job page;
-- CAPTCHA: solves per day from captcha-solves.json and their estimated cost (the gateway
-  reports no price; set --captcha-usd-per-1000 to the service's price).
+CAPTCHA is not counted here: solving and its cost belong to the request gateway.
 
     python -X utf8 -B run.py --module fl_curiosity.runs.morning_report --hours 12
 """
@@ -19,7 +18,6 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import captcha_ledger
 from .artifacts import read_json
 from .paths import FIVERR_DATA, FIVERR_V7_DB, UPWORK_DATA, UPWORK_V2_DB
 
@@ -147,18 +145,6 @@ def collector(name, config, now):
     return status
 
 
-def captcha(state, since, now, usd_per_1000):
-    first, last = (time.strftime("%Y-%m-%d", time.gmtime(t)) for t in (since, now))
-    days = {day: n for day, n in sorted(captcha_ledger.read(state).items()) if first <= day <= last}
-    total = sum(days.values())
-    return {
-        "counted": (Path(state) / captcha_ledger.FILE).exists(),
-        "solves_by_day": days,
-        "solves": total,
-        "estimated_usd": round(total * usd_per_1000 / 1000, 4),
-    }
-
-
 def problems(name, section):
     found = []
     run = section["collector"]
@@ -189,7 +175,7 @@ def problems(name, section):
     return found
 
 
-def build(hours, usd_per_1000, platforms=PLATFORMS, now=None):
+def build(hours, platforms=PLATFORMS, now=None):
     now = time.time() if now is None else now
     since = now - hours * 3600
     report = {"period": {"from": iso(since), "to": iso(now), "hours": hours}, "platforms": {}}
@@ -205,10 +191,8 @@ def build(hours, usd_per_1000, platforms=PLATFORMS, now=None):
                 db.close()
         else:
             section["database_missing"] = True
-        section["captcha"] = captcha(config["state"], since, now, usd_per_1000)
         section["problems"] = problems(name, section)
         report["platforms"][name] = section
-    report["usd_per_1000"] = usd_per_1000
     return report
 
 
@@ -216,7 +200,7 @@ def text(report):
     period = report["period"]
     lines = [f"Сбор за {period['hours']} ч ({period['from'][:16]} — {period['to'][:16]} UTC)"]
     for name, section in report["platforms"].items():
-        run, solves = section["collector"], section["captcha"]
+        run = section["collector"]
         lines += ["", name.capitalize() + ": " + ("; ".join(section["problems"]) or "в порядке")]
         details = {k: v for k, v in run.items() if v not in (None, False, {}, [])}
         lines.append("  сборщик: " + ", ".join(f"{k}={v}" for k, v in details.items()))
@@ -228,29 +212,15 @@ def text(report):
             lines.append(
                 "  заказы: " + ", ".join(f"{k} {v}" for k, v in section["coverage"].items())
             )
-        lines.append(
-            (
-                f"  CAPTCHA: {solves['solves']} решено, ≈ ${solves['estimated_usd']} "
-                f"по ${report['usd_per_1000']} за 1000"
-            )
-            if solves["counted"]
-            else "  CAPTCHA: решения этой площадки ещё не считаются"
-        )
     return "\n".join(lines)
 
 
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     cli.add_argument("--hours", type=float, default=12)
-    cli.add_argument(
-        "--captcha-usd-per-1000",
-        type=float,
-        default=2.0,
-        help="price of 1000 solves at the CAPTCHA service (an estimate by default)",
-    )
     cli.add_argument("--json", action="store_true")
     args = cli.parse_args(argv)
-    report = build(args.hours, args.captcha_usd_per_1000)
+    report = build(args.hours)
     print(json.dumps(report, ensure_ascii=False, indent=1) if args.json else text(report))
     return 1 if any(s["problems"] for s in report["platforms"].values()) else 0
 

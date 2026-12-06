@@ -340,9 +340,7 @@ class MaintenanceTests(unittest.TestCase):
         with (
             patch("fl_curiosity.transport.requests.Session", return_value=http),
             patch("fl_curiosity.runner.wait_for_maintenance") as waiting,
-            HubTransport(
-                self.adapter.DOMAINS, gateway=gateway, use_session=True, solve_challenges=True
-            ) as transport,
+            HubTransport(self.adapter.DOMAINS, gateway=gateway, use_session=True) as transport,
         ):
             result = runner.collect(self.store, self.adapter, transport, max_requests=3, pause=0)
         self.assertEqual("pending", result["status"])

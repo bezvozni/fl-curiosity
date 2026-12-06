@@ -1,7 +1,6 @@
 param(
     [ValidateSet('Plan', 'Install', 'Remove')][string]$Mode = 'Plan',
-    [ValidateRange(1, 256)][int]$Workers = 8,
-    [switch]$SolveChallenges
+    [ValidateRange(1, 256)][int]$Workers = 8
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,7 +11,6 @@ $python = [System.IO.Path]::GetFullPath((Join-Path $projectRoot '../tools/python
 $account = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $module = 'fl_curiosity.runs.fh_collect'
 $arguments = '-X utf8 -B "' + $launcher + '" --module ' + $module + ' --workers ' + $Workers
-if ($SolveChallenges) { $arguments += ' --solve-challenges' }
 
 $existing = Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue
 if ($existing) {
@@ -46,7 +44,7 @@ if ($Mode -eq 'Plan') {
     $plan = [ordered]@{
         task = $taskName; account = $account; executable = $python; arguments = $arguments
         working_directory = $projectRoot; logon_type = 'Interactive'; execution_limit = 'PT0S'
-        multiple_instances = 'IgnoreNew'; workers = $Workers; solve_challenges = [bool]$SolveChallenges
+        multiple_instances = 'IgnoreNew'; workers = $Workers
         existing_owned_task = [bool]$existing; install_performed = $false
         settings = $settings | Select-Object ExecutionTimeLimit,MultipleInstances,RestartCount,RestartInterval,DisallowStartIfOnBatteries,StopIfGoingOnBatteries
     }

@@ -68,7 +68,6 @@ class SupervisorTests(unittest.TestCase):
                 folder=self.folder,
                 database=self.database,
                 workers=8,
-                solve_challenges=True,
                 popen=spawn,
                 sleep=lambda seconds: clock.__setitem__(0, clock[0] + seconds),
                 stop_requested=lambda: stop[0],

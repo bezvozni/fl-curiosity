@@ -10,9 +10,8 @@ from urllib.error import URLError
 
 from curl_cffi.requests.exceptions import RequestException
 
-from ...artifacts import read_json, write_json
 from ...model import BlockedError
-from ...transport import LEASE_OUTCOME_UNKNOWN, RETRYABLE_CHALLENGES, HTTPFailure, HubMaintenance
+from ...transport import LEASE_OUTCOME_UNKNOWN, HTTPFailure, HubMaintenance
 
 
 class StopRequested(Exception):
@@ -28,20 +27,6 @@ class ReleaseUnknown(HTTPFailure):
         super().__init__("watch_release_unknown")
 
 
-# Historical route-exclusion constant kept for diagnostic reference.
-SOLVE_EXCLUDED_ROUTES = ("hide-me-switzerland", "proton", "warp")
-
-
-def _solver_slot_timeout(error):
-    """Only the exact public pre-submission slot timeout of the shared pool."""
-    cause = error.__cause__ or error.__context__
-    return (
-        type(cause).__name__ == "SolverError"
-        and str(cause) == "solver_queue_timeout"
-        and getattr(cause, "submission_attempted", False) is not True
-    )
-
-
 def failure_info(error, folder, attempts=1):
     """Persist a fixed classification, never a network exception's secret text."""
     status = getattr(error, "status_code", None) or None
@@ -49,42 +34,14 @@ def failure_info(error, folder, attempts=1):
         "reason": "watch_schema",
         "http_status": status,
         "retry_after": None,
-        "solver_reason": {
-            "Solver route network failure": "route_network",
-            "Not enough lease lifetime for solver": "lease_too_short",
-            "Solver failed: SolverError: ERROR_PROXY_CONNECTION_FAILED": "provider_proxy_failed",
-            "Solver failed: SolverError: ERROR_CAPTCHA_UNSOLVABLE": "provider_unsolvable",
-            "Solver failed: SolverError: ERROR_NO_SLOT_AVAILABLE": "provider_busy",
-            "Solver failed: SolverAdmissionBlocked": "previous_task_unsettled",
-            "Solver failed: SolverAttemptUnresolved": "attempt_unresolved",
-            "Solver failed: SolverSubmissionWindowTooShort": "lease_too_short",
-        }.get(str(error)),
     }
-    error_type = type(error).__name__
     if isinstance(error, StopRequested):
         result["reason"] = "watch_stopped"
-    elif error_type == "SolverSubmissionWindowTooShort":
-        result.update(reason="watch_lease_expired", solver_reason="lease_too_short")
-    elif error_type == "SolverAdmissionBlocked":
-        result.update(
-            reason="watch_solver_wait",
-            solver_reason="previous_task_unsettled",
-        )
-    elif error_type == "SolverCredentialsUnavailable":
-        result.update(reason="watch_solver_wait")
-    elif error_type == "SolverAttemptUnresolved":
-        result.update(
-            reason="watch_solver_attempt_unresolved",
-            solver_reason="attempt_unresolved",
-        )
-    elif error_type == "SolverUnsettled":
-        # A CAPTCHA may have been paid; it is retried anyway (Ars, 2026-12-06, ADR-0007).
-        result.update(reason="watch_solver_unresolved")
     elif isinstance(error, HubMaintenance):
         result.update(reason="watch_maintenance", retry_after=30)
         # Only fixed codes are kept; other text could carry private details.
         detail = "route_cooldown" if isinstance(error, RouteCoolingDown) else error.detail
-        # "SolverError: ERROR_X" names its cause before the first colon.
+        # A code like "ERROR_X: detail" names its cause before the first colon.
         code = detail.split(":")[0].strip() if isinstance(detail, str) else ""
         known = re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,79}", code)
         if known and "//" not in detail:
@@ -98,37 +55,8 @@ def failure_info(error, folder, attempts=1):
             result.update(reason="watch_release_unknown")
         elif str(error) == LEASE_OUTCOME_UNKNOWN:
             result.update(reason="watch_acquire_unknown")
-        elif str(error) == "Solver failed: SolverAdmissionBlocked":
-            result.update(reason="watch_solver_wait")
-        elif str(error) == "Solver failed: SolverAttemptUnresolved":
-            result.update(reason="watch_solver_attempt_unresolved")
-        elif str(error) in (
-            "Solver route network failure",
-            "Solver failed: SolverError: ERROR_PROXY_CONNECTION_FAILED",
-        ):
-            result.update(reason="watch_network")
-        elif str(error) in (
-            "Not enough lease lifetime for solver",
-            "Solver failed: SolverSubmissionWindowTooShort",
-        ):
-            result.update(reason="watch_lease_expired")
-        elif str(error) in RETRYABLE_CHALLENGES:
-            result.update(
-                reason=(
-                    "watch_access"
-                    if str(error) == "Browser challenge"
-                    else "watch_solver_known_failure"
-                )
-            )
-        elif str(error) == "Solver failed: SolverError" and _solver_slot_timeout(error):
-            # The shared local slot pool timed out before any solver state write
-            # or POST: nothing was submitted or paid. Wait for a free slot with
-            # a fresh lease instead of quarantining the URL forever.
-            result.update(reason="watch_solver_wait", solver_reason="solver_queue_timeout")
-        elif str(error).startswith("Solver failed:"):
-            # Includes an unknown paid outcome: retried anyway (Ars, 2026-12-06, ADR-0007).
-            result.update(reason="watch_solver_unresolved")
-        elif str(error) in ("HTTP 401", "HTTP 403"):
+        elif str(error) in ("Browser challenge", "HTTP 401", "HTTP 403"):
+            # "Browser challenge": the gateway could not pass it; the page is retried later.
             result.update(reason="watch_access")
         elif status == 429:
             result.update(reason="watch_rate_limit")
@@ -181,76 +109,4 @@ def failure_info(error, folder, attempts=1):
             if path.read_bytes() != body:
                 raise ValueError("failure_body_collision")
         result["body_path"] = path.relative_to(folder).as_posix()
-        if isinstance(error, HTTPFailure) and str(error).startswith("Solver failed:"):
-            # The shared wrapper deliberately sanitizes its message. Keep only
-            # a public typed cause/code beside the original response, so a
-            # local resource failure is distinguishable from vendor rejection.
-            # This private provenance never changes retry or payment policy.
-            cause = error.__cause__ or error.__context__
-            cause_name = type(cause).__name__ if cause is not None else ""
-            public = cause_name in (
-                "ResourceSessionError",
-                "SolverError",
-                "SolverAdmissionBlocked",
-                "SolverAttemptUnresolved",
-                "SolverCredentialsUnavailable",
-                "SolverSubmissionWindowTooShort",
-                "SolverUnsettled",
-            )
-            code = getattr(cause, "code", None) if public else None
-            if not (
-                isinstance(code, str)
-                and re.fullmatch(r"(?:resource|checkpoint|session|solver)_[a-z_]{1,80}", code)
-            ):
-                code = None
-            if (
-                code is None
-                and cause_name == "SolverError"
-                and str(cause)
-                in {
-                    "solver_queue_timeout",
-                    "solver_deadline_exceeded",
-                    "solver_solution_invalid",
-                    "solver_target_or_proxy_invalid",
-                    "solver_control_http_failure",
-                    "solver_control_result_unknown",
-                    "solver_local_state_or_result_unknown",
-                    "captchaai_response_unrecognized",
-                }
-            ):
-                code = str(cause)
-            attempted = getattr(cause, "submission_attempted", None) if public else None
-            provider = re.fullmatch(r"Solver failed: SolverError: (ERROR_[A-Z_]{1,80})", str(error))
-            known_type = public or type(cause) in (
-                TypeError,
-                ValueError,
-                AttributeError,
-                KeyError,
-                RuntimeError,
-            )
-            metadata = {
-                "format": "freelancehunt-solver-failure-v1",
-                "body_path": result["body_path"],
-                "cause_type": type(cause).__name__ if known_type else None,
-                "cause_code": code,
-                "provider_error": provider.group(1) if provider is not None else None,
-                "submission_attempted": attempted if type(attempted) is bool else None,
-                "frames": [
-                    {
-                        "module": frame.f_globals.get("__name__"),
-                        "function": frame.f_code.co_name,
-                        "line": line,
-                    }
-                    for frame, line in traceback.walk_tb(
-                        cause.__traceback__ if known_type else None
-                    )
-                ],
-            }
-            digest = sha256(json.dumps(metadata, sort_keys=True).encode("utf-8")).hexdigest()
-            metadata_path = path.with_name(digest + ".solver.json")
-            if metadata_path.exists():
-                if read_json(metadata_path) != metadata:
-                    raise ValueError("solver_failure_provenance_collision")
-            else:
-                write_json(metadata_path, metadata)
     return result

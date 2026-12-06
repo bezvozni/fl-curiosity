@@ -78,8 +78,6 @@ def command(args):
     result.extend(("--refresh-days", str(args.refresh_days)))
     if args.max_requests is not None:
         result.extend(("--max-requests", str(args.max_requests)))
-    if args.solve_challenges:
-        result.append("--solve-challenges")
     return result
 
 

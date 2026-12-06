@@ -102,7 +102,7 @@ class System:
                 return False
         return True
 
-    def launch(self, prod, data, layout, workers, solve_challenges):
+    def launch(self, prod, data, layout, workers):
         """Create through WMI, so the collector outlives the session that deployed it."""
         stamp = time.strftime("%Y%m%d-%H%M%S")
         folder, database = Path(layout["folder"]), Path(layout["database"])
@@ -112,9 +112,7 @@ class System:
             "".join(f'set "{name}={value}"&& ' for name, value in variables)
             + f'"{PYTHON}" -X utf8 -B "{prod / "run.py"}" '
             f'--module {module(prod, "supervise")} --folder "{folder}" --db "{database}" '
-            f"--workers {workers}"
-            + (" --solve-challenges" if solve_challenges else "")
-            + f' >> "{logs}" 2>&1'
+            f"--workers {workers}" + f' >> "{logs}" 2>&1'
         )
         script = (
             "$s=New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly "
@@ -223,13 +221,13 @@ class Deployer:
             raise DeployError("production files were edited; refusing to overwrite them")
         self.system.git("checkout", "--detach", "--quiet", commit, cwd=self.prod)
 
-    def start(self, commit, layout, workers, solve, settle):
+    def start(self, commit, layout, workers, settle):
         # The first status of a fresh checkout is slow; the launch reads its commit the same way.
         self.system.git("status", "--porcelain", cwd=self.prod)
         watch = Path(layout["folder"])
         watch.mkdir(parents=True, exist_ok=True)
         began = self.system.now()
-        self.system.launch(self.prod, self.data, layout, workers, solve)
+        self.system.launch(self.prod, self.data, layout, workers)
 
         def ready():
             state = load(watch / "process.json")
@@ -248,7 +246,7 @@ class Deployer:
         if not ready() or stale or supervisor.get("restarts") != 0:
             raise DeployError("the collector did not stay healthy")
 
-    def switch(self, commit, running, layout, workers, solve, settle):
+    def switch(self, commit, running, layout, workers, settle):
         """Stop the running layout's collector, then start the commit on its own layout."""
         folders = {Path(running["folder"]), Path(layout["folder"])}
         for folder in folders:
@@ -261,9 +259,9 @@ class Deployer:
             "collector stop",
         )
         self.checkout(commit)
-        self.start(commit, layout, workers, solve, settle)
+        self.start(commit, layout, workers, settle)
 
-    def deploy(self, tag, workers=8, solve=False, settle=60, layout=None):
+    def deploy(self, tag, workers=8, settle=60, layout=None):
         if not tag.startswith(TAG_PREFIX):
             raise DeployError(f"not a Freelancehunt release: {tag}")
         record = load(self.record_path)
@@ -272,13 +270,13 @@ class Deployer:
         layout = layout or self.layout(tag, record)
         commit = self.system.git("rev-parse", "--verify", tag + "^{commit}")
         try:
-            self.switch(commit, running, layout, workers, solve, settle)
+            self.switch(commit, running, layout, workers, settle)
         except DeployError as error:
             if not current or current == tag:
                 raise
             old = self.system.git("rev-parse", "--verify", current + "^{commit}")
             # A refused switch may not have stopped anything; the same path restores both cases.
-            self.switch(old, layout, running, workers, solve, settle)
+            self.switch(old, layout, running, workers, settle)
             raise DeployError(f"{tag} failed ({error}); {current} is running again") from None
         if current != tag:
             record["previous"] = current
@@ -303,10 +301,7 @@ class Deployer:
         return {
             "release": record,
             "idle": idle(watch),
-            **{
-                k: state.get(k)
-                for k in ("source_commit", "updated_at", "last_save", "queue", "captcha")
-            },
+            **{k: state.get(k) for k in ("source_commit", "updated_at", "last_save", "queue")},
         }
 
 
@@ -320,7 +315,6 @@ def main(argv=None):
         if name == "deploy":
             command.add_argument("tag")
         command.add_argument("--workers", type=int, default=8)
-        command.add_argument("--solve-challenges", action="store_true")
         if name == "deploy":
             # A new layout for this tag; omitted, the tag keeps its recorded one.
             command.add_argument("--folder", type=Path)
@@ -338,7 +332,7 @@ def main(argv=None):
         elif args.command == "status":
             result = deployer.status()
         else:
-            options = {"workers": args.workers, "solve": args.solve_challenges}
+            options = {"workers": args.workers}
             if args.command == "deploy":
                 layout = None
                 if args.folder or args.db:

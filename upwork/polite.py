@@ -8,7 +8,7 @@ import threading
 import time
 from curl_cffi import requests
 
-from .. import captcha_ledger, telemetry
+from .. import telemetry
 from ..artifacts import read_json, write_json
 from ..parallel import AdmissionStopped
 from ..transport import HTTPFailure, HubTransport
@@ -17,12 +17,6 @@ from . import parser
 ROUTE_BLOCKED = "Upwork Cloudflare route blocked"
 TARGET_NETWORK_FAILURE = "Upwork target network failure"
 RETRYABLE_ROUTE_FAILURES = frozenset({ROUTE_BLOCKED, TARGET_NETWORK_FAILURE})
-RETRYABLE_ADMISSION_FAILURES = frozenset(
-    {
-        "Solver failed: SolverAdmissionBlocked",
-        "Solver failed: SolverSubmissionWindowTooShort",
-    }
-)
 
 
 def cloudflare_route_blocked(error):
@@ -180,17 +174,8 @@ class RateGate:
             else:
                 entry["failures"] = min(8, entry["failures"] + 1)
                 penalty = min(1800, self.cooldown * 2 ** (entry["failures"] - 1))
-                if isinstance(error, HTTPFailure) and str(error) in (
-                    ROUTE_BLOCKED,
-                    # The solver could not pass this exit; do not pay again on it soon.
-                    "Solver failed: SolverError: ERROR_CAPTCHA_UNSOLVABLE",
-                ):
+                if isinstance(error, HTTPFailure) and str(error) == ROUTE_BLOCKED:
                     penalty = max(penalty, 1800)
-                if (
-                    isinstance(error, HTTPFailure)
-                    and str(error) == "Not enough lease lifetime for solver"
-                ):
-                    penalty = self.per_ip
                 retry = (headers or {}).get("Retry-After") or (headers or {}).get("retry-after")
                 try:
                     requested = float(retry)
@@ -259,38 +244,14 @@ class PoliteTransport(HubTransport):
                 self._unpin_provider()
 
     def get(self, url, *, headers=None):
-        before = self.solves
-        try:
-            return self._polite_get(url, headers=headers)
-        finally:
-            path = getattr(self.rate_gate, "path", None)
-            if self.solves > before and path is not None:
-                captcha_ledger.record(path.parent, self.solves - before)
-
-    def _polite_get(self, url, *, headers=None):
         try:
             result = super().get(url, headers=headers)
         except requests.exceptions.RequestException:
-            # Solver submissions are already wrapped by HubTransport._solve.
-            # A raw curl exception here belongs to the read-only target GET,
-            # including a GET after a normalized ready result, not a paid POST.
+            # A raw curl exception here belongs to the target GET.
             error = HTTPFailure(TARGET_NETWORK_FAILURE)
             self.rate_gate.outcome(self.rate_gate.key(self.route), error)
             raise error from None
         except HTTPFailure as error:
-            if str(error) in RETRYABLE_ADMISSION_FAILURES:
-                # No submission occurred. Keep the existing IP admission time
-                # and failure history; provider readiness says nothing about it.
-                raise
-            if (
-                getattr(error, "_resource_target_failure", False)
-                and str(error) == "Solver route network failure"
-            ):
-                # ResourceSession has settled the solve; this failure came from
-                # the bounded target reader, so retain Upwork's restart/backoff reason.
-                target_error = HTTPFailure(TARGET_NETWORK_FAILURE)
-                self.rate_gate.outcome(self.rate_gate.key(self.route), target_error)
-                raise target_error from None
             if (
                 str(error) == "HTTP 403"
                 and error.status_code == 403

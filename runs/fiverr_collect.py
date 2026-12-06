@@ -5,10 +5,10 @@ from the category directory, walks every category with the seller filters and so
 saves gigs, sellers, all reviews, portfolios and media files. Debug files of failed pages
 and downloaded media go to the collector folder (default data/fiverr/collect).
 
-    python -X utf8 -B run.py --module fl_curiosity.runs.fiverr_collect --workers 4 --media-workers 2 --solve-challenges
+    python -X utf8 -B run.py --module fl_curiosity.runs.fiverr_collect --workers 4 --media-workers 2
 
 Options: --db PATH, --directory PATH, --workers N, --media-workers N, --pause SECONDS,
---max-requests N (a probe: stops when done or idle), --solve-challenges.
+--max-requests N (a probe: stops when done or idle). CAPTCHA is solved by the gateway.
 """
 
 from ..fiverr.collect import main

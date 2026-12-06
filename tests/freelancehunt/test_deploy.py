@@ -39,9 +39,9 @@ class FakeSystem:
         self.test_data.append(data)
         return self.passes
 
-    def launch(self, prod, data, layout, workers, solve):
+    def launch(self, prod, data, layout, workers):
         watch = Path(layout["folder"])
-        self.launched.append((self.head, workers, solve))
+        self.launched.append((self.head, workers))
         self.layouts.append(layout)
         write_json(
             watch / "process.json",
@@ -80,14 +80,14 @@ class DeployTest(unittest.TestCase):
         self.watch.mkdir(parents=True)
 
     def test_deploy_and_rollback_record_releases(self):
-        self.deployer.deploy("fh-1", workers=3, solve=True)
+        self.deployer.deploy("fh-1", workers=3)
         self.deployer.deploy("fh-2")
         self.deployer.rollback()
         self.assertEqual(
-            [head for head, _, _ in self.system.launched],
+            [head for head, _ in self.system.launched],
             ["commit-fh-1", "commit-fh-2", "commit-fh-1"],
         )
-        self.assertEqual(self.system.launched[0][1:], (3, True))
+        self.assertEqual(self.system.launched[0][1:], (3,))
         record = read_json(self.deployer.record_path)
         self.assertEqual((record["previous"], record["current"]), ("fh-2", "fh-1"))
         self.assertEqual(set(record["layouts"]), {"fh-1", "fh-2"})

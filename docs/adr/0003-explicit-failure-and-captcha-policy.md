@@ -1,6 +1,6 @@
 # ADR-0003: Явные границы ошибок, lease и политика платных CAPTCHA
 
-- **Status:** Accepted; пункт 3 в части неизвестного исхода lease/CAPTCHA и компромисс о нём superseded by [ADR-0007](0007-retry-unknown-captcha-outcomes.md) (2026-12-06)
+- **Status:** Accepted; пункт 3 в части неизвестного исхода lease/CAPTCHA и компромисс о нём superseded by [ADR-0007](0007-retry-unknown-captcha-outcomes.md) (2026-12-06); политика платных CAPTCHA superseded by [ADR-0009](0009-captcha-belongs-to-the-gateway.md) (2026-12-06)
 - **Date:** 2026-12-02
 
 ## Context

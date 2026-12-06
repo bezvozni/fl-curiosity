@@ -15,7 +15,7 @@ from ...artifacts import run_lock, write_json
 from ...paths import FREELANCEHUNT_V2_DB, FREELANCEHUNT_V2_WATCH
 
 
-def worker_command(folder, database, workers, solve_challenges, provider):
+def worker_command(folder, database, workers, provider):
     command = [
         sys.executable,
         "-X",
@@ -33,8 +33,6 @@ def worker_command(folder, database, workers, solve_challenges, provider):
         "--provider",
         provider,
     ]
-    if solve_challenges:
-        command.append("--solve-challenges")
     return command
 
 
@@ -86,7 +84,6 @@ def supervise(
     folder=FREELANCEHUNT_V2_WATCH,
     database=FREELANCEHUNT_V2_DB,
     workers=8,
-    solve_challenges=False,
     provider="auto",
     popen=None,
     sleep=time.sleep,
@@ -131,7 +128,7 @@ def supervise(
                 break
             state.update(phase="starting", next_retry_at=None)
             publish()
-            command = worker_command(folder, database, workers, solve_challenges, provider)
+            command = worker_command(folder, database, workers, provider)
             stamp = str(time.time_ns())
             stdout, stderr = folder / f"stdout-{stamp}.log", folder / f"stderr-{stamp}.log"
             env = dict(os.environ)
@@ -162,7 +159,6 @@ def supervise(
                             "started_at": time.time(),
                             "source_commit": commit,
                             "workers": workers,
-                            "solve_challenges": solve_challenges,
                             "stdout": str(stdout),
                             "stderr": str(stderr),
                         },
@@ -205,7 +201,6 @@ def main(argv=None):
     parser.add_argument("--folder", type=Path, default=FREELANCEHUNT_V2_WATCH)
     parser.add_argument("--db", type=Path, default=FREELANCEHUNT_V2_DB)
     parser.add_argument("--provider", default="auto")
-    parser.add_argument("--solve-challenges", action="store_true")
     args = parser.parse_args(argv)
     try:
         supervise(
@@ -213,7 +208,6 @@ def main(argv=None):
             database=args.db,
             workers=args.workers,
             provider=args.provider,
-            solve_challenges=args.solve_challenges,
         )
     except OSError:
         # Another supervisor may already own its OS lock. No process is killed.

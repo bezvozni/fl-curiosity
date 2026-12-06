@@ -83,9 +83,7 @@ lease по доступным маршрутам. Один фиксирован�
 перекрытие запросов; `--workers` ограничивает конкурентную работу, а не задаёт
 скорость. Последний запрос сохраняется в манифесте Upwork до сетевого вызова.
 
-Upwork collect/crawl принимают `--solve-challenges`; собственной квоты на количество или стоимость CAPTCHA нет.
-Решатель ограничивает одновременные CAPTCHA четырьмя задачами на сервис;
-ожидание входит в его timeout. Готовность большого HTTP-пула не подтверждает
+CAPTCHA решает шлюз запросов; у сборщика нет ни флага, ни квоты, ни счётчика решений. Готовность большого HTTP-пула не подтверждает
 внешнюю квоту или успешность параллельных решений у поставщика. Перед переходом
 на новую версию дождаться завершения старых решателей: смешанный режим версий
 не проверен. Ключи читаются существующим credentials-клиентом.
@@ -99,7 +97,7 @@ latest-only monitor ради параллельности: одна первая
 параметры работающего new-orders):
 
 ```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.upwork collect --run fl-curiosity/data/upwork/parallel-run --query category:video-editing --workers 8 --provider auto --limit 50 --max-requests 60 --interval 1000 --solve-challenges
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.upwork collect --run fl-curiosity/data/upwork/parallel-run --query category:video-editing --workers 8 --provider auto --limit 50 --max-requests 60 --interval 1000
 ```
 
 При вызове Python API несколько работников требуют фабрику независимых
@@ -124,7 +122,7 @@ python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.upwork collec
 Команда из earnings:
 
 ```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity --db D:/coding-agents/earnings/upwork-orders.sqlite monitor upwork --provider opera-eu --url "https://www.upwork.com/nx/search/jobs/?subcategory2_uid=1356688570056970240&sort=recency&page=1" --latest-only --retry-failed --interval 60 --max-requests 1 --pause 15 --solve-challenges
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity --db D:/coding-agents/earnings/upwork-orders.sqlite monitor upwork --provider opera-eu --url "https://www.upwork.com/nx/search/jobs/?subcategory2_uid=1356688570056970240&sort=recency&page=1" --latest-only --retry-failed --interval 60 --max-requests 1 --pause 15
 ```
 
 Перед повторным запуском проверить PID в `data/upwork/new-orders/worker.json`, чтобы
@@ -165,7 +163,7 @@ Video & Animation на все категории. Полнота каталог�
 работника. Не запускать новый клиент CAPTCHA параллельно со старой версией клиента.
 
 ```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity.upwork.details --db D:/coding-agents/earnings/upwork-orders.sqlite --state fl-curiosity/data/upwork/project-details --provider opera-eu --workers 1 --max-requests 4 --pause 2 --interval 60 --solve-challenges
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity.upwork.details --db D:/coding-agents/earnings/upwork-orders.sqlite --state fl-curiosity/data/upwork/project-details --provider opera-eu --workers 1 --max-requests 4 --pause 2 --interval 60
 ```
 
 --workers допускает 1–64 независимых сеанса, --provider auto использует штатную
@@ -213,7 +211,7 @@ https://www.upwork.com/nx/search/jobs/?sort=recency&page=1 . Публичный 
 /freelance-jobs/ не подменяет свежую выдачу.
 
 ```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity.upwork.watch --db D:/coding-agents/earnings/upwork-orders.sqlite --state fl-curiosity/data/upwork/all-orders --provider auto --workers 8 --poll 15 --max-poll 60 --per-ip 15 --solve-challenges
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity.upwork.watch --db D:/coding-agents/earnings/upwork-orders.sqlite --state fl-curiosity/data/upwork/all-orders --provider auto --workers 8 --poll 15 --max-poll 60 --per-ip 15
 ```
 
 Перед запуском убедиться, что прежние discovery/details процессы полностью вышли.
@@ -376,7 +374,7 @@ history/parsers.md; текущие worker/result/schedule находятся
 работник удерживает штатные OS-locks, новый запуск ждёт их освобождения.
 
 ```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.service --db D:/coding-agents/earnings/upwork-orders.sqlite --state fl-curiosity/data/upwork/all-orders --provider opera-pool --workers 8 --poll 15 --max-poll 60 --per-ip 15 --solve-challenges
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.service --db D:/coding-agents/earnings/upwork-orders.sqlite --state fl-curiosity/data/upwork/all-orders --provider opera-pool --workers 8 --poll 15 --max-poll 60 --per-ip 15
 ```
 
 Остановка — `run.py --module fl_curiosity.stop upwork`: убивает supervisor вместе
@@ -443,8 +441,3 @@ pins (`quarantined_detail_tasks`, `quarantined_backfill_tasks`) больше н�
 координация компонентов остаётся в существующем чате Session Provider. Свободный
 Git-индекс и межчатовые подтверждения не являются условием обычного HTTP-цикла.
 
-Если `external_ready=false` у Hub, обычный HTTP-сбор через его локальные маршруты
-можно продолжать той же командой service без `--solve-challenges`. Такой режим
-не вызывает решатель. После восстановления внешнего входа режим с CAPTCHA
-включается штатным завершением своего worker и запуском с этим флагом;
-неизвестные guards и карантин при смене режима сохраняются.

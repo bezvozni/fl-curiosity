@@ -856,7 +856,6 @@ def arguments(argv=None):
     cli.add_argument("--max-poll", type=float, default=60)
     cli.add_argument("--per-ip", type=float, default=15)
     cli.add_argument("--max-requests", type=int)
-    cli.add_argument("--solve-challenges", action="store_true")
     args = cli.parse_args(argv)
     if (
         not 2 <= args.workers <= 64
@@ -899,7 +898,6 @@ def main(argv=None):
                 parser.DOMAINS,
                 provider=args.provider,
                 gate=gate,
-                solve_challenges=args.solve_challenges,
             )
 
         def checkpoint(state, result):

@@ -248,7 +248,6 @@ class WatchTests(unittest.TestCase):
                 gate=gate,
                 gateway=gateway,
                 use_session=True,
-                solve_challenges=True,
             ) as transport,
         ):
             with self.assertRaises(HubLeaseUnavailable) as caught:
@@ -364,30 +363,6 @@ class WatchTests(unittest.TestCase):
                     ),
                 )
 
-    def test_pre_submit_refusals_leave_ip_failure_count_and_due_unchanged(self):
-        from unittest.mock import patch
-        from fl_curiosity.transport import HubTransport
-        from fl_curiosity.upwork.polite import PoliteTransport
-
-        for reason in (
-            "Solver failed: SolverAdmissionBlocked",
-            "Solver failed: SolverSubmissionWindowTooShort",
-        ):
-            with self.subTest(reason=reason):
-                gate = RateGate(threading.Event(), clock=lambda: 1000)
-                gate.reserve("192.0.2.1")
-                gate.outcome("192.0.2.1", HTTPFailure("HTTP 503"))
-                before = deepcopy(gate.state)
-                transport = PoliteTransport(("www.upwork.com",), gate=gate, hub=object())
-                transport.route = dict(session_report=dict(exit_ip="192.0.2.1"))
-                failure = HTTPFailure(reason, blocked=True, permanent=True)
-                with patch.object(HubTransport, "get", side_effect=failure):
-                    with self.assertRaises(HTTPFailure) as caught:
-                        transport.get(SOURCE)
-                self.assertIs(failure, caught.exception)
-                self.assertEqual(before, gate.state)
-                self.assertGreater(gate.reserve("192.0.2.1"), 0)
-
     def test_shared_ip_capacity_is_a_no_lease_handoff_not_an_unknown_post(self):
         import io
         from urllib.error import HTTPError
@@ -437,7 +412,7 @@ class WatchTests(unittest.TestCase):
         self.assertGreaterEqual(row["ready_at"], 1060)
         self.assertFalse(Watch(self.store, watch.state).fatal)
 
-    def test_target_error_after_solver_ready_does_not_repeat_solve(self):
+    def test_target_error_after_gateway_solve_is_a_network_failure(self):
         from unittest.mock import Mock, patch
         from curl_cffi import requests
         from fl_curiosity.tests.core.test_managed_transport import ADDRESS, HTTP
@@ -477,12 +452,10 @@ class WatchTests(unittest.TestCase):
                 gate=gate,
                 gateway=gateway,
                 use_session=True,
-                solve_challenges=True,
             ) as transport,
         ):
             with self.assertRaisesRegex(HTTPFailure, "^Upwork target network failure$"):
                 transport.get(SOURCE)
-            self.assertEqual(transport.solves, 1)
             self.assertEqual(gateway.check_session.call_count, 1)
             self.assertEqual(http.calls.count(SOURCE), 2)
             self.assertEqual(http.closed, 0)
@@ -647,7 +620,6 @@ class WatchTests(unittest.TestCase):
                 "upwork_job_private_listing",
             ),
             (ParseError("upwork_job_private_listing"), "upwork_job_private_listing"),
-            (HTTPFailure("Solver route network failure"), "solver_route_network_failure"),
             (
                 HTTPFailure(
                     "Upwork Cloudflare route blocked secret-proxy-diagnostics", status_code=403
@@ -2415,7 +2387,6 @@ finally:
                 gate=gate,
                 gateway=gateway,
                 use_session=True,
-                solve_challenges=True,
             )
             route = dict(lease_id="s1", session_report=dict(exit_ip="192.0.2.1"))
             transport.route = route

@@ -112,13 +112,12 @@ class GatewayTransportTests(unittest.TestCase):
         }
         with (
             patch("fl_curiosity.transport.requests.Session") as http_ctor,
-            HubTransport(("www.upwork.com",), gateway=gateway, solve_challenges=True) as transport,
+            HubTransport(("www.upwork.com",), gateway=gateway) as transport,
         ):
             body, status, effective = transport.get("https://www.upwork.com/jobs/~01")
             self.assertEqual(b"<html>ok</html>", body)
             self.assertEqual(200, status)
             self.assertEqual("https://www.upwork.com/jobs/~01", effective)
-            self.assertEqual(1, transport.solves)
             self.assertEqual("1.2.3.4", transport.route["session_report"]["exit_ip"])
             http_ctor.assert_not_called()
         gateway.fetch.assert_called_once_with("https://www.upwork.com/jobs/~01")
@@ -156,15 +155,12 @@ class GatewayTransportTests(unittest.TestCase):
         http = FakeHTTP([FakeResponse(b"<html>ok</html>", 200)])
         with (
             patch("fl_curiosity.transport.requests.Session", return_value=http),
-            HubTransport(
-                ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
-            ) as transport,
+            HubTransport(("www.upwork.com",), gateway=gateway, use_session=True) as transport,
         ):
             body, status, effective = transport.get("https://www.upwork.com/jobs/~01")
             self.assertEqual(b"<html>ok</html>", body)
             self.assertEqual(200, status)
             self.assertEqual("https://www.upwork.com/jobs/~01", effective)
-            self.assertEqual(1, transport.solves)
             self.assertEqual("1.2.3.4", transport.route["session_report"]["exit_ip"])
             self.assertEqual("ChromeTest", http.headers["User-Agent"])
         gateway.close_session.assert_called_once_with("s1")
@@ -189,14 +185,11 @@ class GatewayTransportTests(unittest.TestCase):
         )
         with (
             patch("fl_curiosity.transport.requests.Session", return_value=http),
-            HubTransport(
-                ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
-            ) as transport,
+            HubTransport(("www.upwork.com",), gateway=gateway, use_session=True) as transport,
         ):
             body, status, _ = transport.get("https://www.upwork.com/jobs/~01")
             self.assertEqual(b"<html>job</html>", body)
             self.assertEqual(200, status)
-            self.assertEqual(1, transport.solves)
             self.assertEqual("SolvedUA", http.headers["User-Agent"])
             self.assertEqual("s1", transport.route["lease_id"])
 
@@ -211,9 +204,7 @@ class GatewayTransportTests(unittest.TestCase):
         http2 = FakeHTTP([FakeResponse(b"ok-new-ip", 200)])
         with (
             patch("fl_curiosity.transport.requests.Session", side_effect=[http1, http2]),
-            HubTransport(
-                ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
-            ) as transport,
+            HubTransport(("www.upwork.com",), gateway=gateway, use_session=True) as transport,
         ):
             body, status, _ = transport.get("https://www.upwork.com/jobs/~01")
             self.assertEqual(b"ok-new-ip", body)
@@ -226,10 +217,10 @@ class GatewayTransportTests(unittest.TestCase):
 
     def test_all_default_transports_use_gateway_client_never_direct_hub(self):
         for domains, extra in (
-            (("www.fiverr.com",), {"solve_challenges": True}),
+            (("www.fiverr.com",), {}),
             (("fiverr-res.cloudinary.com",), {"site": "fiverr", "use_session": True}),
             (("api.freelancehunt.com",), {}),
-            (("www.upwork.com",), {"solve_challenges": True}),
+            (("www.upwork.com",), {}),
         ):
             with HubTransport(domains, **extra) as transport:
                 self.assertIsInstance(transport.gateway, GatewayClient)

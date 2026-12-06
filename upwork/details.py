@@ -141,8 +141,6 @@ def collect_details(
     workers=1,
     max_requests=8,
     pause=2,
-    solver_factory=None,
-    solve_challenges=False,
     transport_factory=None,
     catalogue=None,
     stop_requested=None,
@@ -164,13 +162,9 @@ def collect_details(
         return HubTransport(
             parser.DOMAINS,
             provider=provider,
-            solver=solver_factory() if solver_factory else None,
-            solve_challenges=solve_challenges,
         )
 
-    stats = dict(
-        requests_this_invocation=0, solves_this_invocation=0, workers=workers, workers_used=0
-    )
+    stats = dict(requests_this_invocation=0, workers=workers, workers_used=0)
     # Persisted task failures remain isolated. Storage/ownership failures must be
     # resolved before this controller admits independent work.
     if run_ids and not fatal:
@@ -267,7 +261,6 @@ def main(argv=None):
     cli.add_argument("--pause", type=float, default=2)
     cli.add_argument("--interval", type=float, default=60)
     cli.add_argument("--cycles", type=int)
-    cli.add_argument("--solve-challenges", action="store_true")
     args = cli.parse_args(argv)
     if not args.db.is_file():
         cli.error("existing discovery database required")
@@ -312,7 +305,6 @@ def main(argv=None):
                     workers=args.workers,
                     max_requests=args.max_requests,
                     pause=args.pause,
-                    solve_challenges=args.solve_challenges,
                     catalogue=catalogue,
                 )
                 write_json(args.state / "result.json", result)

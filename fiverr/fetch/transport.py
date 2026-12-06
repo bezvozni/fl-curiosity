@@ -1,28 +1,14 @@
-"""Hub transports of the Fiverr collector: pages (with the CAPTCHA ledger) and CDN files."""
+"""Gateway transports of the Fiverr collector: pages and CDN files.
+
+CAPTCHA is the gateway's job: it solves on its own, the collector only sees pages.
+"""
 
 from ...transport import HubTransport
-from ... import captcha_ledger
 from ..urls import DOMAINS
 
 MEDIA_HOSTS = ("fiverr-res.cloudinary.com",)
 MEDIA_MAX_BYTES = 256 * 1024 * 1024
 BINARY_MEDIA_TYPES = ("image/", "video/", "audio/", "application/pdf", "application/octet-stream")
-
-
-class PageTransport(HubTransport):
-    """Hub transport that counts paid CAPTCHA solves in the collector folder."""
-
-    def __init__(self, *args, ledger=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.ledger = ledger
-
-    def get(self, url, *, headers=None):
-        before = self.solves
-        try:
-            return super().get(url, headers=headers)
-        finally:
-            if self.ledger is not None and self.solves > before:
-                captcha_ledger.record(self.ledger, self.solves - before)
 
 
 def binary_media(headers):
@@ -52,9 +38,8 @@ class MediaTransport(HubTransport):
         return MediaTransport._protection(body, headers, url=url, status=status) == "challenge"
 
 
-def page_transport(*, solve_challenges=False, ledger=None):
-    """`ledger` is the collector folder that keeps captcha-solves.json."""
-    return PageTransport(DOMAINS, solve_challenges=solve_challenges, ledger=ledger)
+def page_transport():
+    return HubTransport(DOMAINS)
 
 
 def media_transport():
