@@ -23,7 +23,7 @@ from ...paths import FIVERR_CATALOGUE_DB, FIVERR_DATA, FIVERR_V7_DB
 from ...parallel import execute_queue
 from ...runner import collect, wait_for_maintenance
 from ...network import get as hub_get
-from ...transport import HTTPFailure, HubTransport
+from ...transport import HTTPFailure, HubTransport, outcome_unknown
 from . import gig
 from ..db import observations
 from .. import parser
@@ -38,7 +38,7 @@ from .catalogue_transport import (
 )
 from ..contracts import RAW, VERSION, artifact_path, save_artifact
 from ..db.gig_writer import save_gig
-from .media import ALLOWED_HOSTS, download, quarantined_urls
+from .media import ALLOWED_HOSTS, download
 from ..db.producer_registry import register_parser
 from .scope import CategoryScope, ScopedStore, existing_detail_task, validate_categories
 from .rankings import CampaignParser, RankingStore
@@ -65,11 +65,12 @@ SCOPED_KNOWN_RETRIES = {
     "Browser challenge": 30 * 60,
 }
 SCOPED_KNOWN_RETRY_MAX_SECONDS = 24 * 3600
-UNRESOLVED_SOLVER_ATTEMPT = "Solver failed: SolverAttemptUnresolved"
 # An unsolved CAPTCHA or an unknown lease/solver outcome no longer stops the collection
 # (Ars, 2026-12-05): the task and all it left behind go to incidents/ and every other page
-# goes on. The task itself stays blocked, so a paid submission of unknown outcome is not
-# repeated on its own; only the directory, without which nothing can be walked, is retried.
+# goes on. Inside the selected scope the task is retried later with a growing pause even if
+# a CAPTCHA may have been paid (Ars, 2026-12-06, ADR-0007: the sums are pennies).
+UNKNOWN_RETRY_SECONDS = 5 * 60
+UNKNOWN_RETRY_MAX_SECONDS = 24 * 3600
 DIRECTORY_RETRY_MAX_SECONDS = 24 * 3600
 INCIDENTS = "incidents"
 MEDIA_EVERY = 4
@@ -78,10 +79,7 @@ MEDIA_EVERY = 4
 def unresolved(error):
     """Errors that used to stop the whole collection: unknown lease or solver outcomes."""
     return isinstance(error, str) and (
-        error == "Hub lease acquisition outcome unknown"
-        or error.startswith("Solver failed:")
-        or "SolverUnsettled" in error
-        or error == "Browser challenge"
+        outcome_unknown(error) or "SolverUnsettled" in error or error == "Browser challenge"
     )
 
 
@@ -285,6 +283,11 @@ class Catalogue:
                         SCOPED_KNOWN_RETRY_MAX_SECONDS,
                         SCOPED_KNOWN_RETRIES[row["error"]]
                         * 2 ** min(10, max(0, row["attempts"] - 1)),
+                    )
+                if self.scope is not None and admission_delay is None and unresolved(row["error"]):
+                    admission_delay = min(
+                        UNKNOWN_RETRY_MAX_SECONDS,
+                        UNKNOWN_RETRY_SECONDS * 2 ** min(10, max(0, row["attempts"] - 1)),
                     )
                 if admission_delay is None and (
                     row["status"] == "blocked" or not transient_network_error(row["error"])
@@ -622,59 +625,6 @@ class Catalogue:
             )
         ]
 
-    def _quarantined_task_ids(self):
-        """Match operator-pinned historical errors without mutating or replaying them."""
-        configured = self.config.get("quarantined_tasks")
-        if configured is None:
-            return set(), True
-        if not isinstance(configured, list):
-            return set(), False
-        fields = {"id", "run_id", "status", "error", "attempts"}
-        ids = set()
-        for pin in configured:
-            if (
-                not isinstance(pin, dict)
-                or set(pin) != fields
-                or type(pin["id"]) is not int
-                or pin["id"] <= 0
-                or not isinstance(pin["run_id"], str)
-                or not pin["run_id"]
-                or pin["status"] not in ("blocked", "failed")
-                or not isinstance(pin["error"], str)
-                or type(pin["attempts"]) is not int
-                or pin["attempts"] < 0
-            ):
-                return set(), False
-            row = self.queue.db.execute(
-                "SELECT id,run_id,status,error,attempts FROM tasks WHERE id=?",
-                (pin["id"],),
-            ).fetchone()
-            if row is None or dict(row) != pin:
-                return set(), False
-            ids.add(pin["id"])
-        return ids, True
-
-    def global_error(self):
-        """Keep independent work admissible after an explicitly unresolved solver attempt."""
-        quarantined, valid = self._quarantined_task_ids()
-        if not valid:
-            return True
-        admissible = (
-            "Solver failed: SolverError: impulse_task_terminal_failure",
-            *SAFE_ADMISSION_RETRIES,
-            # This attempted submission stays blocked; it is not a no-submit retry.
-            UNRESOLVED_SOLVER_ATTEMPT,
-        )
-        rows = self.queue.db.execute(
-            "SELECT id FROM tasks WHERE status IN ('blocked','failed') "
-            "AND (error='Hub lease acquisition outcome unknown' "
-            "OR (error LIKE 'Solver failed:%' "
-            "AND error NOT IN (" + ",".join("?" for _ in admissible) + ")) "
-            "OR error LIKE '%SolverUnsettled%')",
-            admissible,
-        ).fetchall()
-        return any(row[0] not in quarantined for row in rows)
-
     def project_details(self, limit=256):
         """Project already committed HTTP captures without a second request or changed IDs."""
         scoped = (
@@ -855,7 +805,6 @@ class Catalogue:
             scoped = "AND l.observation_id IN (SELECT value FROM json_each(?)) "
             scope_params = (json.dumps(allowed),)
         with observations.connection(self.database) as db:
-            isolated = quarantined_urls(db)
             rows = db.execute(
                 f"SELECT l.url,MIN(l.observation_id) FROM {links} l "
                 f"WHERE l.requires_resolution=0 AND NOT EXISTS(SELECT 1 FROM {events} d "
@@ -865,8 +814,6 @@ class Catalogue:
                 (*SUCCESS, *scope_params),
             )
             for url, observation_id in rows:
-                if url in isolated:
-                    continue
                 history = db.execute(
                     f"SELECT d.error,d.http_status,d.finished_at,d.status FROM {events} d "
                     f"JOIN {links} l ON l.row_id=d.media_link_id WHERE l.url=? "

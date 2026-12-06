@@ -468,11 +468,11 @@ class WatchTests(unittest.TestCase):
         failure_info(captured, self.folder)
         self.assertEqual(paths[0].read_bytes(), original)
 
-    def test_resource_session_failure_after_submission_stays_unresolved(self):
+    def test_resource_session_failure_after_submission_is_retried(self):
         error = HTTPFailure("Solver failed: ResourceSessionError", blocked=True, permanent=True)
         failure = failure_info(error, self.folder)
         self.assertEqual(failure["reason"], "watch_solver_unresolved")
-        self.assertIsNone(failure["retry_after"])
+        self.assertEqual(failure["retry_after"], 300)
 
     def test_solver_failure_provenance_does_not_keep_private_exception_text(self):
         try:
@@ -513,12 +513,12 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(failure["retry_after"], 60)
         self.assertFalse(failure["blocked"])
         self.assertEqual(failure["solver_reason"], "solver_queue_timeout")
-        # Any other generic solver failure keeps the previous quarantine.
+        # Any other generic solver failure is retried later (ADR-0007).
         for cause in (SolverError("solver_deadline_exceeded"), SolverError("private")):
             other = failure_info(wrapped(cause), self.folder)
             self.assertEqual(other["reason"], "watch_solver_unresolved")
-            self.assertTrue(other["blocked"])
-            self.assertIsNone(other["retry_after"])
+            self.assertFalse(other["blocked"])
+            self.assertEqual(other["retry_after"], 300)
         attempted = SolverError("solver_queue_timeout")
         attempted.submission_attempted = True
         self.assertEqual(
@@ -547,9 +547,9 @@ class WatchTests(unittest.TestCase):
             SolverUnsettled("private"),
             HTTPFailure("Solver failed: SolverAttemptUnresolved: unverified"),
         ):
-            self.assertIsNone(failure_info(error, self.folder)["retry_after"])
+            self.assertEqual(failure_info(error, self.folder)["retry_after"], 300)
 
-    def test_unresolved_attempt_history_survives_later_success(self):
+    def test_unknown_paid_and_unresolved_attempts_are_both_retried(self):
         data = project()
         self.seed("https://freelancehunt.com/employer/history_unknown.html")
         legacy = self.queue.next_job()
@@ -557,42 +557,14 @@ class WatchTests(unittest.TestCase):
         self.seed(data["url"])
         job = self.queue.next_job()
         self.queue.fail(job["task"], failure_info(SolverAttemptUnresolved("private"), self.folder))
-        path = self.folder / "unknown-attempts" / f"{job['task']['id']}-1.json"
-        saved = path.read_bytes()
-        record = json.loads(saved)["record"]
-        self.assertEqual(record["outcome"], "unknown")
-        self.assertFalse(record["automatic_original_retry"])
-        self.assertTrue(record["independent_requests_allowed"])
+        self.assertFalse((self.folder / "unknown-attempts").exists())
         self.queue.retry_due()
         self.assertIsNone(self.queue.next_job())
         with self.queue.store.db:
             self.queue.store.db.execute("UPDATE tasks SET ready_at=0")
         self.queue.retry_due()
-        retried = self.queue.next_job()
-        self.assertEqual(retried["task"]["id"], job["task"]["id"])
-        self.assertEqual(retried["task"]["attempts"], 2)
-        self.queue.finish_entity(retried, data)
-        self.assertEqual(path.read_bytes(), saved)
-        row = self.queue.store.db.execute(
-            "SELECT status,error FROM tasks WHERE id=?", (legacy["task"]["id"],)
-        ).fetchone()
-        self.assertEqual(tuple(row), ("blocked", "watch_payment_unknown"))
-
-    def test_unresolved_history_write_failure_does_not_admit_a_retry(self):
-        self.seed(project()["url"])
-        job = self.queue.next_job()
-        with patch(
-            "fl_curiosity.freelancehunt.internals.jobs.write_json", side_effect=OSError("disk")
-        ):
-            with self.assertRaises(OSError):
-                self.queue.fail(
-                    job["task"], failure_info(SolverAttemptUnresolved("private"), self.folder)
-                )
-        row = self.queue.store.db.execute(
-            "SELECT status FROM tasks WHERE id=?", (job["task"]["id"],)
-        ).fetchone()
-        self.assertEqual(row[0], "running")
-        self.assertIsNone(self.queue.next_job())
+        retried = {self.queue.next_job()["task"]["id"], self.queue.next_job()["task"]["id"]}
+        self.assertEqual(retried, {legacy["task"]["id"], job["task"]["id"]})
 
     def test_unresolved_attempt_closes_worker_session_before_next_independent_job(self):
         opened, closed, requests = [], [], []
@@ -671,8 +643,8 @@ class WatchTests(unittest.TestCase):
         self.queue.retry_due()
         self.assertEqual(self.queue.next_job()["task"]["id"], job["task"]["id"])
         unknown = failure_info(SolverUnsettled("private"), self.folder)
-        self.assertEqual(unknown["reason"], "watch_payment_unknown")
-        self.assertIsNone(unknown["retry_after"])
+        self.assertEqual(unknown["reason"], "watch_solver_unresolved")
+        self.assertEqual(unknown["retry_after"], 300)
         legacy = failure_info(CredentialError("private"), self.folder)
         self.assertEqual(legacy["reason"], "watch_schema")
         self.assertIsNone(legacy["retry_after"])
@@ -761,19 +733,33 @@ class WatchTests(unittest.TestCase):
             self.assertEqual(transport.get(url), (body, 200, url))
         self.assertIsNone(transport.challenge_acceptance)
 
-    def test_unknown_payment_and_acquire_are_never_reactivated_on_http_403(self):
-        for text in ("Solver failed: SolverUnsettled", "Hub lease acquisition outcome unknown"):
+    def test_unknown_payment_and_acquire_are_retried_after_a_pause(self):
+        # ADR-0007: retried even though a CAPTCHA may have been paid.
+        failed = []
+        for text, pause, url in (
+            ("Solver failed: SolverUnsettled", 300, project()["url"]),
+            (
+                "Hub lease acquisition outcome unknown",
+                60,
+                "https://freelancehunt.com/employer/acquire_unknown.html",
+            ),
+        ):
             failure = failure_info(
                 HTTPFailure(text, status_code=403, blocked=True, permanent=True), self.folder
             )
-            self.assertIsNone(failure["retry_after"])
-            self.seed(project()["url"])
+            self.assertEqual(failure["retry_after"], pause)
+            self.assertFalse(failure["blocked"])
+            self.seed(url)
             job = self.queue.next_job()
             self.queue.fail(job["task"], failure)
-        self.queue.store.db.execute("UPDATE tasks SET ready_at=0")
-        self.queue.store.db.commit()
+            failed.append(job["task"]["id"])
         self.queue.retry_due()
         self.assertIsNone(self.queue.next_job())
+        with self.queue.store.db:
+            self.queue.store.db.execute("UPDATE tasks SET ready_at=0")
+        self.queue.retry_due()
+        retried = {self.queue.next_job()["task"]["id"], self.queue.next_job()["task"]["id"]}
+        self.assertEqual(set(failed), retried)
 
     def test_pre_submit_solver_block_waits_without_becoming_an_unknown_payment(self):
         direct = failure_info(SolverAdmissionBlocked(), self.folder)
@@ -1546,7 +1532,7 @@ class PoolLifecycleTests(unittest.TestCase):
                 )
             failure = failure_info(HTTPFailure("Solver failed: private credential"), tmp)
             self.assertIsNone(failure["solver_reason"])
-            self.assertIsNone(failure["retry_after"])
+            self.assertEqual(failure["retry_after"], 300)
 
     def test_pre_submit_block_does_not_mark_a_route_bad_but_http_403_still_does(self):
         rejected = []
@@ -1653,8 +1639,8 @@ class PoolLifecycleTests(unittest.TestCase):
                 with self.assertRaises(RouteCoolingDown):
                     restored.admit(fingerprint, scope=scope)
             unknown = failure_info(HTTPFailure("Solver failed: SolverUnsettled"), tmp)
-            self.assertEqual(unknown["reason"], "watch_payment_unknown")
-            self.assertIsNone(unknown["retry_after"])
+            self.assertEqual(unknown["reason"], "watch_solver_unresolved")
+            self.assertEqual(unknown["retry_after"], 300)
 
     def test_native_transport_admits_every_redirect_on_the_same_route(self):
         admissions = []

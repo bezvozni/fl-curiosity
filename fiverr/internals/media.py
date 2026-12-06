@@ -12,7 +12,7 @@ import uuid
 from urllib.parse import urlsplit
 
 from ...network import get as hub_get
-from ...transport import HTTPFailure, HubMaintenance
+from ...transport import LEASE_OUTCOME_UNKNOWN, HTTPFailure, HubMaintenance
 from ...paths import FIVERR_DATA
 from ..db import observations as store
 from .search import write_json
@@ -145,22 +145,6 @@ def _tables(namespace):
     return MEDIA_TABLES[namespace]
 
 
-def quarantined_urls(db):
-    """A durable unknown applies to every alias of the same URL in this collection."""
-    tables = {name for (name,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    urls = set()
-    for _, links, events, _ in MEDIA_TABLES.values():
-        if events in tables:
-            urls.update(
-                url
-                for (url,) in db.execute(
-                    f"SELECT DISTINCT l.url FROM {events} d JOIN {links} l "
-                    "ON l.row_id=d.media_link_id WHERE d.error='hub_acquisition_unknown'"
-                )
-            )
-    return urls
-
-
 def select_links(
     db, observation_ids, all_variants=False, *, include_avatars=False, namespace="gig"
 ):
@@ -249,7 +233,6 @@ def download(
     output = absolute_path(output)
     output.mkdir(parents=True, exist_ok=True)
     with store.connection(database) as db:
-        isolated = quarantined_urls(db)
         rows = select_links(
             db,
             observation_ids,
@@ -262,16 +245,15 @@ def download(
     grouped = {}
     for row in rows:
         grouped.setdefault(row[2], []).append(row)
-    eligible = [(url, links) for url, links in grouped.items() if url not in isolated]
+    eligible = list(grouped.items())
     selected = eligible[:max_files]
     lock = threading.Lock()
-    acquisition_unknown = threading.Event()
     caller_stopped = threading.Event()
     consumed = 0
     network_requests = 0
 
     def should_stop():
-        if acquisition_unknown.is_set() or caller_stopped.is_set():
+        if caller_stopped.is_set():
             return True
         if stop_requested is not None and stop_requested():
             caller_stopped.set()
@@ -548,8 +530,8 @@ def download(
         except _Stopped:
             return None
         except Exception as exc:
-            if isinstance(exc, HTTPFailure) and str(exc) == "Hub lease acquisition outcome unknown":
-                acquisition_unknown.set()
+            if isinstance(exc, HTTPFailure) and str(exc) == LEASE_OUTCOME_UNKNOWN:
+                # Retried later like a network failure (ADR-0007); the batch goes on.
                 result["error"] = "hub_acquisition_unknown"
             elif isinstance(exc, HubMaintenance):
                 result["error"] = "hub_maintenance"
@@ -629,17 +611,12 @@ def download(
         "selected_links": len(rows),
         "selected_unique_urls": len(grouped),
         "processed_unique_urls": processed,
-        "quarantined_unique_urls": len(grouped) - len(eligible),
         "file_limit_reached": len(selected) < len(eligible),
         "received_bytes": consumed,
         "network_requests": network_requests,
         "reuse_existing": reuse_existing,
         "complete": complete,
-        "stop_reason": (
-            "hub_acquisition_unknown"
-            if acquisition_unknown.is_set()
-            else "stop_file" if caller_stopped.is_set() else None
-        ),
+        "stop_reason": "stop_file" if caller_stopped.is_set() else None,
         "byte_limit_note": "Streamed response-body limit; the final received chunk per worker can exceed the limit. Headers, TLS and transport buffering are not measured.",
         "quality": "Only observed variants; original source file quality is not guaranteed.",
         "all_variants": all_variants,

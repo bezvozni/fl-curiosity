@@ -28,6 +28,8 @@ TRANSIENT_NETWORK_ERRORS = frozenset(
         "Request exceeded total time limit",
         "Response exceeded total time limit",
         "incomplete_body",
+        # A media lease of unknown outcome: no CAPTCHA, just another try later (ADR-0007).
+        "hub_acquisition_unknown",
     }
 )
 

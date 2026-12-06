@@ -46,7 +46,6 @@ class HubLeaseUnavailable(HubMaintenance):
 
 
 # Known completed outcomes, or preflight rejection before any paid submission.
-# Unknown solver/payment outcomes must never enter this retry set.
 RETRYABLE_CHALLENGES = frozenset(
     {
         "Browser challenge",
@@ -58,6 +57,18 @@ RETRYABLE_CHALLENGES = frozenset(
         "Solver route network failure",
     }
 )
+LEASE_OUTCOME_UNKNOWN = "Hub lease acquisition outcome unknown"
+
+
+def outcome_unknown(text):
+    """A solver failure or a lease whose outcome is unknown: a CAPTCHA may have been paid.
+
+    Ars, 2026-12-06 (ADR-0007): the sums are pennies, so such a page is retried later like
+    any other failure instead of being blocked until someone checks the payment.
+    """
+    return isinstance(text, str) and (
+        text == LEASE_OUTCOME_UNKNOWN or text.startswith("Solver failed:")
+    )
 
 
 def validate_url(url, domains):
@@ -340,9 +351,7 @@ class HubTransport:
                 self.solves += 1
             self._load_gateway_session(session)
         except ValueError:
-            raise HTTPFailure(
-                "Hub lease acquisition outcome unknown", blocked=True, permanent=True
-            ) from None
+            raise HTTPFailure(LEASE_OUTCOME_UNKNOWN) from None
 
     def _open_injected_hub(self):
         headroom = self.timeout + 15
@@ -401,9 +410,7 @@ class HubTransport:
                         raise HubLeaseUnavailable() from None
                     raise preserved from None
                 raise
-            raise HTTPFailure(
-                "Hub lease acquisition outcome unknown", blocked=True, permanent=True
-            ) from None
+            raise HTTPFailure(LEASE_OUTCOME_UNKNOWN) from None
         remaining = min(
             self.ttl_seconds,
             float(self.route.get("expires_at", time.time() + self.ttl_seconds)) - time.time(),

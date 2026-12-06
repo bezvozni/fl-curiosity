@@ -1,4 +1,4 @@
-"""Classify a failed request: retry later, cool the route down, or quarantine the task."""
+"""Classify a failed request: retry later or cool the route down."""
 
 import json
 import re
@@ -12,7 +12,7 @@ from curl_cffi.requests.exceptions import RequestException
 
 from ...artifacts import read_json, write_json
 from ...model import BlockedError
-from ...transport import RETRYABLE_CHALLENGES, HTTPFailure, HubMaintenance
+from ...transport import LEASE_OUTCOME_UNKNOWN, RETRYABLE_CHALLENGES, HTTPFailure, HubMaintenance
 
 
 class StopRequested(Exception):
@@ -82,7 +82,8 @@ def failure_info(error, folder, attempts=1):
             solver_reason="attempt_unresolved",
         )
     elif error_type == "SolverUnsettled":
-        result.update(reason="watch_payment_unknown", blocked=True)
+        # A CAPTCHA may have been paid; it is retried anyway (Ars, 2026-12-06, ADR-0007).
+        result.update(reason="watch_solver_unresolved", retry_after=300)
     elif isinstance(error, HubMaintenance):
         result.update(reason="watch_maintenance", retry_after=30)
         # Only fixed codes are kept; other text could carry private details.
@@ -99,8 +100,8 @@ def failure_info(error, folder, attempts=1):
     elif isinstance(error, HTTPFailure):
         if isinstance(error, ReleaseUnknown):
             result.update(reason="watch_release_unknown", blocked=True)
-        elif str(error) == "Hub lease acquisition outcome unknown":
-            result.update(reason="watch_acquire_unknown", blocked=True)
+        elif str(error) == LEASE_OUTCOME_UNKNOWN:
+            result.update(reason="watch_acquire_unknown", retry_after=60)
         elif str(error) == "Solver failed: SolverAdmissionBlocked":
             result.update(reason="watch_solver_wait", blocked=True, retry_after=60)
         elif str(error) == "Solver failed: SolverAttemptUnresolved":
@@ -133,14 +134,8 @@ def failure_info(error, folder, attempts=1):
                 reason="watch_solver_wait", retry_after=60, solver_reason="solver_queue_timeout"
             )
         elif str(error).startswith("Solver failed:"):
-            result.update(
-                reason=(
-                    "watch_payment_unknown"
-                    if str(error).startswith("Solver failed: SolverUnsettled")
-                    else "watch_solver_unresolved"
-                ),
-                blocked=True,
-            )
+            # Includes an unknown paid outcome: retried anyway (Ars, 2026-12-06, ADR-0007).
+            result.update(reason="watch_solver_unresolved", retry_after=300)
         elif str(error) in ("HTTP 401", "HTTP 403"):
             result.update(reason="watch_access", blocked=True, retry_after=1800)
         elif status == 429:

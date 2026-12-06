@@ -14,7 +14,7 @@ from ..artifacts import run_lock, write_json
 from ..model import ParseError
 from ..parallel import execute_queue
 from ..store import Store
-from ..transport import HubTransport, RETRYABLE_CHALLENGES
+from ..transport import HubTransport, LEASE_OUTCOME_UNKNOWN, RETRYABLE_CHALLENGES, outcome_unknown
 from . import parser
 from .dom_parser import Catalogue
 from .http import project_catalogue
@@ -44,9 +44,10 @@ STORAGE_ERRORS = frozenset(
 
 
 def retryable_saved_error(reason):
-    """Recognize only known safe outcomes retained by a completed queue attempt."""
+    """Outcomes a completed queue attempt may retry; an unknown paid one too (ADR-0007)."""
     return (
         reason in RETRYABLE_CHALLENGES | RETRYABLE_ROUTE_FAILURES | RETRYABLE_ADMISSION_FAILURES
+        or outcome_unknown(reason)
         or reason == "Upwork route cooling down"
         or isinstance(reason, str)
         and re.fullmatch(r"HTTP (?:408|429|5[0-9]{2})", reason) is not None
@@ -66,12 +67,13 @@ def retryable_saved_error_sql(column):
         | {"Upwork route cooling down", "HTTP 408", "HTTP 429"}
     )
     condition = (
-        f"({column} IN ({','.join('?' for _ in reasons)}) OR {column} GLOB 'HTTP 5[0-9][0-9]')"
+        f"({column} IN ({','.join('?' for _ in reasons)}) OR {column} GLOB 'HTTP 5[0-9][0-9]' "
+        f"OR {column} GLOB 'Solver failed:*' OR {column}=?)"
     )
-    return condition, tuple(reasons)
+    return condition, (*reasons, LEASE_OUTCOME_UNKNOWN)
 
 
-def detail_queue(store, identities=None, *, quarantined_tasks=()):
+def detail_queue(store, identities=None):
     """Seed actual detail URLs, once per ID; no fabricated source/HTTP observation."""
     clause = ""
     values = ()
@@ -108,8 +110,6 @@ def detail_queue(store, identities=None, *, quarantined_tasks=()):
         if previous and previous["error"] in UNAVAILABLE:
             continue
         if previous and previous["status"] in ("blocked", "failed"):
-            if previous["task_id"] in quarantined_tasks:
-                continue
             if not retryable_saved_error(previous["error"]):
                 continue
             retries.append((previous["ready_at"], previous["id"]))

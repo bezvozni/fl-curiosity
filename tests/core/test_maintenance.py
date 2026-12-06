@@ -136,13 +136,14 @@ class MaintenanceTests(unittest.TestCase):
                     result = runner.collect(
                         self.store, self.adapter, transport, max_requests=3, pause=0, fresh=True
                     )
-                self.assertEqual(1, result["requests_this_invocation"])
-                self.assertEqual(1, hub.acquire.call_count)
+                # ADR-0007: an unknown acquisition is an ordinary retryable failure.
+                self.assertEqual(3, result["requests_this_invocation"])
+                self.assertEqual(3, hub.acquire.call_count)
                 row = self.store.db.execute(
                     "SELECT * FROM tasks ORDER BY id DESC LIMIT 1"
                 ).fetchone()
-                self.assertEqual(1, row["attempts"])
-                self.assertEqual("blocked", row["status"])
+                self.assertEqual(3, row["attempts"])
+                self.assertEqual("failed", row["status"])
                 self.assertEqual("Hub lease acquisition outcome unknown", row["error"])
 
     def test_hub_request_conflict_or_gone_blocks_before_target(self):
@@ -159,8 +160,8 @@ class MaintenanceTests(unittest.TestCase):
                     acquired = runner.acquire_task(
                         self.adapter, transport, {"url": SOURCE, "kind": "listing", "id": 1}
                     )
-                self.assertTrue(acquired.error.blocked)
-                self.assertTrue(acquired.error.permanent)
+                self.assertFalse(acquired.error.blocked)
+                self.assertFalse(acquired.error.permanent)
                 self.assertEqual(str(acquired.error), "Hub lease acquisition outcome unknown")
                 self.assertEqual(hub.acquire.call_count, 1)
                 session.assert_not_called()
@@ -205,8 +206,8 @@ class MaintenanceTests(unittest.TestCase):
                     result = runner.collect(
                         self.store, self.adapter, transport, max_requests=3, pause=0, fresh=True
                     )
-                self.assertEqual("blocked", result["status"])
-                self.assertEqual(1, hub.acquire.call_count)
+                self.assertNotEqual("blocked", result["status"])
+                self.assertEqual(3, hub.acquire.call_count)
                 session.assert_not_called()
                 hub.release.assert_not_called()
 

@@ -266,199 +266,33 @@ class WatchTests(unittest.TestCase):
         self.assertEqual("pending", saved["status"])
         self.assertEqual(0, saved["attempts"])
 
-    def pinned_detail_failure(self, watch, identity="~01", reason="Solver failed: SolverUnsettled"):
-        self.head(watch, [identity], next_page=False)
-        _, task = watch.choose(1)
-        self.store.fail(
-            task,
-            reason,
-            body=b"retained unknown response",
-            status_code=403,
-            blocked=True,
-            permanent=True,
-        )
-        return dict(
-            self.store.db.execute(
-                "SELECT t.id,t.run_id,t.status,t.error,t.attempts,t.kind,r.platform,r.scope "
-                "FROM tasks t JOIN runs r ON r.id=t.run_id WHERE t.id=?",
-                (task["id"],),
-            ).fetchone()
-        )
-
-    def test_pinned_unknown_detail_stays_unchanged_while_new_jobs_are_saved(self):
-        watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
-        pin = self.pinned_detail_failure(watch)
-        watch.state["quarantined_detail_tasks"] = [pin]
-        before_task = dict(
-            self.store.db.execute("SELECT * FROM tasks WHERE id=?", (pin["id"],)).fetchone()
-        )
-        before_response = tuple(
-            self.store.db.execute(
-                "SELECT * FROM responses WHERE task_id=?", (pin["id"],)
-            ).fetchone()
-        )
-        resumed = Watch(
-            self.store, json.loads(json.dumps(watch.state)), minimum_poll=0, maximum_poll=0
-        )
-        self.assertFalse(resumed.fatal)
-        self.head(resumed, ["~02", "~01"], next_page=False)
-        self.assertFalse(resumed.fatal)
-        role, task = resumed.choose(1)
-        self.assertEqual("detail", role)
-        self.assertNotEqual(pin["id"], task["id"])
-        successful = Acquisition()
-        successful.body, successful.status = b"new detail", 200
-        successful.page = Page([Record("~02", "job", "New job", task["url"], "Details")], [])
-        resumed.accept(role, task, successful)
-        self.assertFalse(resumed.fatal)
-        self.assertIsNone(resumed.choose(1))
-        self.assertIsNone(resumed.candidate(pin["run_id"], "never-retry", "detail"))
-        restarted = Watch(self.store, json.loads(json.dumps(resumed.state)))
-        self.assertFalse(restarted.fatal)
-        self.assertEqual([pin], restarted.state["quarantined_detail_tasks"])
-        self.assertEqual(1, restarted.result(force=True)["blocked_jobs"])
-        self.assertEqual(
-            before_task,
-            dict(self.store.db.execute("SELECT * FROM tasks WHERE id=?", (pin["id"],)).fetchone()),
-        )
-        self.assertEqual(
-            before_response,
-            tuple(
-                self.store.db.execute(
-                    "SELECT * FROM responses WHERE task_id=?", (pin["id"],)
-                ).fetchone()
-            ),
-        )
-
-    def test_quarantined_task_is_never_dispatched_even_for_an_otherwise_retryable_error(self):
-        watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
-        pin = self.pinned_detail_failure(watch, reason="Browser challenge")
-        with self.store.db:
-            self.store.db.execute("UPDATE tasks SET ready_at=0 WHERE id=?", (pin["id"],))
-        watch.state["quarantined_detail_tasks"] = [pin]
-        resumed = Watch(self.store, watch.state)
-        self.assertFalse(resumed.fatal)
-        self.assertIsNone(resumed.candidate(pin["run_id"], "never-retry", "detail"))
-        row = dict(self.store.db.execute("SELECT * FROM tasks WHERE id=?", (pin["id"],)).fetchone())
-        self.assertEqual("blocked", row["status"])
-        self.assertEqual(pin["attempts"], row["attempts"])
-
-    def test_quarantine_pin_rejects_changed_saved_attempt_error_or_status(self):
-        watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
-        pin = self.pinned_detail_failure(watch)
-        watch.state["quarantined_detail_tasks"] = [pin]
-        for field, changed in (
-            ("attempts", pin["attempts"] + 1),
-            ("error", "Browser challenge"),
-            ("status", "pending"),
+    def test_unknown_paid_detail_is_retried_when_due(self):
+        # ADR-0007: a CAPTCHA that may have been paid is retried; there is no quarantine.
+        for reason in (
+            "Solver failed: SolverUnsettled",
+            "Solver failed: SolverAttemptUnresolved",
+            "Hub lease acquisition outcome unknown",
         ):
-            with self.subTest(field=field):
+            with self.subTest(reason=reason):
+                watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
+                self.head(watch, ["~01"], next_page=False)
+                role, task = watch.choose(1)
+                self.assertEqual("detail", role)
+                self.store.fail(task, reason, blocked=True, permanent=True)
                 with self.store.db:
-                    self.store.db.execute(
-                        f"UPDATE tasks SET {field}=? WHERE id=?", (changed, pin["id"])
-                    )
-                state = json.loads(json.dumps(watch.state))
-                resumed = Watch(self.store, state)
-                self.assertTrue(resumed.fatal)
-                calls = []
-                self.assertTrue(
-                    run_watch(
-                        self.store,
-                        lambda: calls.append(True),
-                        state=state,
-                        workers=2,
-                        max_requests=1,
-                    )["fatal"]
-                )
-                self.assertEqual([], calls)
+                    self.store.db.execute("UPDATE tasks SET ready_at=0 WHERE id=?", (task["id"],))
+                restarted = Watch(self.store, json.loads(json.dumps(watch.state)))
+                self.assertFalse(restarted.fatal)
+                retried = restarted.candidate(task["run_id"], "retry", "detail")
+                self.assertEqual(task["id"], retried["id"])
+                self.assertEqual(2, retried["attempts"])
+                self.store.release("retry")
                 with self.store.db:
-                    self.store.db.execute(
-                        f"UPDATE tasks SET {field}=? WHERE id=?", (pin[field], pin["id"])
-                    )
-
-    def test_quarantine_pin_schema_and_row_identity_must_match_exactly(self):
-        watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
-        pin = self.pinned_detail_failure(watch)
-        malformed = [
-            None,
-            {},
-            [None],
-            [{key: value for key, value in pin.items() if key != "kind"}],
-        ]
-        for field, value in (
-            ("id", True),
-            ("attempts", True),
-            ("run_id", "another-run"),
-            ("kind", "listing"),
-            ("platform", "fiverr"),
-            ("scope", "full"),
-        ):
-            malformed.append([{**pin, field: value}])
-        malformed.append([{**pin, "extra": "not a pin field"}])
-        for items in malformed:
-            with self.subTest(items=items):
-                state = json.loads(json.dumps(watch.state))
-                state["quarantined_detail_tasks"] = items
-                self.assertTrue(Watch(self.store, state).fatal)
-
-    def test_unpinned_unknown_tasks_remain_isolated_and_valid_pins_remain_usable(self):
-        watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
-        pin = self.pinned_detail_failure(watch)
-        self.assertFalse(Watch(self.store, json.loads(json.dumps(watch.state))).fatal)
-        watch.state["quarantined_detail_tasks"] = [pin]
-        resumed = Watch(self.store, watch.state, minimum_poll=0, maximum_poll=0)
-        self.assertFalse(resumed.fatal)
-        new_pin = self.pinned_detail_failure(resumed, "~02")
-        self.assertNotEqual(pin["id"], new_pin["id"])
-        restarted = Watch(self.store, resumed.state)
-        self.assertFalse(restarted.fatal)
-        self.assertIsNone(restarted.candidate(new_pin["run_id"], "never-retry", "detail"))
-
-    def test_unknown_backfill_is_isolated_and_existing_quarantine_pins_are_validated(self):
-        watch = Watch(self.store)
-        sources = [SOURCE.replace("&page=1", f"&category2_uid={key}&page=1") for key in (1, 2)]
-        for source in sources:
-            watch.backfill(source)
-        role, task = watch.choose(2)
-        error = "Hub lease acquisition outcome unknown"
-        acquired = Acquisition()
-        acquired.error = HTTPFailure(error, blocked=True, permanent=True)
-        watch.accept(role, task, acquired)
-        state = deepcopy(watch.state)
-        self.assertFalse(Watch(self.store, deepcopy(state)).fatal)
-        pin = dict(
-            self.store.db.execute(
-                "SELECT t.id,t.run_id,t.status,t.error,t.attempts,t.kind,r.platform,r.scope "
-                "FROM tasks t JOIN runs r ON r.id=t.run_id WHERE t.id=?",
-                (task["id"],),
-            ).fetchone()
-        )
-        state["quarantined_backfill_tasks"] = [{**pin, "attempts": pin["attempts"] + 1}]
-        self.assertTrue(Watch(self.store, deepcopy(state)).fatal)
-        with self.store.db:
-            self.store.db.execute(
-                "UPDATE tasks SET error=? WHERE id=?", ("Browser challenge", pin["id"])
-            )
-        state["quarantined_backfill_tasks"] = [{**pin, "error": "Browser challenge"}]
-        self.assertTrue(Watch(self.store, deepcopy(state)).fatal)
-        with self.store.db:
-            self.store.db.execute("UPDATE tasks SET error=? WHERE id=?", (error, pin["id"]))
-        state["quarantined_backfill_tasks"] = [pin]
-        restarted = Watch(self.store, state)
-        self.assertFalse(restarted.fatal)
-        self.assertEqual("unresolved", restarted.state["partitions"][sources[0]]["status"])
-        self.assertIsNone(restarted.candidate(pin["run_id"], "never-retry"))
-        self.assertEqual(sources[1], restarted.choose(2)[1]["url"])
-        saved = self.store.db.execute(
-            "SELECT status,error,attempts FROM tasks WHERE id=?", (pin["id"],)
-        ).fetchone()
-        self.assertEqual(("blocked", error, 1), tuple(saved))
-        with self.store.db:
-            self.store.db.execute(
-                "INSERT INTO tasks(run_id,url,kind,status,error) VALUES(?,?,'listing','blocked',?)",
-                (pin["run_id"], sources[0].replace("page=1", "page=2"), error),
-            )
-        self.assertFalse(Watch(self.store, deepcopy(state)).fatal)
+                    self.store.db.execute("DELETE FROM responses")
+                    self.store.db.execute("DELETE FROM observations")
+                    self.store.db.execute("DELETE FROM tasks")
+                    self.store.db.execute("DELETE FROM records")
+                    self.store.db.execute("DELETE FROM runs")
 
     def test_pre_submit_refusals_defer_without_losing_error_source_or_attempts(self):
         from unittest.mock import patch
@@ -554,7 +388,7 @@ class WatchTests(unittest.TestCase):
                 self.assertEqual(before, gate.state)
                 self.assertGreater(gate.reserve("192.0.2.1"), 0)
 
-    def test_pre_submit_refusal_matching_does_not_allow_unknown_or_extended_reasons(self):
+    def test_unknown_solver_and_lease_outcomes_are_retryable(self):
         from fl_curiosity.upwork.details import retryable_saved_error
         from fl_curiosity.upwork.watch import retryable
 
@@ -562,11 +396,14 @@ class WatchTests(unittest.TestCase):
             "Solver failed: SolverUnsettled",
             "Solver failed: ResourceSessionError",
             "Solver failed: SolverAdmissionBlocked private diagnostics",
-            "Solver failed: SolverSubmissionWindowTooShortSuffix",
+            "Hub lease acquisition outcome unknown",
         ):
             with self.subTest(reason=reason):
+                self.assertTrue(retryable_saved_error(reason))
+                self.assertTrue(retryable(HTTPFailure(reason, blocked=True, permanent=True)))
+        for reason in ("HTTP 404", "Upwork job is private", "ParseError"):
+            with self.subTest(reason=reason):
                 self.assertFalse(retryable_saved_error(reason))
-                self.assertFalse(retryable(HTTPFailure(reason, blocked=True, permanent=True)))
 
     def test_shared_ip_capacity_is_a_no_lease_handoff_not_an_unknown_post(self):
         import io
@@ -794,10 +631,7 @@ class WatchTests(unittest.TestCase):
             "HTTP 403",
             "HTTP 5000",
             "HTTP 503 private diagnostics",
-            "Solver failed: SolverUnsettled",
-            "Solver failed: ResourceSessionError",
             "External endpoint required for solver",
-            "Hub lease acquisition outcome unknown",
         ):
             with self.subTest(message=message):
                 watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
@@ -1184,7 +1018,7 @@ class WatchTests(unittest.TestCase):
         self.head(watch, ["~03"])
         newest = deepcopy(watch.state["sweep"])
         self.assertNotEqual(old["run_id"], newest["run"])
-        self.store.fail(old, "Hub lease acquisition outcome unknown", blocked=True, permanent=True)
+        self.store.fail(old, "HTTP 403", blocked=True, permanent=True)
         restarted = Watch(self.store, deepcopy(watch.state), minimum_poll=0, maximum_poll=0)
         self.assertFalse(restarted.fatal)
         self.assertEqual(newest, restarted.state["sweep"])
@@ -1417,7 +1251,7 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(3, len(tiers))
         self.assertEqual([], partition_sources(tiers[0], info))
 
-    def test_unknown_paid_outcome_keeps_original_attempt_and_allows_independent_head(self):
+    def test_unknown_paid_outcome_is_retried_and_allows_independent_head(self):
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         self.head(watch, ["~01"], next_page=False)
         role, task = watch.choose(1)
@@ -1450,12 +1284,13 @@ class WatchTests(unittest.TestCase):
             "JOIN responses r ON r.task_id=t.id WHERE t.id=?",
             (task["id"],),
         ).fetchone()
+        # Retried later even though the CAPTCHA may have been paid (ADR-0007).
         self.assertEqual(
-            ("blocked", "Solver failed: SolverUnsettled", 1, b"retained unknown challenge"),
+            ("pending", "Solver failed: SolverUnsettled", 1, b"retained unknown challenge"),
             tuple(saved),
         )
 
-    def test_unknown_hub_acquisition_keeps_no_response_and_other_detail_is_saved(self):
+    def test_unknown_hub_acquisition_is_retried_and_other_detail_is_saved(self):
         watch = Watch(self.store)
         self.head(watch, ["~01", "~02"], next_page=False)
         watch.state["head_due"] = time.time() + 3600
@@ -1495,8 +1330,9 @@ class WatchTests(unittest.TestCase):
                 "SELECT * FROM tasks WHERE url=? AND kind='detail'", (calls[0],)
             ).fetchone()
         )
+        # Retried later even though the lease outcome is unknown (ADR-0007).
         self.assertEqual(
-            ("blocked", reason, 1), (failed["status"], failed["error"], failed["attempts"])
+            ("pending", reason, 1), (failed["status"], failed["error"], failed["attempts"])
         )
         self.assertIsNone(
             self.store.db.execute(
@@ -1569,10 +1405,11 @@ class WatchTests(unittest.TestCase):
         self.assertTrue(result["fatal"])
         self.assertEqual([], calls)
 
-    def test_unresolved_attempt_preserves_failed_head_and_opens_independent_poll(self):
-        watch = Watch(self.store, minimum_poll=15, maximum_poll=60)
+    def test_unresolved_attempt_on_head_is_retried_on_the_same_head(self):
+        now = [time.time()]
+        watch = Watch(self.store, minimum_poll=15, maximum_poll=60, clock=lambda: now[0])
         role, first = watch.choose(0)
-        checkpoint_before_failure = deepcopy(watch.state)
+        head = watch.state["head_run"]
         acquired = Acquisition()
         reason = "Solver failed: SolverAttemptUnresolved"
         acquired.error = HTTPFailure(
@@ -1580,29 +1417,22 @@ class WatchTests(unittest.TestCase):
         )
         watch.accept(role, first, acquired)
         self.assertFalse(watch.fatal)
-        self.assertIsNone(watch.state["head_run"])
-        self.assertIsNone(watch.choose(0))
-        self.assertEqual(0, watch.state["head_cycles"])
-
-        restarted = Watch(self.store, checkpoint_before_failure)
-        self.assertFalse(restarted.fatal)
-        self.assertIsNone(restarted.state["head_run"])
-        restarted.state["head_due"] = 0
-        role, independent = restarted.choose(0)
-        self.assertEqual("head", role)
-        self.assertEqual(first["url"], independent["url"])
-        self.assertNotEqual(first["id"], independent["id"])
-        self.assertEqual(1, independent["attempts"])
+        self.assertEqual(head, watch.state["head_run"])
         saved = self.store.db.execute(
-            "SELECT t.status,t.error,t.attempts,r.body,r.status_code FROM tasks t "
+            "SELECT t.status,t.error,t.attempts,t.ready_at,r.body FROM tasks t "
             "JOIN responses r ON r.task_id=t.id WHERE t.id=?",
             (first["id"],),
         ).fetchone()
-        self.assertEqual(("blocked", reason, 1, b"original challenge", 403), tuple(saved))
+        self.assertEqual(
+            ("pending", reason, 1, b"original challenge"), tuple(saved)[:3] + (saved[4],)
+        )
+        self.assertGreaterEqual(saved[3], now[0] + 60)
+        with self.store.db:
+            self.store.db.execute("UPDATE tasks SET ready_at=0 WHERE id=?", (first["id"],))
+        restarted = Watch(self.store, deepcopy(watch.state))
+        self.assertEqual(first["id"], restarted.candidate(first["run_id"], "retry")["id"])
 
-    def test_unresolved_detail_stays_blocked_while_independent_detail_is_claimed(self):
-        from fl_curiosity.upwork.details import detail_queue
-
+    def test_unresolved_detail_is_retried_while_independent_detail_is_claimed(self):
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         self.head(watch, ["~01", "~02"], next_page=False)
         role, first = watch.choose(1)
@@ -1611,16 +1441,11 @@ class WatchTests(unittest.TestCase):
         acquired.error = HTTPFailure(reason, blocked=True, permanent=True)
         watch.accept(role, first, acquired)
         self.assertFalse(watch.fatal)
-        run_ids, errors = detail_queue(self.store)
-        self.assertEqual([], errors)
-        self.assertNotIn(first["run_id"], run_ids)
-        restarted = Watch(self.store, deepcopy(watch.state))
-        self.assertFalse(restarted.fatal)
-        role, independent = restarted.choose(1)
+        role, independent = watch.choose(1)
         self.assertEqual("detail", role)
         self.assertNotEqual(first["url"], independent["url"])
         self.assertEqual(
-            ("blocked", reason, 1),
+            ("pending", reason, 1),
             tuple(
                 self.store.db.execute(
                     "SELECT status,error,attempts FROM tasks WHERE id=?", (first["id"],)
@@ -1628,53 +1453,47 @@ class WatchTests(unittest.TestCase):
             ),
         )
 
-    def test_unresolved_backfill_leaves_partition_incomplete_and_other_work_available(self):
+    def test_unresolved_backfill_page_is_retried_and_its_partition_stays_open(self):
         watch = Watch(self.store)
         sources = [SOURCE.replace("&page=1", f"&category2_uid={key}&page=1") for key in (1, 2)]
         for source in sources:
             watch.backfill(source)
         role, task = watch.choose(2)
-        old_checkpoint = deepcopy(watch.state)
         acquired = Acquisition()
         acquired.error = HTTPFailure(
             "Solver failed: SolverAttemptUnresolved", blocked=True, permanent=True
         )
         watch.accept(role, task, acquired)
         self.assertFalse(watch.fatal)
-        self.assertEqual("unresolved", watch.state["partitions"][sources[0]]["status"])
-        restarted = Watch(self.store, old_checkpoint)
-        self.assertFalse(restarted.fatal)
-        self.assertEqual("unresolved", restarted.state["partitions"][sources[0]]["status"])
-        self.assertFalse(restarted.result()["full_catalogue_complete"])
-        self.assertEqual(sources[1], restarted.choose(2)[1]["url"])
+        self.assertEqual("pending", watch.state["partitions"][sources[0]]["status"])
+        self.assertEqual(
+            "pending",
+            self.store.db.execute("SELECT status FROM tasks WHERE id=?", (task["id"],)).fetchone()[
+                0
+            ],
+        )
+        self.assertEqual(sources[1], watch.choose(2)[1]["url"])
 
-    def test_unresolved_catchup_is_not_reopened_for_the_same_head_window(self):
+    def test_unresolved_catchup_page_is_retried_in_the_same_sweep(self):
         watch = Watch(self.store)
         watch.state["last_head_ids"] = ["~01"]
         followups = [Request(SOURCE.replace("page=1", "page=2"))]
         watch.start_catchup("first-head", ["~02"], followups)
         role, task = watch.choose(1)
-        old_checkpoint = deepcopy(watch.state)
         acquired = Acquisition()
         acquired.error = HTTPFailure(
             "Solver failed: SolverAttemptUnresolved", blocked=True, permanent=True
         )
         watch.accept(role, task, acquired)
         self.assertFalse(watch.fatal)
-        self.assertIsNone(watch.state["sweep"])
-        restarted = Watch(self.store, old_checkpoint)
-        restarted.start_catchup("first-head", ["~02"], followups)
-        self.assertFalse(restarted.fatal)
-        self.assertIsNone(restarted.state["sweep"])
-        restarted.start_catchup("later-head", ["~03"], followups)
-        self.assertNotEqual(task["run_id"], restarted.state["sweep"]["run"])
+        self.assertEqual(task["run_id"], watch.state["sweep"]["run"])
 
-    def test_generic_solver_error_preserves_head_and_opens_delayed_independent_poll(self):
+    def test_permanent_error_preserves_head_and_opens_delayed_independent_poll(self):
         now = [time.time()]
         watch = Watch(self.store, clock=lambda: now[0])
         role, first = watch.choose(0)
         checkpoint_before_failure = deepcopy(watch.state)
-        reason = "Solver failed: SolverError"
+        reason = "HTTP 403"
         failed = Acquisition()
         failed.error = HTTPFailure(
             reason, body=b"original challenge", status_code=403, blocked=True, permanent=True
@@ -1701,13 +1520,13 @@ class WatchTests(unittest.TestCase):
         ).fetchone()
         self.assertEqual(("blocked", reason, 1, b"original challenge", 403), tuple(saved))
 
-    def test_generic_solver_error_allows_other_detail_to_save_in_same_live_loop(self):
+    def test_permanent_error_allows_other_detail_to_save_in_same_live_loop(self):
         watch = Watch(self.store)
         self.head(watch, ["~01", "~02"], next_page=False)
         watch.state["head_due"] = time.time() + 3600
         calls = []
         closed = []
-        reason = "Solver failed: SolverError"
+        reason = "HTTP 403"
 
         class Transport:
             solves = 0
@@ -1760,7 +1579,7 @@ class WatchTests(unittest.TestCase):
         self.assertFalse(restarted.fatal)
         self.assertIsNone(restarted.choose(1))
 
-    def test_generic_solver_error_leaves_backfill_unresolved_after_restart(self):
+    def test_permanent_error_leaves_backfill_unresolved_after_restart(self):
         watch = Watch(self.store)
         sources = [SOURCE.replace("&page=1", f"&category2_uid={key}&page=1") for key in (1, 2)]
         for source in sources:
@@ -1768,7 +1587,7 @@ class WatchTests(unittest.TestCase):
         role, task = watch.choose(2)
         old_checkpoint = deepcopy(watch.state)
         failed = Acquisition()
-        failed.error = HTTPFailure("Solver failed: SolverError", blocked=True, permanent=True)
+        failed.error = HTTPFailure("HTTP 403", blocked=True, permanent=True)
         watch.accept(role, task, failed)
         self.assertFalse(watch.fatal)
         self.assertEqual("unresolved", watch.state["partitions"][sources[0]]["status"])
@@ -1778,7 +1597,7 @@ class WatchTests(unittest.TestCase):
         self.assertFalse(restarted.result()["full_catalogue_complete"])
         self.assertEqual(sources[1], restarted.choose(2)[1]["url"])
 
-    def test_generic_solver_error_does_not_reopen_same_catchup_after_restart(self):
+    def test_permanent_error_does_not_reopen_same_catchup_after_restart(self):
         watch = Watch(self.store)
         watch.state["last_head_ids"] = ["~01"]
         followups = [Request(SOURCE.replace("page=1", "page=2"))]
@@ -1786,7 +1605,7 @@ class WatchTests(unittest.TestCase):
         role, task = watch.choose(1)
         old_checkpoint = deepcopy(watch.state)
         failed = Acquisition()
-        failed.error = HTTPFailure("Solver failed: SolverError", blocked=True, permanent=True)
+        failed.error = HTTPFailure("HTTP 403", blocked=True, permanent=True)
         watch.accept(role, task, failed)
         self.assertFalse(watch.fatal)
         self.assertIsNone(watch.state["sweep"])
@@ -2188,7 +2007,7 @@ class WatchTests(unittest.TestCase):
                         transport.get("https://www.upwork.com/jobs/~01")
                 self.assertIs(caught.exception, original)
 
-    def test_crashed_claim_resumes_after_restart_and_saved_head_unknown_stays_isolated(self):
+    def test_crashed_claim_resumes_after_restart_and_saved_head_failure_stays_isolated(self):
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         role, task = watch.choose(0)
         self.store.reset_running([task["run_id"]])
@@ -2197,7 +2016,7 @@ class WatchTests(unittest.TestCase):
         owned = dict(
             self.store.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()
         )
-        self.store.fail(owned, "Solver failed: SolverUnsettled", blocked=True, permanent=True)
+        self.store.fail(owned, "HTTP 403", blocked=True, permanent=True)
         restarted = Watch(self.store, resumed.state)
         self.assertFalse(restarted.fatal)
         self.assertIsNone(restarted.state["head_run"])
@@ -2343,7 +2162,7 @@ finally:
         with self.store.db:
             self.store.db.execute(
                 "UPDATE tasks SET status='blocked',error=? WHERE id=?",
-                ("Solver failed: SolverUnsettled", catchup["id"]),
+                ("HTTP 403", catchup["id"]),
             )
         original_task = dict(
             self.store.db.execute("SELECT * FROM tasks WHERE id=?", (catchup["id"],)).fetchone()

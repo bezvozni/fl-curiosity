@@ -419,25 +419,6 @@ class WatchStore:
 
     def fail(self, task, failure):
         reason = failure["reason"]
-        if reason == "watch_solver_attempt_unresolved":
-            record = {
-                "format": "freelancehunt-unresolved-attempt-v1",
-                "task_id": task["id"],
-                "attempt": task["attempts"],
-                "url": task["url"],
-                "task_kind": task["kind"],
-                "outcome": "unknown",
-                "submission_attempted": True,
-                "independent_requests_allowed": True,
-                "automatic_original_retry": False,
-                "failure": failure,
-            }
-            path = self.folder / "unknown-attempts" / f"{task['id']}-{task['attempts']}.json"
-            if path.exists():
-                if read_json(path).get("record") != record:
-                    raise ValueError("unresolved_attempt_history_collision")
-            else:
-                write_json(path, {"record": record, "recorded_at": time.time()})
         if reason == "watch_maintenance":
             self.store.defer_maintenance(task, ready_at=time.time() + failure["retry_after"])
             return
@@ -459,17 +440,16 @@ class WatchStore:
                 )
 
     def retry_due(self):
-        # Only outcomes classified before persistence are eligible. Unknown
-        # acquire/release/payment results and schema failures stay quarantined.
-        # The exact new public unresolved-attempt contract permits a later
-        # independent request; its previous outcome is kept in unknown-attempts.
+        # Only outcomes classified before persistence are eligible; schema failures and an
+        # unknown release stay. An unknown lease or CAPTCHA outcome is retried even if it was
+        # paid (Ars, 2026-12-06, ADR-0007).
         with self.store.db:
             self.store.db.execute(
                 "UPDATE tasks SET status='pending',owner=NULL "
                 "WHERE status IN ('blocked','failed') AND ready_at<=? AND error IN "
                 "('watch_network','watch_access','watch_rate_limit','watch_maintenance',"
                 "'watch_solver_known_failure','watch_solver_wait','watch_lease_expired','watch_storage',"
-                "'watch_solver_attempt_unresolved')",
+                "'watch_solver_attempt_unresolved','watch_solver_unresolved','watch_acquire_unknown')",
                 (time.time(),),
             )
 

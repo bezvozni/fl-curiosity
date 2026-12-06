@@ -450,39 +450,26 @@ class DetailsMediaTests(unittest.TestCase):
         path.assert_not_called()
         requester.assert_not_called()
 
-    def test_unknown_hub_acquisition_stops_before_requesting_remaining_media(self):
+    def test_unknown_hub_acquisition_is_recorded_and_other_media_continue(self):
+        # ADR-0007: an unknown lease/solver outcome is an ordinary failed attempt.
         urls = [f"https://fiverr-res.cloudinary.com/{i}.png" for i in range(3)]
         oid = self.media_observation([(url, "gig_gallery") for url in urls])
-        requester = Mock(side_effect=HTTPFailure("Hub lease acquisition outcome unknown"))
-        report = media.download(self.db, [oid], self.root / "media", workers=1, requester=requester)
-        requester.assert_called_once()
-        self.assertFalse(report["complete"])
-        self.assertEqual(report["stop_reason"], "hub_acquisition_unknown")
-        self.assertEqual(report["processed_unique_urls"], 1)
-        self.assertEqual(report["events"][0]["error"], "hub_acquisition_unknown")
-        self.assertEqual(len(report["events"]), 1)
-        self.assertEqual(
-            self.sql("SELECT error FROM download_events"), [("hub_acquisition_unknown",)]
-        )
+        response = self.media_response()
 
-    def test_unknown_url_aliases_stay_quarantined_and_other_files_download(self):
-        bad = "https://fiverr-res.cloudinary.com/unknown.png"
-        good = "https://fiverr-res.cloudinary.com/other.png"
-        oid = self.media_observation([(url, "gig_gallery") for url in (bad, bad, good)])
-        failed = Mock(side_effect=HTTPFailure("Hub lease acquisition outcome unknown"))
-        output = self.root / "media"
-        media.download(self.db, [oid], output, urls=[bad], requester=failed)
-        failed.assert_called_once()
-        query = "SELECT * FROM download_events WHERE error='hub_acquisition_unknown' ORDER BY rowid"
-        history = self.sql(query)
-        self.assertEqual(len(history), 2)
-        requester = Mock(return_value=self.media_response())
-        report = media.download(self.db, [oid], output, max_files=1, requester=requester)
-        self.assertEqual([call.args[0] for call in requester.call_args_list], [good])
-        self.assertEqual(report["quarantined_unique_urls"], 1)
-        self.assertFalse(report["complete"])
-        self.assertFalse(report["file_limit_reached"])
-        self.assertEqual(self.sql(query), history)
+        def request(url, **options):
+            if url == urls[0]:
+                raise HTTPFailure("Hub lease acquisition outcome unknown")
+            return response
+
+        requester = Mock(side_effect=request)
+        report = media.download(self.db, [oid], self.root / "media", workers=1, requester=requester)
+        self.assertEqual(requester.call_count, 3)
+        self.assertIsNone(report["stop_reason"])
+        self.assertEqual(report["processed_unique_urls"], 3)
+        self.assertEqual(
+            self.sql("SELECT count(*) FROM download_events WHERE error='hub_acquisition_unknown'"),
+            [(1,)],
+        )
 
     def test_stop_file_created_by_first_fetch_leaves_remaining_media_pending(self):
         urls = [f"https://fiverr-res.cloudinary.com/{i}.png" for i in range(3)]
@@ -569,46 +556,6 @@ class DetailsMediaTests(unittest.TestCase):
                     media.download(self.db, [], self.root / "media", stop_requested=callback)
         connection.assert_not_called()
         path.assert_not_called()
-
-    def test_unknown_hub_acquisition_drains_already_started_media(self):
-        urls = [f"https://fiverr-res.cloudinary.com/{i}.png" for i in range(3)]
-        oid = self.media_observation([(url, "gig_gallery") for url in urls])
-        second_started = threading.Event()
-        unknown_raised = threading.Event()
-        finish_second = threading.Event()
-        response = self.media_response()
-
-        def request(url, **options):
-            if url == urls[0]:
-                self.assertTrue(second_started.wait(5))
-                unknown_raised.set()
-                raise HTTPFailure("Hub lease acquisition outcome unknown")
-            self.assertEqual(url, urls[1])
-            second_started.set()
-            self.assertTrue(finish_second.wait(5))
-            return response
-
-        requester = Mock(side_effect=request)
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            future = pool.submit(
-                media.download,
-                self.db,
-                [oid],
-                self.root / "media",
-                workers=2,
-                requester=requester,
-            )
-            try:
-                self.assertTrue(unknown_raised.wait(5))
-                self.assertFalse(future.done())
-            finally:
-                finish_second.set()
-            report = future.result(timeout=5)
-        self.assertEqual(requester.call_count, 2)
-        response.close.assert_called_once()
-        self.assertEqual(report["stop_reason"], "hub_acquisition_unknown")
-        self.assertEqual(report["processed_unique_urls"], 2)
-        self.assertEqual({event["status"] for event in report["events"]}, {"downloaded", "failed"})
 
     def test_media_maintenance_is_distinct_and_ordinary_failures_remain_sanitized(self):
         urls = [f"https://fiverr-res.cloudinary.com/{i}.png" for i in range(2)]
