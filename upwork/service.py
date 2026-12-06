@@ -22,7 +22,10 @@ from ..artifacts import absolute_path, run_lock, write_json
 from ..artifacts import write_json as write_report
 from .watch import arguments
 
-ROOT = Path(__file__).resolve().parents[2]
+# The checkout's own launcher, whatever the checkout folder is called (fl-curiosity-main on
+# the PC); the earnings root above it stays the working directory.
+CHECKOUT = Path(__file__).resolve().parents[1]
+ROOT = CHECKOUT.parent
 GATEWAY_HEALTH = (
     os.environ.get("REQUEST_GATEWAY_URL", "http://127.0.0.1:18890").rstrip("/") + "/v1/health"
 )
@@ -49,7 +52,7 @@ def command(args):
         "-X",
         "utf8",
         "-B",
-        str(ROOT / "fl-curiosity/run.py"),
+        str(CHECKOUT / "run.py"),
         "--module",
         "fl_curiosity.monitored",
         "fl_curiosity.upwork.watch",
