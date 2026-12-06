@@ -414,9 +414,7 @@ class CoreTests(unittest.TestCase):
 
         gateway, http = Gateway(), Session()
         with patch("fl_curiosity.transport.requests.Session", return_value=http):
-            with HubTransport(
-                ("www.upwork.com",), gateway=gateway, use_session=True, solve_challenges=True
-            ) as transport:
+            with HubTransport(("www.upwork.com",), gateway=gateway, use_session=True) as transport:
                 body, _, _ = transport.get("https://www.upwork.com/jobs/~123")
                 self.assertEqual(b"<main>data</main>", body)
         self.assertEqual(1, len(gateway.created))
@@ -639,7 +637,6 @@ class CoreTests(unittest.TestCase):
                     "0",
                     "--max-requests",
                     "1",
-                    "--solve-challenges",
                 ]
             )
         self.assertEqual(0, result)
@@ -656,9 +653,7 @@ class CoreTests(unittest.TestCase):
             def fetch(self, *args, **kwargs):
                 raise GatewayError(400, "unknown_site", retryable=False)
 
-        with HubTransport(
-            ("www.upwork.com",), gateway=Gateway(), solve_challenges=True
-        ) as transport:
+        with HubTransport(("www.upwork.com",), gateway=Gateway()) as transport:
             with self.assertRaises(HTTPFailure) as caught:
                 transport.get("https://www.upwork.com/")
             self.assertIn("unknown_site", str(caught.exception))

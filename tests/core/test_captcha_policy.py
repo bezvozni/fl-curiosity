@@ -1,4 +1,4 @@
-"""CAPTCHA solving has no local lifetime quota; session safety still applies."""
+"""CAPTCHA is the gateway's job: collectors have no option, quota or counter for it."""
 
 from contextlib import redirect_stdout
 import importlib
@@ -18,10 +18,10 @@ class CaptchaPolicyTests(unittest.TestCase):
         for function in (HubTransport, collect_details, collect_run):
             with self.subTest(function=function.__name__):
                 parameters = inspect.signature(function).parameters
-                self.assertNotIn("max_solves", parameters)
-                self.assertNotIn("solve_budget", parameters)
+                for name in ("max_solves", "solve_budget", "solver", "solve_challenges"):
+                    self.assertNotIn(name, parameters)
 
-    def test_all_collector_help_removes_the_local_captcha_quota_option(self):
+    def test_no_collector_offers_a_captcha_option(self):
         for name, arguments in (
             ("fl_curiosity.__main__", ["collect", "upwork", "--help"]),
             ("fl_curiosity.__main__", ["monitor", "upwork", "--help"]),
@@ -29,6 +29,8 @@ class CaptchaPolicyTests(unittest.TestCase):
             ("fl_curiosity.upwork.details", ["--help"]),
             ("fl_curiosity.upwork.watch", ["--help"]),
             ("fl_curiosity.upwork.upwork", ["--help"]),
+            ("fl_curiosity.freelancehunt.internals.watch", ["--help"]),
+            ("fl_curiosity.freelancehunt.internals.supervise", ["--help"]),
         ):
             with self.subTest(module=name, arguments=arguments):
                 output = io.StringIO()
@@ -36,8 +38,9 @@ class CaptchaPolicyTests(unittest.TestCase):
                     importlib.import_module(name).main(arguments)
                 self.assertEqual(caught.exception.code, 0)
                 self.assertNotIn("--max-solves", output.getvalue())
+                self.assertNotIn("--solve-challenges", output.getvalue())
 
-    def test_twenty_new_lease_challenges_are_solved_without_a_lifetime_quota(self):
+    def test_twenty_challenges_the_gateway_solves_reach_the_collector_as_pages(self):
         import time
 
         created = []
@@ -79,15 +82,12 @@ class CaptchaPolicyTests(unittest.TestCase):
 
         with (
             patch("fl_curiosity.transport.requests.Session", side_effect=make_http),
-            HubTransport(
-                Solver.domains, gateway=gateway, use_session=True, solve_challenges=True
-            ) as transport,
+            HubTransport(Solver.domains, gateway=gateway, use_session=True) as transport,
         ):
             for index in range(20):
                 with self.subTest(challenge=index + 1):
                     self.assertEqual(transport.get(URL), (b"data", 200, URL))
                     transport.close()
-            self.assertEqual(transport.solves, 20)
         self.assertEqual(len(checks), 20)
         self.assertEqual(len(created), 20)
         self.assertEqual(len(closed), 20)

@@ -115,12 +115,9 @@ class ManagedTransportTests(unittest.TestCase):
         http.targets = 1
         with (
             patch("fl_curiosity.transport.requests.Session", return_value=http),
-            HubTransport(
-                Solver.domains, gateway=gateway, use_session=True, solve_challenges=True
-            ) as transport,
+            HubTransport(Solver.domains, gateway=gateway, use_session=True) as transport,
         ):
             self.assertEqual((b"data", 200, URL), transport.get(URL))
-            self.assertEqual(0, transport.solves)
         gateway.close_session.assert_called_once_with("s1")
 
     def test_gateway_solve_updates_cookies_and_retries_on_same_session(self):
@@ -138,13 +135,9 @@ class ManagedTransportTests(unittest.TestCase):
         http = HTTP({"local_proxy_url": "http://s1:pw@127.0.0.1:1234"})
         with (
             patch("fl_curiosity.transport.requests.Session", return_value=http),
-            HubTransport(
-                Solver.domains, gateway=gateway, use_session=True, solve_challenges=True
-            ) as transport,
+            HubTransport(Solver.domains, gateway=gateway, use_session=True) as transport,
         ):
             self.assertEqual((b"data", 200, URL), transport.get(URL))
-            self.assertEqual(1, transport.solves)
-            self.assertTrue(transport.solved)
             self.assertEqual("Solved Agent", http.headers["User-Agent"])
             self.assertEqual("new", http.cookies["cf_clearance"])
         gateway.close_session.assert_called_once_with("s1")
@@ -161,9 +154,7 @@ class ManagedTransportTests(unittest.TestCase):
         http = HTTP({"local_proxy_url": "http://s1:pw@127.0.0.1:1234"})
         with (
             patch("fl_curiosity.transport.requests.Session", return_value=http),
-            HubTransport(
-                Solver.domains, gateway=gateway, use_session=True, solve_challenges=True
-            ) as transport,
+            HubTransport(Solver.domains, gateway=gateway, use_session=True) as transport,
         ):
             with self.assertRaises(HTTPFailure) as caught:
                 transport.get(URL)
@@ -183,9 +174,7 @@ class ManagedTransportTests(unittest.TestCase):
         http2.targets = 1
         with (
             patch("fl_curiosity.transport.requests.Session", side_effect=[http1, http2]),
-            HubTransport(
-                Solver.domains, gateway=gateway, use_session=True, solve_challenges=True
-            ) as transport,
+            HubTransport(Solver.domains, gateway=gateway, use_session=True) as transport,
         ):
             self.assertEqual((b"data", 200, URL), transport.get(URL))
             self.assertEqual("s2", transport.route["lease_id"])
@@ -203,9 +192,7 @@ class ManagedTransportTests(unittest.TestCase):
         http = HTTP({"local_proxy_url": "http://s1:pw@127.0.0.1:1234"})
         with (
             patch("fl_curiosity.transport.requests.Session", return_value=http),
-            HubTransport(
-                Solver.domains, gateway=gateway, use_session=True, solve_challenges=True
-            ) as transport,
+            HubTransport(Solver.domains, gateway=gateway, use_session=True) as transport,
         ):
             with self.assertRaises(HubLeaseUnavailable):
                 transport.get(URL)

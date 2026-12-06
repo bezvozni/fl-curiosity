@@ -39,7 +39,6 @@ def main(argv=None):
             sub.add_argument("--fresh", action="store_true")
             sub.add_argument("--retry-failed", action="store_true")
             sub.add_argument("--no-details", action="store_true")
-            sub.add_argument("--solve-challenges", action="store_true")
             sub.add_argument("--workers", type=int, default=1)
             if name == "monitor":
                 sub.add_argument(
@@ -113,7 +112,6 @@ def main(argv=None):
                 return HubTransport(
                     adapter.DOMAINS,
                     provider=args.provider,
-                    solve_challenges=args.solve_challenges and args.platform != "freelancehunt",
                 )
 
             with make_transport() as transport:

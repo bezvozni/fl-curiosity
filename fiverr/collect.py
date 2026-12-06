@@ -19,7 +19,7 @@ Order and refresh:
 - a failed page waits store.RETRY_PAUSES (1 min ... 1 day) and is tried again; only
   404/410 end it (ADR-0008). One collector per database: a start resets 'running' pages.
 
-    python -X utf8 -B run.py --module fl_curiosity.fiverr.collect --workers 4 --solve-challenges
+    python -X utf8 -B run.py --module fl_curiosity.fiverr.collect --workers 4
 """
 
 import argparse
@@ -502,7 +502,6 @@ def main(argv=None):
     cli.add_argument("--media-workers", type=int, default=2)
     cli.add_argument("--pause", type=float, default=0.5)
     cli.add_argument("--max-requests", type=int)
-    cli.add_argument("--solve-challenges", action="store_true")
     args = cli.parse_args(argv)
     if not 1 <= args.workers <= 64 or not 0 <= args.media_workers <= 64 or args.pause < 0:
         cli.error("invalid collection limits")
@@ -511,7 +510,7 @@ def main(argv=None):
     args.directory.mkdir(parents=True, exist_ok=True)
 
     def pages():
-        return page_transport(solve_challenges=args.solve_challenges, ledger=args.directory)
+        return page_transport()
 
     collector = Collector(
         args.db,

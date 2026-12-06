@@ -371,7 +371,7 @@ class ParallelTests(unittest.TestCase):
             http = HTTP({"local_proxy_url": f"http://{identity}:p@127.0.0.1:1234"})
             with patch("fl_curiosity.transport.requests.Session", return_value=http):
                 with HubTransport(
-                    ("www.upwork.com",), gateway=Gateway(), use_session=True, solve_challenges=True
+                    ("www.upwork.com",), gateway=Gateway(), use_session=True
                 ) as transport:
                     return transport.get(SOURCE)
 

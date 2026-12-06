@@ -332,7 +332,6 @@ class ServiceTests(unittest.TestCase):
                 "25",
                 "--max-requests",
                 "7",
-                "--solve-challenges",
             ]
         )
         command = service.command(args)
@@ -355,7 +354,6 @@ class ServiceTests(unittest.TestCase):
             "max_poll",
             "per_ip",
             "max_requests",
-            "solve_challenges",
         ):
             self.assertEqual(getattr(restored, key), getattr(args, key))
 

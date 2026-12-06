@@ -11,7 +11,7 @@
 | `kinds/<сущность>.py` | всё об одной сущности Fiverr: URL-признак её страницы, разбор, SQL сохранения в v7, к каким сущностям ведёт, полнота, discovery-вызов. Сущности: `directory` (справочник категорий → все категории с фильтрами), `listing` (выдачи и ранги по группам фильтров), `gig`, `seller`, `reviews` (все отзывы продавца по страницам), `portfolio`, `sitemap`. Таблицы и поля — в [карте сущностей Fiverr](../entity-map/fiverr.md) |
 | `kinds/__init__.py`, `../kind.py` | реестр сущностей `ENTITIES` и общий контракт строки `Kind`; образцы страниц — `tests/fixtures/fiverr/samples/` (`../samples.py`) |
 | `db/schema_v7.sql`, `db/core.py` | одна схема v7 (ключи — id Fiverr, журналы `*_snapshots`, `queue`, `media_files`), открытие, транзакция, общие продавцы/категории/медиа |
-| `fetch/transport.py` | транспорт страниц через Hub (с учётом решённых CAPTCHA в `captcha-solves.json`) и транспорт файлов CDN |
+| `fetch/transport.py` | транспорт страниц через шлюз и транспорт файлов CDN; CAPTCHA решает шлюз |
 | `parsing/page.py`, `parsing/portfolio.py` | общий декодер perseus JSON и модели гига, выдачи и портфолио (одни на все сущности) |
 | `parser.py`, `urls.py` | канонический `parse()` (ADR-0002); все URL-правила |
 
@@ -22,7 +22,7 @@
 ## Сборщик (`collect.py`)
 
 ```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.runs.fiverr_collect --workers 4 --media-workers 2 --solve-challenges
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.runs.fiverr_collect --workers 4 --media-workers 2
 ```
 
 Опции: `--db` (по умолчанию база v7 в корне earnings), `--directory` (папка сборщика, по умолчанию `data/fiverr/collect`: `incidents/`, `media/`, `status.json`, `captcha-solves.json`), `--workers`, `--media-workers`, `--pause`, `--max-requests N` (проба: остановится после N запросов или когда делать нечего).

@@ -77,7 +77,7 @@ async with async_shot_pool(workers=32) as run:
 Поручение пользователя от 24.11.2026: длительный аккуратный многопоточный сбор новых проектов, заказчиков, ставок, участников и их портфолио. `internals/watch.py` управляет очередью; прежние `shot_project`/`parse_project`/`save_project`, `shot_employer`/`parse_employer`/`save_employer`, `shot_freelancer`/`parse_freelancer`/`save_freelancer` и `shot_showcase`/`parse_showcase`/`save_showcase` сохраняют свои обязанности и подробные форматы. Ставки и их авторы извлекаются шотом проекта. API обнаруживает проекты по всем навыкам, без прежнего фильтра группы 8.
 
 ```powershell
-python -X utf8 -B D:/coding-agents/earnings/fl-curiosity/run.py --module fl_curiosity.runs.fh_collect --workers 8 --solve-challenges
+python -X utf8 -B D:/coding-agents/earnings/fl-curiosity/run.py --module fl_curiosity.runs.fh_collect --workers 8
 ```
 
 Успешный API HTTP-сеанс и исходная lease остаются у независимого API-работника между страницами и опросами. При сетевой ошибке контекст закрывается до повтора; срок lease не продлевается. Неизвестное освобождение завершает контроллер с явной ошибкой, без повторного close.
@@ -92,7 +92,7 @@ python -X utf8 -B D:/coding-agents/earnings/fl-curiosity/run.py --module fl_curi
 
 Очередь использует существующий общий `Store` в `data/freelancehunt/watch/queue.sqlite`. Подробные данные сохраняют родные сейверы в отдельной `freelancehunt.sqlite` в корне заработка; схемы и ID этих БД не смешиваются. Исходники находятся в `data/freelancehunt/watch/raw`, успешные результаты до записи сейвера — в `data/freelancehunt/watch/captures`. Raw HTML и ответы отзывов дополнительно содержат `body_b64` с точными исходными байтами. Нативный сейвер записывает `acquisition_receipts` в той же транзакции, что данные. При сбое между двумя БД сохранённый результат повторно применяется без сети и без дубликата подробного наблюдения. Обычные вызовы сейверов без `acquisition_id` по-прежнему добавляют независимые наблюдения.
 
-`process.json` содержит реальный PID, очередь, принятые задания, уникальные сохранённые сущности и последние подтверждённые сохранение/ошибку. `done` означает сохранённый шот, а не полноту скрытых ставок, отзывов или медиа. Неполнота остаётся в нативных данных и `last_save.complete`. Например, две живые карточки 24.11 дали 53 из 134 и 39 из 113 видимых ставок, обе `complete=false`; скрытые ставки не восстановлены догадкой. Решатель разрешён пользователем отдельно, включается `--solve-challenges` и использует общий публичный `session_provider` с явным Cloudflare-типом и allowlist Freelancehunt, на исходной lease. Канонические платёжные guards не копируются и не сбрасываются. Подтверждённый публичный SolverAdmissionBlocked означает отсутствие новой отправки именно текущим вызовом: задание ждёт 60 секунд и снова проходит исходный guard. Прежние неизвестные платежи не сбрасываются и не получают автоматического повтора; эта очередь ожидания не разблокирует сам сервис. [Контракт наблюдения](MONITORING.md).
+`process.json` содержит реальный PID, очередь, принятые задания, уникальные сохранённые сущности и последние подтверждённые сохранение/ошибку. `done` означает сохранённый шот, а не полноту скрытых ставок, отзывов или медиа. Неполнота остаётся в нативных данных и `last_save.complete`. Например, две живые карточки 24.11 дали 53 из 134 и 39 из 113 видимых ставок, обе `complete=false`; скрытые ставки не восстановлены догадкой. CAPTCHA решает шлюз запросов; сборщик о ней не знает. [Контракт наблюдения](MONITORING.md).
 
 
 После успешного решения защиты HTTP-шот сохраняет `interaction.challenge_acceptance`: HTTP-коды challenge и принятого ответа, SHA256 обоих тел, fingerprint исходной lease и `same_lease=true`. Поле появляется только после принятия целевой страницы на той же lease, не по одному `ready` поставщика. Cookie, User-Agent и proxy credentials не записываются. SHA256 принятого тела можно сверить с `body_b64` raw-шота; успешная нативная запись подтверждается отдельным acquisition receipt. Этот частный provenance не является новым полем мониторинга и не доказывает полноту скрытых ставок или отзывов. У старых raw поле отсутствует; результат решения из этого не восстанавливается.
@@ -111,8 +111,8 @@ python -X utf8 -B D:/coding-agents/earnings/fl-curiosity/run.py --module fl_curi
 Автозапуск после входа текущего пользователя Windows, без сохранения пароля:
 
 ```powershell
-& D:/coding-agents/earnings/fl-curiosity/freelancehunt/startup.ps1 -Mode Plan -Workers 8 -SolveChallenges
-& D:/coding-agents/earnings/fl-curiosity/freelancehunt/startup.ps1 -Mode Install -Workers 8 -SolveChallenges
+& D:/coding-agents/earnings/fl-curiosity/freelancehunt/startup.ps1 -Mode Plan -Workers 8
+& D:/coding-agents/earnings/fl-curiosity/freelancehunt/startup.ps1 -Mode Install -Workers 8
 Start-ScheduledTask -TaskName 'Earnings Freelancehunt'
 ```
 
@@ -160,9 +160,9 @@ SELECT url, status FROM file_urls WHERE sha256 = '...';
 
 ```powershell
 python -X utf8 -B run.py --module fl_curiosity.runs.fh_deploy cut --ref main
-python -X utf8 -B run.py --module fl_curiosity.runs.fh_deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-curiosity/data --solve-challenges
-python -X utf8 -B run.py --module fl_curiosity.runs.fh_deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-curiosity/data --folder D:/coding-agents/earnings/headless/fl-curiosity/data/freelancehunt/v2 --db D:/coding-agents/earnings/freelancehunt-v2.sqlite --solve-challenges
-python -X utf8 -B run.py --module fl_curiosity.runs.fh_deploy rollback --data D:/coding-agents/earnings/headless/fl-curiosity/data --solve-challenges
+python -X utf8 -B run.py --module fl_curiosity.runs.fh_deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-curiosity/data
+python -X utf8 -B run.py --module fl_curiosity.runs.fh_deploy deploy fh-YYYY.MM.DD-N --data D:/coding-agents/earnings/headless/fl-curiosity/data --folder D:/coding-agents/earnings/headless/fl-curiosity/data/freelancehunt/v2 --db D:/coding-agents/earnings/freelancehunt-v2.sqlite
+python -X utf8 -B run.py --module fl_curiosity.runs.fh_deploy rollback --data D:/coding-agents/earnings/headless/fl-curiosity/data
 ```
 
 `test` и `cut` для каждого прогона создают новую папку `data/test-runs/<номер>` с пустыми тестовыми базами; на время прогона она же служит корнем баз (`FL_CURIOSITY_RESULTS_DIR`) и запускают `check.py` в чистой копии. Каждый тест обязан работать со своей новой базой: `verify_recovery` останавливает тест, который открыл рабочую базу или базу другого теста. После успеха тестовые базы удаляются, после ошибки остаются для разбора. Рабочие базы не используются. `cut` после успеха ставит тег. `deploy` убивает работающий сборщик (supervisor и работника по их `supervisor.json`/`launch.json`), ждёт освобождения блокировок, переключает копию, запускает сбор и проверяет его состояние; при неудаче возвращает прежний тег.

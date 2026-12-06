@@ -102,7 +102,6 @@ def main(argv=None):
     p.add_argument("--phase", choices=["all", "discovery", "details", "interleaved"], default="all")
     p.add_argument("--max-requests", type=int)
     p.add_argument("--workers", type=int, default=1)
-    p.add_argument("--solve-challenges", action="store_true")
     a = p.parse_args(argv)
     if a.command != "export" and not a.run:
         p.error("--run is required")
@@ -154,7 +153,6 @@ def main(argv=None):
                 item_limit=item_limit if a.command == "collect" else None,
                 excluded_ids=excluded if a.command == "collect" else (),
                 workers=a.workers,
-                solve_challenges=a.solve_challenges,
             )
             print(json.dumps(result, ensure_ascii=False))
             code = 0 if result["phase_complete"] else 2

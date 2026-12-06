@@ -89,29 +89,15 @@ def saved_records(page):
 
 HTTP_REASONS = {
     "Browser challenge": "browser_challenge",
-    "Not enough lease lifetime for solver": "solver_lease_too_short",
-    "External endpoint required for solver": "solver_external_endpoint_missing",
-    "Cannot verify solver route IP": "solver_ip_unverified",
-    "Solver route IP changed": "solver_ip_changed",
     "Request exceeded total time limit": "request_timeout",
     "Response exceeded total time limit": "response_timeout",
     "Response exceeds byte limit": "response_too_large",
     "Redirect has no Location": "redirect_location_missing",
     "Too many redirects": "redirect_limit",
-    "Solver failed: SolverUnsettled": "solver_unsettled",
     "Upwork route cooling down": "upwork_route_cooling_down",
     "Upwork Cloudflare route blocked": "upwork_cloudflare_route_blocked",
     "upwork_job_private_listing": "upwork_job_private_listing",
-    "Solver route network failure": "solver_route_network_failure",
 }
-for code in (
-    "ERROR_CAPTCHA_UNSOLVABLE",
-    "ERROR_NO_SLOT_AVAILABLE",
-    "ERROR_ZERO_BALANCE",
-    "ERROR_KEY_DOES_NOT_EXIST",
-    "ERROR_PROXY_CONNECTION_FAILED",
-):
-    HTTP_REASONS["Solver failed: SolverError: " + code] = code
 
 
 def safe_reason(error):
