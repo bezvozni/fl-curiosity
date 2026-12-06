@@ -55,6 +55,8 @@ from ..paths import UPWORK_DATA
 DEFAULT_STATE = UPWORK_DATA / "all-orders"
 PAGINATION_REVISION = 1
 CLAIM_SECONDS = 900
+# Windows sharing violations: access denied, file in use, lock violation.
+SHARING_ERRORS = (5, 32, 33)
 # Detail runs looked at per scheduling pass; the first claimable one wins.
 ROOTS_PER_PASS = 64
 CLAIM_RENEWAL_MARGIN_SECONDS = 300
@@ -993,7 +995,13 @@ def main(argv=None):
 
         def checkpoint(state, result):
             write_json(args.state / "schedule.json", state)
-            write_json(args.state / "result.json", result)
+            try:
+                write_json(args.state / "result.json", result)
+            except OSError as error:
+                # result.json is for monitors and people; one of them holding it open on
+                # Windows skips this copy, and the next result replaces it.
+                if getattr(error, "winerror", None) not in SHARING_ERRORS:
+                    raise
 
         def stopping():
             while not stop.wait(0.2):
