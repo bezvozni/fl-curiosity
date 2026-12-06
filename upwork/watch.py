@@ -488,20 +488,30 @@ class Watch:
         if not self.refresh_days or now - self._refresh_checked < REFRESH_CHECK_SECONDS:
             return
         self._refresh_checked = now
-        since = datetime.fromtimestamp(now - self.refresh_days * 86400, timezone.utc)
+        # Start from read job pages (tasks), then look each record up by its key. Joining
+        # records to tasks by URL had no index: on the 33 GB queue it spun for hours (06.12).
         rows = self.store.db.execute(
-            "SELECT r.url,r.published_at,max(resp.fetched_at) FROM records r "
-            "JOIN tasks t ON t.url=r.url AND t.kind='detail' AND t.status='done' "
+            "SELECT t.url,max(resp.fetched_at) FROM tasks t "
+            "JOIN runs run ON run.id=t.run_id AND run.platform='upwork' "
             "JOIN responses resp ON resp.task_id=t.id "
-            "WHERE r.platform='upwork' AND r.kind='job' "
-            "AND json_extract(r.data_json,'$.capture_kind')='detail' "
-            "AND julianday(r.published_at) >= julianday(?) GROUP BY r.url",
-            (since.isoformat(),),
+            "WHERE t.kind='detail' AND t.status='done' GROUP BY t.url"
         ).fetchall()
-        for url, published, fetched in rows:
+        for url, fetched in rows:
             try:
-                age = now - datetime.fromisoformat(published.replace("Z", "+00:00")).timestamp()
-            except (AttributeError, ValueError):
+                identity = parser.job_link(url)[0]
+            except (TypeError, ValueError):
+                continue
+            row = self.store.db.execute(
+                "SELECT published_at FROM records WHERE platform='upwork' AND kind='job' "
+                "AND record_id=?",
+                (identity,),
+            ).fetchone()
+            try:
+                published = datetime.fromisoformat(row[0].replace("Z", "+00:00")).timestamp()
+            except (AttributeError, TypeError, ValueError):
+                continue
+            age = now - published
+            if age > self.refresh_days * 86400:
                 continue
             if now - fetched < refresh_interval(age, self.refresh_minimum):
                 continue
