@@ -1,18 +1,17 @@
-"""Fiverr: start the category catalogue collector and keep it running.
+"""Fiverr: collect into one database (fiverr-v7.sqlite) and keep collecting.
 
-A supervisor restarts the catalogue worker after a crash and stops when stop.requested
-appears in the collection folder. The worker walks the category listings (with the
-filters and sorts of a campaign, if one is given), saves gig pages, rankings and
-observed media. Results go to D:/coding-agents/earnings/fiverr-catalogue.sqlite.
+The queue of pages lives in the same database (fiverr/collect.py). The collection starts
+from the category directory, walks every category with the seller filters and sorts, and
+saves gigs, sellers, all reviews, portfolios and media files. Debug files of failed pages
+and downloaded media go to the collector folder (default data/fiverr/collect).
 
-    python -X utf8 -B run.py --module fl_curiosity.runs.fiverr_collect --directory data/fiverr/catalogue --workers 8 --media-workers 4 --solve-challenges
+    python -X utf8 -B run.py --module fl_curiosity.runs.fiverr_collect --workers 4 --media-workers 2 --solve-challenges
 
-Options: --directory PATH (required), --workers N, --media-workers N, --batch-requests N,
---pause SECONDS, --solve-challenges, --category URL (repeat), --campaign PLAN.json.
-Autostart after logon: runs/fiverr_autostart.ps1.
+Options: --db PATH, --directory PATH, --workers N, --media-workers N, --pause SECONDS,
+--max-requests N (a probe: stops when done or idle), --solve-challenges.
 """
 
-from ..fiverr.internals.service import main
+from ..fiverr.collect import main
 
 if __name__ == "__main__":
     raise SystemExit(main())

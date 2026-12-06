@@ -54,7 +54,7 @@ class Site:
         self.closed += 1
 
 
-class CollectTest(unittest.TestCase):
+class Database(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.root = Path(self.folder.name)
@@ -84,6 +84,8 @@ class CollectTest(unittest.TestCase):
             "SELECT status,attempts,ready_at,error FROM queue WHERE url=?", (url,)
         ).fetchone()
 
+
+class CollectTest(Database):
     def test_listing_gig_and_seller_are_saved_and_followed(self):
         self.queue(CATEGORY, GIG, SELLER)
         site = Site(PAGES)
@@ -107,7 +109,11 @@ class CollectTest(unittest.TestCase):
         self.assertIn("listing", kinds)
         failed = self.db.execute("SELECT count(*) FROM queue WHERE status='failed'").fetchone()
         self.assertEqual(failed[0], result["failed"])
-        self.assertEqual(0, result["tasks"].get("pending", 0))
+        # Only the gig's media files wait: this run has no media workers.
+        pending = self.db.execute(
+            "SELECT DISTINCT kind FROM queue WHERE status='pending'"
+        ).fetchall()
+        self.assertEqual([("media",)], pending)
         incidents = list((self.root / "state" / "incidents").glob("*.json"))
         self.assertEqual(result["failed"], len(incidents))
         record = json.loads(incidents[0].read_text(encoding="utf-8"))
@@ -176,6 +182,112 @@ class CollectTest(unittest.TestCase):
     def test_gig_links_are_queued_without_their_query(self):
         self.queue(GIG + "?context_referrer=listing&pos=3")
         self.assertEqual("pending", self.row(GIG)[0])
+
+
+class CDN:
+    """A fake CDN answering byte ranges of one file per URL."""
+
+    def __init__(self, files, content_type="video/mp4"):
+        self.files = files
+        self.content_type = content_type
+        self.last_headers = {}
+        self.requests = []
+
+    def get(self, url, *, headers=None):
+        self.requests.append((url, headers))
+        data = self.files[url]
+        start, end = (int(x) for x in headers["Range"][6:].split("-"))
+        end = min(end, len(data) - 1)
+        self.last_headers = {
+            "Content-Type": self.content_type,
+            "Content-Range": f"bytes {start}-{end}/{len(data)}",
+        }
+        return data[start : end + 1], 206, url
+
+    def close(self):
+        pass
+
+
+class MediaTest(Database):
+    def test_one_variant_per_item_and_no_avatars(self):
+        data = collect.BY_KIND["gig"].parse(PAGES[GIG], GIG)
+        urls = collect.media_wanted("gig", data)
+        slides = {
+            ref["source_path"].split(".slide.")[0]
+            for ref in data["media_references"]
+            if ".slide." in ref["source_path"]
+        }
+        # One file per gallery slide and the seller's intro video; no portfolio previews.
+        self.assertEqual(len(slides) + 1, len(urls))
+        video = [
+            ref["url"]
+            for ref in data["media_references"]
+            if ref["source_path"] == "gallery.slides[0].slide.videoSrc"
+        ]
+        self.assertIn(video[0], urls)
+        self.assertEqual(
+            [],
+            collect.media_wanted(
+                "gig",
+                {
+                    "media_references": [
+                        {
+                            "url": "https://fiverr-res.cloudinary.com/a.jpg",
+                            "source_path": "x",
+                            "scope": "seller_avatar",
+                        },
+                        {
+                            "url": "https://example.com/a.jpg",
+                            "source_path": "y",
+                            "scope": "gig_gallery",
+                        },
+                    ]
+                },
+            ),
+        )
+
+    def test_file_is_downloaded_in_ranges_once(self):
+        url = "https://fiverr-res.cloudinary.com/video/upload/v1/a.mp4"
+        data = bytes(range(256)) * 50000  # 12.8 MB: two ranges
+        with collect.transaction(self.database) as db:
+            collect.add(db, [url], time.time(), "media")
+        cdn = CDN({url: data})
+        collector = collect.Collector(
+            self.database,
+            self.root / "state",
+            lambda: Site({}),
+            workers=1,
+            media_workers=1,
+            media_transport_factory=lambda: cdn,
+            pause=0,
+        )
+        result = collector.run(until_idle=True)
+        self.assertEqual(1, result["media"])
+        self.assertEqual(2, len(cdn.requests))
+        row = self.db.execute("SELECT sha256,path,bytes,content_type FROM media_files").fetchone()
+        self.assertEqual(len(data), row[2])
+        self.assertEqual("video/mp4", row[3])
+        self.assertEqual(data, (self.root / "state" / "media" / row[1]).read_bytes())
+        self.assertEqual("done", self.row(url)[0])
+
+    def test_html_instead_of_media_is_a_failure(self):
+        url = "https://fiverr-res.cloudinary.com/images/a.jpg"
+        with collect.transaction(self.database) as db:
+            collect.add(db, [url], time.time(), "media")
+        cdn = CDN({url: b"<html>denied</html>"}, content_type="text/html")
+        collector = collect.Collector(
+            self.database,
+            self.root / "state",
+            lambda: Site({}),
+            workers=1,
+            media_workers=1,
+            media_transport_factory=lambda: cdn,
+            pause=0,
+        )
+        collector.run(until_idle=True)
+        status, attempts, _, error = self.row(url)
+        self.assertEqual(("pending", 1), (status, attempts))
+        self.assertIn("not_media_content_type", error)
 
 
 class DirectoryTest(unittest.TestCase):

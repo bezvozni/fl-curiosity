@@ -31,10 +31,10 @@ PLATFORMS = {
         "heartbeat": "result.json",
     },
     "fiverr": {
-        "state": FIVERR_DATA / "catalogue",
+        "state": FIVERR_DATA / "collect",
         "database": FIVERR_V7_DB,
         "stop": "stop.requested",
-        "heartbeat": "checkpoint.json",
+        "heartbeat": "status.json",
     },
 }
 HEARTBEAT_STALE = 600

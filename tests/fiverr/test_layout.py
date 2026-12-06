@@ -1,7 +1,7 @@
 """Fiverr boundaries (docs/adr/0006-layout-for-editing.md).
 
-A kind file in kinds/ does not reach the network, Store, legacy/ or the machinery in
-internals/; db/ does not know the kinds; parsing/ and urls.py stay pure; every module in
+A kind file in kinds/ does not reach the network, Store, legacy/ or the collector; db/ does
+not know the kinds; parsing/ and urls.py stay pure; every module in
 kinds/ is registered and its KIND.kind matches its file name.
 """
 
@@ -19,7 +19,7 @@ NETWORK = ("fl_curiosity.transport", "fl_curiosity.network", "fl_curiosity.gatew
 FORBIDDEN = {
     "urls": (PACKAGE + ".", "fl_curiosity.store", *NETWORK),
     "parsing": (
-        PACKAGE + ".internals",
+        PACKAGE + ".collect",
         PACKAGE + ".fetch",
         PACKAGE + ".db",
         PACKAGE + ".kinds",
@@ -28,7 +28,7 @@ FORBIDDEN = {
         *NETWORK,
     ),
     "kinds": (
-        PACKAGE + ".internals",
+        PACKAGE + ".collect",
         PACKAGE + ".fetch",
         PACKAGE + ".legacy",
         PACKAGE + ".sdk",
@@ -36,14 +36,14 @@ FORBIDDEN = {
         *NETWORK,
     ),
     "fetch": (
-        PACKAGE + ".internals",
+        PACKAGE + ".collect",
         PACKAGE + ".db",
         PACKAGE + ".kinds",
         PACKAGE + ".legacy",
         "fl_curiosity.store",
     ),
     "db": (
-        PACKAGE + ".internals",
+        PACKAGE + ".collect",
         PACKAGE + ".fetch",
         PACKAGE + ".parsing",
         PACKAGE + ".kinds",
@@ -52,13 +52,7 @@ FORBIDDEN = {
     ),
 }
 LEGACY_USERS = {"legacy"}
-# Known debt: two compatibility entry points of the v6 observation store import upward lazily.
-KNOWN_UPWARD = {
-    "fiverr/db/observations.py -> fl_curiosity.fiverr.internals.gig",
-    "fiverr/db/observations.py -> fl_curiosity.fiverr.internals.gig.build_rows",
-    "fiverr/db/observations.py -> fl_curiosity.fiverr.internals.search",
-    "fiverr/db/observations.py -> fl_curiosity.fiverr.internals.search.read_pages",
-}
+KNOWN_UPWARD = set()
 
 
 def module_name(path):

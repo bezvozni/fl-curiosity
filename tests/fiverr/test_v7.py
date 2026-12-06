@@ -1,4 +1,4 @@
-"""Fiverr v7: kinds/ save real pages by Fiverr's ids, journals keep changes, replay is offline."""
+"""Fiverr v7: kinds/ save real pages by Fiverr's ids, journals keep changes."""
 
 import json
 from pathlib import Path
@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from urllib.parse import parse_qsl, urlsplit
 
-from fl_curiosity.fiverr import parser, replay
+from fl_curiosity.fiverr import parser
 from fl_curiosity.fiverr.urls import seller_reviews_url
 from fl_curiosity.model import ParseError, Request
 from fl_curiosity.fiverr.db.core import prepare, transaction
@@ -30,25 +30,6 @@ CATEGORY = "https://www.fiverr.com/categories/programming-tech/website-developme
 CATEGORY_BODY = (FIXTURES / "discovery" / "category.json").read_bytes()
 SELLER = "https://www.fiverr.com/user134"
 SELLER_BODY = (FIXTURES / "discovery" / "seller.json").read_bytes()
-
-
-def queue(path, pages):
-    """A catalogue queue database holding the given (url, task kind, fetched_at, body)."""
-    db = sqlite3.connect(path)
-    db.executescript(
-        "CREATE TABLE tasks(id INTEGER PRIMARY KEY, url TEXT, kind TEXT);"
-        "CREATE TABLE responses(task_id INTEGER PRIMARY KEY, fetched_at REAL,"
-        " status_code INTEGER, sha256 TEXT, body BLOB);"
-    )
-    for number, (url, kind, at, body, *status) in enumerate(pages, 1):
-        db.execute("INSERT INTO tasks VALUES(?,?,?)", (number, url, kind))
-        db.execute(
-            "INSERT INTO responses VALUES(?,?,?,?,?)",
-            (number, at, status[0] if status else 200, "", body),
-        )
-    db.commit()
-    db.close()
-    return path
 
 
 class V7(unittest.TestCase):
@@ -187,52 +168,6 @@ class V7(unittest.TestCase):
             len({card["gig_id"] for card in data["cards"]}),
             self.rows("SELECT count(*) FROM gigs WHERE detail_observed_at IS NULL")[0][0],
         )
-
-    def test_replay_builds_v7_from_archive_without_network(self):
-        archive = queue(
-            self.root / "queue.sqlite",
-            [
-                (SEARCH, "listing", 1759237990, SEARCH_BODY),
-                (CATEGORY, "listing", 1759237991, CATEGORY_BODY),
-                (GIG, "detail", 1759309885, GIG_BODY),
-                (SELLER, "detail", 1759309886, SELLER_BODY),
-                (GIG, "detail", 1759309887, b"<html>no data</html>"),
-                ("https://www.fiverr.com/unknown/x/y", "detail", 1759309888, b"{}"),
-                (GIG, "detail", 1759309889, b"error page", 500),
-            ],
-        )
-        with (
-            patch("socket.socket", side_effect=AssertionError("network")),
-            patch("fl_curiosity.fiverr.sdk.GatewayClient", side_effect=AssertionError),
-        ):
-            result = replay.project(archive, self.database)
-        self.assertEqual({"listing": 2, "gig": 1, "seller": 1}, result["saved"])
-        self.assertEqual({"gig": 1}, result["failed"])
-        self.assertEqual(1, result["skipped"])
-        self.assertEqual(GIG, result["errors"][0]["url"])
-        self.assertEqual(2, self.rows("SELECT count(*) FROM listings")[0][0])
-        self.assertEqual(1, self.rows("SELECT count(*) FROM gig_snapshots")[0][0])
-        outcomes = dict(self.rows("SELECT outcome,count(*) FROM archive_pages GROUP BY outcome"))
-        self.assertEqual({"saved": 4, "failed": 1, "skipped": 1}, outcomes)
-        # A collector cycle later: only pages not yet in the database are parsed.
-        self.assertEqual(0, replay.project(archive, self.database)["pages"])
-        positions = self.rows("SELECT count(*) FROM listing_positions")[0][0]
-        again = replay.project(archive, self.database, again=True)
-        self.assertEqual(result["saved"], again["saved"])
-        self.assertEqual(1, self.rows("SELECT count(*) FROM gig_snapshots")[0][0])
-        self.assertEqual(positions, self.rows("SELECT count(*) FROM listing_positions")[0][0])
-
-    def test_new_archived_pages_are_projected_incrementally(self):
-        path = self.root / "queue.sqlite"
-        queue(path, [(SEARCH, "listing", 1759237990, SEARCH_BODY)])
-        self.assertEqual({"listing": 1}, replay.project(path, self.database)["saved"])
-        db = sqlite3.connect(path)
-        db.execute("INSERT INTO tasks VALUES(2,?,?)", (GIG, "detail"))
-        db.execute("INSERT INTO responses VALUES(2,1759309885,200,'',?)", (GIG_BODY,))
-        db.commit()
-        db.close()
-        result = replay.project(path, self.database)
-        self.assertEqual(({"gig": 1}, 1), (result["saved"], result["pages"]))
 
     def test_other_database_versions_are_refused(self):
         other = self.root / "v6.sqlite"
