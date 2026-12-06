@@ -68,6 +68,7 @@ CREATE TABLE tasks(
  UNIQUE(run_id,url,kind));
 CREATE INDEX task_queue ON tasks(run_id,status,ready_at,id);
 CREATE INDEX task_url ON tasks(url,kind,status);
+CREATE INDEX task_ready ON tasks(kind,status,error,ready_at);
 CREATE TABLE responses(
  task_id INTEGER PRIMARY KEY REFERENCES tasks(id), fetched_at REAL NOT NULL,
  status_code INTEGER NOT NULL, sha256 TEXT NOT NULL, body BLOB NOT NULL);
@@ -127,6 +128,10 @@ class Store:
             # Lookups of a page's tasks by URL (Upwork refresh scheduling); older queues
             # get the index on first open.
             self.db.execute("CREATE INDEX IF NOT EXISTS task_url ON tasks(url,kind,status)")
+            # Due tasks of one kind across all runs (Upwork detail scheduling).
+            self.db.execute(
+                "CREATE INDEX IF NOT EXISTS task_ready ON tasks(kind,status,error,ready_at)"
+            )
             self.db.commit()
         except BaseException:
             self.db.rollback()
