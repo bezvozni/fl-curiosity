@@ -169,36 +169,77 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(child.poll.call_count, 3)
         child.kill.assert_not_called()
 
-    def test_fatal_exit_is_not_restarted_and_returns_clean_supervisor_exit(self):
-        self.launch.return_value = self.child(2)
+    def test_fatal_exit_writes_a_report_and_restarts_after_a_long_pause(self):
+        self.launch.side_effect = [self.child(2), self.child(0)]
         self.assertEqual(self.run_service(), 0)
-        self.launch.assert_called_once()
-        self.assertFalse(self.clock.sleeps)
-        self.assertEqual(self.receipt()["status"], "blocked")
-        self.assertEqual(self.receipt()["last_exit_code"], 2)
+        self.assertEqual(self.launch.call_count, 2)
+        self.assertEqual(sum(self.clock.sleeps), service.BLOCKED_RETRY_SECONDS)
+        self.assertEqual(self.receipt()["status"], "complete")
+        reports = sorted((self.args.state / "incidents").glob("*-service-exit-1.json"))
+        self.assertEqual(len(reports), 1)
+        report = read_json(reports[0])
+        self.assertEqual(report["exit_code"], 2)
+        self.assertEqual(report["outcome"], "blocked")
 
     def test_fresh_blocked_worker_survives_cleanup_failure_exit_one(self):
+        calls = []
+
         def launch(*args, **kwargs):
-            write_json(
-                self.args.state / "worker.json",
-                dict(pid=123, started_at=self.clock.now(), outcome="blocked", exit_code=2),
-            )
-            return self.child(1)
+            calls.append(True)
+            if len(calls) == 1:
+                write_json(
+                    self.args.state / "worker.json",
+                    dict(pid=123, started_at=self.clock.now(), outcome="blocked", exit_code=2),
+                )
+                return self.child(1)
+            return self.child(0, pid=124)
 
         self.launch.side_effect = launch
         self.run_service()
-        self.launch.assert_called_once()
-        self.assertEqual(self.receipt()["status"], "blocked")
+        self.assertEqual(self.launch.call_count, 2)
+        self.assertEqual(sum(self.clock.sleeps), service.BLOCKED_RETRY_SECONDS)
 
     def test_fresh_fatal_result_survives_failure_to_write_worker_receipt(self):
+        calls = []
+
         def launch(*args, **kwargs):
-            write_json(self.args.state / "result.json", {"fatal": True})
-            return self.child(1)
+            calls.append(True)
+            if len(calls) == 1:
+                write_json(self.args.state / "result.json", {"fatal": True, "head_cycles": 7})
+                return self.child(1)
+            return self.child(0, pid=124)
 
         self.launch.side_effect = launch
         self.run_service()
-        self.launch.assert_called_once()
-        self.assertEqual(self.receipt()["status"], "blocked")
+        self.assertEqual(self.launch.call_count, 2)
+        report = read_json(next((self.args.state / "incidents").glob("*-service-exit-1.json")))
+        self.assertEqual(report["result"], {"fatal": True, "head_cycles": 7})
+
+    def test_crash_report_keeps_frames_and_types_but_never_messages(self):
+        def launch(*args, stderr, **kwargs):
+            stderr.write(
+                b"Traceback (most recent call last):\n"
+                b'  File "D:\\x\\fl_curiosity\\upwork\\watch.py", line 905, in run_watch\n'
+                b"    watch.accept(role, task, acquired, observation)\n"
+                b"fl_curiosity.store.LostClaim: http://user:secret@proxy.example:8080 lost\n"
+            )
+            stderr.flush()
+            return self.child(1)
+
+        children = iter([None, self.child(0, pid=124)])
+
+        def dispatch(*args, **kwargs):
+            first = next(children)
+            return launch(*args, **kwargs) if first is None else first
+
+        self.launch.side_effect = dispatch
+        self.run_service()
+        raw = next((self.args.state / "incidents").glob("*-service-exit-1.json")).read_text()
+        report = json.loads(raw)
+        self.assertEqual(report["traceback_frames"], ["watch.py:905:run_watch"])
+        self.assertEqual(report["exception_types"], ["fl_curiosity.store.LostClaim"])
+        self.assertNotIn("secret", raw)
+        self.assertNotIn("proxy.example", raw)
 
     def test_stale_foreign_receipts_do_not_classify_new_crash_as_blocked(self):
         self.args.state.mkdir()

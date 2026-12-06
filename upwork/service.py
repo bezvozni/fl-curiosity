@@ -1,4 +1,9 @@
-"""Restart the existing Upwork watch after crashes; preserve STOP and fatal outcomes."""
+"""Keep the Upwork watch running: after any exit but STOP, write a report and start it again.
+
+A crash, a fatal outcome or a lost gateway never ends collection by itself (Ars, 2026-12-06):
+each exit leaves incidents/<time>-service-exit-<n>.json for agents and people, and the watch
+starts again after a pause. Only the STOP file or a finished bounded run (--max-requests) ends it.
+"""
 
 from hashlib import sha256
 import errno
@@ -6,6 +11,7 @@ import http.client
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -13,6 +19,7 @@ import urllib.error
 import urllib.request
 
 from ..artifacts import absolute_path, run_lock, write_json
+from ..artifacts import write_json as write_report
 from .watch import arguments
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -119,6 +126,93 @@ def outcome_after_exit(state, child_pid, previous_worker, previous_result):
     return outcome
 
 
+# Re-trying a fatal outcome waits longer: it can be a full disk or a broken queue.
+BLOCKED_RETRY_SECONDS = 900
+FRAME = re.compile(rb'^\s*File "([^"]{1,400})", line (\d+), in ([\w<>.]{1,200})\s*$')
+EXCEPTION = re.compile(rb"^([A-Za-z_][\w.]{0,200})(?::|$)")
+
+
+def crash_frames(raw):
+    """Traceback frames and exception types only: messages can carry proxy credentials."""
+    frames = []
+    errors = []
+    for line in raw.splitlines():
+        frame = FRAME.match(line)
+        if frame:
+            path, number, function = frame.groups()
+            name = re.split(r"[\\/]", path.decode("utf-8", "replace"))[-1]
+            frames.append(f"{name}:{int(number)}:{function.decode('ascii', 'replace')}")
+            continue
+        error = EXCEPTION.match(line)
+        if error and (
+            error.group(1).endswith((b"Error", b"Exception", b"Claim")) or b"." in error.group(1)
+        ):
+            errors.append(error.group(1).decode("ascii", "replace"))
+    return frames[-40:], errors[-5:]
+
+
+def read_from(path, offset, limit=262144):
+    try:
+        with path.open("rb") as handle:
+            size = os.fstat(handle.fileno()).st_size
+            handle.seek(max(offset, size - limit))
+            return handle.read(limit)
+    except FileNotFoundError:
+        return b""
+
+
+def json_or_none(path):
+    _, raw = artifact_snapshot(path)
+    if raw is None:
+        return None
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return None
+
+
+def exit_report(state, *, number, child_pid, code, outcome, seconds, stderr_from, clock):
+    """One JSON file per exit: what ended, how, and where it stood. No raw messages."""
+    frames, errors = crash_frames(read_from(state / "service.stderr.log", stderr_from))
+    result = json_or_none(state / "result.json")
+    picked = None
+    if isinstance(result, dict):
+        keys = (
+            "fatal",
+            "status",
+            "head_cycles",
+            "head_age_seconds",
+            "incidents",
+            "last_incident",
+            "results_errors",
+            "last_results_error",
+            "counts_sampled_at",
+        )
+        picked = {key: result.get(key) for key in keys if key in result}
+    report = dict(
+        role="service",
+        at=clock(),
+        start_number=number,
+        child_pid=child_pid,
+        exit_code=code,
+        outcome=outcome or "crashed",
+        seconds_running=round(seconds, 1),
+        exception_types=errors,
+        traceback_frames=frames,
+        worker=json_or_none(state / "worker.json"),
+        result=picked,
+        stderr_log=str(state / "service.stderr.log"),
+    )
+    folder = state / "incidents"
+    stamp = time.strftime("%Y%m%dT%H%M%S", time.gmtime(clock()))
+    path = folder / f"{stamp}-service-exit-{number}.json"
+    try:
+        write_report(path, report)
+    except OSError:
+        return None
+    return path
+
+
 def run_service(
     args,
     *,
@@ -176,6 +270,8 @@ def run_service(
                 previous_worker, _ = artifact_snapshot(state / "worker.json")
                 previous_result, _ = artifact_snapshot(state / "result.json")
                 started_monotonic = monotonic()
+                stderr_path = state / "service.stderr.log"
+                stderr_from = stderr_path.stat().st_size if stderr_path.exists() else 0
                 with (
                     (state / "service.stdout.log").open("ab") as stdout,
                     (state / "service.stderr.log").open("ab") as stderr,
@@ -212,16 +308,29 @@ def run_service(
                 if stop.exists():
                     break
                 outcome = outcome_after_exit(state, child.pid, previous_worker, previous_result)
-                if code == 2 or outcome == "blocked":
-                    publish(status="blocked", next_retry_at=None)
-                    return 0
-                if code == 0 or outcome in ("complete", "stopped"):
+                blocked = code == 2 or outcome == "blocked"
+                if not blocked and (code == 0 or outcome in ("complete", "stopped")):
                     publish(status=outcome or "complete", next_retry_at=None)
                     return 0
+                report = exit_report(
+                    state,
+                    number=starts,
+                    child_pid=child.pid,
+                    code=code,
+                    outcome="blocked" if blocked else outcome,
+                    seconds=monotonic() - started_monotonic,
+                    stderr_from=stderr_from,
+                    clock=clock,
+                )
                 if monotonic() - started_monotonic >= 300:
                     delay = 30
-                publish(status="retrying", next_retry_at=clock() + delay)
-                if not pause(delay):
+                wait = max(delay, BLOCKED_RETRY_SECONDS) if blocked else delay
+                publish(
+                    status="blocked_retrying" if blocked else "retrying",
+                    next_retry_at=clock() + wait,
+                    last_report=None if report is None else str(report),
+                )
+                if not pause(wait):
                     break
                 delay = min(900, delay * 2)
             publish(status="stopped", next_retry_at=None)
