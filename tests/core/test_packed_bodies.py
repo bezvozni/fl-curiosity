@@ -1,5 +1,6 @@
 """Store(keep_bodies=...): kept bodies are compressed and read back raw, the rest are empty."""
 
+from contextlib import closing
 from hashlib import sha256
 from pathlib import Path
 import sqlite3
@@ -40,7 +41,8 @@ class PackedBodies(unittest.TestCase):
             self.assertEqual(raw, body)
             self.assertEqual(digest, sha256(body).hexdigest())
             store.db.close()
-            with sqlite3.connect(path) as plain:
+            # sqlite3's context manager only commits; closing frees the file for Windows cleanup.
+            with closing(sqlite3.connect(path)) as plain:
                 stored = plain.execute("SELECT body FROM responses").fetchone()[0]
             self.assertTrue(stored.startswith(PACKED))
             self.assertLess(len(stored), len(body) // 10)
