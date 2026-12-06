@@ -1,6 +1,7 @@
 """All-category discovery, immediate detail admission and lower-priority backfill."""
 
 import argparse
+from contextlib import closing
 import gzip
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -9,6 +10,7 @@ import math
 import os
 from pathlib import Path
 import queue
+import sqlite3
 import threading
 import time
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -88,6 +90,14 @@ def partition_sources(url, metadata):
 
 REFRESH_CHECK_SECONDS = 300
 LISTING_BODIES = frozenset({"listing"})
+
+
+def parse_time(value):
+    return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+
+
+def read_results(path):
+    return sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=30)
 
 
 def refresh_interval(age, minimum):
@@ -488,29 +498,24 @@ class Watch:
         if not self.refresh_days or now - self._refresh_checked < REFRESH_CHECK_SECONDS:
             return
         self._refresh_checked = now
-        # Start from read job pages (tasks), then look each record up by its key. Joining
-        # records to tasks by URL had no index: on the 33 GB queue it spun for hours (06.12).
-        rows = self.store.db.execute(
-            "SELECT t.url,max(resp.fetched_at) FROM tasks t "
-            "JOIN runs run ON run.id=t.run_id AND run.platform='upwork' "
-            "JOIN responses resp ON resp.task_id=t.id "
-            "WHERE t.kind='detail' AND t.status='done' GROUP BY t.url"
-        ).fetchall()
-        for url, fetched in rows:
+        if self.results is None or not Path(self.results).exists():
+            return
+        # The schedule comes from the v2 database (indexed by publication time), never from
+        # the queue: scanning the 33 GB queue every 5 minutes stalled collection (06.12).
+        since = datetime.fromtimestamp(now - self.refresh_days * 86400, timezone.utc)
+        with closing(read_results(self.results)) as db:
+            rows = db.execute(
+                "SELECT url,published_at,detail_observed_at FROM jobs "
+                "WHERE published_at >= ? AND detail_observed_at IS NOT NULL "
+                "AND availability='available'",
+                (since.strftime("%Y-%m-%dT%H:%M:%S"),),
+            ).fetchall()
+        for url, published, observed in rows:
             try:
-                identity = parser.job_link(url)[0]
-            except (TypeError, ValueError):
-                continue
-            row = self.store.db.execute(
-                "SELECT published_at FROM records WHERE platform='upwork' AND kind='job' "
-                "AND record_id=?",
-                (identity,),
-            ).fetchone()
-            try:
-                published = datetime.fromisoformat(row[0].replace("Z", "+00:00")).timestamp()
+                age = now - parse_time(published)
+                fetched = parse_time(observed)
             except (AttributeError, TypeError, ValueError):
                 continue
-            age = now - published
             if age > self.refresh_days * 86400:
                 continue
             if now - fetched < refresh_interval(age, self.refresh_minimum):
