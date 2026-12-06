@@ -1922,6 +1922,35 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(fresh["id"], retry["id"])
         self.assertEqual(2, retry["attempts"])
 
+    def test_settled_private_details_stay_out_of_the_scheduling_pass(self):
+        from fl_curiosity.upwork import parser, watch as watch_module
+
+        watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
+        ids = ["~%02d" % number for number in range(1, 6)]
+        self.head(watch, ids, next_page=False)
+        with self.store.db:
+            self.store.db.execute(
+                "UPDATE tasks SET status='blocked',error=?,attempts=1 WHERE kind='detail' "
+                "AND url NOT LIKE '%~05%'",
+                (parser.JOB_PRIVATE,),
+            )
+        original = watch_module.ROOTS_PER_PASS
+        watch_module.ROOTS_PER_PASS = 1
+        try:
+            role, task = watch.choose(2)
+        finally:
+            watch_module.ROOTS_PER_PASS = original
+        self.assertEqual("detail", role)
+        self.assertTrue(task["url"].endswith("~05"))
+        plan = " ".join(
+            row[3]
+            for row in self.store.db.execute(
+                "EXPLAIN QUERY PLAN SELECT id FROM tasks "
+                "WHERE kind='detail' AND status='pending' AND ready_at<=1"
+            )
+        )
+        self.assertIn("task_ready", plan)
+
     def test_long_ip_cooldown_refuses_admission_without_waiting_or_changing_history(self):
         from unittest.mock import patch
 

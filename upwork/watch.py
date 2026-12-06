@@ -40,6 +40,7 @@ from .details import (
     detail_queue,
     detail_summary,
     retryable_saved_error,
+    retryable_saved_error_sql,
 )
 from .polite import (
     PoliteTransport,
@@ -54,6 +55,8 @@ from ..paths import UPWORK_DATA
 DEFAULT_STATE = UPWORK_DATA / "all-orders"
 PAGINATION_REVISION = 1
 CLAIM_SECONDS = 900
+# Detail runs looked at per scheduling pass; the first claimable one wins.
+ROOTS_PER_PASS = 64
 CLAIM_RENEWAL_MARGIN_SECONDS = 300
 UNKNOWN_HUB_ACQUISITION = "Hub lease acquisition outcome unknown"
 
@@ -458,12 +461,36 @@ class Watch:
         # Unattempted new details precede older retries and historical discovery.
         # A local IP refusal did not reach the target; retain its freshness
         # without rewriting the durable attempt count.
+        # Saved outcomes that are never retried (private, closed, 404) stay out in SQL:
+        # the watch asks this on every pass, and reading each of them every time stalls it.
+        retryable, reasons = retryable_saved_error_sql("error")
+        skipped = sorted(self.quarantined_task_ids)
+        # Three branches, so that each one seeks the task_ready index instead of reading
+        # every detail task the queue has ever held.
         roots = self.store.db.execute(
-            "SELECT r.id FROM runs r JOIN tasks t ON r.id=t.run_id "
+            "SELECT r.id FROM ("
+            "SELECT id,run_id,attempts,error FROM tasks "
+            "WHERE kind='detail' AND status='pending' AND ready_at<=? "
+            "UNION ALL SELECT id,run_id,attempts,error FROM tasks "
+            f"WHERE kind='detail' AND status IN ('blocked','failed') AND {retryable} "
+            "AND ready_at<=? "
+            "UNION ALL SELECT id,run_id,attempts,error FROM tasks "
+            "WHERE kind='detail' AND status='running' AND lease_until<=? AND ready_at<=?"
+            ") t CROSS JOIN runs r ON r.id=t.run_id "
             "WHERE r.platform='upwork' AND r.scope='detail' AND r.mode='live' "
-            "AND (t.status IN ('pending','blocked','failed') OR t.status='running' AND t.lease_until<=?) AND t.ready_at<=? "
-            "ORDER BY (t.attempts>0 AND COALESCE(t.error,'')!=?),r.started_at DESC",
-            (self.clock(), self.clock(), "Upwork route cooling down"),
+            f"AND t.id NOT IN ({','.join('?' for _ in skipped)}) "
+            "ORDER BY (t.attempts>0 AND COALESCE(t.error,'')!=?),r.started_at DESC "
+            "LIMIT ?",
+            (
+                self.clock(),
+                *reasons,
+                self.clock(),
+                self.clock(),
+                self.clock(),
+                *skipped,
+                "Upwork route cooling down",
+                ROOTS_PER_PASS,
+            ),
         ).fetchall()
         for row in roots:
             task = self.candidate(row[0], owner, "detail")
@@ -471,9 +498,10 @@ class Watch:
                 return "detail", task
         self.schedule_refreshes()
         for row in self.store.db.execute(
-            "SELECT DISTINCT t.run_id FROM tasks t JOIN runs r ON r.id=t.run_id "
-            "WHERE r.platform='upwork' AND r.scope='detail_refresh' AND r.mode='live' "
-            "AND t.status='pending' AND t.ready_at<=? ORDER BY r.started_at",
+            "SELECT DISTINCT t.run_id FROM tasks t CROSS JOIN runs r ON r.id=t.run_id "
+            "WHERE t.kind='detail' AND t.status='pending' AND t.ready_at<=? "
+            "AND r.platform='upwork' AND r.scope='detail_refresh' AND r.mode='live' "
+            "ORDER BY r.started_at",
             (self.clock(),),
         ).fetchall():
             task = self.candidate(row[0], owner, "detail")

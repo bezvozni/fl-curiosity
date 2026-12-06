@@ -53,6 +53,24 @@ def retryable_saved_error(reason):
     )
 
 
+def retryable_saved_error_sql(column):
+    """SQL twin of retryable_saved_error for a queue column: (condition, parameters).
+
+    Lets the scheduler skip outcomes that are never retried (private, closed, 404) inside
+    SQLite instead of reading every one of them on each scheduling pass.
+    """
+    reasons = sorted(
+        RETRYABLE_CHALLENGES
+        | RETRYABLE_ROUTE_FAILURES
+        | RETRYABLE_ADMISSION_FAILURES
+        | {"Upwork route cooling down", "HTTP 408", "HTTP 429"}
+    )
+    condition = (
+        f"({column} IN ({','.join('?' for _ in reasons)}) OR {column} GLOB 'HTTP 5[0-9][0-9]')"
+    )
+    return condition, tuple(reasons)
+
+
 def detail_queue(store, identities=None, *, quarantined_tasks=()):
     """Seed actual detail URLs, once per ID; no fabricated source/HTTP observation."""
     clause = ""
