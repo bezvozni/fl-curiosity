@@ -11,7 +11,7 @@ external (with "items": known gig URLs and an optional "source").
     python -X utf8 -B run.py --module fl_curiosity.runs.fiverr_discover --input request.json --output result.json
 """
 
-from ..fiverr.internals.discover import main
+from ..fiverr.discover import main
 
 if __name__ == "__main__":
     raise SystemExit(main())

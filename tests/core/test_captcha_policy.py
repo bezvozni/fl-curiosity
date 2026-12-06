@@ -25,7 +25,7 @@ class CaptchaPolicyTests(unittest.TestCase):
         for name, arguments in (
             ("fl_curiosity.__main__", ["collect", "upwork", "--help"]),
             ("fl_curiosity.__main__", ["monitor", "upwork", "--help"]),
-            ("fl_curiosity.fiverr.internals.catalogue", ["--help"]),
+            ("fl_curiosity.fiverr.collect", ["--help"]),
             ("fl_curiosity.upwork.details", ["--help"]),
             ("fl_curiosity.upwork.watch", ["--help"]),
             ("fl_curiosity.upwork.upwork", ["--help"]),

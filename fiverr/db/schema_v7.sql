@@ -6,8 +6,8 @@
 -- <entity>_snapshots: a row is added only when the content changes; an identical
 -- observation moves last_seen_at of the latest row (fl_curiosity/snapshots.py).
 -- Listing positions are a history of their own: one row per observed card position.
--- A new version starts from an empty database; v6 (fiverr.sqlite, fiverr-catalogue.sqlite)
--- is left as it is. Times are ISO 8601 UTC.
+-- A new version starts from an empty database. The collector's queue and its downloaded
+-- media files are tables here too: Fiverr has this one database (Ars, 2026-12-06). Times are ISO 8601 UTC.
 
 -- A gig seen only as a listing card has detail_observed_at NULL and data_json NULL.
 CREATE TABLE IF NOT EXISTS gigs (
@@ -106,7 +106,7 @@ CREATE TABLE IF NOT EXISTS review_snapshots (
     PRIMARY KEY(review_id, observed_at)
 ) WITHOUT ROWID;
 
--- Media URLs referenced by a gig page or a portfolio; downloaded files are not tracked here.
+-- Media URLs referenced by a gig page or a portfolio; downloaded files are in media_files.
 CREATE TABLE IF NOT EXISTS media (
     owner_kind TEXT NOT NULL,  -- gig or portfolio_project
     owner_key TEXT NOT NULL,
@@ -183,19 +183,6 @@ CREATE TABLE IF NOT EXISTS portfolio_snapshots (
     PRIMARY KEY(username, observed_at)
 ) WITHOUT ROWID;
 
--- Which archived pages (queue.sqlite responses) are already in this database, and how they
--- went: saved, failed (with the parse error) or skipped (no known kind). A collector projects
--- only pages not listed here; a replay with --again processes every page once more.
-CREATE TABLE IF NOT EXISTS archive_pages (
-    archive TEXT NOT NULL,
-    task_id INTEGER NOT NULL,
-    observed_at TEXT NOT NULL,
-    kind TEXT,
-    outcome TEXT NOT NULL CHECK(outcome IN ('saved','failed','skipped')),
-    error TEXT,
-    PRIMARY KEY(archive, task_id)
-) WITHOUT ROWID;
-
 -- The collector's queue (fiverr/collect.py): every page URL once. status pending waits for
 -- ready_at; done is fetched again once ready_at (its refresh time) has passed; failed (404,
 -- 410) is never fetched again; running is reset to pending when a collector starts.
@@ -212,3 +199,13 @@ CREATE TABLE IF NOT EXISTS queue (
 
 CREATE INDEX IF NOT EXISTS queue_ready ON queue(kind, ready_at)
     WHERE status IN ('pending','done');
+
+-- Downloaded media files (queue kind "media"): <collector folder>/media/<path>, by URL.
+CREATE TABLE IF NOT EXISTS media_files (
+    url TEXT PRIMARY KEY,
+    sha256 TEXT NOT NULL,
+    path TEXT NOT NULL,
+    bytes INTEGER NOT NULL,
+    content_type TEXT NOT NULL,
+    downloaded_at TEXT NOT NULL
+) WITHOUT ROWID;

@@ -26,7 +26,7 @@
 - **`gig`** — Gig page: the gig, its seller block, categories, published reviews and media URLs.
 - **`seller`** — Seller profile: the seller's data and the gigs the profile declares in gigsData.
 
-Таблицы, которые не пишет напрямую ни одна сущность (общие записи `db/core.py`, журналы, служебные): `portfolio_project_snapshots`, `portfolio_snapshots`, `archive_pages`, `queue`.
+Таблицы, которые не пишет напрямую ни одна сущность (общие записи `db/core.py`, журналы, служебные): `portfolio_project_snapshots`, `portfolio_snapshots`, `queue`, `media_files`.
 
 ## Связи таблиц
 
@@ -162,14 +162,6 @@ erDiagram
         TEXT data_json
         TEXT last_seen_at
     }
-    archive_pages {
-        TEXT archive PK
-        INTEGER task_id PK
-        TEXT observed_at
-        TEXT kind
-        TEXT outcome
-        TEXT error
-    }
     queue {
         TEXT url PK
         TEXT kind
@@ -179,6 +171,14 @@ erDiagram
         TEXT error
         TEXT added_at
         TEXT done_at
+    }
+    media_files {
+        TEXT url PK
+        TEXT sha256
+        TEXT path
+        INTEGER bytes
+        TEXT content_type
+        TEXT downloaded_at
     }
 ```
 
@@ -313,7 +313,7 @@ Reviews from gig pages and from every page of the seller reviews API (kinds/revi
 
 ### `media`
 
-Media URLs referenced by a gig page or a portfolio; downloaded files are not tracked here.
+Media URLs referenced by a gig page or a portfolio; downloaded files are in media_files.
 
 Пишут: `gig`.
 
@@ -407,19 +407,6 @@ The seller's portfolio index: how many projects Fiverr reports and which were li
 | `data_json` | TEXT | NOT NULL |  |
 | `last_seen_at` | TEXT | NOT NULL |  |
 
-### `archive_pages`
-
-Which archived pages (queue.sqlite responses) are already in this database, and how they went: saved, failed (with the parse error) or skipped (no known kind). A collector projects only pages not listed here; a replay with --again processes every page once more.
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| `archive` | TEXT | PK |  |
-| `task_id` | INTEGER | PK |  |
-| `observed_at` | TEXT | NOT NULL |  |
-| `kind` | TEXT |  |  |
-| `outcome` | TEXT | NOT NULL |  |
-| `error` | TEXT |  |  |
-
 ### `queue`
 
 The collector's queue (fiverr/collect.py): every page URL once. status pending waits for ready_at; done is fetched again once ready_at (its refresh time) has passed; failed (404, 410) is never fetched again; running is reset to pending when a collector starts.
@@ -434,3 +421,16 @@ The collector's queue (fiverr/collect.py): every page URL once. status pending w
 | `error` | TEXT |  |  |
 | `added_at` | TEXT | NOT NULL |  |
 | `done_at` | TEXT |  |  |
+
+### `media_files`
+
+Downloaded media files (queue kind "media"): <collector folder>/media/<path>, by URL.
+
+| Поле | Тип | Ограничения | Описание |
+|---|---|---|---|
+| `url` | TEXT | PK |  |
+| `sha256` | TEXT | NOT NULL |  |
+| `path` | TEXT | NOT NULL |  |
+| `bytes` | INTEGER | NOT NULL |  |
+| `content_type` | TEXT | NOT NULL |  |
+| `downloaded_at` | TEXT | NOT NULL |  |

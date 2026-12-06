@@ -24,5 +24,5 @@
 - `tests/core/test_core.py` — атомарность транзакций, rollback при ошибке, отсутствие дублей при повторе, офлайн `replay`.
 - `tests/core/test_platforms.py` — чистый разбор реальных сохранённых фикстур Fiverr и Upwork без сети.
 - `tests/core/test_legacy_fields.py` — сохранение нулей, `None`, совпадение ID и нативных полей.
-- `tests/fiverr/test_fiverr_observations.py` — неизменяемость наблюдений Fiverr и независимость записей.
+- `tests/fiverr/test_v7.py` — Fiverr: журналы снимков v7 не теряют прежние наблюдения (хранилище наблюдений v6 удалено 06.12.2026, issue #91).
 - `tests/upwork/test_collect.mjs` — неизменяемость raw, проверка целостности и восстановление очереди после сбоя.

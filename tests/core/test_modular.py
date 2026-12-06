@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch, Mock
 
-from fl_curiosity.tests.paths import FIVERR_FIXTURES, FREELANCEHUNT_FIXTURES, STATE_TESTS
+from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES, STATE_TESTS
 from fl_curiosity.freelancehunt import api_resources
 from fl_curiosity.model import ParseError
 from fl_curiosity.freelancehunt.internals.pool import shot_pool
@@ -246,40 +246,6 @@ class ModularTests(unittest.TestCase):
                     [r.data for r in records],
                     raw["data"] if isinstance(raw["data"], list) else [raw["data"]],
                 )
-
-    def test_file_loader_defaults_to_hub_and_keeps_selected_route(self):
-        from fl_curiosity.fiverr.internals.gig_loader import load_gig
-        from fl_curiosity.fiverr.contracts import read_json, write_json
-
-        body = (
-            FIVERR_FIXTURES / "gig-audits/20261001T091125Z-video-editor/response.sanitized.html"
-        ).read_text(encoding="utf-8")
-        with tempfile.TemporaryDirectory(dir=STATE_TESTS) as temp:
-            root = Path(temp)
-            request = root / "request.json"
-            write_json(
-                request,
-                {
-                    "item": {
-                        "url": "https://www.fiverr.com/user173/do-professional-video-editing-or-whatever-you-want"
-                    },
-                    "config": {"hub_provider": "chosen-exit"},
-                },
-            )
-            requester = Mock(return_value=Mock(status_code=200, text=body, headers={}))
-            result = read_json(load_gig(request, root / "raw/gig.json", requester=requester))
-            self.assertTrue(result["ok"])
-            self.assertEqual(requester.call_args.args[1]["provider"], "hub")
-            self.assertEqual(requester.call_args.args[1]["hub_provider"], "chosen-exit")
-
-    def test_legacy_paid_provider_cannot_become_network_fallback(self):
-        from fl_curiosity.fiverr.fetch.providers import request_page
-
-        with patch(
-            "fl_curiosity.fiverr.fetch.providers.get", side_effect=AssertionError("network")
-        ):
-            with self.assertRaisesRegex(ValueError, "legacy_provider_removed"):
-                request_page("https://www.fiverr.com/", {"provider": "scraperapi"})
 
     def test_upwork_api_import_preserves_zero_and_unknown_native_fields(self):
         from fl_curiosity.upwork.api import import_response, connect

@@ -21,7 +21,6 @@ python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosi
 
 ```powershell
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity.freelancehunt shot project URL --output FILE
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity.fiverr.fiverr_bulk_details --input REQUEST --output RESULT
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity.upwork.upwork collect --help
 ```
 
@@ -198,11 +197,9 @@ lease/proxy URL, тела и серверные client/applicant данные в
 77 найденных ранее ID, 21 detail, глобальных циклов 0. Это наблюдаемая остановка
 на прежнем unknown guard, не синтетическое событие успешного глобального сбора.
 
-## Fiverr: массовый каталог
+## Fiverr: сборщик на одной базе
 
-Команда `python fl-curiosity/run.py --module fl_curiosity.fiverr.internals.catalogue` сама открывает действующий `telemetry.observe`; обёртка `monitored` не требуется. Производитель `fiverr`, `role=catalogue`, `operation=catalogue_crawl`, `command=fl_parsing.fiverr.catalogue` (прежнее имя пакета, см. ниже). В `collector.values` передаются `status`, `updated_at`, `categories` (обнаруженные категории), `unique_gigs` (уникальные gig ID из выдач/деталей), `saved_gigs` (подробные гиги), `portfolio_projects` (полные ответы проектов), `media_files`/`media_bytes` (различные SHA-256 и их размеры), `unresolved_media`, `failed_media`, `tasks` со статусами общей очереди и `stop_reason`. Ноль — измеренный ноль; `full_catalogue_complete`, `all_reviews`, `all_seller_projects` остаются false. `frontier_exhausted` не означает полноту Fiverr. В `requests_this_invocation`, если поле присутствует, входят задания текущей команды без bootstrap каталога и CDN-файлов; общий HTTP-счётчик SDK имеет прежний смысл.
-
-Ошибки отдельных объектов не обнуляют найденные данные. `uncertain_acquisition_or_solver` прекращает всю новую сеть до сверки канонического состояния; `cache_missing_or_changed` не подтверждает наличие старых файлов. `paused/request_budget` означает конец ограниченной пробы, `paused/disk_space` — нехватку установленного запаса места. Публичный URL, ответы API, пути файлов, credentials и solver payload в этот контракт не входят. Порядок локальных БД и бинарных файлов остаётся у производителя.
+Команда `python fl-curiosity/run.py --module fl_curiosity.runs.fiverr_collect` (`fiverr/collect.py`) сама открывает `telemetry.observe`; производитель `fiverr`, `command=fl_parsing.fiverr.collect`. Раз в 30 секунд в `collector.values` уходят `fetched`, `saved`, `failed`, `media` (счётчики этого запуска) и `queue_pending`/`queue_running`/`queue_done`/`queue_failed` (таблица `queue` в v7). Тот же снимок с `updated_at` пишется в `status.json` папки сборщика (`data/fiverr/collect`); утренний отчёт считает его возраст пульсом. Ноль — измеренный ноль. `queue_failed` — только 404/410; остальные сбои ждут повтора в `queue_pending` (ADR-0008), их подробности — в `incidents/`. Публичный URL, ответы, пути файлов, credentials и solver payload в этот контракт не входят.
 
 ## Имя команды в телеметрии
 
