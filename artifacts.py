@@ -43,7 +43,9 @@ def write_json(path, value):
         # A short-lived Windows reader can deny DELETE sharing on the old file.
         # Retry publication of the same complete temporary file, never the work
         # that produced it. Persistent and unrelated errors still reach callers.
-        delays = (0.01, 0.02, 0.04, 0.08, 0.16)
+        # A monitor or a person reading a large result.json can hold it for seconds,
+        # so the retries span about ten seconds before the error stops the caller.
+        delays = (0.01, 0.02, 0.04, 0.08, 0.16, 0.32, 0.64, 1.0, 1.0, 2.0, 2.0, 3.0)
         for attempt in range(len(delays) + 1):
             try:
                 temp.replace(path)

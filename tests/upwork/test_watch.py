@@ -1922,6 +1922,40 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(fresh["id"], retry["id"])
         self.assertEqual(2, retry["attempts"])
 
+    def test_monitor_holding_result_json_does_not_stop_the_watch(self):
+        from unittest.mock import patch
+        from fl_curiosity.upwork import watch as watch_module
+
+        actual = watch_module.write_json
+        refused = []
+
+        def publish(path, value):
+            if Path(path).name == "result.json" and not refused:
+                refused.append(path)
+                error = PermissionError("held by a reader")
+                error.winerror = 5
+                raise error
+            actual(path, value)
+
+        def fake_run(store, factory, *, checkpoint, **options):
+            checkpoint({"head_cycles": 1}, {"fatal": False})
+            checkpoint({"head_cycles": 2}, {"fatal": False})
+            return {"fatal": False}
+
+        with tempfile.TemporaryDirectory(dir=STATE_TESTS) as tmp:
+            state = Path(tmp) / "state"
+            arguments = ["--db", str(Path(tmp) / "queue.sqlite"), "--state", str(state)]
+            arguments += ["--results", str(Path(tmp) / "v2.sqlite")]
+            with (
+                patch.object(watch_module, "write_json", side_effect=publish),
+                patch.object(watch_module, "run_watch", side_effect=fake_run),
+            ):
+                self.assertEqual(0, watch_module.main(arguments))
+            self.assertEqual(1, len(refused))
+            self.assertEqual({"fatal": False}, json.loads((state / "result.json").read_text()))
+            schedule = json.loads((state / "schedule.json").read_text())
+            self.assertEqual(2, schedule["head_cycles"])
+
     def test_settled_private_details_stay_out_of_the_scheduling_pass(self):
         from fl_curiosity.upwork import parser, watch as watch_module
 
