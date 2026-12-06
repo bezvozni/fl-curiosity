@@ -1236,7 +1236,51 @@ class WatchTests(unittest.TestCase):
         self.assertIn("subcategory2_uid=34", child)
         self.assertEqual(2, len(types))
         self.assertEqual(3, len(tiers))
-        self.assertEqual([], partition_sources(tiers[0], info))
+        hires = partition_sources(tiers[0], info)
+        self.assertEqual(3, len(hires))
+        self.assertIn("client_hires=1-9", hires[1])
+        self.assertEqual([], partition_sources(hires[0], info))
+
+    def test_saved_capped_partition_is_split_further_after_restart(self):
+        from fl_curiosity.tests.upwork.test_v2 import search_body
+
+        watch = Watch(self.store)
+        source = SOURCE + "&subcategory2_uid=34&t=0&contractor_tier=1"
+        watch.backfill(source)
+        partition = watch.state["partitions"][source]
+        task = self.store.claim(partition["run"], "legacy")
+        query = dict(subcategory2_uid="34", t="0", contractor_tier="1")
+        body = search_body(["~01"], total=10000, query=query)
+        page = Page([Record("~01", "job", "Job", "https://www.upwork.com/jobs/~01", "Brief")], [])
+        self.store.finish(task, page, body, follow=False)
+        partition.update(status="exhausted", pages=1, reported_total=10000, capped=True)
+        restarted = Watch(self.store, deepcopy(watch.state))
+        resumed = restarted.state["partitions"][source]
+        self.assertEqual("partitioned", resumed["status"])
+        self.assertFalse(resumed["capped"])
+        hires = [key for key in restarted.state["partitions"] if "client_hires" in key]
+        self.assertEqual(3, len(hires))
+
+    def test_listing_capped_below_five_hundred_pages_is_split(self):
+        watch = Watch(self.store)
+        source = SOURCE + "&category2_uid=12"
+        watch.backfill(source)
+        partition = watch.state["partitions"][source]
+        metadata = dict(
+            paging=dict(total=3000, offset=950, count=50),
+            per_page=50,
+            categories=[dict(value="12", children=[dict(value="34"), dict(value="56")])],
+            split_options={},
+        )
+        with self.store.db:
+            self.store.db.execute(
+                "UPDATE tasks SET status='done' WHERE run_id=?", (partition["run"],)
+            )
+        watch.finish_partition(partition, source + "&page=20", metadata)
+        self.assertEqual("partitioned", partition["status"])
+        self.assertFalse(partition["capped"])
+        children = [key for key in watch.state["partitions"] if "subcategory2_uid" in key]
+        self.assertEqual(2, len(children))
 
     def test_unknown_paid_outcome_is_retried_and_allows_independent_head(self):
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)

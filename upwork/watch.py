@@ -52,6 +52,9 @@ def search_url(params):
     return parser.BASE + "/nx/search/jobs/?" + urlencode(dict(params, sort="recency", page="1"))
 
 
+CLIENT_HIRES = ("0", "1-9", "10-")
+
+
 def partition_sources(url, metadata):
     """Split an observed capped search using the site's own taxonomy/filter values."""
     params = {
@@ -75,7 +78,18 @@ def partition_sources(url, metadata):
         options = metadata.get("split_options", {}).get(field, [])
         if field not in params and options:
             return [search_url({**params, field: value}) for value in options]
+    # The search page lists no hires facet, but the site accepts these ranges (the
+    # Video & Animation routes in collection-scope.json use them).
+    if "client_hires" not in params:
+        return [search_url({**params, "client_hires": value}) for value in CLIENT_HIRES]
     return []
+
+
+def capped_listing(metadata):
+    """The site stopped paging before its own total: the rest is only reachable by a split."""
+    paging = metadata.get("paging", {})
+    total = paging.get("total")
+    return total is not None and total > paging.get("offset", 0) + paging.get("count", 0)
 
 
 REFRESH_CHECK_SECONDS = 300
@@ -205,6 +219,10 @@ class Watch:
                 if not self.unfinished(sweep["run"]):
                     self.discard_sweep(sweep["run"])
             for partition in list(self.state["partitions"].values()):
+                if partition["status"] == "exhausted" and partition.get("capped"):
+                    # Capped before finer splits existed: split it from its saved last page.
+                    self.resplit_capped(partition)
+                    continue
                 if partition["status"] == "pending" and not self.unfinished(partition["run"]):
                     row = store.db.execute(
                         "SELECT t.url,r.body FROM tasks t JOIN responses r ON r.task_id=t.id WHERE t.run_id=? ORDER BY t.id DESC LIMIT 1",
@@ -292,11 +310,8 @@ class Watch:
             "SELECT count(*) FROM tasks WHERE run_id=? AND status='done'", (partition["run"],)
         ).fetchone()[0]
         total = metadata.get("paging", {}).get("total")
-        children = (
-            partition_sources(url, metadata)
-            if total is not None and total > metadata["per_page"] * 500
-            else []
-        )
+        # Split whenever the paging ended short of the total, wherever the site's cap lies.
+        children = partition_sources(url, metadata) if capped_listing(metadata) else []
         for source in children:
             self.backfill(source)
         partition["status"] = "partitioned" if children else "exhausted"
@@ -306,6 +321,27 @@ class Watch:
             and total > metadata["paging"]["offset"] + metadata["paging"]["count"]
             and not children
         )
+
+    def resplit_capped(self, partition):
+        row = self.store.db.execute(
+            "SELECT t.url,r.body FROM tasks t JOIN responses r ON r.task_id=t.id "
+            "WHERE t.run_id=? AND t.status='done' ORDER BY t.id DESC LIMIT 1",
+            (partition["run"],),
+        ).fetchone()
+        if row is None or not row["body"]:
+            return
+        try:
+            page = parser.parse(row["body"], row["url"], "listing")
+        except ParseError:
+            return
+        metadata = page.records[0].data.get("search_page", {}) if page.records else {}
+        if not capped_listing(metadata):
+            return
+        children = partition_sources(row["url"], metadata)
+        for source in children:
+            self.backfill(source)
+        if children:
+            partition.update(status="partitioned", capped=False)
 
     def create(self, source, scope, fresh=False):
         return self.store.start("upwork", source, scope=scope, fresh=fresh)

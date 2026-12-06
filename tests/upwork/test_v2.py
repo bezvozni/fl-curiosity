@@ -18,7 +18,7 @@ SEARCH = parser.BASE + "/nx/search/jobs/?sort=recency&page=1"
 JOB = parser.BASE + "/jobs/~01"
 
 
-def search_body(jobs, total=10000):
+def search_body(jobs, total=10000, query=None):
     root = dict(
         vuex=dict(
             jobsSearch=dict(
@@ -33,7 +33,7 @@ def search_body(jobs, total=10000):
                 ],
                 paging=dict(total=total, offset=0, count=len(jobs)),
                 jobsPerPage=10,
-                searchQueryCache=dict(sort="recency", page="1"),
+                searchQueryCache=dict(sort="recency", page="1", **(query or {})),
             )
         )
     )
