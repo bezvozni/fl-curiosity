@@ -1,4 +1,4 @@
-"""Freelancehunt deploy: drain, switch, verify, roll back; the user's STOP is untouched."""
+"""Freelancehunt deploy: stop (kill), switch, verify, roll back."""
 
 from pathlib import Path
 import tempfile
@@ -19,7 +19,7 @@ class FakeSystem:
     def __init__(self, test):
         self.test, self.clock, self.bad, self.head = test, 1000.0, set(), None
         self.launched, self.calls = [], []
-        self.passes, self.test_data, self.layouts = True, [], []
+        self.passes, self.test_data, self.layouts, self.stopped = True, [], [], []
 
     def git(self, *args, cwd=None):
         self.calls.append(args)
@@ -41,7 +41,6 @@ class FakeSystem:
 
     def launch(self, prod, data, layout, workers, solve):
         watch = Path(layout["folder"])
-        self.test.assertFalse((watch / "DRAIN").exists())
         self.launched.append((self.head, workers, solve))
         self.layouts.append(layout)
         write_json(
@@ -55,6 +54,10 @@ class FakeSystem:
             },
         )
         write_json(watch / "supervisor.json", {"restarts": 0})
+
+    def stop(self, folder):
+        self.stopped.append(Path(folder))
+        return True
 
     def sleep(self, seconds):
         self.clock += seconds
@@ -89,20 +92,11 @@ class DeployTest(unittest.TestCase):
         self.assertEqual((record["previous"], record["current"]), ("fh-2", "fh-1"))
         self.assertEqual(set(record["layouts"]), {"fh-1", "fh-2"})
 
-    def test_new_layout_drains_the_old_folder_and_rollback_reopens_it(self):
+    def test_new_layout_and_rollback_reopens_the_old_folder(self):
         self.deployer.deploy("fh-1")
         old = self.deployer.default_layout()
         new = {"folder": str(self.watch.parent / "v2"), "database": str(self.results / "v2.sqlite")}
-        drained = []
-        original = self.deployer.checkout
-
-        def checkout(commit):
-            drained.append(Path(old["folder"], "DRAIN").exists())
-            original(commit)
-
-        self.deployer.checkout = checkout
         self.deployer.deploy("fh-2", layout=new)
-        self.assertEqual(drained, [True])
         self.assertEqual(self.system.layouts[-1], new)
         self.deployer.rollback()
         self.assertEqual(self.system.layouts[-1], old)
@@ -116,13 +110,6 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(layouts["fh-1"], self.deployer.default_layout())
         self.assertEqual(self.system.layouts[-1]["database"], str(self.deployer.database))
 
-    def test_user_stop_refuses_and_survives(self):
-        (self.watch / "STOP").write_text("user")
-        with self.assertRaisesRegex(DeployError, "STOP"):
-            self.deployer.deploy("fh-1")
-        self.assertEqual((self.watch / "STOP").read_text(), "user")
-        self.assertEqual((self.system.launched, self.system.calls), ([], []))
-
     def test_failed_release_restores_previous(self):
         self.deployer.deploy("fh-1")
         self.system.bad.add("commit-fh-2")
@@ -131,23 +118,12 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(self.system.launched[-1][0], "commit-fh-1")
         self.assertEqual(read_json(self.deployer.record_path)["current"], "fh-1")
 
-    def test_live_worker_is_never_replaced(self):
+    def test_running_worker_is_killed_before_the_switch(self):
         with run_lock(self.watch):
-            with self.assertRaisesRegex(DeployError, "drain"):
+            # The fake kill cannot free this lock, so the deploy waits and gives up.
+            with self.assertRaisesRegex(DeployError, "collector stop"):
                 self.deployer.deploy("fh-1")
-        self.assertEqual(self.system.launched, [])
-        self.assertFalse((self.watch / "DRAIN").exists())
-
-    def test_stop_during_drain_prevents_start(self):
-        original = self.deployer.checkout
-
-        def checkout(commit):
-            original(commit)
-            (self.watch / "STOP").touch()
-
-        self.deployer.checkout = checkout
-        with self.assertRaisesRegex(DeployError, "STOP"):
-            self.deployer.deploy("fh-1")
+        self.assertEqual(self.system.stopped, [self.watch])
         self.assertEqual(self.system.launched, [])
 
     def test_each_test_gets_new_databases(self):

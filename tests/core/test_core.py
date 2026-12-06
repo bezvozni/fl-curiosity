@@ -649,30 +649,6 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(["pending", "complete"], [row["status"] for row in summaries])
         self.assertEqual([0, 1], [row["observed_records"] for row in summaries])
 
-    def test_monitor_stop_file_prevents_any_network(self):
-        from contextlib import redirect_stdout
-        import io
-        from fl_curiosity.__main__ import main
-
-        stop = Path(self.tmp.name) / "stop"
-        stop.write_text("stop", encoding="utf-8")
-        with (
-            patch("fl_curiosity.__main__.HubTransport") as transport,
-            redirect_stdout(io.StringIO()),
-        ):
-            result = main(
-                [
-                    "--db",
-                    str(Path(self.tmp.name) / "monitor.sqlite"),
-                    "monitor",
-                    "freelancehunt",
-                    "--stop-file",
-                    str(stop),
-                ]
-            )
-        self.assertEqual(0, result)
-        transport.assert_not_called()
-
     def test_gateway_error_keeps_domain_allowlist_and_hides_credentials(self):
         from fl_curiosity.gateway import GatewayError
 

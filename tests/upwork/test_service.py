@@ -102,72 +102,27 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.ready.call_count, 3)
         self.launch.assert_called_once()
 
-    def test_stop_before_start_prevents_hub_and_child_calls(self):
-        self.args.state.mkdir()
-        (self.args.state / "STOP").touch()
-        self.run_service()
-        self.ready.assert_not_called()
-        self.launch.assert_not_called()
-        self.assertEqual(self.receipt()["status"], "stopped")
-
-    def test_stop_interrupts_hub_wait(self):
-        self.ready.return_value = False
-        self.clock.after_sleep = lambda: (self.args.state / "STOP").touch()
-        self.run_service()
-        self.assertEqual(sum(self.clock.sleeps), 1)
-        self.launch.assert_not_called()
-
-    def test_stop_interrupts_crash_backoff(self):
-        self.launch.return_value = self.child(1)
-        self.clock.after_sleep = lambda: (self.args.state / "STOP").touch()
-        self.run_service()
-        self.launch.assert_called_once()
-        self.assertEqual(sum(self.clock.sleeps), 1)
-        self.assertEqual(self.receipt()["status"], "stopped")
-
-    def test_stop_during_child_waits_for_exit_without_termination(self):
+    def test_keyboard_interrupt_kills_the_owned_child_tree(self):
         child = Mock(pid=123)
-        child.poll.side_effect = [None, None, 1]
+        child.poll.return_value = None
         self.launch.return_value = child
-
-        def stop_after_complete():
-            (self.args.state / "STOP").touch()
-            write_json(
-                self.args.state / "worker.json",
-                dict(pid=123, started_at=self.clock.now(), outcome="complete", exit_code=0),
-            )
-
-        self.clock.after_sleep = stop_after_complete
-        self.run_service()
-        self.assertEqual(child.poll.call_count, 3)
-        child.terminate.assert_not_called()
-        child.kill.assert_not_called()
-        self.assertEqual(self.receipt()["status"], "stopped")
-
-    def test_keyboard_interrupt_requests_drain_and_waits_for_owned_child(self):
-        child = Mock(pid=123)
-        child.poll.side_effect = [None, None, 0]
-        self.launch.return_value = child
-        interrupted = [False]
-        original_sleep = self.clock.sleep
 
         def pause(seconds):
-            if not interrupted[0]:
-                interrupted[0] = True
-                raise KeyboardInterrupt
-            original_sleep(seconds)
+            raise KeyboardInterrupt
 
-        service.run_service(
-            self.args,
-            launch=self.launch,
-            ready=self.ready,
-            clock=self.clock.now,
-            monotonic=self.clock.now,
-            sleep=pause,
-        )
-        self.assertTrue((self.args.state / "STOP").exists())
-        self.assertEqual(child.poll.call_count, 3)
-        child.kill.assert_not_called()
+        with patch.object(service, "kill_tree") as kill:
+            result = service.run_service(
+                self.args,
+                launch=self.launch,
+                ready=self.ready,
+                clock=self.clock.now,
+                monotonic=self.clock.now,
+                sleep=pause,
+            )
+        self.assertEqual(0, result)
+        kill.assert_called_once_with(123)
+        self.assertEqual(self.receipt()["status"], "stopped")
+        self.assertFalse((self.args.state / "STOP").exists())
 
     def test_fatal_exit_writes_a_report_and_restarts_after_a_long_pause(self):
         self.launch.side_effect = [self.child(2), self.child(0)]
@@ -433,13 +388,11 @@ class ServiceTests(unittest.TestCase):
                 opener.open.side_effect = error
                 self.assertFalse(service.hub_ready())
 
-    def test_watch_receipts_distinguish_fatal_complete_stop_and_crash(self):
-        for label in ("blocked", "complete", "stopped", "crashed"):
+    def test_watch_receipts_distinguish_fatal_complete_and_crash(self):
+        for label in ("blocked", "complete", "crashed"):
             with self.subTest(label=label):
                 state = self.root / label
                 state.mkdir()
-                if label == "stopped":
-                    (state / "STOP").touch()
                 options = dict(return_value={"fatal": label == "blocked"})
                 if label == "crashed":
                     options = dict(side_effect=OSError("transient close failure"))

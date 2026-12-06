@@ -34,7 +34,7 @@
 
 **Версии страниц заказа.** Сбор перечитывает страницу молодого заказа через четверть его возраста (не чаще раза в 15 мин и не реже раза в сутки) до `--refresh-days` (7 суток) или до ответа «заказ недоступен». Такие задания идут в отдельном прогоне `scope='detail_refresh'` после новых заказов и до фонового каталога. Каждое чтение — новая версия страницы в очереди; журнал v2 сохраняет её, когда содержимое изменилось.
 
-**Сбой не останавливает сбор.** Нерешённая CAPTCHA, страница защиты, неясный исход решателя или неожиданная ошибка пишут файл `<state>/incidents/<время>-<task>-<попытка>.json` (задание, URL, попытка, тип ошибки, фиксированная причина, HTTP-код, sha256 и размер ответа; сам ответ рядом в `<…>.body.gz`, кроме понятных исходов «заказ приватный/закрыт»), задание остаётся в своём статусе, а сбор идёт дальше. Счётчик `incidents` и `last_incident` — в `result.json`. Останавливают сбор только STOP и сбой записи очереди (`queue_commit_failed`). Текст неизвестных исключений не сохраняется: в нём может оказаться адрес прокси с учётными данными.
+**Сбой не останавливает сбор.** Нерешённая CAPTCHA, страница защиты, неясный исход решателя или неожиданная ошибка пишут файл `<state>/incidents/<время>-<task>-<попытка>.json` (задание, URL, попытка, тип ошибки, фиксированная причина, HTTP-код, sha256 и размер ответа; сам ответ рядом в `<…>.body.gz`, кроме понятных исходов «заказ приватный/закрыт»), задание остаётся в своём статусе, а сбор идёт дальше. Счётчик `incidents` и `last_incident` — в `result.json`. Останавливает сбор только сбой записи очереди (`queue_commit_failed`); остановка вручную — `fl_curiosity.stop upwork`. Текст неизвестных исключений не сохраняется: в нём может оказаться адрес прокси с учётными данными.
 
 Новая сущность: файл в `kinds/` по образцу `job.py`, таблицы в `db/schema_v2.sql` (новая версия базы грузится с нуля), строка в `ENTITIES`. Проверка: `tests/upwork/test_v2.py`.
 
@@ -90,9 +90,7 @@ Upwork collect/crawl принимают `--solve-challenges`; собственн
 на новую версию дождаться завершения старых решателей: смешанный режим версий
 не проверен. Ключи читаются существующим credentials-клиентом.
 
-`--stop-file` запрещает новые задания; активные результаты сохраняются,
-собственные lease освобождаются после завершения. Блокировка, постоянная ошибка
-или неизвестный исход CAPTCHA прекращают выдачу новых заданий в этом запуске.
+Ошибка страницы не останавливает запуск: страница ждёт паузу повтора (ADR-0008).
 Активные операции не переключают прокси. Не запускать несколько копий нынешнего
 latest-only monitor ради параллельности: одна первая страница остаётся одним
 заданием, даже при `--workers 64`.
@@ -101,7 +99,7 @@ latest-only monitor ради параллельности: одна первая
 параметры работающего new-orders):
 
 ```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.upwork collect --run fl-curiosity/data/upwork/parallel-run --query category:video-editing --workers 8 --provider auto --limit 50 --max-requests 60 --interval 1000 --solve-challenges --stop-file fl-curiosity/data/upwork/parallel-run/STOP
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.upwork collect --run fl-curiosity/data/upwork/parallel-run --query category:video-editing --workers 8 --provider auto --limit 50 --max-requests 60 --interval 1000 --solve-challenges
 ```
 
 При вызове Python API несколько работников требуют фабрику независимых
@@ -126,7 +124,7 @@ python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.upwork collec
 Команда из earnings:
 
 ```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity --db D:/coding-agents/earnings/upwork-orders.sqlite monitor upwork --provider opera-eu --url "https://www.upwork.com/nx/search/jobs/?subcategory2_uid=1356688570056970240&sort=recency&page=1" --latest-only --retry-failed --interval 60 --max-requests 1 --pause 15 --solve-challenges --stop-file fl-curiosity/data/upwork/new-orders/STOP
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity --db D:/coding-agents/earnings/upwork-orders.sqlite monitor upwork --provider opera-eu --url "https://www.upwork.com/nx/search/jobs/?subcategory2_uid=1356688570056970240&sort=recency&page=1" --latest-only --retry-failed --interval 60 --max-requests 1 --pause 15 --solve-challenges
 ```
 
 Перед повторным запуском проверить PID в `data/upwork/new-orders/worker.json`, чтобы
@@ -140,8 +138,7 @@ python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosi
 Дублирующая задача при неизвестном результате не создаётся.
 Ключ CaptchaAI читает существующий владелец credentials; ключи не передаются в CLI.
 
-Штатная остановка после текущего запроса: создать файл
-`D:/coding-agents/earnings/fl-curiosity/data/upwork/new-orders/STOP`.
+Остановка — убить процесс (Ctrl+C или `fl_curiosity.stop --pid <PID>`).
 Рабочие данные: `D:/coding-agents/earnings/upwork-orders.sqlite` (до 04.12.2026 — `data/upwork/new-orders/orders.sqlite`); текущие stdout/stderr-журналы указаны в `worker.json`.
 Наблюдение: отдельный монитор Upwork `http://127.0.0.1:8885/`.
 
@@ -176,7 +173,7 @@ python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosi
 статистика решений не является ограничителем процесса. Системная
 блокировка рядом с БД исключает второй такой контроллер для той же БД. --cycles N
 задаёт ограниченный запуск; код 2 означает незавершённую очередь или ошибку,
-сохранённые данные остаются. STOP прекращает назначение и ждёт активные запросы.
+сохранённые данные остаются. Остановка — убить процесс: каждая страница — своя транзакция.
 
 Сначала обрабатываются ещё не отработанные ID, начиная со свежих; известные
 завершённые challenge повторяются после интервала с ротацией по времени ошибки.
@@ -190,7 +187,7 @@ JobPosting/заголовка проекта распознаётся отдел
 Рабочие файлы в data/upwork/project-details: worker.json (PID/начало/завершение),
 launcher.json (команда/журналы), result.json (последний цикл); каталог — D:/coding-agents/earnings/upwork-project-details.sqlite
 (подробная проекция). Исходный HTML, хеши, записи и задания остаются в
-D:/coding-agents/earnings/upwork-orders.sqlite. Штатная остановка — data/upwork/project-details/STOP.
+D:/coding-agents/earnings/upwork-orders.sqlite. Остановка — убить процесс (PID в worker.json).
 
 Подробности содержат описание, условия и суммы, навыки, требования, видимые вопросы,
 активность и статистику заказчика, видимую историю и ссылки. Полный main_text и
@@ -329,7 +326,7 @@ applicants не означают отсутствие истории/конку�
 Неизвестная схема сохраняется с исходником как ошибка конкретной страницы.
 
 data/upwork/all-orders хранит schedule.json (границы/разделы), rates.json, worker.json
-и result.json; STOP останавливает назначение и дожидается активных ответов.
+и result.json.
 Основная БД остаётся прежней. Catalogue/HTML в data/upwork/project-details — отдельный
 снимок, watch его автоматически не экспортирует. refresh_saved_details(store)
 обновляет производный разбор сохранённых деталей без новых acquisition/HTTP:
@@ -382,16 +379,17 @@ history/parsers.md; текущие worker/result/schedule находятся
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.service --db D:/coding-agents/earnings/upwork-orders.sqlite --state fl-curiosity/data/upwork/all-orders --provider opera-pool --workers 8 --poll 15 --max-poll 60 --per-ip 15 --solve-challenges
 ```
 
-STOP остаётся на диске и запрещает последующие старты. Активные запросы
-завершаются штатно. Любой другой выход работника, включая критический результат
+Остановка — `run.py --module fl_curiosity.stop upwork`: убивает supervisor вместе
+с работником (PID в `service.json`); Ctrl+C в окне supervisor делает то же. Чтобы
+сбор не поднялся сам, отключить задачу автозапуска. Любой выход работника, включая критический результат
 (хранение, владение, целостность), не останавливает сбор (Ars, 2026-12-06): supervisor
 пишет отчёт `incidents/<время>-service-exit-<n>.json` (код выхода, исход, время работы,
 кадры traceback и типы исключений без текста сообщений, `worker.json`, выборка из
 `result.json`) и запускает работника снова. После критического результата пауза не
-меньше 900 секунд. Supervisor завершается только по STOP или после законченного
+меньше 900 секунд. Supervisor сам завершается только после законченного
 ограниченного прогона (`--max-requests`).
 Код 1 работника означает аварийный выход, код 2 — блокирующий результат;
-`worker.json.outcome` различает crashed, blocked, stopped и complete.
+`worker.json.outcome` различает crashed, blocked и complete.
 Приватный `service.json` содержит состояние supervisor и время следующего
 запуска, `service.stdout.log` и `service.stderr.log` дописываются между попытками.
 Секретов и отдельной копии CAPTCHA-guard supervisor не создаёт.
@@ -403,7 +401,7 @@ SQLite с WAL и synchronous=FULL сохраняет ответ, наблюде�
 потере JSON-checkpoint. Страницы, которые программа не закончила из-за аварии,
 возвращаются в очередь при следующем запуске; старые попытки, ответы и
 ограничения частоты сохраняются. С одной очередью работает одна программа,
-поэтому срока у отметки «занято» нет. Долгое ожидание и STOP-drain не теряют
+поэтому срока у отметки «занято» нет. Долгое ожидание не теряет
 уже полученный ответ.
 
 `install_service.ps1` по умолчанию только печатает точное определение будущей

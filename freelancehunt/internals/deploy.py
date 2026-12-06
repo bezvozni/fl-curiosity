@@ -6,8 +6,8 @@ deploy <tag>       drain the collector, switch the checkout, start, verify or ro
 rollback           deploy the previous tag
 status             show the release and the collector state
 
-A deploy pauses the collector with its own DRAIN file. STOP belongs to the user: it is
-never created or removed here, and a present STOP refuses the deploy.
+A deploy stops the running collector by killing its supervisor's process tree (issue #85:
+there are no STOP or DRAIN files; each page is saved in its own transaction).
 
 Each release runs with its own layout: a service folder (queue, captures, logs) and a
 result database. The layout is recorded per tag, so a rollback reopens the folder and
@@ -26,6 +26,7 @@ from pathlib import Path
 
 from ...artifacts import read_json, run_lock, write_json
 from ...paths import DATA_DIR, DEV_TOOLS, FREELANCEHUNT_DB, REPO_ROOT
+from ...stop import kill_tree, receipt_pid
 
 EARNINGS = Path("D:/coding-agents/earnings")
 PROD = EARNINGS / ".prod-fh"
@@ -127,6 +128,15 @@ class System:
         if subprocess.run(command, env=env).returncode:
             raise DeployError("the collector process was not created")
 
+    def stop(self, folder):
+        """Kill the collector of this folder (its supervisor and worker); False if none."""
+        killed = False
+        for receipt in ("supervisor.json", "launch.json"):
+            pid = receipt_pid(Path(folder) / receipt, "pid")
+            if pid is not None:
+                killed = kill_tree(pid) or killed
+        return killed
+
     def sleep(self, seconds):
         time.sleep(seconds)
 
@@ -176,11 +186,6 @@ class Deployer:
         record = load(self.record_path) if record is None else record
         return record.get("layouts", {}).get(tag) or self.default_layout()
 
-    def require_no_stop(self, *layouts):
-        for layout in layouts or (self.default_layout(),):
-            if (Path(layout["folder"]) / "STOP").exists():
-                raise DeployError("the user's STOP file is present; nothing was changed")
-
     def test(self, ref):
         """Check a commit on new databases; keep them only when the check fails."""
         commit = self.system.git("rev-parse", "--verify", ref + "^{commit}")
@@ -221,7 +226,6 @@ class Deployer:
     def start(self, commit, layout, workers, solve, settle):
         # The first status of a fresh checkout is slow; the launch reads its commit the same way.
         self.system.git("status", "--porcelain", cwd=self.prod)
-        self.require_no_stop(layout)
         watch = Path(layout["folder"])
         watch.mkdir(parents=True, exist_ok=True)
         began = self.system.now()
@@ -245,22 +249,18 @@ class Deployer:
             raise DeployError("the collector did not stay healthy")
 
     def switch(self, commit, running, layout, workers, solve, settle):
-        """Drain the running layout's collector, then start the commit on its own layout."""
+        """Stop the running layout's collector, then start the commit on its own layout."""
         folders = {Path(running["folder"]), Path(layout["folder"])}
-        drain = Path(running["folder"]) / "DRAIN"
-        drain.parent.mkdir(parents=True, exist_ok=True)
-        write_json(drain, {"reason": "deploy", "commit": commit})
-        try:
-            # Accepted requests and saves finish first, so this can take minutes.
-            wait(
-                self.system,
-                lambda: all(idle(folder) for folder in folders),
-                1800,
-                "collector drain",
-            )
-            self.checkout(commit)
-        finally:
-            drain.unlink(missing_ok=True)
+        for folder in folders:
+            if not idle(folder):
+                self.system.stop(folder)
+        wait(
+            self.system,
+            lambda: all(idle(folder) for folder in folders),
+            120,
+            "collector stop",
+        )
+        self.checkout(commit)
         self.start(commit, layout, workers, solve, settle)
 
     def deploy(self, tag, workers=8, solve=False, settle=60, layout=None):
@@ -270,7 +270,6 @@ class Deployer:
         current = record.get("current")
         running = self.layout(current, record)
         layout = layout or self.layout(tag, record)
-        self.require_no_stop(running, layout)
         commit = self.system.git("rev-parse", "--verify", tag + "^{commit}")
         try:
             self.switch(commit, running, layout, workers, solve, settle)
@@ -303,7 +302,6 @@ class Deployer:
         state = load(watch / "process.json")
         return {
             "release": record,
-            "stop": (watch / "STOP").exists(),
             "idle": idle(watch),
             **{
                 k: state.get(k)

@@ -41,7 +41,6 @@ def main(argv=None):
             sub.add_argument("--no-details", action="store_true")
             sub.add_argument("--solve-challenges", action="store_true")
             sub.add_argument("--workers", type=int, default=1)
-            sub.add_argument("--stop-file", type=Path, help="Stop after active requests finish")
             if name == "monitor":
                 sub.add_argument(
                     "--latest-only",
@@ -109,9 +108,6 @@ def main(argv=None):
                 discovered_requests=None,
                 response_bytes=None,
             )
-            if args.command == "monitor" and args.stop_file and args.stop_file.exists():
-                output({"status": "stopped", "reason": "stop_file"})
-                return 0
 
             def make_transport():
                 return HubTransport(
@@ -140,7 +136,6 @@ def main(argv=None):
                         if args.workers > 1
                         else {}
                     ),
-                    stop_requested=(lambda: args.stop_file.exists()) if args.stop_file else None,
                 )
             if latest_only:
                 result.update(polling_scope="first_page_only", full_catalogue_complete=False)
@@ -153,9 +148,6 @@ def main(argv=None):
             deadline = time.monotonic() + args.interval
             with telemetry.waiting("интервал после закрытия транспорта", args.interval):
                 while time.monotonic() < deadline:
-                    if args.stop_file and args.stop_file.exists():
-                        output({"status": "stopped", "reason": "stop_file"})
-                        return 0
                     time.sleep(min(1, max(0, deadline - time.monotonic())))
     except KeyboardInterrupt:
         output(

@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 import gzip
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 import sqlite3
@@ -400,7 +401,10 @@ class Collector:
         summary = self.summary()
         telemetry.progress(summary)
         try:
-            write_json(self.directory / STATUS, {"updated_at": utc().isoformat(), **summary})
+            write_json(
+                self.directory / STATUS,
+                {"pid": os.getpid(), "updated_at": utc().isoformat(), **summary},
+            )
         except (OSError, TypeError, ValueError):
             pass
 

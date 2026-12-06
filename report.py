@@ -2,7 +2,7 @@
 
 Read-only: it opens the result databases and status files for reading and makes no request.
 For each platform it answers "is the growth since evening complete and correct?":
-- the collector: running or stopped and why, last heartbeat, STOP file;
+- the collector: running or stopped and why, last heartbeat;
 - growth: rows added to each result table and journal in the period;
 - freshness and coverage (Upwork): how fast new jobs were found and how many got a job page;
 - CAPTCHA: solves per day from captcha-solves.json and their estimated cost (the gateway
@@ -27,13 +27,11 @@ PLATFORMS = {
     "upwork": {
         "state": UPWORK_DATA / "all-orders",
         "database": UPWORK_V2_DB,
-        "stop": "STOP",
         "heartbeat": "result.json",
     },
     "fiverr": {
         "state": FIVERR_DATA / "collect",
         "database": FIVERR_V7_DB,
-        "stop": "stop.requested",
         "heartbeat": "status.json",
     },
 }
@@ -124,7 +122,6 @@ def collector(name, config, now):
     state = Path(config["state"])
     beat = state / config["heartbeat"]
     status = {
-        "stop_file": (state / config["stop"]).exists(),
         "heartbeat_seconds_ago": round(now - beat.stat().st_mtime) if beat.exists() else None,
     }
     if name == "upwork":
@@ -140,13 +137,12 @@ def collector(name, config, now):
             last_results_error=result.get("last_results_error"),
         )
     else:
-        result, service = load(state / "checkpoint.json"), load(state / "service.json")
+        result = load(state / "status.json")
         status.update(
-            service=service.get("status"),
-            status=result.get("status"),
-            stop_reason=result.get("stop_reason"),
-            v7_pages=result.get("v7_pages"),
-            v7_error=result.get("v7_error"),
+            tasks=result.get("tasks"),
+            saved=result.get("saved"),
+            failed=result.get("failed"),
+            media=result.get("media"),
         )
     return status
 
@@ -166,8 +162,6 @@ def captcha(state, since, now, usd_per_1000):
 def problems(name, section):
     found = []
     run = section["collector"]
-    if run["stop_file"]:
-        found.append("лежит STOP")
     if run["heartbeat_seconds_ago"] is None:
         found.append("сборщик ещё не запускался в этой папке")
     elif run["heartbeat_seconds_ago"] > HEARTBEAT_STALE:
@@ -186,10 +180,8 @@ def problems(name, section):
             found.append(
                 f"{cover['without_job_page']} новых заказов пока без страницы заказа (без закрытых и приватных)"
             )
-    elif run.get("status") in ("blocked", "paused") or run.get("v7_error"):
-        found.append(
-            f"сборщик {run.get('status')}: {run.get('stop_reason') or run.get('v7_error')}"
-        )
+    elif (run.get("tasks") or {}).get("failed"):
+        found.append(f"{run['tasks']['failed']} страниц удалены на сайте (404/410)")
     if section.get("database_missing"):
         found.append("базы результатов ещё нет")
     elif not any(section["growth"].values()):

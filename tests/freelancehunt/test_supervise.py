@@ -36,7 +36,7 @@ class SupervisorTests(unittest.TestCase):
         self.database = Path(self.temp.name) / "native.sqlite"
 
     def test_worker_crash_restarts_same_queue_and_stop_waits_for_actual_exit(self):
-        commands, clock = [], [0.0]
+        commands, clock, stop = [], [0.0], [False]
 
         class Child:
             def __init__(child, second):
@@ -46,7 +46,7 @@ class SupervisorTests(unittest.TestCase):
             def poll(child):
                 child.calls += 1
                 if child.second and child.calls == 1:
-                    (self.folder / "STOP").write_text("operator stop", encoding="utf-8")
+                    stop[0] = True
                     return None
                 child.returncode = 0 if child.second else 17
                 return child.returncode
@@ -71,6 +71,7 @@ class SupervisorTests(unittest.TestCase):
                 solve_challenges=True,
                 popen=spawn,
                 sleep=lambda seconds: clock.__setitem__(0, clock[0] + seconds),
+                stop_requested=lambda: stop[0],
             )
         self.assertEqual(len(commands), 2)
         self.assertEqual(commands[0], commands[1])
@@ -80,7 +81,6 @@ class SupervisorTests(unittest.TestCase):
         self.assertEqual(state["last_exit"], 0)
         self.assertEqual(state["restarts"], 1)
         self.assertGreaterEqual(clock[0], 5)
-        self.assertEqual((self.folder / "STOP").read_text(), "operator stop")
 
     def test_existing_worker_or_supervisor_lock_never_starts_a_duplicate(self):
         sleeps = []
@@ -97,17 +97,10 @@ class SupervisorTests(unittest.TestCase):
                 supervise(folder=self.folder, database=self.database)
             spawn.assert_not_called()
 
-    def test_persistent_stop_survives_a_new_supervisor_invocation(self):
-        self.folder.mkdir()
-        (self.folder / "STOP").write_text("do not resume", encoding="utf-8")
-        with patch("subprocess.Popen") as spawn:
-            state = supervise(folder=self.folder, database=self.database)
-            spawn.assert_not_called()
-        self.assertEqual(state["phase"], "stopped")
-        self.assertEqual((self.folder / "STOP").read_text(), "do not resume")
-
     def test_status_write_failure_does_not_spawn_another_live_child(self):
         from fl_curiosity.artifacts import write_json
+
+        stop = [False]
 
         class Child:
             pid, returncode, calls = 4321, None, 0
@@ -116,7 +109,7 @@ class SupervisorTests(unittest.TestCase):
                 child.calls += 1
                 if child.calls == 1:
                     return None
-                (self.folder / "STOP").write_text("stop", encoding="utf-8")
+                stop[0] = True
                 child.returncode = 0
                 return 0
 
@@ -132,7 +125,12 @@ class SupervisorTests(unittest.TestCase):
             patch("fl_curiosity.freelancehunt.internals.supervise.write_json", side_effect=publish),
             patch("subprocess.Popen", return_value=Child()) as spawn,
         ):
-            state = supervise(folder=self.folder, database=self.database, sleep=lambda _: None)
+            state = supervise(
+                folder=self.folder,
+                database=self.database,
+                sleep=lambda _: None,
+                stop_requested=lambda: stop[0],
+            )
         spawn.assert_called_once()
         self.assertEqual(state["phase"], "stopped")
 

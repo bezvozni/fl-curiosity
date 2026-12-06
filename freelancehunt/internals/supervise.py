@@ -1,4 +1,7 @@
-"""Run one durable FH worker, respecting STOP and existing process locks."""
+"""Run one durable FH worker, respecting existing process locks.
+
+Stopping is killing the supervisor's process tree (fl_curiosity.stop freelancehunt, #85).
+"""
 
 import argparse
 import os
@@ -106,7 +109,7 @@ def supervise(
     }
 
     def stopped():
-        return (folder / "STOP").exists() or (stop_requested is not None and stop_requested())
+        return stop_requested is not None and stop_requested()
 
     def publish():
         write_json(folder / "supervisor.json", {**state, "updated_at": time.time()})
@@ -211,8 +214,6 @@ def main(argv=None):
             workers=args.workers,
             provider=args.provider,
             solve_challenges=args.solve_challenges,
-            # Set only by deploy.py; the user's STOP is checked separately.
-            stop_requested=(args.folder / "DRAIN").exists,
         )
     except OSError:
         # Another supervisor may already own its OS lock. No process is killed.

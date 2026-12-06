@@ -1,8 +1,9 @@
-"""Keep the Upwork watch running: after any exit but STOP, write a report and start it again.
+"""Keep the Upwork watch running: after any exit, write a report and start it again.
 
 A crash, a fatal outcome or a lost gateway never ends collection by itself (Ars, 2026-12-06):
 each exit leaves incidents/<time>-service-exit-<n>.json for agents and people, and the watch
-starts again after a pause. Only the STOP file or a finished bounded run (--max-requests) ends it.
+starts again after a pause. Only a finished bounded run (--max-requests) ends it. Stopping is
+killing the process tree (fl_curiosity.stop upwork, issue #85); there is no STOP file.
 """
 
 from hashlib import sha256
@@ -19,6 +20,7 @@ import urllib.error
 import urllib.request
 
 from ..artifacts import absolute_path, run_lock, write_json
+from ..stop import kill_tree
 from ..artifacts import write_json as write_report
 from .watch import arguments
 
@@ -227,7 +229,6 @@ def run_service(
 ):
     state = absolute_path(args.state)
     state.mkdir(parents=True, exist_ok=True)
-    stop = state / "STOP"
     with run_lock(state / "service-owner"):
         receipt = dict(
             pid=os.getpid(),
@@ -245,30 +246,25 @@ def run_service(
 
         def pause(seconds):
             deadline = monotonic() + seconds
-            while not stop.exists():
+            while True:
                 remaining = deadline - monotonic()
                 if remaining <= 0:
-                    return True
+                    return
                 sleep(min(1, remaining))
-            return False
 
         delay = 30
         starts = 0
         child = None
         publish()
         try:
-            while not stop.exists():
+            while True:
                 if not ready():
                     publish(status="waiting_hub", next_retry_at=clock() + 5)
-                    if not pause(5):
-                        break
+                    pause(5)
                     continue
-                if stop.exists():
-                    break
                 if not worker_available(args):
                     publish(status="waiting_worker", next_retry_at=clock() + 30)
-                    if not pause(30):
-                        break
+                    pause(30)
                     continue
                 previous_worker, _ = artifact_snapshot(state / "worker.json")
                 previous_result, _ = artifact_snapshot(state / "result.json")
@@ -295,21 +291,11 @@ def run_service(
                         next_retry_at=None,
                     )
                     while True:
-                        try:
-                            code = child.poll()
-                            if code is not None:
-                                break
-                            if stop.exists() and receipt["status"] != "stopping":
-                                publish(status="stopping")
-                            sleep(1)
-                        except KeyboardInterrupt:
-                            # Only our durable signal is written. The watch drains its
-                            # current operations and releases leases; never kill it.
-                            stop.touch(exist_ok=True)
-                            publish(status="stopping")
+                        code = child.poll()
+                        if code is not None:
+                            break
+                        sleep(1)
                 publish(child_pid=None, last_exit_code=code)
-                if stop.exists():
-                    break
                 outcome = outcome_after_exit(state, child.pid, previous_worker, previous_result)
                 blocked = code == 2 or outcome == "blocked"
                 if not blocked and (code == 0 or outcome in ("complete", "stopped")):
@@ -333,19 +319,12 @@ def run_service(
                     next_retry_at=clock() + wait,
                     last_report=None if report is None else str(report),
                 )
-                if not pause(wait):
-                    break
+                pause(wait)
                 delay = min(900, delay * 2)
-            publish(status="stopped", next_retry_at=None)
-            return 0
         except KeyboardInterrupt:
-            stop.touch(exist_ok=True)
-            if child is not None:
-                while child.poll() is None:
-                    try:
-                        sleep(1)
-                    except KeyboardInterrupt:
-                        continue
+            # Ctrl+C stops the service and its watch: each page is its own transaction.
+            if child is not None and child.poll() is None:
+                kill_tree(child.pid)
             publish(status="stopped", child_pid=None, next_retry_at=None)
             return 0
         finally:

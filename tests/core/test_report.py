@@ -47,7 +47,7 @@ class ReportTests(unittest.TestCase):
             json.dumps({"fatal": False, "head_age_seconds": 20, "results_errors": 0})
         )
         captcha_ledger.record(self.upwork, 3, now=NOW)
-        (self.fiverr / "stop.requested").write_text("{}")
+        (self.fiverr / "status.json").write_text(json.dumps({"tasks": {"failed": 2}}))
         built = report.build(12, 2.0, self.platforms, now=NOW)
         upwork = built["platforms"]["upwork"]
         self.assertEqual(upwork["growth"]["jobs"], 2)
@@ -64,7 +64,7 @@ class ReportTests(unittest.TestCase):
         )
         self.assertEqual(upwork["coverage"]["published_earlier"], 0)
         fiverr = built["platforms"]["fiverr"]
-        self.assertIn("лежит STOP", fiverr["problems"])
+        self.assertIn("2 страниц удалены на сайте (404/410)", fiverr["problems"])
         self.assertIn("базы результатов ещё нет", fiverr["problems"])
         self.assertFalse(fiverr["captcha"]["counted"])
         text = report.text(built)

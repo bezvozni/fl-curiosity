@@ -268,7 +268,6 @@ def main(argv=None):
     cli.add_argument("--interval", type=float, default=60)
     cli.add_argument("--cycles", type=int)
     cli.add_argument("--solve-challenges", action="store_true")
-    cli.add_argument("--stop-file", type=Path)
     args = cli.parse_args(argv)
     if not args.db.is_file():
         cli.error("existing discovery database required")
@@ -283,7 +282,6 @@ def main(argv=None):
     ):
         cli.error("invalid detail worker limits")
     args.state.mkdir(parents=True, exist_ok=True)
-    stop_file = args.stop_file or args.state / "STOP"
     store = None
     catalogue = None
     code = 2
@@ -291,7 +289,6 @@ def main(argv=None):
         pid=os.getpid(),
         started_at=datetime.now(timezone.utc).isoformat(),
         database=str(args.db.resolve()),
-        stop_file=str(stop_file.resolve()),
         provider=args.provider,
         workers=args.workers,
         role="project_details",
@@ -302,7 +299,7 @@ def main(argv=None):
             store = Store(args.db)
             catalogue = Catalogue(args.catalogue or catalogue_database(args.state))
             cycle = 0
-            while not stop_file.exists():
+            while True:
                 telemetry.stage(
                     "подробные заказы: начало цикла",
                     cycle=cycle + 1,
@@ -317,7 +314,6 @@ def main(argv=None):
                     pause=args.pause,
                     solve_challenges=args.solve_challenges,
                     catalogue=catalogue,
-                    stop_requested=stop_file.exists,
                 )
                 write_json(args.state / "result.json", result)
                 print(json.dumps(result, ensure_ascii=False), flush=True)
@@ -329,10 +325,8 @@ def main(argv=None):
                     return code
                 deadline = time.monotonic() + args.interval
                 with telemetry.waiting("интервал очереди подробных заказов", args.interval):
-                    while time.monotonic() < deadline and not stop_file.exists():
+                    while time.monotonic() < deadline:
                         time.sleep(min(1, max(0, deadline - time.monotonic())))
-            code = 0
-            return code
         except KeyboardInterrupt:
             code = 130
             return code
