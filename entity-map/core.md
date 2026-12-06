@@ -72,8 +72,7 @@ erDiagram
         TEXT status "Статус (pending, running, done, failed, blocked)"
         INTEGER attempts "Число попыток"
         REAL ready_at "Время готовности (unix epoch)"
-        TEXT owner "Владелец lease (id работника)"
-        REAL lease_until "Срок истечения lease"
+        TEXT owner "Кто взял задание (id работника)"
         TEXT error "Текст ошибки (обрезан до 500 символов)"
     }
     responses {
@@ -188,7 +187,6 @@ erDiagram
         float deadline "Монотонный дедлайн lease"
         int solves "Число решённых challenge"
         bool solved "Признак решения"
-        int claim_seconds "Длительность claim (600 при solver, иначе 120)"
         int maintenance_wait_seconds "Ожидание обслуживания Hub"
         object | None _challenge_response "Отложенный ответ challenge"
         object | None _challenge_headers "Отложенные заголовки challenge"
@@ -432,8 +430,7 @@ erDiagram
 | status | `TEXT` | NOT NULL DEFAULT 'pending' | Статус (pending, running, done, failed, blocked) |
 | attempts | `INTEGER` | NOT NULL DEFAULT 0 | Число попыток |
 | ready_at | `REAL` | NOT NULL DEFAULT 0 | Время готовности (unix epoch) |
-| owner | `TEXT` |  | Владелец lease (id работника) |
-| lease_until | `REAL` |  | Срок истечения lease |
+| owner | `TEXT` |  | Кто взял задание (id работника) |
 | error | `TEXT` |  | Текст ошибки (обрезан до 500 символов) |
 | _(составное ограничение)_ | — | `UNIQUE(run_id,url,kind)` | — |
 
@@ -497,7 +494,7 @@ erDiagram
 
 **Вид:** класс · **Источник:** `store.py`
 
-Владелец SQLite-базы коллектора: открывает/инициализирует схему, транзакционно выдаёт задания (claim/renew/release) и сохраняет ответы, записи и наблюдения.
+Владелец SQLite-базы коллектора: открывает/инициализирует схему, транзакционно выдаёт задания (claim/release, reset_running при старте) и сохраняет ответы, записи и наблюдения.
 
 | Поле | Тип | Ограничения | Описание |
 |---|---|---|---|
@@ -659,7 +656,6 @@ HTTP-транспорт коллектора исключительно чере
 | deadline | `float` | DEFAULT 0 | Монотонный дедлайн lease |
 | solves | `int` | DEFAULT 0 | Число решённых challenge |
 | solved | `bool` | DEFAULT False | Признак решения |
-| claim_seconds | `int` |  | Длительность claim (600 при solver, иначе 120) |
 | maintenance_wait_seconds | `int` | DEFAULT 600 | Ожидание обслуживания Hub |
 | _challenge_response | `object \| None` | DEFAULT None | Отложенный ответ challenge |
 | _challenge_headers | `object \| None` | DEFAULT None | Отложенные заголовки challenge |

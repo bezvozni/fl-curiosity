@@ -86,6 +86,7 @@ def collect(
         result = store.summary(run_id)
         result.update(stats)
         return result
+    store.reset_running([run_id])
     owner = uuid.uuid4().hex
     processed = 0
     try:
@@ -105,14 +106,10 @@ def collect(
             task = store.claim(
                 run_id,
                 owner,
-                seconds=getattr(transport, "claim_seconds", 120),
                 **({"kinds": task_kinds} if task_kinds is not None else {}),
             )
             if not task:
                 if task_kinds is not None:
-                    break
-                # Another worker can own a task; never report its work complete.
-                if summary["tasks"].get("running"):
                     break
                 with telemetry.waiting("повторная проверка готовности очереди", 1):
                     time.sleep(1)

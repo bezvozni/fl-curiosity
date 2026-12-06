@@ -183,10 +183,7 @@ class ParallelTests(unittest.TestCase):
                 started, release, closed = (threading.Event() for _ in range(3))
                 elapsed = [0.0]
                 wall = [1000.0]
-                renewed = []
                 calls = []
-                controller = threading.get_ident()
-                renew = self.store.renew
 
                 def get(url):
                     calls.append(url)
@@ -205,11 +202,6 @@ class ParallelTests(unittest.TestCase):
                         return True
                     return False
 
-                def recorded_renew(task, **options):
-                    self.assertEqual(controller, threading.get_ident())
-                    renew(task, **options)
-                    renewed.append((elapsed[0], task["lease_until"]))
-
                 clock = SimpleNamespace(
                     time=lambda: wall[0],
                     monotonic=lambda: elapsed[0],
@@ -220,7 +212,6 @@ class ParallelTests(unittest.TestCase):
                     with (
                         patch("fl_curiosity.store.time", SimpleNamespace(time=lambda: wall[0])),
                         patch("fl_curiosity.parallel.time", clock),
-                        patch.object(self.store, "renew", side_effect=recorded_renew),
                     ):
                         result = execute_queue(
                             self.store,
@@ -234,8 +225,6 @@ class ParallelTests(unittest.TestCase):
                 finally:
                     release.set()
                 self.assertGreaterEqual(elapsed[0], 700)
-                self.assertGreaterEqual(len(renewed), 6)
-                self.assertGreaterEqual(renewed[-1][0], 700)
                 self.assertTrue(closed.is_set())
                 self.assertEqual([urls[0]], calls)
                 self.assertEqual("stop_file", result["stop_reason"])
@@ -245,68 +234,26 @@ class ParallelTests(unittest.TestCase):
                 self.assertEqual("pending" if maintenance else "done", row["status"])
                 self.assertEqual(0 if maintenance else 1, row["attempts"])
                 self.assertIsNone(row["owner"])
-                self.assertIsNone(row["lease_until"])
 
-    def test_lost_claim_drops_that_result_and_the_queue_goes_on(self):
+    def test_start_takes_a_killed_runs_task_at_once(self):
         run, urls = self.seed(3)
+        killed = self.store.claim(run, "killed-program")
         network = Network()
-        renew = self.store.renew
-        lost = []
+        result = execute_queue(
+            self.store,
+            self.adapter,
+            [run],
+            workers=1,
+            transport_factory=network.factory,
+            max_requests=10,
+        )
+        self.assertIn(killed["url"], network.calls)
+        self.assertEqual("complete", self.store.summary(run)["status"])
+        self.assertEqual(3, result["requests_this_invocation"])
 
-        def renew_or_lose(task, **kwargs):
-            if task["url"] == urls[0] and not lost:
-                lost.append(task["id"])
-                # What an expired lease looks like: the queue already took it back.
-                with self.store.db:
-                    self.store.db.execute(
-                        "UPDATE tasks SET status='pending',owner=NULL,lease_until=NULL "
-                        "WHERE id=?",
-                        (task["id"],),
-                    )
-                raise LostClaim("Task claim changed or expired before renewal")
-            return renew(task, **kwargs)
-
-        with patch.object(self.store, "renew", side_effect=renew_or_lose):
-            result = execute_queue(
-                self.store,
-                self.adapter,
-                [run],
-                workers=1,
-                transport_factory=network.factory,
-                max_requests=10,
-            )
-        self.assertEqual(1, result["lost_claims"])
-        self.assertEqual(2, network.calls.count(urls[0]))
-        rows = self.store.db.execute(
-            "SELECT status,owner FROM tasks WHERE run_id=? AND kind='detail'", (run,)
-        ).fetchall()
-        self.assertEqual([("done", None)] * 3, [tuple(row) for row in rows])
-
-    def test_renewal_cannot_resurrect_expired_reclaimed_or_stale_claim(self):
+    def test_maintenance_handoff_returns_the_claim_without_an_attempt(self):
         run, _ = self.seed(1)
-        task = self.store.claim(run, "original", seconds=600, now=100)
-        stale = dict(task)
-        self.store.renew(task, seconds=600, now=200)
-        self.assertEqual(800, task["lease_until"])
-        self.assertEqual(("original", 1), (task["owner"], task["attempts"]))
-        with self.assertRaises(LostClaim):
-            self.store.renew(stale, seconds=600, now=201)
-        self.assertEqual(700, stale["lease_until"])
-        with self.assertRaises(LostClaim):
-            self.store.renew(task, seconds=600, now=800)
-        replacement = self.store.claim(run, "replacement", seconds=600, now=801)
-        with self.assertRaises(LostClaim):
-            self.store.renew(task, seconds=600, now=802)
-        row = self.store.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()
-        self.assertEqual("replacement", row["owner"])
-        self.assertEqual(replacement["lease_until"], row["lease_until"])
-        self.assertEqual(2, row["attempts"])
-
-    def test_renewed_task_expiry_is_used_by_exact_maintenance_handoff(self):
-        run, _ = self.seed(1)
-        task = self.store.claim(run, "original", seconds=600, now=100)
-        self.store.renew(task, seconds=600, now=300)
-        self.assertEqual(900, task["lease_until"])
+        task = self.store.claim(run, "original", now=100)
         with patch("fl_curiosity.store.time", SimpleNamespace(time=lambda: 400)):
             self.store.defer_maintenance(task, ready_at=405)
         row = self.store.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()

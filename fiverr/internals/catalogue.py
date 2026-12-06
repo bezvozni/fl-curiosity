@@ -549,26 +549,26 @@ class Catalogue:
             if done is not None:
                 break
             task = self.queue.db.execute(
-                "SELECT status,ready_at,lease_until,id,attempts FROM tasks WHERE run_id=? AND url=?",
+                "SELECT status,ready_at,id,attempts FROM tasks WHERE run_id=? AND url=?",
                 (run_id, DIRECTORY),
             ).fetchone()
             if task[0] not in ("pending", "running"):
                 # Without the directory there is nothing to walk: keep the evidence and try
                 # it again later instead of ending the collection.
-                self.record_incident(task[3])
+                self.record_incident(task[2])
                 with self.queue.db:
                     self.queue.db.execute(
                         "UPDATE tasks SET status='pending',ready_at=? WHERE id=? AND owner IS NULL",
                         (
                             time.time()
-                            + min(DIRECTORY_RETRY_MAX_SECONDS, retry_delay(task[4]) * 6),
-                            task[3],
+                            + min(DIRECTORY_RETRY_MAX_SECONDS, retry_delay(task[3]) * 6),
+                            task[2],
                         ),
                     )
                 continue
-            ready_at = task[2] if task[0] == "running" else task[1]
-            if ready_at is not None and ready_at > time.time():
-                if not self.wait_for_retry(ready_at - time.time()):
+            # A running mark left by a killed run is cleared by collect() before it claims.
+            if task[0] == "pending" and task[1] > time.time():
+                if not self.wait_for_retry(task[1] - time.time()):
                     return False
                 continue
             transport = self.transport_factory()

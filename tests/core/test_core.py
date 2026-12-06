@@ -59,13 +59,40 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(0, self.store.db.execute("SELECT COUNT(*) FROM responses").fetchone()[0])
         self.assertEqual("running", self.store.db.execute("SELECT status FROM tasks").fetchone()[0])
 
-    def test_expired_claim_recovered_and_stale_worker_cannot_commit(self):
+    def test_restart_returns_running_tasks_at_once_and_old_worker_cannot_commit(self):
         run = self.store.start("freelancehunt", self.source)
-        old = self.store.claim(run, "dead", seconds=1, now=time.time() - 5)
+        old = self.store.claim(run, "dead")
+        # A running task never expires on its own; only the next start returns it.
+        self.assertIsNone(self.store.claim(run, "new", now=time.time() + 10**6))
+        self.store.reset_running([run])
         task = self.store.claim(run, "new")
+        self.assertEqual(old["id"], task["id"])
         with self.assertRaises(LostClaim):
             self.store.finish(old, Page([], []), b"")
         self.store.finish(task, Page([], []), b"")
+        self.assertEqual("complete", self.store.summary(run)["status"])
+
+    def test_collect_takes_a_killed_runs_task_without_waiting(self):
+        run = self.store.start("freelancehunt", self.source)
+        self.store.claim(run, "killed")
+
+        class Transport:
+            solves = 0
+
+            def get(self, url):
+                return b"page", 200, url
+
+        class Adapter:
+            NAME = "freelancehunt"
+            DOMAINS = freelancehunt.DOMAINS
+
+            @staticmethod
+            def parse(body, url, kind):
+                return Page([], [])
+
+        started = time.monotonic()
+        collect(self.store, Adapter, Transport(), source_url=self.source, run_id=run, pause=0)
+        self.assertLess(time.monotonic() - started, 5)
         self.assertEqual("complete", self.store.summary(run)["status"])
 
     def test_failure_does_not_complete_and_explicit_retry(self):
@@ -394,7 +421,6 @@ class CoreTests(unittest.TestCase):
 
                 class Transport:
                     solves = 0
-                    claim_seconds = 120
 
                     def __init__(self, *args, **kwargs):
                         pass
@@ -476,7 +502,6 @@ class CoreTests(unittest.TestCase):
 
                 class Transport:
                     solves = 0
-                    claim_seconds = 120
 
                     def __init__(self, *args, **kwargs):
                         pass

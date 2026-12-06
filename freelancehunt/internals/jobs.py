@@ -1,7 +1,6 @@
 """Freelancehunt scheduling over the existing Store; native savers own entity writes."""
 
 import json
-import math
 import time
 import uuid
 from datetime import datetime
@@ -10,7 +9,7 @@ from pathlib import Path
 
 from ...artifacts import read_json, write_json
 from ...model import Page, Record, Request
-from ...store import LostClaim, Store
+from ...store import Store
 from .. import parser
 from ..db.core import prepare
 from ..kinds import BY_KIND, ENTITIES
@@ -85,39 +84,13 @@ class WatchStore:
             ).fetchall():
                 captured = self.capture_path(row).exists()
                 self.store.db.execute(
-                    "UPDATE tasks SET status=?,error=?,owner=NULL,lease_until=NULL WHERE id=?",
+                    "UPDATE tasks SET status=?,error=?,owner=NULL WHERE id=?",
                     (
                         "pending" if captured else "blocked",
                         None if captured else "watch_interrupted",
                         row["id"],
                     ),
                 )
-
-    def keep_claim(self, task, *, seconds=600, now=None):
-        """Keep this controller's active queue claim; never extend a Hub lease.
-
-        A sleeping PC can expire wall-clock claims while the sole controller
-        still holds its OS lock. Restore only the identical in-flight attempt,
-        without another network call or incrementing attempts. A changed owner,
-        expiry or status is an actual ownership loss and must remain an error.
-        """
-        now = time.time() if now is None else now
-        if not math.isfinite(now) or not math.isfinite(seconds) or seconds <= 0:
-            raise ValueError("invalid_watch_claim_time")
-        if task["lease_until"] > now:
-            if task["lease_until"] - now <= 60:
-                self.store.renew(task, seconds=seconds, now=now)
-            return
-        expires = self.store.new_expiry(now + seconds, now)
-        with self.store.db:
-            changed = self.store.db.execute(
-                "UPDATE tasks SET lease_until=? WHERE id=? AND status='running' "
-                "AND owner=? AND attempts=? AND lease_until=?",
-                (expires, task["id"], task["owner"], task["attempts"], task["lease_until"]),
-            )
-            if changed.rowcount != 1:
-                raise LostClaim("In-flight watch claim changed during suspension")
-        task["lease_until"] = expires
 
     def wanted(self, url):
         kind, identity, url = entity(url)
@@ -199,7 +172,6 @@ class WatchStore:
                 or original["status"] != status
                 or original["error"] != reason
                 or original["owner"] is not None
-                or original["lease_until"] is not None
                 or entity(original["url"])[0] not in ("employer", "freelancer")
             ):
                 requirement = (
@@ -259,9 +231,7 @@ class WatchStore:
             "ORDER BY (url=?) DESC,id LIMIT 1",
             (time.time(), source),
         ).fetchone()
-        return (
-            self.store.claim(row[0], "fh-source", seconds=600, kinds=("listing",)) if row else None
-        )
+        return self.store.claim(row[0], "fh-source", kinds=("listing",)) if row else None
 
     def finish_discovery(self, task, body, status, effective):
         page = parser.parse(body, effective, "listing")
@@ -278,7 +248,6 @@ class WatchStore:
             deadline = record.data.get("attributes", {}).get("expired_at")
             if self.wanted(url) and not self.captured_after_deadline(record.id, deadline):
                 followups.append(Request(url, "detail"))
-        self.keep_claim(task)
         self.store.finish(task, Page(page.records, followups), body, status_code=status)
         return len(page.records)
 
@@ -356,9 +325,7 @@ class WatchStore:
                     "SELECT url FROM tasks WHERE id=? AND status='pending')",
                     (time.time(), row["id"]),
                 )
-        task = self.store.claim(
-            row["run_id"], "fh-html", seconds=3600, kinds=("detail",), task_id=row["id"]
-        )
+        task = self.store.claim(row["run_id"], "fh-html", kinds=("detail",), task_id=row["id"])
         if task is None:
             return None
         kind, _, url = entity(task["url"])
@@ -413,7 +380,6 @@ class WatchStore:
         # idempotently before enqueuing the same dependencies without network.
         self.prioritize(dependencies)
         page = Page([Record(identity, kind, title, url, data=data)], followups)
-        self.keep_claim(task)
         self.store.finish(task, page, path.read_bytes())
         with self.store.db:
             self.store.db.execute("DELETE FROM fh_watch_priority WHERE url=?", (task["url"],))
@@ -452,7 +418,6 @@ class WatchStore:
                 self.store.start(parser.NAME, url, fresh=True, kind="detail", scope="detail")
 
     def fail(self, task, failure):
-        self.keep_claim(task)
         reason = failure["reason"]
         if reason == "watch_solver_attempt_unresolved":
             record = {
@@ -500,7 +465,7 @@ class WatchStore:
         # independent request; its previous outcome is kept in unknown-attempts.
         with self.store.db:
             self.store.db.execute(
-                "UPDATE tasks SET status='pending',owner=NULL,lease_until=NULL "
+                "UPDATE tasks SET status='pending',owner=NULL "
                 "WHERE status IN ('blocked','failed') AND ready_at<=? AND error IN "
                 "('watch_network','watch_access','watch_rate_limit','watch_maintenance',"
                 "'watch_solver_known_failure','watch_solver_wait','watch_lease_expired','watch_storage',"
