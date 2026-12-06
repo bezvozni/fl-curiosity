@@ -11,7 +11,7 @@ from . import telemetry
 from .runner import collect
 from .store import Store
 from .paths import SHARED_DB
-from .transport import HubTransport, RETRYABLE_CHALLENGES, validate_url
+from .transport import HubTransport, validate_url
 
 DEFAULT_DB = SHARED_DB
 
@@ -149,16 +149,7 @@ def main(argv=None):
             cycle += 1
             if args.command != "monitor" or (args.cycles is not None and cycle >= args.cycles):
                 return 0 if result["status"] == "complete" else 2
-            if result["status"] in ("failed", "blocked"):
-                repeat = (
-                    latest_only
-                    and args.retry_failed
-                    and result["status"] == "blocked"
-                    and result.get("errors")
-                    and all(error["error"] in RETRYABLE_CHALLENGES for error in result["errors"])
-                )
-                if not repeat:
-                    return 2
+            # A failed page does not end monitoring: it waits for its retry pause.
             deadline = time.monotonic() + args.interval
             with telemetry.waiting("интервал после закрытия транспорта", args.interval):
                 while time.monotonic() < deadline:

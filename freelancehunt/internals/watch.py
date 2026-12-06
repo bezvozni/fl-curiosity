@@ -123,12 +123,6 @@ def run(
 
         def record_error(task, error):
             failure = failure_info(error, folder, task["attempts"])
-            if (
-                task["kind"] == "listing"
-                and failure["reason"] == "watch_network"
-                and failure["http_status"] is None
-            ):
-                failure["retry_after"] = min(60, failure["retry_after"])
             if failure["reason"] == "watch_stopped":
                 with queue.store.db:
                     queue.store.db.execute(
@@ -187,7 +181,6 @@ def run(
                 completed, task = future, source_task
                 future = source_task = None
                 complete_source(completed, task)
-            queue.retry_due()
             if not stop.is_set() and time.monotonic() - refreshed_at >= 60:
                 queue.refresh_due()
                 refreshed_at = time.monotonic()
@@ -243,15 +236,9 @@ def run(
                                 else:
                                     failure = event.get("failure", {"reason": "watch_schema"})
                                     if event.get("cleanup_error"):
-                                        failure = {
-                                            "reason": "watch_release_unknown",
-                                            "blocked": True,
-                                        }
+                                        failure = {"reason": "watch_release_unknown"}
                                     elif event.get("failure_observer_error"):
-                                        failure = {
-                                            "reason": "watch_failure_capture",
-                                            "blocked": True,
-                                        }
+                                        failure = {"reason": "watch_failure_capture"}
                                     if failure["reason"] == "watch_stopped":
                                         record_error(task, StopRequested())
                                     else:

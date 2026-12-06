@@ -23,7 +23,8 @@ from ...paths import FIVERR_CATALOGUE_DB, FIVERR_DATA, FIVERR_V7_DB
 from ...parallel import execute_queue
 from ...runner import collect, wait_for_maintenance
 from ...network import get as hub_get
-from ...transport import HTTPFailure, HubTransport, outcome_unknown
+from ...store import retry_pause
+from ...transport import HTTPFailure, HubTransport
 from . import gig
 from ..db import observations
 from .. import parser
@@ -33,7 +34,6 @@ from .catalogue_transport import (
     MediaLeases,
     catalogue_transport,
     media_retry_delay,
-    retry_delay,
     transient_network_error,
 )
 from ..contracts import RAW, VERSION, artifact_path, save_artifact
@@ -49,38 +49,11 @@ SUCCESS = ("downloaded", "reused_in_run", "reused_cached")
 # Last verified size/mtime/SHA-256 of each stored file; a full re-hash runs daily.
 VERIFIED_INDEX = "files-verified.json"
 FULL_VERIFY_SECONDS = 24 * 3600
-SAFE_ADMISSION_RETRIES = {
-    "Solver failed: SolverAdmissionBlocked": 60,
-    "Solver failed: SolverSubmissionWindowTooShort": 30,
-    "Solver failed: SolverCredentialsUnavailable": 60,
-    # The transport raises this only when no paid submission started.
-    "Solver failed: ResourceSessionError before submission": 60,
-}
-CONFIRMED_TERMINAL_FAILURE = "Solver failed: SolverError: impulse_task_terminal_failure"
-CONFIRMED_TERMINAL_RETRY_SECONDS = 30 * 60
-# Known outcomes without an unsettled paid submission. Inside the selected scope
-# they retry on a fresh lease with a growing delay instead of staying blocked.
-SCOPED_KNOWN_RETRIES = {
-    "Not enough lease lifetime for solver": 60,
-    "Browser challenge": 30 * 60,
-}
-SCOPED_KNOWN_RETRY_MAX_SECONDS = 24 * 3600
-# An unsolved CAPTCHA or an unknown lease/solver outcome no longer stops the collection
-# (Ars, 2026-12-05): the task and all it left behind go to incidents/ and every other page
-# goes on. Inside the selected scope the task is retried later with a growing pause even if
-# a CAPTCHA may have been paid (Ars, 2026-12-06, ADR-0007: the sums are pennies).
-UNKNOWN_RETRY_SECONDS = 5 * 60
-UNKNOWN_RETRY_MAX_SECONDS = 24 * 3600
-DIRECTORY_RETRY_MAX_SECONDS = 24 * 3600
+# Any failed page, an unsolved CAPTCHA or an unknown lease/solver outcome included, goes to
+# incidents/ with all it left behind and waits for the queue's one retry rule
+# (store.RETRY_PAUSES); every other page goes on (Ars, 2026-12-05 and 2026-12-06).
 INCIDENTS = "incidents"
 MEDIA_EVERY = 4
-
-
-def unresolved(error):
-    """Errors that used to stop the whole collection: unknown lease or solver outcomes."""
-    return isinstance(error, str) and (
-        outcome_unknown(error) or "SolverUnsettled" in error or error == "Browser challenge"
-    )
 
 
 def catalogue_database(directory):
@@ -174,11 +147,6 @@ class Catalogue:
                 "task_id INTEGER NOT NULL,attempts INTEGER NOT NULL,error TEXT NOT NULL,"
                 "recorded_at REAL NOT NULL,PRIMARY KEY(task_id,attempts,error))"
             )
-            self.queue.db.execute(
-                "CREATE TABLE IF NOT EXISTS catalogue_network_retries("
-                "task_id INTEGER PRIMARY KEY REFERENCES tasks(id),"
-                "attempts INTEGER NOT NULL,ready_at REAL NOT NULL)"
-            )
         observations.initialize(self.database)
         self.queue.db.execute("ATTACH DATABASE ? AS details", (str(self.database),))
         with observations.connection(self.database) as db, db:
@@ -231,7 +199,6 @@ class Catalogue:
         self.v7 = {}
         self.v7_prepared = False
         self.maintenance_reported_at = 0.0
-        self.recover_transient_tasks()
 
     def report_maintenance(self, error):
         """Expose a silent pre-HTTP wait in the checkpoint, at most once a minute."""
@@ -249,79 +216,6 @@ class Catalogue:
 
     def stopped(self):
         return (self.directory / "stop.requested").exists()
-
-    def recover_transient_tasks(self, task_id=None):
-        """Defer known target or no-submit failures without clearing paid unknowns."""
-        query = (
-            "SELECT id,status,attempts,error,ready_at FROM tasks "
-            "WHERE status IN ('pending','failed','blocked') AND owner IS NULL"
-        )
-        parameters = []
-        if self.category_urls is not None:
-            if self.scope is None:
-                query += " AND url=?"
-                parameters.append(DIRECTORY)
-            else:
-                query += (
-                    " AND id IN (SELECT task_id FROM fiverr_category_scope_tasks WHERE scope_id=?)"
-                )
-                parameters.append(self.scope.scope_id)
-        if task_id is not None:
-            query += " AND id=?"
-            parameters.append(task_id)
-        rows = self.queue.db.execute(query, parameters).fetchall()
-        changed = 0
-        with self.queue.db:
-            for row in rows:
-                admission_delay = SAFE_ADMISSION_RETRIES.get(row["error"])
-                if self.scope is not None and row["error"] == CONFIRMED_TERMINAL_FAILURE:
-                    # A confirmed finished task may retry later on a fresh lease.
-                    # It is not an unknown POST and never reuses the old context.
-                    admission_delay = CONFIRMED_TERMINAL_RETRY_SECONDS
-                if self.scope is not None and row["error"] in SCOPED_KNOWN_RETRIES:
-                    admission_delay = min(
-                        SCOPED_KNOWN_RETRY_MAX_SECONDS,
-                        SCOPED_KNOWN_RETRIES[row["error"]]
-                        * 2 ** min(10, max(0, row["attempts"] - 1)),
-                    )
-                if self.scope is not None and admission_delay is None and unresolved(row["error"]):
-                    admission_delay = min(
-                        UNKNOWN_RETRY_MAX_SECONDS,
-                        UNKNOWN_RETRY_SECONDS * 2 ** min(10, max(0, row["attempts"] - 1)),
-                    )
-                if admission_delay is None and (
-                    row["status"] == "blocked" or not transient_network_error(row["error"])
-                ):
-                    continue
-                prior = self.queue.db.execute(
-                    "SELECT attempts,ready_at FROM catalogue_network_retries WHERE task_id=?",
-                    (row["id"],),
-                ).fetchone()
-                same_attempt = prior is not None and prior[0] == row["attempts"]
-                ready_at = (
-                    prior[1]
-                    if same_attempt
-                    else time.time() + max(admission_delay or 0, retry_delay(row["attempts"]))
-                )
-                if same_attempt and row["status"] == "pending" and row["ready_at"] >= ready_at:
-                    continue
-                if same_attempt:
-                    ready_at = max(ready_at, row["ready_at"])
-                updated = self.queue.db.execute(
-                    "UPDATE tasks SET status='pending',ready_at=? "
-                    "WHERE id=? AND attempts=? AND error=? AND owner IS NULL "
-                    "AND status IN ('pending','failed','blocked')",
-                    (ready_at, row["id"], row["attempts"], row["error"]),
-                )
-                if updated.rowcount:
-                    self.queue.db.execute(
-                        "INSERT INTO catalogue_network_retries VALUES(?,?,?) "
-                        "ON CONFLICT(task_id) DO UPDATE SET "
-                        "attempts=excluded.attempts,ready_at=excluded.ready_at",
-                        (row["id"], row["attempts"], ready_at),
-                    )
-                    changed += 1
-        return changed
 
     def record_incident(self, task_id):
         """Save what a failed task left for agents and the developer; once per attempt.
@@ -347,9 +241,6 @@ class Catalogue:
             "SELECT fetched_at,status_code,sha256,body FROM responses WHERE task_id=?",
             (task_id,),
         ).fetchone()
-        retry = self.queue.db.execute(
-            "SELECT attempts,ready_at FROM catalogue_network_retries WHERE task_id=?", (task_id,)
-        ).fetchone()
         name = f"{task_id}-{task['attempts']}"
         folder = self.directory / INCIDENTS
         body = response[3] if response is not None else None
@@ -368,7 +259,6 @@ class Catalogue:
                 if response is not None
                 else None
             ),
-            "previous_retry": {"attempts": retry[0], "ready_at": retry[1]} if retry else None,
             "collection": self.config["id"],
         }
         try:
@@ -388,15 +278,11 @@ class Catalogue:
     def record_incidents(self):
         """Record every unresolved task not yet saved; the collection goes on either way."""
         rows = self.queue.db.execute(
-            "SELECT id,status,error FROM tasks WHERE status IN ('blocked','failed') "
+            "SELECT id FROM tasks WHERE status IN ('pending','failed') "
             "AND error IS NOT NULL AND id NOT IN (SELECT task_id FROM catalogue_incidents) "
             "ORDER BY id LIMIT 1000"
         ).fetchall()
-        return sum(
-            self.record_incident(row[0])
-            for row in rows
-            if row[1] == "blocked" or unresolved(row[2])
-        )
+        return sum(self.record_incident(row[0]) for row in rows)
 
     def wait_for_retry(self, seconds):
         """Bound each idle wait and keep STOP responsive without a task claim."""
@@ -542,7 +428,6 @@ class Catalogue:
             return True
         run_id = self.run_id(DIRECTORY)
         while not self.stopped():
-            self.recover_transient_tasks()
             self.record_incidents()
             done = self.queue.db.execute(
                 "SELECT body FROM responses JOIN tasks ON tasks.id=responses.task_id "
@@ -563,8 +448,7 @@ class Catalogue:
                     self.queue.db.execute(
                         "UPDATE tasks SET status='pending',ready_at=? WHERE id=? AND owner IS NULL",
                         (
-                            time.time()
-                            + min(DIRECTORY_RETRY_MAX_SECONDS, retry_delay(task[3]) * 6),
+                            time.time() + retry_pause(task[3]),
                             task[2],
                         ),
                     )
@@ -589,7 +473,6 @@ class Catalogue:
                 )
             finally:
                 transport.close()
-            self.recover_transient_tasks()
         else:
             return False
         page = parser.parse(done[0], DIRECTORY)
@@ -982,7 +865,6 @@ class Catalogue:
                 return self.snapshot("stopped", stop_reason="stop_file")
         except ValueError:
             return self.snapshot("blocked", stop_reason="cache_missing_or_changed")
-        self.recover_transient_tasks()
         if not self.bootstrap():
             return self.snapshot("stopped", stop_reason="stop_file")
         if self.category_urls is not None:
@@ -990,7 +872,6 @@ class Catalogue:
                 self.scope = CategoryScope(self.queue, self.category_urls, self.config["id"])
                 self.queue.scope = self.scope
                 self.scope.sync()
-                self.recover_transient_tasks()
             except ValueError:
                 return self.snapshot("blocked", stop_reason="category_scope_unavailable")
         processed = 0
@@ -1001,7 +882,6 @@ class Catalogue:
                 return self.snapshot("paused", stop_reason="disk_space")
             if self.scope is not None:
                 self.scope.sync()
-                self.recover_transient_tasks()
             self.project_details()
             self.project_resources()
             self.project_v7()
@@ -1069,9 +949,7 @@ class Catalogue:
                     else ""
                 )
                 terminal = self.queue.db.execute(
-                    "SELECT 1 FROM tasks WHERE status IN ('failed','blocked') "
-                    + scoped
-                    + "LIMIT 1",
+                    "SELECT 1 FROM tasks WHERE status='failed' " + scoped + "LIMIT 1",
                     (self.scope.scope_id,) if self.scope is not None else (),
                 ).fetchone()
                 return self.snapshot(
@@ -1109,7 +987,6 @@ class Catalogue:
                     after_task=self.after_task,
                     stop_requested=lambda: self.stopped()
                     or (self.scope is not None and not self.scope.ready()),
-                    continue_on_error=True,
                     on_maintenance=self.report_maintenance,
                 )
             except Exception as exc:
@@ -1133,7 +1010,12 @@ class Catalogue:
             self.source_cursor += max(1, result["requests_this_invocation"])
             self.snapshot("running", requests_this_invocation=processed)
             if result["requests_this_invocation"] == 0:
-                if not self.wait_for_retry(1):
+                # Nothing was ready: sleep until the next page's retry pause ends.
+                next_ready = self.queue.db.execute(
+                    "SELECT min(ready_at) FROM tasks WHERE status='pending'"
+                ).fetchone()[0]
+                self.snapshot("running", stop_reason="network_retry")
+                if not self.wait_for_retry((next_ready or 0) - time.time()):
                     break
         self.project_details()
         self.project_resources()
@@ -1183,10 +1065,10 @@ class Catalogue:
             "LEFT JOIN responses r ON r.task_id=t.id WHERE t.id=?",
             (task["id"],),
         ).fetchone()
-        if result[0] == "blocked" or result[1] in (401, 403, 429) or result[2] == "HTTP 429":
-            # Protection answers are evidence, not a reason to stop (Ars, 2026-12-05).
+        if result[0] != "done" and result[2] is not None:
+            # Every failure is evidence, not a reason to stop (Ars, 2026-12-05); the page
+            # itself waits for its retry pause (store.RETRY_PAUSES).
             self.record_incident(task["id"])
-        self.recover_transient_tasks(task["id"])
         if self.scope is not None:
             self.scope.sync()
 

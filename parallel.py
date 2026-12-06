@@ -14,8 +14,7 @@ import uuid
 
 from . import telemetry
 from .runner import Acquisition, acquire_task, save_task
-from .model import BlockedError, ParseError
-from .transport import HTTPFailure, HubMaintenance, HubTransport
+from .transport import HubMaintenance, HubTransport
 
 
 class AdmissionStopped(Exception):
@@ -30,9 +29,6 @@ class FetchPool:
         pause,
         before_request,
         stop,
-        *,
-        halt_on_error=True,
-        recycle_on_error=False,
     ):
         self.inputs = [queue.Queue() for _ in range(workers)]
         self.results = queue.Queue()
@@ -47,9 +43,6 @@ class FetchPool:
         self.used = 0
         self.close_errors = []
         self.parent = telemetry.CURRENT.get()
-        self.halted_by_error = False
-        self.halt_on_error = halt_on_error
-        self.recycle_on_error = recycle_on_error
 
     def __enter__(self):
         try:
@@ -104,18 +97,8 @@ class FetchPool:
                     except BaseException as error:
                         acquired = Acquisition()
                         acquired.error = error
-                    terminal = isinstance(acquired.error, (BlockedError, ParseError)) or (
-                        isinstance(acquired.error, HTTPFailure)
-                        and (acquired.error.blocked or acquired.error.permanent)
-                    )
-                    if terminal and self.halt_on_error:
-                        self.halted_by_error = True
-                        self.stop.set()
-                    if (
-                        acquired.error is not None
-                        and self.recycle_on_error
-                        and transport is not None
-                    ):
+                    # Any failure gets a fresh session; the page itself waits for its retry.
+                    if acquired.error is not None and transport is not None:
                         with self.gate:
                             self.solves += getattr(transport, "solves", 0)
                         try:
@@ -160,13 +143,12 @@ def execute_queue(
     stop_requested=None,
     stop_after=None,
     next_kind="listing",
-    continue_on_error=False,
     on_maintenance=None,
 ):
     """Execute multiple source queues with global budgets and isolated HTTP state.
 
-    Stop admission on a blocked/permanently failed task by default. Already active work is
-    drained and saved before transports close; no live lease is switched or killed.
+    A failed page never stops the others: it waits for its retry pause (store.RETRY_PAUSES).
+    Already active work is drained and saved before transports close.
     """
     if (
         type(workers) is not int
@@ -179,7 +161,6 @@ def execute_queue(
         or stop_after is not None
         and (type(stop_after) is not int or stop_after < 1)
         or next_kind not in ("listing", "detail")
-        or type(continue_on_error) is not bool
     ):
         raise ValueError("invalid_parallel_collection_limits")
     run_ids = list(dict.fromkeys(run_ids))
@@ -197,15 +178,6 @@ def execute_queue(
     reported = None
     maintenance_until = 0
     store.reset_running(run_ids)
-
-    def has_terminal_error():
-        return any(
-            store.db.execute(
-                "SELECT 1 FROM tasks WHERE run_id=? AND status IN ('blocked','failed') LIMIT 1",
-                (run_id,),
-            ).fetchone()
-            for run_id in run_ids
-        )
 
     def claim(index):
         nonlocal source_index
@@ -254,18 +226,11 @@ def execute_queue(
             pause,
             before_request,
             stop,
-            halt_on_error=not continue_on_error,
-            recycle_on_error=continue_on_error,
         ) as pool:
             while True:
                 # STOP closes admission, but started HTTP/solver owners still drain.
-                if pool.halted_by_error and stop_reason is None:
-                    stop_reason = "task_error"
                 if stop_requested is not None and stop_requested():
                     stop_reason = "stop_file"
-                    stop.set()
-                if not continue_on_error and not stop.is_set() and has_terminal_error():
-                    stop_reason = "task_error"
                     stop.set()
                 if stop_after is not None and saved_details >= stop_after:
                     stop_reason = "detail_capture_limit"
@@ -296,7 +261,14 @@ def execute_queue(
                     telemetry.stage("параллельная очередь", workers=workers, in_flight=len(active))
                     reported = state
                 if not active:
-                    if stop.is_set() or admitted >= max_requests or not retry_pending():
+                    # Only a Hub maintenance pause is waited out here; a failed page waits
+                    # for its retry pause and is taken by a later pass.
+                    if (
+                        stop.is_set()
+                        or admitted >= max_requests
+                        or time.time() >= maintenance_until
+                        or not retry_pending()
+                    ):
                         break
                     reason = (
                         "обслуживание VPN Hub"

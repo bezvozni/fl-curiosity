@@ -25,9 +25,12 @@ from .parsing.page import (
 from .urls import BASE, DOMAINS, category_link, job_id, job_link, start_url
 
 NAME = "upwork"
+# A closed or private job is the site's final answer: the queue never retries it.
+GONE_ERRORS = frozenset({JOB_UNAVAILABLE, JOB_PRIVATE})
 
 __all__ = (
     "NAME",
+    "GONE_ERRORS",
     "DOMAINS",
     "BASE",
     "start_url",

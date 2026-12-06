@@ -176,103 +176,10 @@ class Factory:
 
 
 class CatalogueTests(unittest.TestCase):
-    def test_narrow_confirmed_terminal_failure_waits_and_keeps_outside_jobs_unchanged(self):
-        from fl_curiosity.fiverr.internals.scope import CategoryScope
-
-        selected = "https://www.fiverr.com/categories/video/editing?page=1"
-        excluded = "https://www.fiverr.com/categories/video/animation?page=1"
-        error = "Solver failed: SolverError: impulse_task_terminal_failure"
-        with self.network_clock() as clock:
-            catalogue = Catalogue(self.root, transport_factory=Factory(), category_urls=[selected])
-            try:
-                self.assertTrue(catalogue.bootstrap())
-                chosen = catalogue.queue.claim(catalogue.run_id(selected), "selected")
-                outside = catalogue.queue.claim(catalogue.run_id(excluded), "outside")
-                for task in (chosen, outside):
-                    catalogue.queue.fail(task, error, blocked=True, permanent=True)
-                catalogue.scope = CategoryScope(catalogue.queue, [selected], catalogue.config["id"])
-                catalogue.queue.scope = catalogue.scope
-                catalogue.recover_transient_tasks()
-                row = catalogue.queue.db.execute(
-                    "SELECT status,attempts,error,ready_at FROM tasks WHERE id=?", (chosen["id"],)
-                ).fetchone()
-                self.assertEqual(tuple(row), ("pending", 1, error, clock[0] + 1800))
-                self.assertEqual(
-                    catalogue.queue.db.execute(
-                        "SELECT status,attempts,error FROM tasks WHERE id=?", (outside["id"],)
-                    ).fetchone()[:],
-                    ("blocked", 1, error),
-                )
-                self.assertFalse(catalogue.scope.ready())
-
-                def stop_after_wait(seconds):
-                    self.assertEqual(seconds, 1800)
-                    (self.root / "stop.requested").touch()
-                    return False
-
-                with (
-                    patch("fl_curiosity.fiverr.internals.catalogue.execute_queue") as pages,
-                    patch.object(catalogue, "wait_for_retry", side_effect=stop_after_wait),
-                ):
-                    result = catalogue.run(workers=1, pause=0)
-                self.assertEqual(result["status"], "stopped")
-                pages.assert_not_called()
-                self.assertEqual(
-                    catalogue.queue.db.execute(
-                        "SELECT attempts,ready_at FROM tasks WHERE id=?", (chosen["id"],)
-                    ).fetchone()[:],
-                    (1, row[3]),
-                )
-            finally:
-                catalogue.close()
-
-    def test_scoped_known_outcomes_retry_with_backoff_and_outside_stays_blocked(self):
-        from fl_curiosity.fiverr.internals.scope import CategoryScope
-
-        selected = "https://www.fiverr.com/categories/video/editing?page=1"
-        excluded = "https://www.fiverr.com/categories/video/animation?page=1"
-        for index, (error, base) in enumerate(
-            (("Not enough lease lifetime for solver", 60), ("Browser challenge", 1800))
-        ):
-            with self.subTest(error=error), self.network_clock() as clock:
-                root = self.root / ("known-" + str(index))
-                catalogue = Catalogue(root, transport_factory=Factory(), category_urls=[selected])
-                try:
-                    self.assertTrue(catalogue.bootstrap())
-                    chosen = catalogue.queue.claim(catalogue.run_id(selected), "selected")
-                    outside = catalogue.queue.claim(catalogue.run_id(excluded), "outside")
-                    for task in (chosen, outside):
-                        catalogue.queue.fail(task, error, blocked=True, permanent=True)
-                    catalogue.scope = CategoryScope(
-                        catalogue.queue, [selected], catalogue.config["id"]
-                    )
-                    catalogue.queue.scope = catalogue.scope
-                    catalogue.recover_transient_tasks()
-                    row = catalogue.queue.db.execute(
-                        "SELECT status,attempts,error,ready_at FROM tasks WHERE id=?",
-                        (chosen["id"],),
-                    ).fetchone()
-                    self.assertEqual(tuple(row), ("pending", 1, error, clock[0] + base))
-                    self.assertEqual(
-                        catalogue.queue.db.execute(
-                            "SELECT status FROM tasks WHERE id=?", (outside["id"],)
-                        ).fetchone()[0],
-                        "blocked",
-                    )
-                    with catalogue.queue.db:
-                        catalogue.queue.db.execute(
-                            "UPDATE tasks SET status='blocked',attempts=3 WHERE id=?",
-                            (chosen["id"],),
-                        )
-                    catalogue.recover_transient_tasks(chosen["id"])
-                    self.assertEqual(
-                        catalogue.queue.db.execute(
-                            "SELECT status,ready_at FROM tasks WHERE id=?", (chosen["id"],)
-                        ).fetchone()[:],
-                        ("pending", clock[0] + base * 4),
-                    )
-                finally:
-                    catalogue.close()
+    def run_until_idle(self, catalogue, **options):
+        """Run until only pages waiting for their retry pause remain, then stop."""
+        with patch.object(catalogue, "wait_for_retry", return_value=False):
+            return catalogue.run(**options)
 
     def test_media_leases_reuse_one_route_per_thread_and_drop_refused_routes(self):
         from fl_curiosity.fiverr.internals.catalogue_transport import MediaLeases
@@ -350,153 +257,6 @@ class CatalogueTests(unittest.TestCase):
             )
             self.assertEqual(classify.call_count, 2)
 
-    def test_narrow_unknown_captcha_outcome_is_retried_with_growing_pause(self):
-        # ADR-0007: a possibly paid unknown outcome is retried like any other failure.
-        from fl_curiosity.fiverr.internals.scope import CategoryScope
-
-        selected = "https://www.fiverr.com/categories/video/editing?page=1"
-        for error in (
-            "Hub lease acquisition outcome unknown",
-            "Solver failed: SolverUnsettled",
-            "Solver failed: SolverAttemptUnresolved",
-            "Solver failed: TypeError",
-        ):
-            with self.subTest(error=error), self.network_clock() as clock:
-                root = self.root / error.split()[-1]
-                catalogue = Catalogue(root, transport_factory=Factory(), category_urls=[selected])
-                try:
-                    self.assertTrue(catalogue.bootstrap())
-                    task = catalogue.queue.claim(catalogue.run_id(selected), "selected")
-                    catalogue.queue.fail(task, error, blocked=True, permanent=True)
-                    catalogue.scope = CategoryScope(
-                        catalogue.queue, [selected], catalogue.config["id"]
-                    )
-                    catalogue.queue.scope = catalogue.scope
-                    catalogue.recover_transient_tasks()
-                    row = catalogue.queue.db.execute(
-                        "SELECT status,attempts,error,ready_at FROM tasks WHERE id=?",
-                        (task["id"],),
-                    ).fetchone()
-                    self.assertEqual(tuple(row), ("pending", 1, error, clock[0] + 300))
-                finally:
-                    catalogue.close()
-
-    def test_resource_session_error_before_submission_is_not_a_global_stop(self):
-        error = "Solver failed: ResourceSessionError before submission"
-        with self.network_clock() as clock:
-            catalogue = Catalogue(self.root, transport_factory=Factory())
-            try:
-                run = catalogue.run_id("https://www.fiverr.com/categories/video/editing?page=1")
-                task = catalogue.queue.claim(run, "fixture")
-                catalogue.queue.fail(task, error, blocked=True, permanent=True)
-                catalogue.recover_transient_tasks(task["id"])
-                self.assertEqual(
-                    catalogue.queue.db.execute(
-                        "SELECT status,ready_at FROM tasks WHERE id=?", (task["id"],)
-                    ).fetchone()[:],
-                    ("pending", clock[0] + 60),
-                )
-            finally:
-                catalogue.close()
-
-    def test_exact_no_submit_solver_admission_waits_without_resetting_attempt_or_body(self):
-        for error, delay in (
-            ("Solver failed: SolverAdmissionBlocked", 60),
-            ("Solver failed: SolverSubmissionWindowTooShort", 30),
-            ("Solver failed: SolverCredentialsUnavailable", 60),
-        ):
-            with self.subTest(error=error), self.network_clock() as clock:
-                root = self.root / str(delay) / error.split()[-1]
-                catalogue = Catalogue(root, transport_factory=Factory())
-                try:
-                    run = catalogue.run_id("https://www.fiverr.com/categories/video/editing?page=1")
-                    task = catalogue.queue.claim(run, "fixture")
-                    catalogue.queue.fail(
-                        task,
-                        error,
-                        blocked=True,
-                        permanent=True,
-                        body=b"native challenge",
-                        status_code=403,
-                    )
-                    catalogue.recover_transient_tasks(task["id"])
-                    row = catalogue.queue.db.execute(
-                        "SELECT status,attempts,error,ready_at FROM tasks WHERE id=?", (task["id"],)
-                    ).fetchone()
-                    self.assertEqual(tuple(row), ("pending", 1, error, clock[0] + delay))
-                    self.assertEqual(
-                        tuple(
-                            catalogue.queue.db.execute(
-                                "SELECT body,status_code FROM responses WHERE task_id=?",
-                                (task["id"],),
-                            ).fetchone()
-                        ),
-                        (b"native challenge", 403),
-                    )
-                finally:
-                    catalogue.close()
-                clock[0] += 1
-                reopened = Catalogue(root, transport_factory=Factory())
-                try:
-                    self.assertEqual(
-                        reopened.queue.db.execute(
-                            "SELECT status,attempts,ready_at FROM tasks WHERE id=?", (task["id"],)
-                        ).fetchone()[:],
-                        ("pending", 1, row[3]),
-                    )
-                finally:
-                    reopened.close()
-
-    def test_unresolved_attempt_is_retained_without_retry_or_global_stop(self):
-        error = "Solver failed: SolverAttemptUnresolved"
-        catalogue = Catalogue(self.root, transport_factory=Factory())
-        try:
-            run = catalogue.run_id("https://www.fiverr.com/categories/video/editing?page=1")
-            task = catalogue.queue.claim(run, "fixture")
-            catalogue.queue.fail(
-                task, error, blocked=True, permanent=True, body=b"native challenge", status_code=403
-            )
-            before = tuple(
-                catalogue.queue.db.execute(
-                    "SELECT * FROM tasks WHERE id=?", (task["id"],)
-                ).fetchone()
-            )
-            response_before = tuple(
-                catalogue.queue.db.execute(
-                    "SELECT * FROM responses WHERE task_id=?", (task["id"],)
-                ).fetchone()
-            )
-            self.assertEqual(catalogue.recover_transient_tasks(task["id"]), 0)
-            self.assertIsNone(catalogue.queue.claim(run, "do-not-repeat"))
-            self.assertEqual(
-                catalogue.queue.db.execute(
-                    "SELECT COUNT(*) FROM catalogue_network_retries WHERE task_id=?", (task["id"],)
-                ).fetchone()[0],
-                0,
-            )
-        finally:
-            catalogue.close()
-        reopened = Catalogue(self.root, transport_factory=Factory())
-        try:
-            self.assertEqual(
-                tuple(
-                    reopened.queue.db.execute(
-                        "SELECT * FROM tasks WHERE id=?", (task["id"],)
-                    ).fetchone()
-                ),
-                before,
-            )
-            self.assertEqual(
-                tuple(
-                    reopened.queue.db.execute(
-                        "SELECT * FROM responses WHERE task_id=?", (task["id"],)
-                    ).fetchone()
-                ),
-                response_before,
-            )
-        finally:
-            reopened.close()
-
     def test_unresolved_attempt_allows_independent_requests_on_a_fresh_transport(self):
         selected = "https://www.fiverr.com/categories/video/editing?page=1"
         independent = "https://www.fiverr.com/categories/video/animation?page=1"
@@ -504,9 +264,7 @@ class CatalogueTests(unittest.TestCase):
 
         def fail_selected(url):
             if url == selected:
-                raise HTTPFailure(
-                    error, blocked=True, permanent=True, body=b"native challenge", status_code=403
-                )
+                raise HTTPFailure(error, body=b"native challenge", status_code=403)
 
         transports = {}
 
@@ -525,13 +283,13 @@ class CatalogueTests(unittest.TestCase):
         factory = TrackedFactory(fail=fail_selected)
         catalogue = Catalogue(self.root, transport_factory=factory)
         try:
-            result = catalogue.run(
+            self.run_until_idle(
+                catalogue,
                 workers=1,
                 pause=0,
                 batch_requests=4,
                 media_requester=lambda url, **options: MediaResponse(),
             )
-            self.assertEqual(result["status"], "partial")
             self.assertEqual(factory.calls.count(selected), 1)
             self.assertIn(independent, factory.calls)
             self.assertIn(URL, factory.calls)
@@ -542,7 +300,7 @@ class CatalogueTests(unittest.TestCase):
                 catalogue.queue.db.execute(
                     "SELECT status,attempts,error FROM tasks WHERE url=?", (selected,)
                 ).fetchone()[:],
-                ("blocked", 1, error),
+                ("pending", 1, error),
             )
             self.assertEqual(
                 catalogue.queue.db.execute(
@@ -552,34 +310,6 @@ class CatalogueTests(unittest.TestCase):
             )
         finally:
             catalogue.close()
-
-    def test_unknown_solver_result_and_near_matching_admission_error_stay_blocked(self):
-        for error in (
-            "Solver failed: SolverUnsettled",
-            "Solver failed: SolverAttemptUnresolved extra",
-            "Solver failed: SolverAttemptUnresolved: other",
-            "Solver failed: SolverAdmissionBlocked extra",
-            "Solver failed: SolverCredentialsUnavailable extra",
-            "Solver failed: CredentialError",
-            "Solver failed: TimeoutExpired",
-        ):
-            with self.subTest(error=error):
-                catalogue = Catalogue(
-                    self.root / error.split(": ")[-1].replace(" ", "_"), transport_factory=Factory()
-                )
-                try:
-                    run = catalogue.run_id("https://www.fiverr.com/categories/video/editing?page=1")
-                    task = catalogue.queue.claim(run, "fixture")
-                    catalogue.queue.fail(task, error, blocked=True, permanent=True)
-                    catalogue.recover_transient_tasks(task["id"])
-                    self.assertEqual(
-                        catalogue.queue.db.execute(
-                            "SELECT status,attempts FROM tasks WHERE id=?", (task["id"],)
-                        ).fetchone()[:],
-                        ("blocked", 1),
-                    )
-                finally:
-                    catalogue.close()
 
     def test_narrow_category_keeps_other_roots_pending_and_only_fetches_its_media(self):
         selected = "https://www.fiverr.com/categories/video/editing?page=1"
@@ -918,9 +648,7 @@ class CatalogueTests(unittest.TestCase):
         try:
             run = catalogue.run_id("https://www.fiverr.com/categories/video/editing?page=1")
             task = catalogue.queue.claim(run, "fixture")
-            catalogue.queue.fail(
-                task, "Hub lease acquisition outcome unknown", blocked=True, permanent=True
-            )
+            catalogue.queue.fail(task, "Hub lease acquisition outcome unknown")
             with patch.object(catalogue, "wait_for_retry", return_value=False):
                 catalogue.run(
                     workers=1, pause=0, media_requester=lambda url, **options: MediaResponse()
@@ -930,7 +658,7 @@ class CatalogueTests(unittest.TestCase):
                 "https://www.fiverr.com/categories/video/editing?page=1", factory.calls
             )
             record = read_json(self.root / "incidents" / f"{task['id']}-1.json")
-            self.assertEqual(record["task"]["status"], "blocked")
+            self.assertEqual(record["task"]["status"], "pending")
             self.assertIsNone(record["response"])
         finally:
             catalogue.close()
@@ -967,119 +695,6 @@ class CatalogueTests(unittest.TestCase):
             self.assertEqual(factory.calls, [DIRECTORY])
         finally:
             catalogue.close()
-
-    def test_startup_recovers_failed_get_without_changing_attempt_error_or_raw(self):
-        with self.network_clock() as clock:
-            catalogue = Catalogue(self.root, transport_factory=Factory())
-            run = catalogue.run_id("https://www.fiverr.com/categories/video/editing?page=1")
-            task = catalogue.queue.claim(run, "fixture")
-            with catalogue.queue.db:
-                catalogue.queue.db.execute("UPDATE tasks SET attempts=3 WHERE id=?", (task["id"],))
-            catalogue.queue.fail(
-                task, "HTTP 503", body=b"saved temporary response", status_code=503
-            )
-            catalogue.close()
-            catalogue = Catalogue(self.root, transport_factory=Factory())
-            try:
-                row = catalogue.queue.db.execute(
-                    "SELECT status,attempts,error,ready_at,owner FROM tasks WHERE id=?",
-                    (task["id"],),
-                ).fetchone()
-                self.assertEqual(tuple(row[:3]), ("pending", 3, "HTTP 503"))
-                self.assertIsNone(row[4])
-                self.assertEqual(row[3], clock[0] + 4)
-                self.assertEqual(
-                    tuple(
-                        catalogue.queue.db.execute(
-                            "SELECT body,status_code FROM responses WHERE task_id=?", (task["id"],)
-                        ).fetchone()
-                    ),
-                    (b"saved temporary response", 503),
-                )
-                ready_at = row[3]
-                clock[0] += 1
-            finally:
-                catalogue.close()
-            catalogue = Catalogue(self.root, transport_factory=Factory())
-            try:
-                self.assertEqual(
-                    catalogue.queue.db.execute(
-                        "SELECT ready_at FROM tasks WHERE id=?", (task["id"],)
-                    ).fetchone()[0],
-                    ready_at,
-                )
-            finally:
-                catalogue.close()
-
-    def test_page_recovery_retries_only_known_transient_target_errors(self):
-        for index, (error, temporary) in enumerate(
-            (
-                ("TimeoutError", True),
-                ("ConnectionResetError", True),
-                ("RequestException", True),
-                ("HTTP 408", True),
-                ("HTTP 429", True),
-                ("HTTP 500", True),
-                ("HTTP 599", True),
-                ("HTTP 403", False),
-                ("HTTP 404", False),
-                ("fiverr_missing_field", False),
-                ("Hub lease acquisition outcome unknown", False),
-                ("Solver failed: SolverUnsettled", False),
-                ("Solver failed: RequestException", False),
-                ("Solver failed: SolverError: ERROR_ZERO_BALANCE", False),
-                ("Solver failed: SolverError: impulse_task_terminal_failure", False),
-                ("Solver route network failure", False),
-                ("HTTPFailure", False),
-                ("ValueError", False),
-            )
-        ):
-            with self.subTest(error=error):
-                catalogue = Catalogue(self.root / str(index), transport_factory=Factory())
-                try:
-                    run = catalogue.run_id("https://www.fiverr.com/categories/video/editing?page=1")
-                    task = catalogue.queue.claim(run, "fixture")
-                    catalogue.queue.fail(task, error, permanent=True)
-                    catalogue.recover_transient_tasks()
-                    row = catalogue.queue.db.execute(
-                        "SELECT status,attempts,error FROM tasks WHERE id=?", (task["id"],)
-                    ).fetchone()
-                    self.assertEqual(tuple(row), ("pending" if temporary else "failed", 1, error))
-                finally:
-                    catalogue.close()
-
-    def test_page_retry_backoff_is_persisted_and_capped_at_five_minutes(self):
-        with self.network_clock() as clock:
-            catalogue = Catalogue(self.root, transport_factory=Factory())
-            try:
-                run = catalogue.run_id("https://www.fiverr.com/categories/video/editing?page=1")
-                task = catalogue.queue.claim(run, "fixture")
-                catalogue.queue.fail(task, "ReadTimeout", permanent=True)
-                for attempts, delay in ((1, 1), (2, 2), (3, 4), (10, 300)):
-                    with self.subTest(attempts=attempts):
-                        with catalogue.queue.db:
-                            catalogue.queue.db.execute(
-                                "UPDATE tasks SET status='failed',attempts=?,ready_at=0 WHERE id=?",
-                                (attempts, task["id"]),
-                            )
-                        catalogue.recover_transient_tasks(task["id"])
-                        row = catalogue.queue.db.execute(
-                            "SELECT status,attempts,error,ready_at FROM tasks WHERE id=?",
-                            (task["id"],),
-                        ).fetchone()
-                        self.assertEqual(tuple(row[:3]), ("pending", attempts, "ReadTimeout"))
-                        self.assertEqual(row[3], clock[0] + delay)
-                        deadline = row[3]
-                        clock[0] += 0.25
-                        catalogue.recover_transient_tasks(task["id"])
-                        self.assertEqual(
-                            catalogue.queue.db.execute(
-                                "SELECT ready_at FROM tasks WHERE id=?", (task["id"],)
-                            ).fetchone()[0],
-                            deadline,
-                        )
-            finally:
-                catalogue.close()
 
     def test_page_batch_recovers_after_more_than_three_network_errors(self):
         failures = []
@@ -1476,7 +1091,9 @@ class CatalogueTests(unittest.TestCase):
 
         catalogue = Catalogue(self.root, transport_factory=Factory(fail))
         try:
-            catalogue.run(workers=1, pause=0, media_requester=lambda *a, **k: MediaResponse())
+            self.run_until_idle(
+                catalogue, workers=1, pause=0, media_requester=lambda *a, **k: MediaResponse()
+            )
             task_id, body = catalogue.queue.db.execute(
                 "SELECT t.id,r.body FROM tasks t JOIN responses r ON r.task_id=t.id WHERE t.url=?",
                 (URL,),
@@ -1502,12 +1119,10 @@ class CatalogueTests(unittest.TestCase):
         factory = Factory(fail)
         catalogue = Catalogue(self.root, transport_factory=factory)
         try:
-            result = catalogue.run(workers=1, pause=0)
-            self.assertEqual(result["status"], "partial")
-            # Both partitions were tried once; neither unknown outcome is repeated on its own.
+            result = self.run_until_idle(catalogue, workers=1, pause=0)
+            # Both partitions were tried once and now wait for their retry pause.
             self.assertEqual(len(factory.calls), 3)
-            self.assertEqual(result["tasks"]["blocked"], 2)
-            self.assertEqual(result["tasks"].get("pending", 0), 0)
+            self.assertEqual(result["tasks"]["pending"], 2)
             saved = sorted((self.root / "incidents").glob("*.json"))
             self.assertEqual(len(saved), 2)
             record = read_json(saved[0])
@@ -1534,7 +1149,7 @@ class CatalogueTests(unittest.TestCase):
         finally:
             catalogue.close()
 
-    def test_completed_solver_failure_preserves_blocked_object_and_continues(self):
+    def test_completed_solver_failure_waits_for_retry_and_others_continue(self):
         def fail(url):
             if url == URL:
                 raise HTTPFailure(
@@ -1546,13 +1161,11 @@ class CatalogueTests(unittest.TestCase):
         factory = Factory(fail)
         catalogue = Catalogue(self.root, transport_factory=factory)
         try:
-            result = catalogue.run(workers=1, pause=0)
-            self.assertEqual(result["status"], "partial")
-            self.assertEqual(result["tasks"].get("pending", 0), 0)
-            self.assertEqual(result["tasks"]["blocked"], 1)
+            result = self.run_until_idle(catalogue, workers=1, pause=0)
+            self.assertEqual(result["tasks"]["pending"], 1)
             self.assertEqual(
                 catalogue.queue.db.execute(
-                    "SELECT error FROM tasks WHERE status='blocked'"
+                    "SELECT error FROM tasks WHERE status='pending'"
                 ).fetchone()[0],
                 "Solver failed: SolverError: impulse_task_terminal_failure",
             )
@@ -1576,9 +1189,8 @@ class CatalogueTests(unittest.TestCase):
 
                 catalogue = Catalogue(self.root / str(index), transport_factory=Factory(fail))
                 try:
-                    result = catalogue.run(workers=1, pause=0)
-                    self.assertEqual(result["status"], "partial")
-                    self.assertEqual(result["tasks"]["blocked"], 2)
+                    result = self.run_until_idle(catalogue, workers=1, pause=0)
+                    self.assertEqual(result["tasks"]["pending"], 2)
                     saved = list((self.root / str(index) / "incidents").glob("*.json"))
                     self.assertEqual(len(saved), 2)
                 finally:

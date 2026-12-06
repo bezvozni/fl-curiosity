@@ -278,7 +278,7 @@ class WatchTests(unittest.TestCase):
                 self.head(watch, ["~01"], next_page=False)
                 role, task = watch.choose(1)
                 self.assertEqual("detail", role)
-                self.store.fail(task, reason, blocked=True, permanent=True)
+                self.store.fail(task, reason)
                 with self.store.db:
                     self.store.db.execute("UPDATE tasks SET ready_at=0 WHERE id=?", (task["id"],))
                 restarted = Watch(self.store, json.loads(json.dumps(watch.state)))
@@ -387,23 +387,6 @@ class WatchTests(unittest.TestCase):
                 self.assertIs(failure, caught.exception)
                 self.assertEqual(before, gate.state)
                 self.assertGreater(gate.reserve("192.0.2.1"), 0)
-
-    def test_unknown_solver_and_lease_outcomes_are_retryable(self):
-        from fl_curiosity.upwork.details import retryable_saved_error
-        from fl_curiosity.upwork.watch import retryable
-
-        for reason in (
-            "Solver failed: SolverUnsettled",
-            "Solver failed: ResourceSessionError",
-            "Solver failed: SolverAdmissionBlocked private diagnostics",
-            "Hub lease acquisition outcome unknown",
-        ):
-            with self.subTest(reason=reason):
-                self.assertTrue(retryable_saved_error(reason))
-                self.assertTrue(retryable(HTTPFailure(reason, blocked=True, permanent=True)))
-        for reason in ("HTTP 404", "Upwork job is private", "ParseError"):
-            with self.subTest(reason=reason):
-                self.assertFalse(retryable_saved_error(reason))
 
     def test_shared_ip_capacity_is_a_no_lease_handoff_not_an_unknown_post(self):
         import io
@@ -594,7 +577,7 @@ class WatchTests(unittest.TestCase):
                 )
                 resumed.accept("detail", claimed, successful)
 
-    def test_saved_retryable_head_failure_preserves_attempts_after_restart(self):
+    def test_saved_head_failure_starts_a_fresh_head_after_restart(self):
         from unittest.mock import patch
         from fl_curiosity.upwork import parser
 
@@ -617,14 +600,15 @@ class WatchTests(unittest.TestCase):
                 self.store, watch.state, minimum_poll=0, maximum_poll=0, clock=lambda: now[0]
             )
             self.assertFalse(resumed.fatal)
+            self.assertGreaterEqual(ready_at, now[0] + 60)
+            # A failed head page is not waited for: the next poll is a new head run.
+            self.assertIsNone(resumed.state["head_run"])
             self.assertIsNone(resumed.choose(0))
-            now[0] = ready_at
+            now[0] = resumed.state["head_due"]
             role, claimed = resumed.choose(0)
             self.assertEqual("head", role)
-            self.assertEqual(task["id"], claimed["id"])
-            self.assertEqual(4, claimed["attempts"])
-            self.assertEqual("HTTP 503", claimed["error"])
-            self.assertEqual(ready_at, claimed["ready_at"])
+            self.assertNotEqual(task["id"], claimed["id"])
+            self.assertEqual(1, claimed["attempts"])
 
     def test_saved_nontransient_head_failures_stay_isolated_without_original_retry(self):
         for message in (
@@ -636,7 +620,7 @@ class WatchTests(unittest.TestCase):
             with self.subTest(message=message):
                 watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
                 _, task = watch.choose(0)
-                self.store.fail(task, message, blocked=True, permanent=True)
+                self.store.fail(task, message)
                 restarted = Watch(self.store, watch.state)
                 self.assertFalse(restarted.fatal)
                 self.assertIsNone(restarted.state["head_run"])
@@ -645,7 +629,7 @@ class WatchTests(unittest.TestCase):
                 saved = self.store.db.execute(
                     "SELECT status,error,attempts FROM tasks WHERE id=?", (task["id"],)
                 ).fetchone()
-                self.assertEqual(("blocked", message, 1), tuple(saved))
+                self.assertEqual(("pending", message, 1), tuple(saved))
 
     def test_new_failure_reasons_are_exact_public_codes_without_server_text(self):
         from fl_curiosity.model import ParseError
@@ -849,7 +833,7 @@ class WatchTests(unittest.TestCase):
         watch = Watch(self.store)
         source, original, _ = self.legacy_partition(watch, 1)
         _, unknown = watch.choose(0)
-        self.store.fail(unknown, "Solver failed: SolverUnsettled", blocked=True, permanent=True)
+        self.store.fail(unknown, "Solver failed: SolverUnsettled")
         before = self.store.db.execute(
             "SELECT count(*) FROM tasks WHERE kind='listing'"
         ).fetchone()[0]
@@ -1018,11 +1002,14 @@ class WatchTests(unittest.TestCase):
         self.head(watch, ["~03"])
         newest = deepcopy(watch.state["sweep"])
         self.assertNotEqual(old["run_id"], newest["run"])
-        self.store.fail(old, "HTTP 403", blocked=True, permanent=True)
+        self.store.fail(old, "HTTP 403")
         restarted = Watch(self.store, deepcopy(watch.state), minimum_poll=0, maximum_poll=0)
         self.assertFalse(restarted.fatal)
         self.assertEqual(newest, restarted.state["sweep"])
-        self.assertEqual([], restarted.state["deferred_sweeps"])
+        # The failed sweep page waits for its retry pause instead of being dropped.
+        self.assertEqual(
+            [old["run_id"]], [sweep["run"] for sweep in restarted.state["deferred_sweeps"]]
+        )
         self.head(restarted, ["~04"])
         new = self.store.claim(newest["run"], "storage-case")
         self.store.fail(new, "IntegrityError")
@@ -1405,7 +1392,7 @@ class WatchTests(unittest.TestCase):
         self.assertTrue(result["fatal"])
         self.assertEqual([], calls)
 
-    def test_unresolved_attempt_on_head_is_retried_on_the_same_head(self):
+    def test_unresolved_attempt_on_head_waits_and_opens_a_fresh_head(self):
         now = [time.time()]
         watch = Watch(self.store, minimum_poll=15, maximum_poll=60, clock=lambda: now[0])
         role, first = watch.choose(0)
@@ -1417,7 +1404,8 @@ class WatchTests(unittest.TestCase):
         )
         watch.accept(role, first, acquired)
         self.assertFalse(watch.fatal)
-        self.assertEqual(head, watch.state["head_run"])
+        self.assertNotEqual(head, watch.state["head_run"])
+        self.assertIsNone(watch.state["head_run"])
         saved = self.store.db.execute(
             "SELECT t.status,t.error,t.attempts,t.ready_at,r.body FROM tasks t "
             "JOIN responses r ON r.task_id=t.id WHERE t.id=?",
@@ -1518,7 +1506,7 @@ class WatchTests(unittest.TestCase):
             "JOIN responses r ON r.task_id=t.id WHERE t.id=?",
             (first["id"],),
         ).fetchone()
-        self.assertEqual(("blocked", reason, 1, b"original challenge", 403), tuple(saved))
+        self.assertEqual(("pending", reason, 1, b"original challenge", 403), tuple(saved))
 
     def test_permanent_error_allows_other_detail_to_save_in_same_live_loop(self):
         watch = Watch(self.store)
@@ -1568,7 +1556,7 @@ class WatchTests(unittest.TestCase):
             "JOIN responses r ON r.task_id=t.id WHERE t.url=? AND t.kind='detail'",
             (calls[0],),
         ).fetchone()
-        self.assertEqual(("blocked", reason, 1, b"original detail challenge", 403), tuple(failed))
+        self.assertEqual(("pending", reason, 1, b"original detail challenge", 403), tuple(failed))
         saved = json.loads(
             self.store.db.execute(
                 "SELECT data_json FROM records WHERE url=?", (calls[1],)
@@ -1578,43 +1566,6 @@ class WatchTests(unittest.TestCase):
         restarted = Watch(self.store, deepcopy(watch.state))
         self.assertFalse(restarted.fatal)
         self.assertIsNone(restarted.choose(1))
-
-    def test_permanent_error_leaves_backfill_unresolved_after_restart(self):
-        watch = Watch(self.store)
-        sources = [SOURCE.replace("&page=1", f"&category2_uid={key}&page=1") for key in (1, 2)]
-        for source in sources:
-            watch.backfill(source)
-        role, task = watch.choose(2)
-        old_checkpoint = deepcopy(watch.state)
-        failed = Acquisition()
-        failed.error = HTTPFailure("HTTP 403", blocked=True, permanent=True)
-        watch.accept(role, task, failed)
-        self.assertFalse(watch.fatal)
-        self.assertEqual("unresolved", watch.state["partitions"][sources[0]]["status"])
-        restarted = Watch(self.store, old_checkpoint)
-        self.assertFalse(restarted.fatal)
-        self.assertEqual("unresolved", restarted.state["partitions"][sources[0]]["status"])
-        self.assertFalse(restarted.result()["full_catalogue_complete"])
-        self.assertEqual(sources[1], restarted.choose(2)[1]["url"])
-
-    def test_permanent_error_does_not_reopen_same_catchup_after_restart(self):
-        watch = Watch(self.store)
-        watch.state["last_head_ids"] = ["~01"]
-        followups = [Request(SOURCE.replace("page=1", "page=2"))]
-        watch.start_catchup("first-head", ["~02"], followups)
-        role, task = watch.choose(1)
-        old_checkpoint = deepcopy(watch.state)
-        failed = Acquisition()
-        failed.error = HTTPFailure("HTTP 403", blocked=True, permanent=True)
-        watch.accept(role, task, failed)
-        self.assertFalse(watch.fatal)
-        self.assertIsNone(watch.state["sweep"])
-        restarted = Watch(self.store, old_checkpoint)
-        restarted.start_catchup("first-head", ["~02"], followups)
-        self.assertFalse(restarted.fatal)
-        self.assertIsNone(restarted.state["sweep"])
-        restarted.start_catchup("later-head", ["~03"], followups)
-        self.assertNotEqual(task["run_id"], restarted.state["sweep"]["run"])
 
     def test_retryable_429_is_deferred_without_turning_into_unknown_failure(self):
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
@@ -1783,7 +1734,7 @@ class WatchTests(unittest.TestCase):
         self.head(watch, ids, next_page=False)
         with self.store.db:
             self.store.db.execute(
-                "UPDATE tasks SET status='blocked',error=?,attempts=1 WHERE kind='detail' "
+                "UPDATE tasks SET status='failed',error=?,attempts=1 WHERE kind='detail' "
                 "AND url NOT LIKE '%~05%'",
                 (parser.JOB_PRIVATE,),
             )
@@ -1868,10 +1819,6 @@ class WatchTests(unittest.TestCase):
         self.assertIsNone(watch.choose(1))
         self.assertFalse(Watch(self.store).fatal)
 
-        with self.store.db:
-            self.store.db.execute("UPDATE tasks SET status='blocked' WHERE id=?", (task["id"],))
-        self.assertFalse(Watch(self.store).fatal)
-
     def test_known_terminal_solver_proxy_failure_defers_only_its_task(self):
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         self.head(watch, ["~01"], next_page=False)
@@ -1885,9 +1832,6 @@ class WatchTests(unittest.TestCase):
         )
         watch.accept(role, task, failed)
         self.assertFalse(watch.fatal)
-        self.assertFalse(Watch(self.store).fatal)
-        with self.store.db:
-            self.store.db.execute("UPDATE tasks SET status='blocked' WHERE id=?", (task["id"],))
         self.assertFalse(Watch(self.store).fatal)
 
     def test_unclassified_403_remains_a_failed_task_without_stopping_other_work(self):
@@ -2016,7 +1960,7 @@ class WatchTests(unittest.TestCase):
         owned = dict(
             self.store.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()
         )
-        self.store.fail(owned, "HTTP 403", blocked=True, permanent=True)
+        self.store.fail(owned, "HTTP 403")
         restarted = Watch(self.store, resumed.state)
         self.assertFalse(restarted.fatal)
         self.assertIsNone(restarted.state["head_run"])
@@ -2161,8 +2105,8 @@ finally:
         self.assertEqual(checkpoint, json.loads(state_path.read_text(encoding="utf-8")))
         with self.store.db:
             self.store.db.execute(
-                "UPDATE tasks SET status='blocked',error=? WHERE id=?",
-                ("HTTP 403", catchup["id"]),
+                "UPDATE tasks SET status='failed',error=? WHERE id=?",
+                ("HTTP 404", catchup["id"]),
             )
         original_task = dict(
             self.store.db.execute("SELECT * FROM tasks WHERE id=?", (catchup["id"],)).fetchone()

@@ -136,14 +136,15 @@ class MaintenanceTests(unittest.TestCase):
                     result = runner.collect(
                         self.store, self.adapter, transport, max_requests=3, pause=0, fresh=True
                     )
-                # ADR-0007: an unknown acquisition is an ordinary retryable failure.
-                self.assertEqual(3, result["requests_this_invocation"])
-                self.assertEqual(3, hub.acquire.call_count)
+                # ADR-0007: an unknown acquisition is an ordinary failure that waits
+                # for its retry pause, so this run asks only once.
+                self.assertEqual(1, result["requests_this_invocation"])
+                self.assertEqual(1, hub.acquire.call_count)
                 row = self.store.db.execute(
                     "SELECT * FROM tasks ORDER BY id DESC LIMIT 1"
                 ).fetchone()
-                self.assertEqual(3, row["attempts"])
-                self.assertEqual("failed", row["status"])
+                self.assertEqual(1, row["attempts"])
+                self.assertEqual("pending", row["status"])
                 self.assertEqual("Hub lease acquisition outcome unknown", row["error"])
 
     def test_hub_request_conflict_or_gone_blocks_before_target(self):
@@ -206,8 +207,8 @@ class MaintenanceTests(unittest.TestCase):
                     result = runner.collect(
                         self.store, self.adapter, transport, max_requests=3, pause=0, fresh=True
                     )
-                self.assertNotEqual("blocked", result["status"])
-                self.assertEqual(3, hub.acquire.call_count)
+                self.assertEqual("pending", result["status"])
+                self.assertEqual(1, hub.acquire.call_count)
                 session.assert_not_called()
                 hub.release.assert_not_called()
 
@@ -344,7 +345,7 @@ class MaintenanceTests(unittest.TestCase):
             ) as transport,
         ):
             result = runner.collect(self.store, self.adapter, transport, max_requests=3, pause=0)
-        self.assertEqual("blocked", result["status"])
+        self.assertEqual("pending", result["status"])
         self.assertEqual(1, result["requests_this_invocation"])
         self.assertEqual(1, gateway.create_session.call_count)
         self.assertEqual(1, http.calls.count(SOURCE))

@@ -102,15 +102,8 @@ class ScopedStore(Store):
         if self.on_finish is not None:
             self.on_finish(task, page, body, status_code)
 
-    def fail(self, task, message, *, blocked=False, permanent=False, body=None, status_code=0):
-        super().fail(
-            task,
-            message,
-            blocked=blocked,
-            permanent=permanent,
-            body=body,
-            status_code=status_code,
-        )
+    def fail(self, task, message, *, gone=False, body=None, status_code=0):
+        super().fail(task, message, gone=gone, body=body, status_code=status_code)
         if self.on_fail is not None and body:
             self.on_fail(task, message, body, status_code)
 

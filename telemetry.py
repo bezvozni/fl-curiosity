@@ -280,14 +280,14 @@ def progress(result):
         if value is None or type(value) in (bool, int, float):
             if key in result:
                 values[key] = value
-        elif key == "status" and value in ("complete", "blocked", "failed", "pending"):
+        elif key == "status" and value in ("complete", "pending"):
             values[key] = value
         # stop_reason can contain provider text; retain only contract identifiers.
         elif key == "stop_reason" and isinstance(value, str) and value.replace("_", "").isalnum():
             values[key] = value[:80]
     tasks = result.get("tasks")
     if isinstance(tasks, dict):
-        for name in ("pending", "running", "done", "failed", "blocked"):
+        for name in ("pending", "running", "done", "failed"):
             if type(tasks.get(name, 0)) is int:
                 values["queue_" + name] = tasks.get(name, 0)
     observation.snapshot(**values)
@@ -416,7 +416,6 @@ def failed_task(function):
                 worker=observation.worker_name,
                 **{
                     **observation.values,
-                    "blocked": kwargs.get("blocked", False) is True,
                     "http_status": kwargs.get("status_code") or None,
                 },
             )

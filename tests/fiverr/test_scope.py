@@ -216,7 +216,7 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(self.pending_urls(scope), [SELLER])
         self.store.scope = None
         seller = self.store.claim(self.run_b, "seller", task_id=self.task_of(SELLER))
-        self.store.fail(seller, "not fetched in this test", permanent=True)
+        self.store.fail(seller, "not fetched in this test", gone=True)
         self.store.scope = scope
         self.assertIsNone(self.store.claim(self.run_b, "not-selected"))
         self.assertEqual(

@@ -1,4 +1,4 @@
-"""Classify a failed request: retry later or cool the route down."""
+"""Classify a failed request for reports; every failure retries on the queue's one rule."""
 
 import json
 import re
@@ -25,7 +25,7 @@ class RouteCoolingDown(HubMaintenance):
 
 class ReleaseUnknown(HTTPFailure):
     def __init__(self):
-        super().__init__("watch_release_unknown", blocked=True, permanent=True)
+        super().__init__("watch_release_unknown")
 
 
 # Historical route-exclusion constant kept for diagnostic reference.
@@ -48,7 +48,6 @@ def failure_info(error, folder, attempts=1):
     result = {
         "reason": "watch_schema",
         "http_status": status,
-        "blocked": False,
         "retry_after": None,
         "solver_reason": {
             "Solver route network failure": "route_network",
@@ -65,25 +64,22 @@ def failure_info(error, folder, attempts=1):
     if isinstance(error, StopRequested):
         result["reason"] = "watch_stopped"
     elif error_type == "SolverSubmissionWindowTooShort":
-        result.update(reason="watch_lease_expired", retry_after=30, solver_reason="lease_too_short")
+        result.update(reason="watch_lease_expired", solver_reason="lease_too_short")
     elif error_type == "SolverAdmissionBlocked":
         result.update(
             reason="watch_solver_wait",
-            blocked=True,
-            retry_after=60,
             solver_reason="previous_task_unsettled",
         )
     elif error_type == "SolverCredentialsUnavailable":
-        result.update(reason="watch_solver_wait", retry_after=60)
+        result.update(reason="watch_solver_wait")
     elif error_type == "SolverAttemptUnresolved":
         result.update(
             reason="watch_solver_attempt_unresolved",
-            retry_after=300,
             solver_reason="attempt_unresolved",
         )
     elif error_type == "SolverUnsettled":
         # A CAPTCHA may have been paid; it is retried anyway (Ars, 2026-12-06, ADR-0007).
-        result.update(reason="watch_solver_unresolved", retry_after=300)
+        result.update(reason="watch_solver_unresolved")
     elif isinstance(error, HubMaintenance):
         result.update(reason="watch_maintenance", retry_after=30)
         # Only fixed codes are kept; other text could carry private details.
@@ -96,70 +92,66 @@ def failure_info(error, folder, attempts=1):
         else:
             result["maintenance_cause"] = "unknown_" + type(error).__name__
     elif isinstance(error, BlockedError):
-        result.update(reason="watch_access", blocked=True, retry_after=1800)
+        result.update(reason="watch_access")
     elif isinstance(error, HTTPFailure):
         if isinstance(error, ReleaseUnknown):
-            result.update(reason="watch_release_unknown", blocked=True)
+            result.update(reason="watch_release_unknown")
         elif str(error) == LEASE_OUTCOME_UNKNOWN:
-            result.update(reason="watch_acquire_unknown", retry_after=60)
+            result.update(reason="watch_acquire_unknown")
         elif str(error) == "Solver failed: SolverAdmissionBlocked":
-            result.update(reason="watch_solver_wait", blocked=True, retry_after=60)
+            result.update(reason="watch_solver_wait")
         elif str(error) == "Solver failed: SolverAttemptUnresolved":
-            result.update(reason="watch_solver_attempt_unresolved", retry_after=300)
+            result.update(reason="watch_solver_attempt_unresolved")
         elif str(error) in (
             "Solver route network failure",
             "Solver failed: SolverError: ERROR_PROXY_CONNECTION_FAILED",
         ):
-            result.update(reason="watch_network", retry_after=60)
+            result.update(reason="watch_network")
         elif str(error) in (
             "Not enough lease lifetime for solver",
             "Solver failed: SolverSubmissionWindowTooShort",
         ):
-            result.update(reason="watch_lease_expired", retry_after=30)
+            result.update(reason="watch_lease_expired")
         elif str(error) in RETRYABLE_CHALLENGES:
             result.update(
                 reason=(
                     "watch_access"
                     if str(error) == "Browser challenge"
                     else "watch_solver_known_failure"
-                ),
-                blocked=True,
-                retry_after=1800 if str(error) == "Browser challenge" else 300,
+                )
             )
         elif str(error) == "Solver failed: SolverError" and _solver_slot_timeout(error):
             # The shared local slot pool timed out before any solver state write
             # or POST: nothing was submitted or paid. Wait for a free slot with
             # a fresh lease instead of quarantining the URL forever.
-            result.update(
-                reason="watch_solver_wait", retry_after=60, solver_reason="solver_queue_timeout"
-            )
+            result.update(reason="watch_solver_wait", solver_reason="solver_queue_timeout")
         elif str(error).startswith("Solver failed:"):
             # Includes an unknown paid outcome: retried anyway (Ars, 2026-12-06, ADR-0007).
-            result.update(reason="watch_solver_unresolved", retry_after=300)
+            result.update(reason="watch_solver_unresolved")
         elif str(error) in ("HTTP 401", "HTTP 403"):
-            result.update(reason="watch_access", blocked=True, retry_after=1800)
+            result.update(reason="watch_access")
         elif status == 429:
-            result.update(reason="watch_rate_limit", retry_after=1800)
+            result.update(reason="watch_rate_limit")
         elif status is not None and status >= 500:
-            result.update(reason="watch_network", retry_after=min(1800, 30 * 2 ** min(attempts, 5)))
+            result.update(reason="watch_network")
         elif status is None and not error.permanent and not error.blocked:
-            result.update(reason="watch_network", retry_after=60)
+            result.update(reason="watch_network")
         else:
-            result.update(reason="watch_http_rejected", blocked=error.blocked)
+            result.update(reason="watch_http_rejected")
     elif isinstance(error, (RequestException, TimeoutError, ConnectionError, URLError)):
-        result.update(reason="watch_network", retry_after=min(1800, 30 * 2 ** min(attempts, 5)))
+        result.update(reason="watch_network")
     elif isinstance(error, RuntimeError) and str(error) in (
         "hub_lease_expired",
         "http_session_lease_changed",
     ):
         # Raised by the HTTP shot before its next GET: the transport no longer
         # holds the shot's lease. A new shot on a new session is safe.
-        result.update(reason="watch_lease_expired", retry_after=30)
+        result.update(reason="watch_lease_expired")
     elif isinstance(error, sqlite3.OperationalError) and (
         (getattr(error, "sqlite_errorcode", 0) & 255)
         in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED)
     ):
-        result.update(reason="watch_storage", retry_after=30)
+        result.update(reason="watch_storage")
     body = getattr(error, "body", None)
     if body is None and result["reason"] == "watch_schema":
         # Keep enough provenance to investigate an unexpected exception without

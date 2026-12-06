@@ -1,6 +1,6 @@
 # ADR-0007: Неизвестный исход CAPTCHA и lease повторяется
 
-- **Status:** Accepted, Supersedes ADR-0003 (пункт 3 и компромисс про неизвестный исход)
+- **Status:** Accepted, Supersedes ADR-0003 (пункт 3 и компромисс про неизвестный исход); паузы по видам ошибок superseded by ADR-0008
 - **Date:** 2026-12-06
 
 ## Context

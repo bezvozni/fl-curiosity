@@ -72,6 +72,11 @@ class DetailTests(unittest.TestCase):
 
         return Transport()
 
+    def retry_pause_passes(self):
+        """Every failed page waits for its retry pause; let that time pass."""
+        with self.store.db:
+            self.store.db.execute("UPDATE tasks SET ready_at=0 WHERE status='pending'")
+
     def collect(self, **kwargs):
         return collect_details(
             self.store,
@@ -140,8 +145,11 @@ class DetailTests(unittest.TestCase):
             )
         blocked = self.collect(workers=1)
         self.assertFalse(blocked["fatal"])
-        self.assertGreater(blocked["blocked_jobs"], 0)
+        self.assertGreater(blocked["retrying_jobs"], 0)
         first_calls = len(self.calls)
+        self.collect(workers=1)
+        self.assertEqual(len(self.calls), first_calls)
+        self.retry_pause_passes()
         self.collect(workers=1)
         self.assertGreater(len(self.calls), first_calls)
 
@@ -156,6 +164,7 @@ class DetailTests(unittest.TestCase):
         self.assertEqual("request_budget", result["stop_reason"])
         self.assertEqual(2, len(self.calls))
         first_calls = len(self.calls)
+        self.retry_pause_passes()
         again = self.collect(workers=1)
         self.assertFalse(again["fatal"])
         # A CAPTCHA that may have been paid is retried anyway (ADR-0007).
@@ -168,6 +177,7 @@ class DetailTests(unittest.TestCase):
         )
         result = self.collect(workers=1)
         self.assertFalse(result["fatal"])
+        self.retry_pause_passes()
         result = self.collect(workers=1)
         self.assertFalse(result["fatal"])
         self.assertEqual(1, result["detailed_jobs"])
@@ -211,13 +221,14 @@ class DetailTests(unittest.TestCase):
             ).fetchone()
         )
         self.assertEqual(
-            ("blocked", reason, 1), (failed["status"], failed["error"], failed["attempts"])
+            ("pending", reason, 1), (failed["status"], failed["error"], failed["attempts"])
         )
         self.assertIsNone(
             self.store.db.execute(
                 "SELECT 1 FROM responses WHERE task_id=?", (failed["id"],)
             ).fetchone()
         )
+        self.retry_pause_passes()
         restarted = self.collect(workers=1)
         self.assertFalse(restarted["fatal"])
         self.assertEqual(2, self.calls.count(first.url))
@@ -242,7 +253,8 @@ class DetailTests(unittest.TestCase):
             "JOIN responses r ON r.task_id=t.id WHERE t.url=? AND t.kind='detail'",
             (first.url,),
         ).fetchone()
-        self.assertEqual(("blocked", reason, 1, b"original detail challenge", 403), tuple(saved))
+        self.assertEqual(("pending", reason, 1, b"original detail challenge", 403), tuple(saved))
+        self.retry_pause_passes()
         restarted = self.collect(workers=1)
         self.assertFalse(restarted["fatal"])
         self.assertEqual(2, self.calls.count(first.url))

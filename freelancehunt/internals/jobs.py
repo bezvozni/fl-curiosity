@@ -40,12 +40,6 @@ class WatchStore:
                 "url TEXT PRIMARY KEY,requested_at REAL NOT NULL)"
             )
             self.store.db.execute(
-                "CREATE TABLE IF NOT EXISTS fh_watch_replacements("
-                "original_id INTEGER PRIMARY KEY REFERENCES tasks(id),"
-                "replacement_id INTEGER NOT NULL UNIQUE REFERENCES tasks(id),"
-                "original_json TEXT NOT NULL,created_at REAL NOT NULL)"
-            )
-            self.store.db.execute(
                 "CREATE INDEX IF NOT EXISTS fh_watch_ready ON tasks(kind,status,ready_at,id)"
             )
             self.store.db.execute("CREATE INDEX IF NOT EXISTS fh_watch_url ON tasks(url,status)")
@@ -77,28 +71,24 @@ class WatchStore:
 
     def recover(self):
         # The caller owns the OS lock for this queue. No previous controller can
-        # still own HTTP threads; paid-outcome guards remain in Antibot Bypass.
+        # still own HTTP threads. An interrupted page is simply taken again (ADR-0007).
         with self.store.db:
             for row in self.store.db.execute(
                 "SELECT id FROM tasks WHERE status='running'"
             ).fetchall():
                 captured = self.capture_path(row).exists()
                 self.store.db.execute(
-                    "UPDATE tasks SET status=?,error=?,owner=NULL WHERE id=?",
-                    (
-                        "pending" if captured else "blocked",
-                        None if captured else "watch_interrupted",
-                        row["id"],
-                    ),
+                    "UPDATE tasks SET status='pending',error=?,owner=NULL WHERE id=?",
+                    (None if captured else "watch_interrupted", row["id"]),
                 )
 
     def wanted(self, url):
         kind, identity, url = entity(url)
-        unfinished = self.store.db.execute(
-            "SELECT * FROM tasks WHERE kind='detail' AND url=? AND status!='done'",
+        # A page waiting for its retry (or gone for good) is not queued a second time.
+        if self.store.db.execute(
+            "SELECT 1 FROM tasks WHERE kind='detail' AND url=? AND status!='done' LIMIT 1",
             (url,),
-        ).fetchall()
-        if any(not self._replacement_complete(task) for task in unfinished):
+        ).fetchone():
             return False
         row = self.store.db.execute(
             "SELECT last_seen_at,json_extract(data_json,'$.data.observed_at') FROM records WHERE platform=? AND kind=? AND record_id=? "
@@ -111,28 +101,6 @@ class WatchStore:
             datetime.fromisoformat(row[1].replace("Z", "+00:00")).timestamp() if row[1] else row[0]
         )
         return time.time() - observed >= self.refresh[kind]
-
-    def _replacement_complete(self, task):
-        # A second crash can interrupt an explicit replacement too. Follow only
-        # audited same-URL repairs, leaving every original attempt immutable.
-        seen = set()
-        while task["id"] not in seen:
-            seen.add(task["id"])
-            if task["status"] == "done":
-                return True
-            if (task["status"], task["error"]) not in (
-                ("failed", "watch_schema"),
-                ("blocked", "watch_interrupted"),
-            ):
-                return False
-            task = self.store.db.execute(
-                "SELECT t.* FROM tasks t JOIN fh_watch_replacements repair "
-                "ON t.id=repair.replacement_id WHERE repair.original_id=? AND t.url=?",
-                (task["id"], task["url"]),
-            ).fetchone()
-            if task is None:
-                return False
-        return False
 
     def prioritize(self, urls, *, focus=False):
         """Keep pending dependencies ahead of unrelated backfill in their lane."""
@@ -147,68 +115,6 @@ class WatchStore:
                     "INSERT OR IGNORE INTO fh_watch_focus(url,requested_at) VALUES(?,?)",
                     [(url, time.time()) for url in urls],
                 )
-
-    def replace_schema_failure(self, snapshot):
-        """Explicit operator recovery under the queue OS lock; never replay an old POST."""
-        return self._replace_profile_failure(snapshot, "failed", "watch_schema", "schema_repair")
-
-    def replace_interrupted_profile(self, snapshot):
-        """Start a selected independent profile run; preserve the interrupted outcome."""
-        return self._replace_profile_failure(
-            snapshot, "blocked", "watch_interrupted", "interrupted_repair"
-        )
-
-    def _replace_profile_failure(self, snapshot, status, reason, prefix):
-        db = self.store.db
-        with db:
-            # One transaction keeps creation and its provenance inseparable. Store.start
-            # commits its own transaction and cannot be nested around this repair record.
-            db.execute("BEGIN IMMEDIATE")
-            original = db.execute("SELECT * FROM tasks WHERE id=?", (snapshot["id"],)).fetchone()
-            if original is None or dict(original) != snapshot:
-                raise ValueError(prefix + "_snapshot_changed")
-            if (
-                original["kind"] != "detail"
-                or original["status"] != status
-                or original["error"] != reason
-                or original["owner"] is not None
-                or entity(original["url"])[0] not in ("employer", "freelancer")
-            ):
-                requirement = (
-                    "failed_profile" if reason == "watch_schema" else "interrupted_profile"
-                )
-                raise ValueError(prefix + "_requires_" + requirement)
-            previous = db.execute(
-                "SELECT replacement_id FROM fh_watch_replacements WHERE original_id=?",
-                (original["id"],),
-            ).fetchone()
-            if previous is not None:
-                return previous[0]
-            if self.capture_path(original).exists():
-                raise ValueError(prefix + "_capture_requires_recovery")
-            if db.execute(
-                "SELECT 1 FROM tasks WHERE url=? AND status='running'", (original["url"],)
-            ).fetchone():
-                raise ValueError(prefix + "_profile_is_running")
-            now, run_id = time.time(), uuid.uuid4().hex
-            db.execute(
-                "INSERT INTO runs(id,platform,source,started_at,updated_at,status,mode,scope) "
-                "VALUES(?,?,?,?,?,'running','live','profile_repair')",
-                (run_id, parser.NAME, original["url"], now, now),
-            )
-            replacement = db.execute(
-                "INSERT INTO tasks(run_id,url,kind) VALUES(?,?,'detail')",
-                (run_id, original["url"]),
-            ).lastrowid
-            db.execute(
-                "INSERT INTO fh_watch_replacements VALUES(?,?,?,?)",
-                (original["id"], replacement, json.dumps(snapshot, sort_keys=True), now),
-            )
-            db.execute(
-                "INSERT OR IGNORE INTO fh_watch_priority VALUES(?,?)", (original["url"], now)
-            )
-            db.execute("INSERT OR IGNORE INTO fh_watch_focus VALUES(?,?)", (original["url"], now))
-        return replacement
 
     def discovery_task(self, interval):
         source = parser.start_url()
@@ -424,34 +330,9 @@ class WatchStore:
             return
         body_path = failure.get("body_path")
         body = (self.folder / body_path).read_bytes() if body_path else None
-        self.store.fail(
-            task,
-            reason,
-            permanent=True,
-            blocked=failure.get("blocked", False),
-            body=body,
-            status_code=failure.get("http_status") or 0,
-        )
-        if failure.get("retry_after") is not None:
-            with self.store.db:
-                self.store.db.execute(
-                    "UPDATE tasks SET ready_at=? WHERE id=?",
-                    (time.time() + failure["retry_after"], task["id"]),
-                )
-
-    def retry_due(self):
-        # Only outcomes classified before persistence are eligible; schema failures and an
-        # unknown release stay. An unknown lease or CAPTCHA outcome is retried even if it was
-        # paid (Ars, 2026-12-06, ADR-0007).
-        with self.store.db:
-            self.store.db.execute(
-                "UPDATE tasks SET status='pending',owner=NULL "
-                "WHERE status IN ('blocked','failed') AND ready_at<=? AND error IN "
-                "('watch_network','watch_access','watch_rate_limit','watch_maintenance',"
-                "'watch_solver_known_failure','watch_solver_wait','watch_lease_expired','watch_storage',"
-                "'watch_solver_attempt_unresolved','watch_solver_unresolved','watch_acquire_unknown')",
-                (time.time(),),
-            )
+        # One rule for every failure: the page waits 1 min, 5 min, 30 min, 2 h, then a day
+        # (store.RETRY_PAUSES); only HTTP 404/410 is final.
+        self.store.fail(task, reason, body=body, status_code=failure.get("http_status") or 0)
 
     def snapshot(self):
         queue = {

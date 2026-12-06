@@ -133,7 +133,7 @@ class UpworkTelemetryTests(unittest.TestCase):
     def test_schema_failure_and_explicit_empty_have_different_results(self):
         search = upwork.start_url("video")
         result, values, _ = self.run_page(b"<main>PRIVATE unknown shell</main>", url=search)
-        self.assertEqual("failed", result["status"])
+        self.assertEqual("pending", result["status"])
         self.assertEqual("upwork_listing_contract_missing", values["last_errors"][-1]["reason"])
         self.assertIsNone(values["last_save"])
         result, values, _ = self.run_page(b'<main data-test="no-results"></main>', url=search)
