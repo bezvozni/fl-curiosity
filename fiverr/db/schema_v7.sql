@@ -195,3 +195,20 @@ CREATE TABLE IF NOT EXISTS archive_pages (
     error TEXT,
     PRIMARY KEY(archive, task_id)
 ) WITHOUT ROWID;
+
+-- The collector's queue (fiverr/collect.py): every page URL once. status pending waits for
+-- ready_at; done is fetched again once ready_at (its refresh time) has passed; failed (404,
+-- 410) is never fetched again; running is reset to pending when a collector starts.
+CREATE TABLE IF NOT EXISTS queue (
+    url TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('pending','running','done','failed')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    ready_at REAL NOT NULL,
+    error TEXT,
+    added_at TEXT NOT NULL,
+    done_at TEXT
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS queue_ready ON queue(kind, ready_at)
+    WHERE status IN ('pending','done');

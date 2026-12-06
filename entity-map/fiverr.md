@@ -18,7 +18,7 @@
 | `gig` | [fiverr/kinds/gig.py](../fiverr/kinds/gig.py) | `detail` | `gigs`, `gig_snapshots`, `sellers`, `seller_snapshots`, `categories`, `reviews`, `review_snapshots`, `media` | `seller` | 1 |
 | `seller` | [fiverr/kinds/seller.py](../fiverr/kinds/seller.py) | `detail` | `gigs`, `sellers`, `seller_snapshots` | `gig`, `reviews` | 1 |
 
-- **`directory`** — The /categories directory: every category listing URL; nothing of its own to save.
+- **`directory`** — The /categories directory: every category, and the filtered listings to collect from it.
 - **`sitemap`** — Official sitemaps (XML or gzip): child sitemaps, gig URLs, seller profiles or tag listings.
 - **`portfolio`** — Seller portfolio API: the index of a seller's projects and each project with its media.
 - **`reviews`** — Seller reviews API: every review of a seller, all gigs, one page after another.
@@ -26,7 +26,7 @@
 - **`gig`** — Gig page: the gig, its seller block, categories, published reviews and media URLs.
 - **`seller`** — Seller profile: the seller's data and the gigs the profile declares in gigsData.
 
-Таблицы, которые не пишет напрямую ни одна сущность (общие записи `db/core.py`, журналы, служебные): `portfolio_project_snapshots`, `portfolio_snapshots`, `archive_pages`.
+Таблицы, которые не пишет напрямую ни одна сущность (общие записи `db/core.py`, журналы, служебные): `portfolio_project_snapshots`, `portfolio_snapshots`, `archive_pages`, `queue`.
 
 ## Связи таблиц
 
@@ -169,6 +169,16 @@ erDiagram
         TEXT kind
         TEXT outcome
         TEXT error
+    }
+    queue {
+        TEXT url PK
+        TEXT kind
+        TEXT status
+        INTEGER attempts
+        REAL ready_at
+        TEXT error
+        TEXT added_at
+        TEXT done_at
     }
 ```
 
@@ -409,3 +419,18 @@ Which archived pages (queue.sqlite responses) are already in this database, and 
 | `kind` | TEXT |  |  |
 | `outcome` | TEXT | NOT NULL |  |
 | `error` | TEXT |  |  |
+
+### `queue`
+
+The collector's queue (fiverr/collect.py): every page URL once. status pending waits for ready_at; done is fetched again once ready_at (its refresh time) has passed; failed (404, 410) is never fetched again; running is reset to pending when a collector starts.
+
+| Поле | Тип | Ограничения | Описание |
+|---|---|---|---|
+| `url` | TEXT | PK |  |
+| `kind` | TEXT | NOT NULL |  |
+| `status` | TEXT | NOT NULL |  |
+| `attempts` | INTEGER | NOT NULL, DEFAULT 0 |  |
+| `ready_at` | REAL | NOT NULL |  |
+| `error` | TEXT |  |  |
+| `added_at` | TEXT | NOT NULL |  |
+| `done_at` | TEXT |  |  |
