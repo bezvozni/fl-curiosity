@@ -2,7 +2,6 @@
 
 from contextlib import redirect_stdout
 import errno
-import http.client
 import io
 import json
 from pathlib import Path
@@ -12,7 +11,6 @@ import tempfile
 import time
 import unittest
 from unittest.mock import MagicMock, Mock, patch
-import urllib.error
 
 from fl_curiosity.artifacts import read_json, run_lock, write_json
 from fl_curiosity.upwork import service, watch
@@ -320,16 +318,12 @@ class ServiceTests(unittest.TestCase):
                 "relative/orders.sqlite",
                 "--state",
                 "relative/state",
-                "--provider",
-                "opera-pool",
                 "--workers",
                 "12",
                 "--poll",
                 "20",
                 "--max-poll",
                 "75",
-                "--per-ip",
-                "25",
                 "--max-requests",
                 "7",
             ]
@@ -347,44 +341,8 @@ class ServiceTests(unittest.TestCase):
         restored = watch.arguments(command[index:])
         self.assertEqual(restored.db, args.db.resolve())
         self.assertEqual(restored.state, args.state.resolve())
-        for key in (
-            "provider",
-            "workers",
-            "poll",
-            "max_poll",
-            "per_ip",
-            "max_requests",
-        ):
+        for key in ("workers", "poll", "max_poll", "max_requests"):
             self.assertEqual(getattr(restored, key), getattr(args, key))
-
-    def test_hub_readiness_has_no_lease_or_environment_proxy(self):
-        opener = MagicMock()
-        gw_response = Mock(status=200)
-        gw_response.read.return_value = b'{"ok":true,"draining":false}'
-        opener.open.return_value.__enter__.return_value = gw_response
-        with patch.object(service.urllib.request, "build_opener", return_value=opener) as build:
-            self.assertTrue(service.hub_ready())
-        self.assertEqual(build.call_args.args[0].proxies, {})
-        opener.open.assert_called_once_with(service.GATEWAY_HEALTH, timeout=3)
-        gw_response.read.assert_called_once_with(65537)
-
-    def test_hub_readiness_rejects_errors_maintenance_oversize_and_bad_schema(self):
-        opener = MagicMock()
-        gw_bad = Mock(status=200)
-        opener.open.return_value.__enter__.return_value = gw_bad
-        with patch.object(service.urllib.request, "build_opener", return_value=opener):
-            for raw in (
-                b'{"ok":false,"draining":true}',
-                b'{"ok":true,"draining":true}',
-                b"[]",
-                b"invalid",
-                b" " * 65537,
-            ):
-                gw_bad.read.return_value = raw
-                self.assertFalse(service.hub_ready())
-            for error in (urllib.error.URLError("offline"), http.client.IncompleteRead(b"part")):
-                opener.open.side_effect = error
-                self.assertFalse(service.hub_ready())
 
     def test_watch_receipts_distinguish_fatal_complete_and_crash(self):
         for label in ("blocked", "complete", "crashed"):

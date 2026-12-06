@@ -3,8 +3,7 @@
 import json
 from urllib.parse import urlsplit
 
-from ..model import Page, ParseError, Record, Request
-from ..transport import validate_url
+from ..model import Page, ParseError, Record, Request, validate_url
 
 NAME = "freelancehunt-api"
 DOMAINS = ("api.freelancehunt.com",)

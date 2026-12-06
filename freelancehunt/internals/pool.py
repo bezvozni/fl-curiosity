@@ -1,11 +1,13 @@
-"""Пул HTTP-работников, которые снимают шоты; ID категории → ссылки проектов → данные проектов."""
+"""HTTP shot workers: category ID -> project links -> project data, and entity shots.
 
-import random
+Each worker owns one HttpFetch (its last page for pagination); every request goes through
+the site adapter freelancehunt/fetch.py, so a worker holds no session, lease or proxy.
+"""
+
 import re
 import sys
 import time
-from contextlib import contextmanager, nullcontext
-from pathlib import Path
+from contextlib import contextmanager
 from queue import Empty, Queue
 from threading import Event, Thread
 from urllib.parse import parse_qs, urljoin, urlsplit
@@ -15,57 +17,29 @@ from bs4 import BeautifulSoup
 from ... import telemetry
 from ..kinds import BY_KIND
 from ..legacy.collect_projects import category_ids, collect_projects
-from ..legacy.profiles import select_profile, worker_ids
 from ..kinds.project import shot_project
 from ..urls import project_url
 from .files import download_files
+from .http import HttpFetch
 
-
-# Historical browser helpers load only for an explicitly supplied browser page.
-def fetch_page(*args, **options):
-    from ..legacy.browser import fetch_page as capture
-
-    return capture(*args, **options)
-
-
-def capture_files(*args, **options):
-    from ..legacy.browser import capture_files as capture
-
-    return capture(*args, **options)
-
-
-def inspect_page(*args, **options):
-    from ..legacy.browser import inspect_page as capture
-
-    return capture(*args, **options)
-
-
-def obtain_file(*args, **options):
-    from ..legacy.browser_files import obtain_file as capture
-
-    return capture(*args, **options)
+MAX_WORKERS = 256
 
 
 @telemetry.worker("шоты")
 def shots(
     target,
     *,
-    open_page,
+    fetch,
     kind=None,
     on_result=None,
     on_error=None,
     on_raw=None,
-    pause=time.sleep,
     log=print,
-    fetch=None,
     first_page_only=False,
 ):
-    """Последовательный обход; обработчики позволяют main сразу сохранять каждый результат."""
+    """Sequential walk; the handlers let the caller save every result at once."""
     if type(first_page_only) is not bool:
         raise ValueError("first_page_only must be boolean")
-    provided_fetch = fetch
-    fetch = fetch or make_fetch(open_page, pause=pause, log=log)
-
     entity = BY_KIND.get(kind)
     if entity is not None and kind != "project" and not entity.media:
         data = entity.shot(target, fetch=fetch, on_raw=on_raw)
@@ -74,20 +48,17 @@ def shots(
         return data
 
     if kind is not None:
-        with nullcontext() if provided_fetch else capture_files(open_page.page) as captured:
-            fetch = provided_fetch or make_fetch(open_page, pause=pause, log=log, captured=captured)
-            if entity is None or not entity.media:
-                raise ValueError("Unknown file shot")
-            read_file = fetch.file
-            data = entity.shot(target, fetch=fetch, on_raw=on_raw)
-            data = download_files(data, read_file=read_file)
-            data["files"] = list({item["url"]: item for item in data["files"]}.values())
-            data["complete"] = data["complete"] and all(
-                item["status"] == "downloaded" for item in data["downloads"]
-            )
-            if on_result:
-                on_result(data)
-            return data
+        if entity is None or not entity.media:
+            raise ValueError("Unknown file shot")
+        data = entity.shot(target, fetch=fetch, on_raw=on_raw)
+        data = download_files(data, read_file=fetch.file)
+        data["files"] = list({item["url"]: item for item in data["files"]}.values())
+        data["complete"] = data["complete"] and all(
+            item["status"] == "downloaded" for item in data["downloads"]
+        )
+        if on_result:
+            on_result(data)
+        return data
 
     project_categories = {}
     if isinstance(target, list) and target and all(isinstance(item, dict) for item in target):
@@ -113,8 +84,6 @@ def shots(
             pending.remove(number)
             log(f"Category {target}, page {number}")
             links = collect_projects(target, page_number=number, fetch=fetch)
-            if hasattr(open_page, "verified"):
-                open_page.verified(True)
             signature = tuple(sorted(project_url(item["url"])[1] for item in links))
             if signature and signature in signatures:
                 raise RuntimeError("Pagination repeated a previously collected page")
@@ -141,155 +110,41 @@ def shots(
     for index, project in enumerate(target, 1):
         log(f"Project {index}/{len(target)}")
         try:
-            with nullcontext() if provided_fetch else capture_files(open_page.page) as captured:
-                project_fetch = provided_fetch or make_fetch(
-                    open_page, pause=pause, log=log, captured=captured
-                )
-                data = shot_project(project, fetch=project_fetch, on_raw=on_raw)
+            data = shot_project(project, fetch=fetch, on_raw=on_raw)
             if project in project_categories:
                 data["category_ids"] = project_categories[project]
         except Exception as error:
-            if hasattr(open_page, "verified"):
-                open_page.verified(False)
             if on_error is None:
                 raise
             on_error(project, error)
             continue
-        if hasattr(open_page, "verified"):
-            open_page.verified(True)
         if on_result:
             on_result(data)
         results.append(data)
     return results
 
 
-def make_fetch(open_page, *, pause=time.sleep, log=print, captured=None, reuse=False):
-    # ЗАМЫКАНИЕ НА ЖИВОМ ПРИМЕРЕ.
-    # shots вызывает make_fetch для конкретной сессии и получает функцию fetch.
-    # В аргументах fetch(url) нет браузера. Но внутри используется paced_open,
-    # а paced_open обращается к open_page, pause и log ЭТОГО вызова make_fetch.
-    # Python сохраняет доступ к этим внешним переменным — это и есть замыкание.
-    # Сохраняется связь с объектами, не копия браузера и не новый браузер на каждый вызов.
-    latest = None
-
-    def paced_open(url):
-        delay = random.uniform(4, 8)
-        log(f"Pause {delay:.1f}s before navigation")
-        started = time.monotonic()
-        pause(delay)
-        if hasattr(open_page, "telemetry"):
-            open_page.telemetry.emit(
-                "navigation_pause", {"planned_s": delay, "actual_s": time.monotonic() - started}
-            )
-        return open_page(url)
-
-    paced_open.page = open_page.page
-    if hasattr(open_page, "telemetry"):
-        paced_open.telemetry = open_page.telemetry
-
-    def fetch(url, **options):
-        # Этот код выполняется позднее: когда шот вызовет переданную функцию.
-        # make_fetch к этому времени уже вернула результат, но её переменные доступны.
-        nonlocal latest  # Меняем общую ячейку внешней функции, а не создаём локальную latest.
-
-        def identity(address):
-            parsed = urlsplit(address)
-            path = parsed.path
-            for prefix in ("/ua/", "/ru/", "/en/"):
-                if path.startswith(prefix):
-                    path = path[len(prefix) - 1 :]
-                    break
-            return parsed.netloc, path, parsed.query
-
-        if (
-            reuse
-            and latest is not None
-            and not options.get("prepare")
-            and identity(url) == identity(latest["url"])
-            and identity(getattr(open_page.page, "url", "")) == identity(latest["url"])
-        ):
-            return latest  # Ставки одного проекта используют уже полученный raw без повторного перехода.
-        if captured is not None:
-            for key in ("responses", "downloads", "ui_responses", "media"):
-                captured[key].clear()
-            captured["media_bytes"] = 0
-        latest = fetch_page(url, open_page=paced_open, **options)
-        return latest
-
-    def paginate(url, **options):
-        # Решение о переключении принимает шот; пауза, переход и сбор raw остаются здесь.
-        # Это обычный переход на URL страницы выдачи, не имитация клика по кнопке.
-        # Та же fetch означает тот же браузер и обновление той же latest.
-        if latest is None:
-            raise RuntimeError("Open the first page before pagination")
-        return fetch(url, **options)
-
-    def current():
-        # Возвращаем последний raw, уже полученный этим интерфейсом; сетевого запроса нет.
-        if latest is None:
-            raise RuntimeError("No page has been fetched")
-        return latest
-
-    def spec(action, *, ready="body", **options):
-        # Специальный сценарий выполняется на текущей странице под подпиской browser.py.
-        # Шот передаёт функцию сценария; Page получит только эта функция из shot_spec.
-        nonlocal latest
-        if latest is None:
-            raise RuntimeError("Open a page before running a scenario")
-        latest = inspect_page(open_page.page, prepare=action, ready=ready, **options)
-        return latest
-
-    def file(asset, limit):
-        # captured — подписка текущего файлового обхода. Она тоже взята из внешней области.
-        # Самому шоту ни вкладка, ни хранилище ответов не передаются.
-        if captured is None or "responses" not in captured:
-            raise RuntimeError("File capture is not active")
-        return obtain_file(open_page.page, captured, asset, max_bytes=limit)
-
-    # Функция в Python — объект: ей можно назначить атрибуты с другими функциями.
-    # fetch.paginate — именно такой атрибут; это НЕ автоматический эффект замыкания.
-    # Замыкание даёт доступ к окружению, а следующие присваивания делают операции доступными шоту.
-    fetch.paginate = paginate
-    fetch.current = current
-    fetch.spec = spec
-    fetch.file = file
-    if hasattr(open_page, "telemetry"):
-        fetch.telemetry = open_page.telemetry
-    # Передаём объект функции БЕЗ скобок. return fetch(...) означало бы выполнить её сейчас.
-    # Пример: collect_projects(192, fetch=fetch) получает функцию, а внутри fetch(url) вызывает её.
-    # Следующая страница: fetch.paginate(next_url). Оба вызова используют одну сессию.
-    # Второй вызов make_fetch создаст ДРУГОЕ окружение и отдельную latest.
-    # Сложность чтения: место создания функции и место её вызова находятся в разных файлах.
-    # Проследить связь можно так: shots → make_fetch → аргумент fetch шота → вызов fetch(url).
-    # Замыкание не продлевает жизнь открытого браузера: работать нужно внутри with shot_session().
-    return fetch
-
-
 @contextmanager
-def shot_session(*, profile_id=None, headless=False, provider="auto", transport=None):
-    """One HTTP worker; legacy profile/headless arguments do not launch Chrome."""
-    from .http import fetch_session
-
-    select_profile(profile_id=profile_id)
+def shot_session(**options):
+    """One HTTP worker: collect(target, kind=...) over its own HttpFetch."""
+    fetch = HttpFetch(**options)
     log = lambda message: print(message, file=sys.stderr, flush=True)
-    with fetch_session(transport=transport, provider=provider) as fetch:
 
-        def collect(
-            target, *, kind=None, on_result=None, on_error=None, on_raw=None, first_page_only=False
-        ):
-            return shots(
-                target,
-                open_page=None,
-                kind=kind,
-                on_result=on_result,
-                on_error=on_error,
-                on_raw=on_raw,
-                log=log,
-                fetch=fetch,
-                first_page_only=first_page_only,
-            )
+    def collect(
+        target, *, kind=None, on_result=None, on_error=None, on_raw=None, first_page_only=False
+    ):
+        return shots(
+            target,
+            fetch=fetch,
+            kind=kind,
+            on_result=on_result,
+            on_error=on_error,
+            on_raw=on_raw,
+            log=log,
+            first_page_only=first_page_only,
+        )
 
-        yield collect
+    yield collect
 
 
 def category_pages(html, url, category_id):
@@ -325,96 +180,25 @@ def category_pages(html, url, category_id):
     return sorted(pages)
 
 
-def parallel_shots(projects, *, profile_ids=None, workers=None, providers=None):
-    profile_ids = worker_ids(profile_ids, workers)
-    unique = {}
-    for project in projects:
-        item = {"url": project} if isinstance(project, str) else dict(project)
-        _, identity = project_url(item["url"])
-        if "category_ids" in item:
-            item["category_ids"] = category_ids(item["category_ids"])
-        if identity in unique:
-            previous = unique[identity]
-            previous["category_ids"] = list(
-                dict.fromkeys(previous.get("category_ids", []) + item.get("category_ids", []))
-            )
-        else:
-            unique[identity] = item
-    if not unique:
-        return
-    for number in profile_ids:
-        select_profile(Path(__file__).resolve().parents[3], number)
-    jobs = [
-        {
-            "kind": "project",
-            "target": item if item.get("category_ids") else item["url"],
-            "url": item["url"],
-        }
-        for item in unique.values()
-    ]
-    # The common pool closes an expired lease before another job obtains a new one.
-    with shot_pool(profile_ids=profile_ids, providers=providers) as run:
-        for event in run(jobs):
-            yield {key: value for key, value in event.items() if key != "job"} | {
-                "url": event["job"]["url"]
-            }
-
-
-def available_profiles(profile_ids):
-    ready, unavailable = [], []
-    for number in profile_ids:
-        try:
-            select_profile(Path(__file__).resolve().parents[3], number)
-            ready.append(number)
-        except ValueError as error:
-            unavailable.append({"profile_id": number, "error": str(error)})
-    return ready, unavailable
-
-
 @contextmanager
-def shot_pool(
-    *,
-    profile_ids=None,
-    workers=None,
-    providers=None,
-    headless=False,
-    on_raw=None,
-    transport_factory=None,
-    on_failure=None,
-    recycle_on_error=False,
-    on_tick=None,
-):
-    """Stream bounded jobs; each worker owns its HTTP session and lease."""
-    profile_ids = worker_ids(profile_ids, workers)
-    if providers is not None:
-        if isinstance(providers, str):
-            raise ValueError("Expected one distinct provider ID per worker")
-        providers = tuple(providers)
-        if (
-            len(providers) != len(profile_ids)
-            or any(not isinstance(p, str) or not p.strip() for p in providers)
-            or len(set(providers)) != len(providers)
-        ):
-            raise ValueError("Expected one distinct provider ID per worker")
+def shot_pool(*, workers=8, on_raw=None, on_failure=None, on_tick=None):
+    """Stream bounded jobs over `workers` threads, each with its own shot_session."""
+    if type(workers) is not int or not 1 <= workers <= MAX_WORKERS:
+        raise ValueError("Expected 1 to 256 workers")
     if on_raw is not None and not callable(on_raw):
         raise TypeError("Expected a callable raw-shot observer")
-    for callback in (transport_factory, on_failure, on_tick):
+    for callback in (on_failure, on_tick):
         if callback is not None and not callable(callback):
             raise TypeError("Expected callable pool callbacks")
-    if type(recycle_on_error) is not bool:
-        raise ValueError("Expected a boolean recycle_on_error")
-    for number in profile_ids:
-        select_profile(Path(__file__).resolve().parents[3], number)
+    profile_ids = tuple(range(workers))
     queues = [Queue(maxsize=1) for _ in profile_ids]
     results = Queue()
     stop = Event()
     parent = telemetry.CURRENT.get()
-    close_errors = []
 
-    def worker(number, jobs, provider):
+    def worker(number, jobs):
         with telemetry.parallel_worker(parent, f"freelancehunt:{number}"):
-            session = collect = None
-            try:
+            with shot_session() as collect:
                 while True:
                     job = jobs.get()
                     if job is None:
@@ -423,15 +207,6 @@ def shot_pool(
                         continue
                     event = {"profile_id": number, "job": job}
                     try:
-                        if session is None:
-                            options = {"headless": headless} if headless else {}
-                            if provider is not None:
-                                options["provider"] = provider
-                            if transport_factory is not None:
-                                options["transport"] = transport_factory(number, provider)
-                            opening = shot_session(profile_id=number, **options)
-                            collect = opening.__enter__()
-                            session = opening
                         kind = job["kind"]
                         options = {"on_raw": lambda raw: on_raw(number, job, raw)} if on_raw else {}
                         if kind == "projects":
@@ -442,44 +217,28 @@ def shot_pool(
                             data = collect(job["target"], kind=kind, **options)
                         results.put({**event, "data": data})
                     except Exception as error:
-                        cleanup = {}
-                        if (
-                            recycle_on_error or str(error) == "hub_lease_expired"
-                        ) and session is not None:
-                            expired = session
-                            session = collect = None
-                            try:
-                                expired.__exit__(None, None, None)
-                            except Exception as closing_error:
-                                cleanup["cleanup_error"] = type(closing_error).__name__
-                        # Network exception text can include proxy credentials.
-                        message = (
-                            str(error)
-                            if str(error) in ("hub_lease_expired", "http_session_lease_changed")
-                            else type(error).__name__
-                        )
+                        failure = {}
                         if on_failure is not None:
                             try:
-                                cleanup["failure"] = on_failure(number, job, error)
+                                failure["failure"] = on_failure(number, job, error)
                             except Exception as observer_error:
-                                cleanup["failure_observer_error"] = type(observer_error).__name__
+                                failure["failure_observer_error"] = type(observer_error).__name__
                         results.put(
-                            {**event, "error": type(error).__name__, "message": message, **cleanup}
+                            {
+                                **event,
+                                "error": type(error).__name__,
+                                "message": type(error).__name__,
+                                **failure,
+                            }
                         )
-            finally:
-                if session is not None:
-                    try:
-                        session.__exit__(None, None, None)
-                    except Exception as error:
-                        close_errors.append(type(error).__name__)
 
     threads = [
         Thread(
             target=worker,
-            args=(number, jobs, providers[i] if providers else None),
+            args=(number, jobs),
             name=f"shot-profile-{number}",
         )
-        for i, (number, jobs) in enumerate(zip(profile_ids, queues))
+        for number, jobs in zip(profile_ids, queues)
     ]
     cursor = 0
     streams = set()
@@ -548,5 +307,3 @@ def shot_pool(
         for thread in threads:
             if thread.ident is not None:
                 thread.join()
-        if close_errors:
-            raise RuntimeError("worker_session_cleanup_failed")

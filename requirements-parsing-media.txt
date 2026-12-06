@@ -1,0 +1,3 @@
+-r requirements-parsing.txt
+# YouTube videos of Freelancehunt portfolios (freelancehunt/fetch.py youtube) also need FFmpeg.
+yt-dlp==2026.8.19

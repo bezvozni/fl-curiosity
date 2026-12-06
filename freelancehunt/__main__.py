@@ -49,12 +49,9 @@ def main(argv=None):
         p.add_argument("source")
         p.add_argument("--output", type=Path, required=True)
         p.add_argument("--db", type=Path)
-        if command == "shot":
-            p.add_argument("--provider", default="auto")
     api = sub.add_parser("api")
     api.add_argument("--url", required=True)
     api.add_argument("--max-requests", type=int, default=10)
-    api.add_argument("--provider", default="auto")
     api.add_argument("--db", type=Path, default=FREELANCEHUNT_API_DB)
     args = parser.parse_args(argv)
     if args.command == "init":
@@ -64,21 +61,20 @@ def main(argv=None):
     if args.command == "api":
         from ..runner import collect
         from ..store import Store
-        from ..transport import HubTransport
+        from . import fetch
 
         if args.max_requests < 1:
             parser.error("max-requests must be positive")
         store = Store(args.db)
         try:
-            with HubTransport(api_resources.DOMAINS, provider=args.provider) as transport:
-                result = collect(
-                    store,
-                    api_resources,
-                    transport,
-                    source_url=args.url,
-                    max_requests=args.max_requests,
-                    details=False,
-                )
+            result = collect(
+                store,
+                api_resources,
+                fetch.get,
+                source_url=args.url,
+                max_requests=args.max_requests,
+                details=False,
+            )
             print(json.dumps(result, ensure_ascii=False))
             return 0 if result["status"] == "complete" else 2
         finally:
@@ -106,7 +102,7 @@ def main(argv=None):
             else:
                 write_json(path, raw)
 
-        with shot_session(provider=args.provider) as collect:
+        with shot_session() as collect:
             value = (
                 collect([args.source], on_raw=archive_raw)[0]
                 if args.kind == "project"

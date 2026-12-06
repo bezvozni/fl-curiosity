@@ -1,128 +1,18 @@
 """Integration boundaries restored alongside the original platform modules."""
 
-from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch, Mock
+from unittest.mock import patch
 
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES, STATE_TESTS
 from fl_curiosity.freelancehunt import api_resources
 from fl_curiosity.model import ParseError
-from fl_curiosity.freelancehunt.internals.pool import shot_pool
 
 
 class ModularTests(unittest.TestCase):
-    def test_known_unissued_hub_lease_rejections_defer_without_resource(self):
-        from io import BytesIO
-        from urllib.error import HTTPError
-        from fl_curiosity.transport import HubTransport, HubMaintenance
-
-        for status, code in (
-            (429, "pool_busy"),
-            (503, "exit_probe_failed"),
-            (503, "external_bridge_unavailable"),
-        ):
-            with self.subTest(status=status, code=code):
-                hub = Mock()
-                hub.acquire.side_effect = HTTPError(
-                    "http://127.0.0.1:18889/v1/leases",
-                    status,
-                    "rejected",
-                    {},
-                    BytesIO(json.dumps({"error": code}).encode()),
-                )
-                with (
-                    patch("fl_curiosity.transport.requests.Session") as http,
-                    HubTransport(("www.upwork.com",), hub=hub) as transport,
-                ):
-                    with self.assertRaises(HubMaintenance):
-                        transport.get("https://www.upwork.com/jobs/~01")
-                    http.assert_not_called()
-                    self.assertIsNone(transport.route)
-
-    def test_other_hub_errors_and_ambiguous_payloads_never_become_safe_deferrals(self):
-        from io import BytesIO
-        from urllib.error import HTTPError
-        from fl_curiosity.transport import HubTransport
-
-        for status, payload in (
-            (400, {"error": "invalid_allowed_domains"}),
-            (503, {"error": "unrecognized"}),
-            (503, {"error": "exit_probe_failed", "lease_id": "possibly-issued"}),
-            (503, {"error": ["exit_probe_failed"]}),
-        ):
-            with self.subTest(status=status, payload=payload):
-                raw = json.dumps(payload).encode()
-                hub = Mock()
-                hub.acquire.side_effect = HTTPError(
-                    "http://127.0.0.1:18889/v1/leases", status, "rejected", {}, BytesIO(raw)
-                )
-                with HubTransport(("www.upwork.com",), hub=hub) as transport:
-                    with self.assertRaises(HTTPError) as caught:
-                        transport.get("https://www.upwork.com/jobs/~01")
-                    self.assertEqual(caught.exception.read(), raw)
-                    caught.exception.close()
-
-    def test_gateway_check_network_error_defers_as_lease_unavailable(self):
-        import time
-        from fl_curiosity.tests.core.test_managed_transport import HTTP, URL
-        from fl_curiosity.transport import HubLeaseUnavailable, HubTransport
-
-        gateway = Mock()
-        gateway.create_session.return_value = {
-            "session_id": "managed-test",
-            "site": "upwork",
-            "route": "fixture-provider",
-            "exit_ip": "8.8.8.8",
-            "expires_at": time.time() + 900,
-            "proxy_url": "http://managed-test:pw@127.0.0.1:1234",
-            "cookies": [],
-            "user_agent": "Fixture",
-        }
-        gateway.check_session.side_effect = TimeoutError("gateway read timeout")
-        http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
-        with (
-            patch("fl_curiosity.transport.requests.Session", return_value=http),
-            HubTransport(("www.upwork.com",), gateway=gateway, use_session=True) as transport,
-        ):
-            with self.assertRaises(HubLeaseUnavailable):
-                transport.get(URL)
-        gateway.close_session.assert_called_once_with("managed-test")
-
-    def test_gateway_non_retryable_check_error_is_permanent_and_blocked(self):
-        import time
-        from fl_curiosity.gateway import GatewayError
-        from fl_curiosity.tests.core.test_managed_transport import HTTP, URL
-        from fl_curiosity.transport import HTTPFailure, HubTransport
-
-        gateway = Mock()
-        gateway.create_session.return_value = {
-            "session_id": "managed-test",
-            "site": "upwork",
-            "route": "fixture-provider",
-            "exit_ip": "8.8.8.8",
-            "expires_at": time.time() + 900,
-            "proxy_url": "http://managed-test:pw@127.0.0.1:1234",
-            "cookies": [],
-            "user_agent": "Fixture",
-        }
-        gateway.check_session.side_effect = GatewayError(
-            400, "url_outside_session", retryable=False
-        )
-        http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
-        with (
-            patch("fl_curiosity.transport.requests.Session", return_value=http),
-            HubTransport(("www.upwork.com",), gateway=gateway, use_session=True) as transport,
-        ):
-            with self.assertRaises(HTTPFailure) as caught:
-                transport.get(URL)
-            self.assertIn("url_outside_session", str(caught.exception))
-            self.assertTrue(caught.exception.permanent)
-            self.assertTrue(caught.exception.blocked)
-
     @unittest.skipUnless(os.name == "nt", "requires Windows file sharing semantics")
     def test_atomic_json_recovers_when_windows_reader_releases_destination(self):
         from fl_curiosity.artifacts import write_json
@@ -253,64 +143,6 @@ class ModularTests(unittest.TestCase):
                 budget, raw = db.execute("SELECT fixed_budget,raw_json FROM upwork_job").fetchone()
                 self.assertEqual(budget, 0)
                 self.assertEqual(json.loads(raw), item)
-
-    def test_upwork_finds_installed_runtime_without_root_package_json(self):
-        from fl_curiosity.upwork.upwork import run_browser
-
-        with tempfile.TemporaryDirectory(dir=STATE_TESTS) as temp:
-            home = Path(temp)
-            package = (
-                home / ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/package.json"
-            )
-            playwright = package.parent / "node_modules/playwright/package.json"
-            playwright.parent.mkdir(parents=True)
-            playwright.write_text("{}")
-
-            @contextmanager
-            def route(*args):
-                yield home / "route.json"
-
-            with (
-                patch("fl_curiosity.upwork.upwork.Path.home", return_value=home),
-                patch("fl_curiosity.upwork.upwork.shutil.which", return_value="node.exe"),
-                patch("fl_curiosity.upwork.upwork.browser_route", route),
-                patch("fl_curiosity.upwork.upwork.subprocess.call", return_value=0) as call,
-                patch.dict("os.environ", {"PARSER_NODE_RUNTIME": ""}),
-            ):
-                self.assertEqual(run_browser(["node", "collect.mjs"], "auto"), 0)
-                self.assertIn(str(package), call.call_args.args[0])
-
-    def test_expired_browser_session_is_released_before_next_job(self):
-        opened, closed = [], []
-
-        @contextmanager
-        def session(**options):
-            number = len(opened)
-            opened.append(number)
-
-            def collect(*args, **kwargs):
-                if number == 0:
-                    raise RuntimeError("hub_lease_expired")
-                return {"profile_id": 31}
-
-            try:
-                yield collect
-            finally:
-                closed.append(number)
-
-        with (
-            patch("fl_curiosity.freelancehunt.internals.pool.select_profile"),
-            patch("fl_curiosity.freelancehunt.internals.pool.shot_session", side_effect=session),
-        ):
-            with shot_pool(profile_ids=[0]) as run:
-                self.assertEqual(
-                    list(run([{"kind": "employer", "target": "one"}]))[0]["message"],
-                    "hub_lease_expired",
-                )
-                result = list(run([{"kind": "employer", "target": "two"}]))[0]
-                self.assertEqual(result.get("data"), {"profile_id": 31})
-        self.assertEqual(opened, [0, 1])
-        self.assertEqual(closed, [0, 1])
 
     def test_api_resource_keeps_zero_and_rejects_other_identity(self):
         raw = {

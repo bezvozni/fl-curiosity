@@ -7,7 +7,7 @@ and downloaded media go to the collector folder (default data/fiverr/collect).
 
     python -X utf8 -B run.py --module fl_curiosity.runs.fiverr_collect --workers 4 --media-workers 2
 
-Options: --db PATH, --directory PATH, --workers N, --media-workers N, --pause SECONDS,
+Options: --db PATH, --directory PATH, --workers N, --media-workers N,
 --max-requests N (a probe: stops when done or idle). CAPTCHA is solved by the gateway.
 """
 

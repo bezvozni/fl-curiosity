@@ -14,7 +14,8 @@ from unittest.mock import patch
 from fl_curiosity import telemetry, upwork
 from fl_curiosity.tests.core import test_telemetry
 from fl_curiosity.runner import collect
-from fl_curiosity.transport import HTTPFailure, HubTransport
+from fl_curiosity.gateway import HTTPFailure
+from fl_curiosity.tests.fake import response
 from fl_curiosity.upwork.observations import public_page
 from fl_curiosity.tests.paths import CORE_FIXTURES, TMP_DIR
 
@@ -32,12 +33,17 @@ class UpworkTelemetryTests(unittest.TestCase):
             def get(self, url):
                 if error:
                     raise error
-                return body, 200, url
+                return response(body, 200, url)
 
         publisher = Publisher()
         with self.database() as store, telemetry.observe("upwork", "fixture", publisher) as state:
             result = collect(
-                store, upwork, Transport(), source_url=url, max_requests=1, details=False, pause=0
+                store,
+                upwork,
+                Transport().get,
+                source_url=url,
+                max_requests=1,
+                details=False,
             )
             values = dict(state.values)
         return result, values, publisher
@@ -92,44 +98,6 @@ class UpworkTelemetryTests(unittest.TestCase):
             public_page("https://www.upwork.com/jobs/PRIVATE_~123?token=PRIVATE")["public_url"],
         )
 
-    def test_actual_transport_reports_detector_literals_and_status_without_body(self):
-        cases = (
-            (
-                403,
-                b'<title>Just a moment...</title><div id="challenge-form">PRIVATE</div>',
-                {},
-                "browser_challenge",
-            ),
-            (200, b"PRIVATE", {"cf-mitigated": "challenge"}, "browser_challenge"),
-            (403, b"PRIVATE", {}, "http_403"),
-            (429, b"PRIVATE", {}, "http_429"),
-        )
-        for status, body, headers, reason in cases:
-            with self.subTest(status=status, reason=reason):
-                response = SimpleNamespace(
-                    status_code=status,
-                    headers=headers,
-                    iter_content=lambda **kw: [body],
-                    close=lambda: None,
-                )
-                transport = HubTransport(upwork.DOMAINS, hub=object())
-                transport.http = SimpleNamespace(get=lambda *a, **kw: response, close=lambda: None)
-                publisher = Publisher()
-                with (
-                    self.database() as store,
-                    telemetry.observe("upwork", "fixture", publisher) as state,
-                    patch.object(transport, "_open"),
-                ):
-                    collect(store, upwork, transport, source_url=URL, max_requests=1, pause=0)
-                    error = state.values["last_errors"][-1]
-                    self.assertEqual(reason, error["reason"])
-                    self.assertEqual(status, error["http_status"])
-                    if reason == "browser_challenge":
-                        self.assertTrue(error["checks"][-1]["markers"])
-                        self.assertEqual("failed", error["checks"][-1]["outcome"])
-                self.assertNotIn("PRIVATE", json.dumps(publisher.calls))
-                transport.close()
-
     def test_schema_failure_and_explicit_empty_have_different_results(self):
         search = upwork.start_url("video")
         result, values, _ = self.run_page(b"<main>PRIVATE unknown shell</main>", url=search)
@@ -145,7 +113,7 @@ class UpworkTelemetryTests(unittest.TestCase):
         class Transport:
             @telemetry.http_request
             def get(self, url):
-                return (
+                return response(
                     b'<title>Access denied</title><div id="cf-challenge-running">PRIVATE</div>',
                     200,
                     url,
@@ -153,7 +121,7 @@ class UpworkTelemetryTests(unittest.TestCase):
 
         publisher = Publisher()
         with self.database() as store, telemetry.observe("upwork", "fixture", publisher) as state:
-            collect(store, upwork, Transport(), source_url=URL, max_requests=1, pause=0)
+            collect(store, upwork, Transport().get, source_url=URL, max_requests=1)
             error = state.values["last_errors"][-1]
             self.assertEqual("upwork_browser_challenge", error["reason"])
             self.assertTrue(any("#cf-challenge-running" in c["markers"] for c in error["checks"]))
@@ -174,40 +142,27 @@ class UpworkTelemetryTests(unittest.TestCase):
             self.assertEqual(5, len(state.values["last_errors"]))
             self.assertNotIn("PRIVATE", json.dumps(publisher.calls))
 
-    def test_monitor_wait_exposes_cycle_and_due_time_after_transport_close(self):
+    def test_monitor_wait_exposes_cycle_and_due_time_between_cycles(self):
         from fl_curiosity.__main__ import main
 
         publisher = Publisher()
-        closed = []
 
         class Transport:
-            solves = 0
-
-            def __init__(self, *a, **kw):
-                pass
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *a):
-                closed.append(True)
-
             @telemetry.http_request
             def get(self, url):
-                return BODY.read_bytes(), 200, url
+                return response(BODY.read_bytes(), 200, url)
 
         snapshots = []
         clock = [0.0]
 
         def sleep(seconds):
-            self.assertTrue(closed)
             snapshots.append(dict(telemetry.CURRENT.get().values))
             clock[0] += seconds
 
         with (
             self.database() as store,
             telemetry.observe("upwork", "fixture", publisher) as state,
-            patch("fl_curiosity.__main__.HubTransport", Transport),
+            patch("fl_curiosity.upwork.fetch.get", Transport().get),
             patch("fl_curiosity.__main__.time.monotonic", side_effect=lambda: clock[0]),
             patch("fl_curiosity.__main__.time.sleep", side_effect=sleep),
             redirect_stdout(io.StringIO()),
@@ -230,8 +185,6 @@ class UpworkTelemetryTests(unittest.TestCase):
                         "30",
                         "--max-requests",
                         "1",
-                        "--pause",
-                        "0",
                     ]
                 ),
             )
@@ -239,12 +192,11 @@ class UpworkTelemetryTests(unittest.TestCase):
         self.assertEqual(30, len(snapshots))
         self.assertEqual(1, snapshots[0]["cycle"])
         self.assertEqual(30, snapshots[0]["wait"]["seconds"])
-        self.assertEqual("интервал после закрытия транспорта", snapshots[0]["wait"]["reason"])
-        self.assertEqual(2, len(closed))
+        self.assertEqual("интервал между циклами", snapshots[0]["wait"]["reason"])
         # The direct waiting contract is also usable by non-CLI workers.
         with telemetry.observe("upwork", "fixture", publisher) as state:
             telemetry.stage("цикл", cycle=2)
-            with telemetry.waiting("интервал после закрытия транспорта", 60):
+            with telemetry.waiting("интервал между циклами", 60):
                 self.assertEqual(60, state.values["wait"]["seconds"])
                 self.assertIsNotNone(state.values["wait"]["next_at"])
                 self.assertEqual(2, state.values["cycle"])
@@ -288,13 +240,13 @@ class UpworkTelemetryTests(unittest.TestCase):
                     class Transport:
                         @telemetry.http_request
                         def get(self, url):
-                            return BODY.read_bytes(), 200, url
+                            return response(BODY.read_bytes(), 200, url)
 
                     with self.database() as store:
-                        collect(store, upwork, Transport(), source_url=URL, max_requests=1, pause=0)
+                        collect(store, upwork, Transport().get, source_url=URL, max_requests=1)
                     telemetry.stage("разбор страницы")
                     telemetry.progress({"tasks": {"pending": 0}})
-                    with telemetry.waiting("интервал после закрытия транспорта", 60):
+                    with telemetry.waiting("интервал между циклами", 60):
                         self.assertTrue(publisher.flush())
                         worker = next(
                             w
@@ -345,10 +297,10 @@ class UpworkTelemetryTests(unittest.TestCase):
         class Transport:
             @telemetry.http_request
             def get(self, url):
-                return BODY.read_bytes(), 200, url
+                return response(BODY.read_bytes(), 200, url)
 
         with self.database() as store, telemetry.observe("upwork", "isolated", Broken()) as state:
-            result = collect(store, upwork, Transport(), source_url=URL, max_requests=1, pause=0)
+            result = collect(store, upwork, Transport().get, source_url=URL, max_requests=1)
             self.assertEqual(2, result["observed_records"])
             error = RuntimeError("original")
             with self.assertRaises(RuntimeError) as caught:

@@ -1,20 +1,16 @@
-"""Bounded HTTP workers over the existing queue, with one transactional writer.
+"""Bounded fetch workers for one queue controller (Upwork watch).
 
-Workers own their Hub transport/cookies/lease. The controller alone claims tasks,
-applies followup selection and writes SQLite/manifests. A worker receives its next
-task only after the preceding result was committed, keeping telemetry contextual.
+Workers only fetch and parse through the site adapter's get(url); the controller alone
+claims tasks and writes SQLite. A worker receives its next task only after the preceding
+result was committed, keeping telemetry contextual. Pauses between requests belong to the
+gateway (and, until it paces, to the adapter): the pool does not wait.
 """
 
-import math
 import queue
 import threading
-import time
-from types import SimpleNamespace
-import uuid
 
 from . import telemetry
-from .runner import Acquisition, acquire_task, save_task
-from .transport import HubMaintenance, HubTransport
+from .runner import Acquisition, acquire_task
 
 
 class AdmissionStopped(Exception):
@@ -22,32 +18,19 @@ class AdmissionStopped(Exception):
 
 
 class FetchPool:
-    def __init__(
-        self,
-        workers,
-        factory,
-        pause,
-        before_request,
-        stop,
-    ):
+    def __init__(self, workers, get, stop):
         self.inputs = [queue.Queue() for _ in range(workers)]
         self.results = queue.Queue()
         self.threads = []
-        self.factory = factory
-        self.pause = pause
-        self.before_request = before_request
+        self.get = get
         self.stop = stop
-        self.gate = threading.Lock()
-        self.last_start = None
-        self.used = 0
-        self.close_errors = []
         self.parent = telemetry.CURRENT.get()
 
     def __enter__(self):
         try:
             for index in range(len(self.inputs)):
                 thread = threading.Thread(
-                    target=self.worker, args=(index,), name=f"upwork-{index+1}"
+                    target=self.worker, args=(index,), name=f"fetch-{index+1}"
                 )
                 thread.start()
                 self.threads.append(thread)
@@ -56,60 +39,24 @@ class FetchPool:
             raise
         return self
 
-    def paced_get(self, transport, url):
-        with self.gate:
-            if self.last_start is not None and self.before_request is None:
-                deadline = self.last_start + self.pause
-                # Windows waits may return before the requested duration. Use a
-                # high-resolution monotonic clock and recheck admission every time.
-                while (remaining := deadline - time.perf_counter()) > 0:
-                    with telemetry.waiting("общая пауза между запросами", remaining):
-                        if self.stop.wait(remaining):
-                            raise AdmissionStopped()
-            if self.stop.is_set():
-                raise AdmissionStopped()
-            if self.before_request is not None:
-                self.before_request()
-            if self.stop.is_set():
-                raise AdmissionStopped()
-            self.last_start = time.perf_counter()
-        return transport.get(url)
+    def admitted_get(self, url):
+        if self.stop.is_set():
+            raise AdmissionStopped()
+        return self.get(url)
 
     def worker(self, index):
-        transport = None
         with telemetry.parallel_worker(self.parent, f"queue:{index+1}") as observation:
-            try:
-                while True:
-                    job = self.inputs[index].get()
-                    if job is None:
-                        break
-                    adapter, task = job
-                    try:
-                        if transport is None:
-                            transport = self.factory()
-                            if isinstance(transport, HubTransport):
-                                transport.maintenance_wait_seconds = 0
-                            with self.gate:
-                                self.used += 1
-                        paced = SimpleNamespace(get=lambda url: self.paced_get(transport, url))
-                        acquired = acquire_task(adapter, paced, task)
-                    except BaseException as error:
-                        acquired = Acquisition()
-                        acquired.error = error
-                    # Any failure gets a fresh session; the page itself waits for its retry.
-                    if acquired.error is not None and transport is not None:
-                        try:
-                            transport.close()
-                        except BaseException as error:
-                            self.close_errors.append(error)
-                        transport = None
-                    self.results.put((index, task, acquired, observation))
-            finally:
-                if transport is not None:
-                    try:
-                        transport.close()
-                    except BaseException as error:
-                        self.close_errors.append(error)
+            while True:
+                job = self.inputs[index].get()
+                if job is None:
+                    break
+                adapter, task = job
+                try:
+                    acquired = acquire_task(adapter, self.admitted_get, task)
+                except BaseException as error:
+                    acquired = Acquisition()
+                    acquired.error = error
+                self.results.put((index, task, acquired, observation))
 
     def __exit__(self, *args):
         if args[0] is not None:
@@ -118,211 +65,3 @@ class FetchPool:
             jobs.put(None)
         for thread in self.threads:
             thread.join()
-
-
-def execute_queue(
-    store,
-    adapter,
-    run_ids,
-    *,
-    workers,
-    transport_factory,
-    max_requests,
-    pause=0,
-    phase="all",
-    details=True,
-    followup_policy=None,
-    before_request=None,
-    after_task=None,
-    emit=None,
-    stop_requested=None,
-    stop_after=None,
-    next_kind="listing",
-    on_maintenance=None,
-):
-    """Execute multiple source queues with global budgets and isolated HTTP state.
-
-    A failed page never stops the others: it waits for its retry pause (store.RETRY_PAUSES).
-    Already active work is drained and saved before transports close.
-    """
-    if (
-        type(workers) is not int
-        or not 1 <= workers <= 64
-        or type(max_requests) is not int
-        or max_requests < 1
-        or not math.isfinite(pause)
-        or pause < 0
-        or phase not in ("all", "discovery", "details", "interleaved")
-        or stop_after is not None
-        and (type(stop_after) is not int or stop_after < 1)
-        or next_kind not in ("listing", "detail")
-    ):
-        raise ValueError("invalid_parallel_collection_limits")
-    run_ids = list(dict.fromkeys(run_ids))
-    if not run_ids:
-        raise ValueError("parallel_run_ids_required")
-    stop = threading.Event()
-    prefix = uuid.uuid4().hex
-    owners = [f"{prefix}:{index}" for index in range(workers)]
-    free = list(range(workers))
-    active = {}
-    admitted = processed = saved_details = 0
-    source_index = 0
-    stop_reason = None
-    fatal = None
-    reported = None
-    maintenance_until = 0
-    store.reset_running(run_ids)
-
-    def claim(index):
-        nonlocal source_index
-        selected = {
-            "all": ("listing", "detail"),
-            "discovery": ("listing",),
-            "details": ("detail",),
-            "interleaved": (next_kind,),
-        }[phase]
-        options = [selected]
-        if phase == "interleaved":
-            options.append(("detail" if next_kind == "listing" else "listing",))
-        for kinds in options:
-            for offset in range(len(run_ids)):
-                position = (source_index + offset) % len(run_ids)
-                task = store.claim(
-                    run_ids[position],
-                    owners[index],
-                    kinds=kinds,
-                )
-                if task:
-                    source_index = (position + 1) % len(run_ids)
-                    return task
-        return None
-
-    def retry_pending():
-        kinds = (
-            ("listing",)
-            if phase == "discovery"
-            else (("detail",) if phase == "details" else ("listing", "detail"))
-        )
-        return any(
-            store.db.execute(
-                "SELECT 1 FROM tasks WHERE run_id=? AND status='pending' AND kind IN ("
-                + ",".join("?" for _ in kinds)
-                + ") LIMIT 1",
-                (run_id, *kinds),
-            ).fetchone()
-            for run_id in run_ids
-        )
-
-    try:
-        with FetchPool(
-            workers,
-            transport_factory,
-            pause,
-            before_request,
-            stop,
-        ) as pool:
-            while True:
-                # A stop request closes admission; started HTTP owners still finish.
-                if stop_requested is not None and stop_requested():
-                    stop_reason = "stopped"
-                    stop.set()
-                if stop_after is not None and saved_details >= stop_after:
-                    stop_reason = "detail_capture_limit"
-                    stop.set()
-                while (
-                    free
-                    and admitted < max_requests
-                    and not stop.is_set()
-                    and time.time() >= maintenance_until
-                ):
-                    # Reserve every in-flight detail against stop_after. A failed
-                    # capture returns that capacity; concurrent success cannot overshoot.
-                    detail_inflight = sum(t["kind"] == "detail" for t in active.values())
-                    if stop_after is not None and saved_details + detail_inflight >= stop_after:
-                        break
-                    index = free[-1]
-                    task = claim(index)
-                    if task is None:
-                        break
-                    free.pop()
-                    active[index] = task
-                    admitted += 1
-                    pool.inputs[index].put((adapter, task))
-                    if phase == "interleaved":
-                        next_kind = "detail" if next_kind == "listing" else "listing"
-                state = (len(active), admitted, processed)
-                if state != reported:
-                    telemetry.stage("параллельная очередь", workers=workers, in_flight=len(active))
-                    reported = state
-                if not active:
-                    # Only a Hub maintenance pause is waited out here; a failed page waits
-                    # for its retry pause and is taken by a later pass.
-                    if (
-                        stop.is_set()
-                        or admitted >= max_requests
-                        or time.time() >= maintenance_until
-                        or not retry_pending()
-                    ):
-                        break
-                    reason = (
-                        "обслуживание VPN Hub"
-                        if time.time() < maintenance_until
-                        else "готовность отложенного задания"
-                    )
-                    with telemetry.waiting(reason, 0.2):
-                        time.sleep(0.2)
-                    continue
-                try:
-                    index, task, acquired, observation = pool.results.get(timeout=0.2)
-                except queue.Empty:
-                    continue
-                if isinstance(acquired.error, AdmissionStopped):
-                    store.release(owners[index])
-                elif acquired.error is not None and not isinstance(acquired.error, Exception):
-                    fatal = acquired.error
-                    stop.set()
-                    store.release(owners[index])
-                else:
-                    with telemetry.use_observation(observation):
-                        saved = save_task(
-                            store,
-                            adapter,
-                            task,
-                            acquired,
-                            details=details,
-                            followup_policy=followup_policy,
-                            emit=emit,
-                        )
-                        saved_details += int(saved and task["kind"] == "detail")
-                        if isinstance(acquired.error, HubMaintenance):
-                            admitted -= 1
-                            maintenance_until = time.time() + acquired.error.retry_after_seconds
-                            if on_maintenance is not None:
-                                try:
-                                    # Visibility only: a failing observer never changes the queue.
-                                    on_maintenance(acquired.error)
-                                except Exception:
-                                    pass
-                        else:
-                            processed += 1
-                            if after_task is not None:
-                                after_task(task, next_kind)
-                del active[index]
-                free.append(index)
-            if fatal is not None:
-                raise fatal
-        if pool.close_errors:
-            raise pool.close_errors[0]
-        return dict(
-            requests_this_invocation=processed,
-            details_this_invocation=saved_details,
-            workers=workers,
-            workers_used=pool.used,
-            stop_reason=stop_reason or ("request_budget" if admitted >= max_requests else None),
-            next_kind=next_kind,
-        )
-    finally:
-        stop.set()
-        for owner in owners:
-            store.release(owner)

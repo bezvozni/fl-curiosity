@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class Runs(unittest.TestCase):
     def test_external_run_is_offline_json_in_json_out(self):
-        sdk = FiverrDiscovery(fetch=lambda _: self.fail("unexpected network"))
+        sdk = FiverrDiscovery(page=lambda _: self.fail("unexpected network"))
         value = run(
             {"method": "external", "items": ["https://www.fiverr.com/editor/video"]}, sdk=sdk
         )

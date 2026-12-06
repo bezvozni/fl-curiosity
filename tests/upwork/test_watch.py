@@ -15,256 +15,12 @@ from fl_curiosity.tests.paths import REPO_ROOT, STATE_TESTS
 from fl_curiosity.model import Page, Record, Request
 from fl_curiosity.runner import Acquisition, save_task
 from fl_curiosity.store import Store
-from fl_curiosity.transport import HTTPFailure
-from fl_curiosity.upwork.polite import RateGate
+from fl_curiosity.tests.fake import site
+from fl_curiosity.gateway import HTTPFailure
 from fl_curiosity.upwork.watch import SOURCE, Watch, partition_sources, run_watch
 
 
 class WatchTests(unittest.TestCase):
-    def test_auto_admission_skips_cooldown_and_inflight_ip_aliases_until_close(self):
-        from unittest.mock import patch
-        from fl_curiosity.tests.core.test_managed_transport import HTTP, Hub
-        from fl_curiosity.upwork.polite import PoliteTransport
-
-        class SnapshotHub(Hub):
-            def __init__(self):
-                super().__init__()
-                self.reads = 0
-
-            def status(self):
-                self.reads += 1
-                return {
-                    "providers": [
-                        dict(id=name, exit_ip=ip, healthy=True, available=True, auto_select=auto)
-                        for name, ip, auto in (
-                            ("cooled", "192.0.2.1", True),
-                            ("manual", "192.0.2.4", False),
-                            ("warm", "192.0.2.2", True),
-                            ("alias", "192.0.2.2", True),
-                            ("other", "192.0.2.3", True),
-                        )
-                    ]
-                }
-
-        hub = SnapshotHub()
-        gate = RateGate(threading.Event())
-        gate.state["ips"]["192.0.2.1"] = {"due": time.time() + 900, "failures": 4}
-        history = deepcopy(gate.state)
-        transports = [PoliteTransport(("www.upwork.com",), gate=gate, hub=hub) for _ in range(3)]
-        with patch(
-            "fl_curiosity.transport.requests.Session", side_effect=lambda **kw: HTTP(hub.route)
-        ):
-            try:
-                transports[0]._open()
-                transports[1]._open()
-                self.assertEqual(["warm", "other"], [x["provider"] for x in hub.acquired])
-                # A stale public snapshot must not reassign an owned IP, even
-                # through another provider ID. An open lease never reselects.
-                transports[0]._open()
-                self.assertEqual(2, hub.reads)
-                self.assertEqual(2, len(hub.acquired))
-                transports[0].close()
-                transports[2]._open()
-                self.assertEqual("warm", hub.acquired[-1]["provider"])
-                self.assertTrue(all(t.provider == "auto" for t in transports))
-                self.assertEqual(history, gate.state)
-            finally:
-                for transport in transports:
-                    transport.close()
-
-    def test_auto_admission_prefers_clear_then_passed_routes_and_skips_unpayable(self):
-        def provider(name, ip, outcome=None, **report):
-            row = dict(id=name, exit_ip=ip, healthy=True, available=True, auto_select=True)
-            if outcome is not None or report:
-                report.setdefault("exit_ip", ip)
-                report["passability"] = {"last_outcome": outcome}
-                row["page_checks"] = {"upwork": report}
-            return row
-
-        providers = [
-            provider("failed", "192.0.2.1", "failed", result="captcha", captcha=True),
-            provider("blocked", "192.0.2.2", "blocked", result="blocked"),
-            provider("unchecked", "192.0.2.3"),
-            provider("stale", "192.0.2.4", "clear", result="page", captcha=False, exit_ip="x"),
-            provider("error", "192.0.2.5", "error", result="mixed", captcha=True),
-            provider("passed", "192.0.2.6", "passed", result="page", captcha=True),
-            provider("clear", "192.0.2.7", "clear", result="mixed", captcha=False),
-        ]
-        gate = RateGate(threading.Event())
-        picked = []
-        while (selected := gate.pin_provider(providers)) is not None:
-            picked.append(selected[0])
-        # A report for another exit counts as unchecked, kept in Hub order.
-        self.assertEqual(["clear", "passed", "unchecked", "stale", "error"], picked)
-
-    def test_release_timeout_holds_ip_until_lease_ttl_instead_of_failing_close(self):
-        from unittest.mock import patch
-        from fl_curiosity.tests.core.test_managed_transport import ADDRESS, HTTP, Hub
-        from fl_curiosity.upwork.polite import PoliteTransport
-
-        hub = Hub()
-        hub.status = lambda: {
-            "providers": [
-                dict(id="warm", exit_ip=ADDRESS, healthy=True, available=True, auto_select=True)
-            ]
-        }
-        gate = RateGate(threading.Event())
-        transport = PoliteTransport(("www.upwork.com",), gate=gate, hub=hub)
-        with patch("fl_curiosity.transport.requests.Session", return_value=HTTP(hub.route)):
-            transport._open()
-        with (
-            patch.object(hub, "release", side_effect=TimeoutError()),
-            patch("fl_curiosity.transport.time.sleep"),
-        ):
-            transport.close()
-        self.assertIsNone(transport.route)
-        self.assertEqual(set(), gate.route_ips)
-        entry = gate.state["ips"][ADDRESS]
-        self.assertEqual(0, entry["failures"])
-        self.assertGreater(entry["due"], time.time() + 800)
-        self.assertIsNone(gate.pin_provider(hub.status()["providers"]))
-
-    def test_auto_admission_snapshot_failure_keeps_existing_hub_path_and_explicit_provider(self):
-        from unittest.mock import patch
-        from fl_curiosity.tests.core.test_managed_transport import HTTP, Hub
-        from fl_curiosity.upwork.polite import PoliteTransport
-
-        for requested, snapshot in (
-            ("auto", TimeoutError()),
-            ("auto", {"providers": []}),
-            ("auto", {"providers": ["invalid"]}),
-            ("fixture-provider", AssertionError("Explicit selection must not inspect status")),
-        ):
-            with self.subTest(requested=requested, snapshot=type(snapshot).__name__):
-                hub = Hub()
-
-                def status():
-                    if isinstance(snapshot, Exception):
-                        raise snapshot
-                    return snapshot
-
-                hub.status = status
-                gate = RateGate(threading.Event())
-                with (
-                    patch("fl_curiosity.transport.requests.Session", return_value=HTTP(hub.route)),
-                    PoliteTransport(
-                        ("www.upwork.com",), gate=gate, hub=hub, provider=requested
-                    ) as transport,
-                ):
-                    transport._open()
-                    self.assertEqual(requested, hub.acquired[0]["provider"])
-
-    def test_auto_admission_cleans_failed_open_but_keeps_unreleased_route_pin(self):
-        from unittest.mock import patch
-        from fl_curiosity.tests.core.test_managed_transport import HTTP, Hub
-        from fl_curiosity.upwork.polite import PoliteTransport
-
-        hub = Hub()
-        hub.status = lambda: {
-            "providers": [
-                dict(id="warm", exit_ip="192.0.2.2", healthy=True, available=True, auto_select=True)
-            ]
-        }
-        gate = RateGate(threading.Event())
-        first = PoliteTransport(("www.upwork.com",), gate=gate, hub=hub)
-        with patch(
-            "fl_curiosity.transport.requests.Session", side_effect=RuntimeError("fixture_open")
-        ):
-            with self.assertRaisesRegex(RuntimeError, "fixture_open"):
-                first._open()
-        self.assertEqual(["managed-test"], hub.released)
-        second = PoliteTransport(("www.upwork.com",), gate=gate, hub=hub)
-        with patch("fl_curiosity.transport.requests.Session", return_value=HTTP(hub.route)):
-            second._open()
-            self.assertEqual("warm", hub.acquired[-1]["provider"])
-            with patch.object(hub, "release", side_effect=RuntimeError("fixture_release")):
-                with self.assertRaisesRegex(RuntimeError, "fixture_release"):
-                    second.close()
-            # The exact lease is still owned; a failed release cannot unpin it.
-            third = PoliteTransport(("www.upwork.com",), gate=gate, hub=hub)
-            try:
-                third._open()
-                self.assertEqual("auto", hub.acquired[-1]["provider"])
-            finally:
-                third.close()
-                second.close()
-
-    def test_auto_admission_rechecks_actual_lease_ip_before_target_http(self):
-        from unittest.mock import patch
-        from fl_curiosity.tests.core.test_managed_transport import HTTP, Hub
-        from fl_curiosity.upwork.polite import PoliteTransport
-
-        hub = Hub()
-        hub.status = lambda: {
-            "providers": [
-                dict(id="warm", exit_ip="192.0.2.2", healthy=True, available=True, auto_select=True)
-            ]
-        }
-        hub.route["session_report"]["exit_ip"] = "192.0.2.1"
-        gate = RateGate(threading.Event())
-        gate.state["ips"]["192.0.2.1"] = {"due": time.time() + 900, "failures": 4}
-        before = deepcopy(gate.state)
-        http = HTTP(hub.route)
-        with (
-            patch("fl_curiosity.transport.requests.Session", return_value=http),
-            PoliteTransport(("www.upwork.com",), gate=gate, hub=hub) as transport,
-        ):
-            with self.assertRaisesRegex(HTTPFailure, "^Upwork route cooling down$"):
-                transport.get(SOURCE)
-            self.assertEqual("warm", hub.acquired[0]["provider"])
-            self.assertEqual([], http.calls)
-            self.assertEqual(before, gate.state)
-        self.assertEqual(["managed-test"], hub.released)
-
-    def test_gateway_closed_session_keeps_retry_contract_through_polite_transport(self):
-        from unittest.mock import Mock, patch
-        from fl_curiosity.tests.core.test_managed_transport import ADDRESS, HTTP
-        from fl_curiosity.transport import HubLeaseUnavailable
-        from fl_curiosity.upwork.polite import PoliteTransport
-
-        gateway = Mock()
-        gateway.create_session.return_value = {
-            "session_id": "managed-test",
-            "site": "upwork",
-            "route": "fixture-provider",
-            "exit_ip": ADDRESS,
-            "expires_at": time.time() + 900,
-            "proxy_url": "http://managed-test:pw@127.0.0.1:1234",
-            "cookies": [],
-            "user_agent": "Test",
-        }
-        gateway.check_session.return_value = {
-            "action": "closed",
-            "reason": "blocked",
-            "error": "no_healthy_provider",
-            "retryable": True,
-        }
-        http = HTTP({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
-        gate = RateGate(threading.Event(), per_ip=0, global_pause=0)
-        with (
-            patch("fl_curiosity.transport.requests.Session", return_value=http),
-            PoliteTransport(
-                ("www.upwork.com",),
-                gate=gate,
-                gateway=gateway,
-                use_session=True,
-            ) as transport,
-        ):
-            with self.assertRaises(HubLeaseUnavailable) as caught:
-                transport.get(SOURCE)
-            self.assertEqual(1, http.calls.count(SOURCE))
-        watch = Watch(self.store)
-        role, task = watch.choose(0)
-        acquired = Acquisition()
-        acquired.error = caught.exception
-        watch.accept(role, task, acquired)
-        self.assertFalse(watch.fatal)
-        saved = dict(
-            self.store.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()
-        )
-        self.assertEqual("pending", saved["status"])
-        self.assertEqual(0, saved["attempts"])
-
     def test_unknown_paid_detail_is_retried_when_due(self):
         # ADR-0007: a CAPTCHA that may have been paid is retried; there is no quarantine.
         for reason in (
@@ -313,8 +69,6 @@ class WatchTests(unittest.TestCase):
                     reason,
                     body=b"original challenge response",
                     status_code=403,
-                    blocked=True,
-                    permanent=True,
                 )
                 watch.accept(role, task, failed)
                 self.assertFalse(watch.fatal)
@@ -363,114 +117,13 @@ class WatchTests(unittest.TestCase):
                     ),
                 )
 
-    def test_shared_ip_capacity_is_a_no_lease_handoff_not_an_unknown_post(self):
-        import io
-        from urllib.error import HTTPError
-        from unittest.mock import Mock
-        from fl_curiosity.transport import HubLeaseUnavailable, HubTransport
-
-        hub = Mock()
-        hub.acquire.side_effect = HTTPError(
-            "http://127.0.0.1:18889/v1/lease-requests",
-            429,
-            "busy",
-            {},
-            io.BytesIO(b'{"error":"domain_ip_busy"}'),
-        )
-        transport = HubTransport(("www.upwork.com",), hub=hub)
-        with self.assertRaises(HubLeaseUnavailable):
-            transport.get(SOURCE)
-        self.assertIsNone(transport.route)
-        hub.release.assert_not_called()
-
-    def test_target_network_failure_is_deferred_without_stopping_other_jobs(self):
-        from unittest.mock import patch
-        from curl_cffi import requests
-        from fl_curiosity.transport import HubTransport
-        from fl_curiosity.upwork.polite import PoliteTransport
-
-        gate = RateGate(threading.Event(), clock=lambda: 1000)
-        transport = PoliteTransport(("www.upwork.com",), gate=gate, hub=object())
-        transport.route = dict(session_report=dict(exit_ip="192.0.2.1"))
-        with patch.object(
-            HubTransport,
-            "get",
-            side_effect=requests.exceptions.RequestException("private diagnostics"),
-        ):
-            with self.assertRaisesRegex(HTTPFailure, "^Upwork target network failure$") as caught:
-                transport.get(SOURCE)
-        self.assertNotIn("private", str(caught.exception))
-        self.assertEqual(gate.state["ips"]["192.0.2.1"]["failures"], 1)
-        watch = Watch(self.store, minimum_poll=0, maximum_poll=0, clock=lambda: 1000)
-        role, task = watch.choose(0)
-        acquired = Acquisition()
-        acquired.error = caught.exception
-        watch.accept(role, task, acquired)
-        self.assertFalse(watch.fatal)
-        row = self.store.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()
-        self.assertEqual(row["status"], "pending")
-        self.assertGreaterEqual(row["ready_at"], 1060)
-        self.assertFalse(Watch(self.store, watch.state).fatal)
-
-    def test_target_error_after_gateway_solve_is_a_network_failure(self):
-        from unittest.mock import Mock, patch
-        from curl_cffi import requests
-        from fl_curiosity.tests.core.test_managed_transport import ADDRESS, HTTP
-        from fl_curiosity.upwork.polite import PoliteTransport
-
-        class TargetNetworkFailure(HTTP):
-            def get(self, url, **options):
-                response = super().get(url, **options)
-                if url == SOURCE and self.targets == 2:
-                    response.close()
-                    raise requests.exceptions.RequestException("private")
-                return response
-
-        gate = RateGate(threading.Event(), per_ip=0, global_pause=0)
-        gateway = Mock()
-        gateway.create_session.return_value = {
-            "session_id": "managed-test",
-            "site": "upwork",
-            "route": "fixture-provider",
-            "exit_ip": ADDRESS,
-            "expires_at": time.time() + 900,
-            "proxy_url": "http://managed-test:pw@127.0.0.1:1234",
-            "cookies": [],
-            "user_agent": "Test",
-        }
-        gateway.check_session.return_value = {
-            "action": "continue",
-            "reason": "solved",
-            "cookies": [{"name": "cf_clearance", "value": "ok", "domain": ".upwork.com"}],
-            "user_agent": "Solved",
-        }
-        http = TargetNetworkFailure({"local_proxy_url": "http://managed-test:pw@127.0.0.1:1234"})
-        with (
-            patch("fl_curiosity.transport.requests.Session", return_value=http),
-            PoliteTransport(
-                ("www.upwork.com",),
-                gate=gate,
-                gateway=gateway,
-                use_session=True,
-            ) as transport,
-        ):
-            with self.assertRaisesRegex(HTTPFailure, "^Upwork target network failure$"):
-                transport.get(SOURCE)
-            self.assertEqual(gateway.check_session.call_count, 1)
-            self.assertEqual(http.calls.count(SOURCE), 2)
-            self.assertEqual(http.closed, 0)
-            gateway.close_session.assert_not_called()
-        gateway.close_session.assert_called_once_with("managed-test")
-        self.assertEqual(http.closed, 1)
-
     def test_saved_target_network_failure_does_not_poison_detail_restart(self):
-        from fl_curiosity.upwork.polite import TARGET_NETWORK_FAILURE
 
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         self.head(watch, ["~01"], next_page=False)
         role, task = watch.choose(1)
         self.assertEqual(role, "detail")
-        self.store.fail(task, TARGET_NETWORK_FAILURE)
+        self.store.fail(task, "Browser challenge")
         with self.store.db:
             self.store.db.execute("UPDATE tasks SET status='failed' WHERE id=?", (task["id"],))
         resumed = Watch(self.store, watch.state, minimum_poll=0, maximum_poll=0)
@@ -479,12 +132,11 @@ class WatchTests(unittest.TestCase):
     def test_crash_after_saved_transient_detail_failure_recovers_claim_without_reset(self):
         from unittest.mock import patch
         from fl_curiosity.upwork import parser
-        from fl_curiosity.upwork.polite import ROUTE_BLOCKED, TARGET_NETWORK_FAILURE
 
         now = [1000.0]
         cases = (
-            (ROUTE_BLOCKED, 403, True, True),
-            (TARGET_NETWORK_FAILURE, 0, False, False),
+            ("HTTP 403", 403, True, True),
+            ("Browser challenge", 0, False, False),
             ("HTTP 503", 503, False, False),
         )
         for index, (message, status, blocked, permanent) in enumerate(cases):
@@ -507,8 +159,6 @@ class WatchTests(unittest.TestCase):
                     message,
                     body=b"retained failure",
                     status_code=status,
-                    blocked=blocked,
-                    permanent=permanent,
                 )
                 # Simulate a crash after the queue commits, before Watch.accept requeues.
                 self.assertFalse(save_task(self.store, parser, task, failed))
@@ -603,32 +253,6 @@ class WatchTests(unittest.TestCase):
                     "SELECT status,error,attempts FROM tasks WHERE id=?", (task["id"],)
                 ).fetchone()
                 self.assertEqual(("pending", message, 1), tuple(saved))
-
-    def test_new_failure_reasons_are_exact_public_codes_without_server_text(self):
-        from fl_curiosity.model import ParseError
-        from fl_curiosity.transport import HubLeaseUnavailable
-        from fl_curiosity.upwork.observations import safe_reason
-
-        for error, code in (
-            (HubLeaseUnavailable(), "hub_lease_temporarily_unavailable"),
-            (
-                HTTPFailure("Upwork Cloudflare route blocked", status_code=403),
-                "upwork_cloudflare_route_blocked",
-            ),
-            (
-                HTTPFailure("upwork_job_private_listing", status_code=403),
-                "upwork_job_private_listing",
-            ),
-            (ParseError("upwork_job_private_listing"), "upwork_job_private_listing"),
-            (
-                HTTPFailure(
-                    "Upwork Cloudflare route blocked secret-proxy-diagnostics", status_code=403
-                ),
-                "http_403",
-            ),
-        ):
-            with self.subTest(code=code):
-                self.assertEqual(safe_reason(error), code)
 
     def setUp(self):
         root = STATE_TESTS
@@ -1263,8 +887,6 @@ class WatchTests(unittest.TestCase):
             "Solver failed: SolverUnsettled",
             body=b"retained unknown challenge",
             status_code=403,
-            blocked=True,
-            permanent=True,
         )
         watch.accept(role, task, failed)
         calls = []
@@ -1279,7 +901,9 @@ class WatchTests(unittest.TestCase):
             def close(self):
                 pass
 
-        result = run_watch(self.store, Transport, state=watch.state, workers=2, max_requests=1)
+        result = run_watch(
+            self.store, site(Transport()), state=watch.state, workers=2, max_requests=1
+        )
         self.assertFalse(result["fatal"])
         self.assertEqual([SOURCE], calls)
         saved = self.store.db.execute(
@@ -1306,7 +930,7 @@ class WatchTests(unittest.TestCase):
             def get(self, url):
                 calls.append(url)
                 if len(calls) == 1:
-                    raise HTTPFailure(reason, blocked=True, permanent=True)
+                    raise HTTPFailure(reason)
                 body = (
                     '<script type="application/ld+json">'
                     + json.dumps(
@@ -1324,7 +948,9 @@ class WatchTests(unittest.TestCase):
             def close(self):
                 pass
 
-        result = run_watch(self.store, Transport, state=watch.state, workers=2, max_requests=2)
+        result = run_watch(
+            self.store, site(Transport()), state=watch.state, workers=2, max_requests=2
+        )
         self.assertFalse(result["fatal"])
         self.assertEqual(1, result["detailed_jobs"])
         self.assertEqual(2, len(set(calls)))
@@ -1366,9 +992,7 @@ class WatchTests(unittest.TestCase):
         watch = Watch(self.store)
         role, task = watch.choose(0)
         failed = Acquisition()
-        failed.error = HTTPFailure(
-            "Hub lease acquisition outcome unknown", blocked=True, permanent=True
-        )
+        failed.error = HTTPFailure("Hub lease acquisition outcome unknown")
         with (
             patch.object(self.store, "fail", side_effect=sqlite3.OperationalError("write failed")),
             self.assertRaisesRegex(sqlite3.OperationalError, "write failed"),
@@ -1415,9 +1039,7 @@ class WatchTests(unittest.TestCase):
         head = watch.state["head_run"]
         acquired = Acquisition()
         reason = "Solver failed: SolverAttemptUnresolved"
-        acquired.error = HTTPFailure(
-            reason, body=b"original challenge", status_code=403, blocked=True, permanent=True
-        )
+        acquired.error = HTTPFailure(reason, body=b"original challenge", status_code=403)
         watch.accept(role, first, acquired)
         self.assertFalse(watch.fatal)
         self.assertNotEqual(head, watch.state["head_run"])
@@ -1442,7 +1064,7 @@ class WatchTests(unittest.TestCase):
         role, first = watch.choose(1)
         acquired = Acquisition()
         reason = "Solver failed: SolverAttemptUnresolved"
-        acquired.error = HTTPFailure(reason, blocked=True, permanent=True)
+        acquired.error = HTTPFailure(reason)
         watch.accept(role, first, acquired)
         self.assertFalse(watch.fatal)
         role, independent = watch.choose(1)
@@ -1464,9 +1086,7 @@ class WatchTests(unittest.TestCase):
             watch.backfill(source)
         role, task = watch.choose(2)
         acquired = Acquisition()
-        acquired.error = HTTPFailure(
-            "Solver failed: SolverAttemptUnresolved", blocked=True, permanent=True
-        )
+        acquired.error = HTTPFailure("Solver failed: SolverAttemptUnresolved")
         watch.accept(role, task, acquired)
         self.assertFalse(watch.fatal)
         self.assertEqual("pending", watch.state["partitions"][sources[0]]["status"])
@@ -1485,9 +1105,7 @@ class WatchTests(unittest.TestCase):
         watch.start_catchup("first-head", ["~02"], followups)
         role, task = watch.choose(1)
         acquired = Acquisition()
-        acquired.error = HTTPFailure(
-            "Solver failed: SolverAttemptUnresolved", blocked=True, permanent=True
-        )
+        acquired.error = HTTPFailure("Solver failed: SolverAttemptUnresolved")
         watch.accept(role, task, acquired)
         self.assertFalse(watch.fatal)
         self.assertEqual(task["run_id"], watch.state["sweep"]["run"])
@@ -1499,9 +1117,7 @@ class WatchTests(unittest.TestCase):
         checkpoint_before_failure = deepcopy(watch.state)
         reason = "HTTP 403"
         failed = Acquisition()
-        failed.error = HTTPFailure(
-            reason, body=b"original challenge", status_code=403, blocked=True, permanent=True
-        )
+        failed.error = HTTPFailure(reason, body=b"original challenge", status_code=403)
         watch.accept(role, first, failed)
         self.assertFalse(watch.fatal)
         self.assertIsNone(watch.state["head_run"])
@@ -1542,8 +1158,6 @@ class WatchTests(unittest.TestCase):
                         reason,
                         body=b"original detail challenge",
                         status_code=403,
-                        blocked=True,
-                        permanent=True,
                     )
                 body = (
                     '<script type="application/ld+json">'
@@ -1562,11 +1176,12 @@ class WatchTests(unittest.TestCase):
             def close(self):
                 closed.append(True)
 
-        result = run_watch(self.store, Transport, state=watch.state, workers=2, max_requests=2)
+        result = run_watch(
+            self.store, site(Transport()), state=watch.state, workers=2, max_requests=2
+        )
         self.assertFalse(result["fatal"])
         self.assertEqual(1, result["detailed_jobs"])
         self.assertEqual(2, len(set(calls)))
-        self.assertEqual(2, len(closed))
         failed = self.store.db.execute(
             "SELECT t.status,t.error,t.attempts,r.body,r.status_code FROM tasks t "
             "JOIN responses r ON r.task_id=t.id WHERE t.url=? AND t.kind='detail'",
@@ -1593,31 +1208,6 @@ class WatchTests(unittest.TestCase):
         self.assertFalse(watch.fatal)
         self.assertIsNone(watch.choose(1))
         self.assertFalse(Watch(self.store).fatal)
-
-    def test_temporary_hub_capacity_rejection_does_not_pause_healthy_head_lane(self):
-        from fl_curiosity.transport import HubLeaseUnavailable
-
-        watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
-        self.head(watch, ["~01"], next_page=False)
-        role, task = watch.choose(1)
-        failed = Acquisition()
-        failed.error = HubLeaseUnavailable()
-        watch.accept(role, task, failed)
-        self.assertFalse(watch.fatal)
-        deferred = self.store.db.execute(
-            "SELECT status,attempts FROM tasks WHERE id=?", (task["id"],)
-        ).fetchone()
-        self.assertEqual(tuple(deferred), ("pending", 0))
-        self.assertIsNotNone(watch.choose(0))
-
-    def test_waiting_for_existing_ip_cooldown_never_extends_it(self):
-        clock = [1000]
-        gate = RateGate(threading.Event(), clock=lambda: clock[0])
-        gate.state["ips"]["192.0.2.1"] = {"due": 2800, "failures": 3}
-        before = json.loads(json.dumps(gate.state))
-        clock[0] = 1100
-        gate.outcome("192.0.2.1", HTTPFailure("Upwork route cooling down"))
-        self.assertEqual(gate.state, before)
 
     def test_local_cooldown_keeps_fresh_detail_priority_after_restart_without_resetting_attempts(
         self,
@@ -1771,65 +1361,12 @@ class WatchTests(unittest.TestCase):
         )
         self.assertIn("task_ready", plan)
 
-    def test_long_ip_cooldown_refuses_admission_without_waiting_or_changing_history(self):
-        from unittest.mock import patch
-
-        clock = [1000.0]
-        stop = threading.Event()
-        gate = RateGate(stop, clock=lambda: clock[0])
-        gate.state["ips"]["192.0.2.1"] = {"due": 1295.760383605957, "failures": 3}
-        before = deepcopy(gate.state)
-
-        def advance(seconds):
-            clock[0] += seconds
-
-        with patch.object(stop, "wait", side_effect=advance) as waiting:
-            with self.assertRaisesRegex(HTTPFailure, "^Upwork route cooling down$"):
-                gate.wait("192.0.2.1", max_wait=300)
-            waiting.assert_not_called()
-        gate.outcome("192.0.2.1", HTTPFailure("Upwork route cooling down"))
-        self.assertEqual(before, gate.state)
-        self.assertEqual(1000.0, clock[0])
-
-    def test_cooldown_admission_preserves_normal_pacing_and_shorter_lease_budget(self):
-        from unittest.mock import patch
-
-        cases = (
-            (15, 1, 10, 0, 300, 10, False),
-            (15, 1, 15, 1, 300, 15, False),
-            (0, 1, 0, 1, 300, 1, False),
-            (15, 1, 10, 0, 5, 0, True),
-        )
-        for per_ip, global_pause, ip_delay, global_delay, budget, elapsed, refused in cases:
-            with self.subTest(per_ip=per_ip, ip_delay=ip_delay, budget=budget):
-                clock = [1000.0]
-                stop = threading.Event()
-                gate = RateGate(
-                    stop, per_ip=per_ip, global_pause=global_pause, clock=lambda: clock[0]
-                )
-                gate.state["ips"]["192.0.2.1"] = {"due": 1000 + ip_delay, "failures": 3}
-                gate.state["global_due"] = 1000 + global_delay
-
-                def advance(seconds):
-                    clock[0] += seconds
-
-                with patch.object(stop, "wait", side_effect=advance):
-                    if refused:
-                        with self.assertRaisesRegex(HTTPFailure, "^Upwork route cooling down$"):
-                            gate.wait("192.0.2.1", max_wait=budget)
-                    else:
-                        gate.wait("192.0.2.1", max_wait=budget)
-                self.assertAlmostEqual(elapsed, clock[0] - 1000)
-                self.assertEqual(3, gate.state["ips"]["192.0.2.1"]["failures"])
-
     def test_confirmed_cloudflare_route_block_is_deferred_and_survives_resume(self):
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
         self.head(watch, ["~01"], next_page=False)
         role, task = watch.choose(1)
         failed = Acquisition()
-        failed.error = HTTPFailure(
-            "Upwork Cloudflare route blocked", status_code=403, blocked=True, permanent=True
-        )
+        failed.error = HTTPFailure("Upwork Cloudflare route blocked", status_code=403)
         watch.accept(role, task, failed)
         self.assertFalse(watch.fatal)
         self.assertIsNone(watch.choose(1))
@@ -1843,8 +1380,6 @@ class WatchTests(unittest.TestCase):
         failed.error = HTTPFailure(
             "Solver failed: SolverError: ERROR_PROXY_CONNECTION_FAILED",
             status_code=403,
-            blocked=True,
-            permanent=True,
         )
         watch.accept(role, task, failed)
         self.assertFalse(watch.fatal)
@@ -1855,7 +1390,7 @@ class WatchTests(unittest.TestCase):
         self.head(watch, ["~01"], next_page=False)
         role, task = watch.choose(1)
         failed = Acquisition()
-        failed.error = HTTPFailure("HTTP 403", status_code=403, blocked=True, permanent=True)
+        failed.error = HTTPFailure("HTTP 403", status_code=403)
         watch.accept(role, task, failed)
         self.assertFalse(watch.fatal)
         self.assertFalse(Watch(self.store).fatal)
@@ -1868,104 +1403,12 @@ class WatchTests(unittest.TestCase):
         self.head(watch, ["~01", "~02"], next_page=False)
         role, task = watch.choose(1)
         failed = Acquisition()
-        failed.error = HTTPFailure(
-            "upwork_job_private_listing", status_code=403, blocked=True, permanent=True
-        )
+        failed.error = HTTPFailure("upwork_job_private_listing", status_code=403)
         watch.accept(role, task, failed)
         self.assertFalse(watch.fatal)
         self.assertFalse(Watch(self.store).fatal)
         self.assertEqual(detail_summary(self.store)["unavailable_jobs"], 1)
         self.assertNotEqual(watch.choose(1)[1]["id"], task["id"])
-
-    def test_native_private_listing_is_not_a_route_or_account_failure(self):
-        from unittest.mock import patch
-        from fl_curiosity.model import ParseError
-        from fl_curiosity.transport import HubTransport
-        from fl_curiosity.upwork.polite import PoliteTransport
-        from fl_curiosity.upwork import parser
-
-        url = "https://www.upwork.com/jobs/~01"
-        body = (
-            b'<title>Upwork</title><div class="unavailable-reason">'
-            b'<div class="reason-text"><h4>This job is a private listing.</h4></div></div>'
-        )
-        gate = RateGate(threading.Event(), clock=lambda: 1000)
-        transport = PoliteTransport(("www.upwork.com",), gate=gate, hub=object())
-        transport.route = dict(session_report=dict(exit_ip="192.0.2.1"))
-        original = HTTPFailure("HTTP 403", body=body, status_code=403, blocked=True, permanent=True)
-        with patch.object(HubTransport, "get", side_effect=original):
-            with self.assertRaisesRegex(HTTPFailure, "^upwork_job_private_listing$"):
-                transport.get(url)
-        self.assertEqual(gate.state["ips"]["192.0.2.1"]["failures"], 0)
-        with self.assertRaisesRegex(ParseError, "^upwork_job_private_listing$"):
-            parser.parse(body, url, "detail")
-        self.assertFalse(parser.private_listing(body, SOURCE))
-        self.assertFalse(parser.private_listing(b"<h4>This job is a private listing.</h4>", url))
-
-    def test_only_confirmed_cloudflare_403_is_a_route_block_with_long_cooldown(self):
-        from unittest.mock import patch
-        from fl_curiosity.transport import HubTransport
-        from fl_curiosity.upwork.polite import PoliteTransport
-
-        # Minimal public structure from the actual retained response for task294.
-        blocked = (
-            b"<title>Attention Required! | Cloudflare</title>"
-            b'<div id="cf-error-details"><h1>Sorry, you have been blocked</h1></div>'
-        )
-        for status, body, expected in (
-            (403, blocked, "Upwork Cloudflare route blocked"),
-            (401, blocked, "HTTP 401"),
-            (403, b"<title>Account access denied</title>", "HTTP 403"),
-            (403, b"<h1>Sorry, you have been blocked</h1>", "HTTP 403"),
-        ):
-            with self.subTest(status=status, body=body):
-                gate = RateGate(threading.Event(), clock=lambda: 1000)
-                transport = PoliteTransport(("www.upwork.com",), gate=gate, hub=object())
-                route = dict(session_report=dict(exit_ip="192.0.2.1"))
-                transport.route = route
-                original = HTTPFailure(
-                    "HTTP " + str(status),
-                    body=body,
-                    status_code=status,
-                    blocked=True,
-                    permanent=True,
-                )
-                with patch.object(HubTransport, "get", side_effect=original):
-                    with self.assertRaises(HTTPFailure) as caught:
-                        transport.get(SOURCE)
-                self.assertEqual(str(caught.exception), expected)
-                self.assertEqual(caught.exception.body, body)
-                self.assertIs(transport.route, route)
-                if expected == "Upwork Cloudflare route blocked":
-                    self.assertGreaterEqual(gate.state["ips"]["192.0.2.1"]["due"], 2800)
-                else:
-                    self.assertIs(caught.exception, original)
-
-    def test_unknown_solver_error_is_never_reclassified_from_its_attached_403_body(self):
-        from unittest.mock import patch
-        from fl_curiosity.transport import HubTransport
-        from fl_curiosity.upwork.polite import PoliteTransport
-
-        for body in (
-            b'<title>Attention Required! | Cloudflare</title><div id="cf-error-details">'
-            b"You have been blocked</div>",
-            b'<div class="unavailable-reason"><div class="reason-text">'
-            b"<h4>This job is a private listing.</h4></div></div>",
-        ):
-            with self.subTest(body=body):
-                gate = RateGate(threading.Event())
-                transport = PoliteTransport(("www.upwork.com",), gate=gate, hub=object())
-                original = HTTPFailure(
-                    "Solver failed: SolverUnsettled",
-                    body=body,
-                    status_code=403,
-                    blocked=True,
-                    permanent=True,
-                )
-                with patch.object(HubTransport, "get", side_effect=original):
-                    with self.assertRaises(HTTPFailure) as caught:
-                        transport.get("https://www.upwork.com/jobs/~01")
-                self.assertIs(caught.exception, original)
 
     def test_crashed_claim_resumes_after_restart_and_saved_head_failure_stays_isolated(self):
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
@@ -2039,6 +1482,7 @@ class WatchTests(unittest.TestCase):
 import json, runpy, sys
 runpy.run_path(sys.argv[1], run_name="_offline_bootstrap")
 from fl_curiosity.store import Store
+from fl_curiosity.tests.fake import site
 from fl_curiosity.upwork.watch import Watch
 store = Store(sys.argv[2])
 try:
@@ -2137,27 +1581,6 @@ finally:
             ),
         )
 
-    def test_same_ip_shares_rate_across_workers_and_restart_respects_retry_after(self):
-        now = [1000.0]
-        path = Path(self.tmp.name) / "rates.json"
-        gate = RateGate(threading.Event(), path=path, clock=lambda: now[0])
-        route = dict(session_report=dict(exit_ip="192.0.2.1"))
-        key = gate.key(route)
-        self.assertEqual(0, gate.reserve(key))
-        self.assertEqual(15, gate.reserve(key))
-        self.assertEqual(1, gate.reserve("192.0.2.2"))
-        gate.outcome(key, HTTPFailure("HTTP 429"), {"Retry-After": "600"})
-        restored = RateGate(threading.Event(), path=path, clock=lambda: now[0])
-        self.assertEqual(600, restored.reserve(key))
-        now[0] += 600
-        self.assertEqual(0, restored.reserve(key))
-        self.assertEqual("unverified", gate.key({}))
-        self.assertEqual("unverified", gate.key(dict(session_report=dict(exit_ip="unknown"))))
-        gate.outcome(key, HTTPFailure("HTTP 429"), {"Retry-After": "NaN"})
-        import math
-
-        self.assertTrue(math.isfinite(gate.state["ips"][key]["due"]))
-
     def test_long_active_detail_keeps_claim_while_stop_drains_and_checkpoints(self):
         from types import SimpleNamespace
         from unittest.mock import patch
@@ -2215,7 +1638,7 @@ finally:
             ):
                 result = run_watch(
                     self.store,
-                    Transport,
+                    site(Transport()),
                     state=watch.state,
                     workers=2,
                     minimum_poll=0,
@@ -2228,7 +1651,6 @@ finally:
             release.set()
         self.assertGreaterEqual(wall[0] - initial_time, 1100)
         self.assertFalse(result["fatal"])
-        self.assertEqual(2, len(closed))
         detail = self.store.db.execute(
             "SELECT t.* FROM tasks t JOIN runs r ON r.id=t.run_id "
             "WHERE r.scope='detail' AND t.url=?",
@@ -2274,127 +1696,8 @@ finally:
                 pass
 
         result = run_watch(
-            self.store, Transport, workers=3, minimum_poll=0, maximum_poll=0, max_requests=3
+            self.store, site(Transport()), workers=3, minimum_poll=0, maximum_poll=0, max_requests=3
         )
         self.assertFalse(result["fatal"])
         self.assertEqual(1, result["detailed_jobs"])
         self.assertGreaterEqual(heads[0], 2)
-
-    def test_release_failure_still_drains_and_saves_other_active_result(self):
-        watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
-        self.head(watch, ["~01"], next_page=False)
-        entered = threading.Event()
-        released = threading.Event()
-
-        class Transport:
-            solves = 0
-
-            def get(self, url):
-                if url == SOURCE:
-                    if not entered.wait(3):
-                        raise RuntimeError("No detail overlap")
-                    released.set()
-                    raise HTTPFailure("Browser challenge", blocked=True, permanent=True)
-                entered.set()
-                if not released.wait(3):
-                    raise RuntimeError("Head did not finish")
-                body = (
-                    '<script type="application/ld+json">'
-                    + json.dumps(
-                        {"@type": "JobPosting", "title": "Job", "description": "Description"}
-                    )
-                    + "</script>"
-                )
-                return body.encode(), 200, url
-
-            def close(self):
-                raise RuntimeError("controlled release failure")
-
-        with self.assertRaisesRegex(RuntimeError, "controlled release failure"):
-            run_watch(self.store, Transport, workers=2, max_requests=3)
-        data = json.loads(self.store.db.execute("SELECT data_json FROM records").fetchone()[0])
-        self.assertEqual("detail", data["capture_kind"])
-        self.assertEqual(
-            0,
-            self.store.db.execute("SELECT count(*) FROM tasks WHERE status='running'").fetchone()[
-                0
-            ],
-        )
-
-    def test_redirect_and_solver_target_retry_each_pass_the_ip_gate(self):
-        import time
-        from unittest.mock import patch
-        from fl_curiosity.upwork.polite import PoliteTransport
-
-        class Gate:
-            def __init__(self):
-                self.calls = 0
-                self.results = 0
-
-            def key(self, route):
-                return "192.0.2.1"
-
-            def wait(self, *args, **kwargs):
-                self.calls += 1
-
-            def outcome(self, *args, **kwargs):
-                self.results += 1
-
-        class Response:
-            def __init__(self, status, headers, body):
-                self.status_code = status
-                self.headers = headers
-                self.body = body
-
-            def iter_content(self, chunk_size):
-                yield self.body
-
-            def close(self):
-                pass
-
-        for first in (
-            Response(302, {"Location": SOURCE}, b""),
-            Response(403, {}, b"<title>Just a moment...</title>"),
-        ):
-            gate = Gate()
-            responses = iter([first, Response(200, {}, b"body")])
-
-            class Session:
-                def __init__(self):
-                    self.headers = {}
-                    self.cookies = SimpleNamespace(set=lambda *a, **k: None)
-
-                def get(self, *args, **kwargs):
-                    return next(responses)
-
-                def close(self):
-                    pass
-
-            from types import SimpleNamespace
-            from unittest.mock import Mock
-
-            gateway = Mock()
-            gateway.check_session.side_effect = (
-                [{"action": "continue", "reason": "clean"}]
-                if first.status_code == 302
-                else [
-                    {"action": "continue", "reason": "solved", "cookies": []},
-                    {"action": "continue", "reason": "clean"},
-                ]
-            )
-            transport = PoliteTransport(
-                ("www.upwork.com",),
-                gate=gate,
-                gateway=gateway,
-                use_session=True,
-            )
-            route = dict(lease_id="s1", session_report=dict(exit_ip="192.0.2.1"))
-            transport.route = route
-            transport.gateway_session = {"session_id": "s1"}
-            transport.http = Session()
-            transport.deadline = time.monotonic() + 900
-            with patch.object(transport, "_open"):
-                self.assertEqual(b"body", transport.get(SOURCE)[0])
-            self.assertIs(route, transport.route)
-            self.assertEqual(2, gate.calls)
-            self.assertEqual(1, gate.results)

@@ -1,230 +1,220 @@
-"""Tests for Request Gateway HTTP client and HubTransport fetch/session modes."""
+"""The gateway client: /v1/fetch, its errors, the header/foreign-host stub and the pacing stub."""
 
+import base64
+import io
+import json
+import threading
 import time
 import unittest
 from unittest.mock import Mock, patch
 import urllib.error
 
-from fl_curiosity.gateway import (
-    GatewayClient,
-    GatewayError,
-    can_gateway_fetch,
-    extra_domains_for_site,
-    relocate_proxy_url,
-    site_for_domains,
-)
-from fl_curiosity.transport import HTTPFailure, HubLeaseUnavailable, HubMaintenance, HubTransport
+from fl_curiosity import gateway
+from fl_curiosity.gateway import GatewayBusy, HTTPFailure, Pace
 
 
-class FakeResponse:
-    def __init__(self, body, status_code=200, headers=None, url="https://www.upwork.com/jobs/~01"):
-        self._body = body
-        self.status_code = status_code
-        self.headers = headers or {}
-        self.url = url
+class Answer:
+    def __init__(self, value):
+        self.raw = json.dumps(value).encode()
 
-    def iter_content(self, chunk_size=65536):
-        yield self._body
+    def read(self, *args):
+        return self.raw
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+def refusal(status, value):
+    return urllib.error.HTTPError(
+        "http://127.0.0.1:18890/v1/fetch", status, "x", {}, io.BytesIO(json.dumps(value).encode())
+    )
+
+
+class FetchTests(unittest.TestCase):
+    def fetch(self, answer, url="https://www.upwork.com/jobs/~01"):
+        opened = []
+
+        def open_(request, timeout):
+            opened.append(request.full_url)
+            if isinstance(answer, BaseException):
+                raise answer
+            return Answer(answer)
+
+        with patch.object(gateway.OPENER, "open", side_effect=open_):
+            return gateway.fetch(url), opened
+
+    def test_text_page_is_a_response_with_the_gateway_route(self):
+        response, opened = self.fetch(
+            {
+                "status": 200,
+                "url": "https://www.upwork.com/jobs/~01",
+                "headers": {"Content-Type": "text/html"},
+                "text": "<html>ok</html>",
+                "route": "warp",
+            }
+        )
+        self.assertEqual(b"<html>ok</html>", response.body)
+        self.assertEqual("warp", response.route)
+        self.assertEqual("text/html", response.header("content-type"))
+        self.assertIn("/v1/fetch?url=https%3A%2F%2Fwww.upwork.com%2Fjobs%2F~01", opened[0])
+
+    def test_binary_page_is_decoded(self):
+        response, _ = self.fetch(
+            {"status": 200, "url": "https://www.fiverr.com/x", "content_base64": "AAEC"}
+        )
+        self.assertEqual(b"\x00\x01\x02", response.body)
+
+    def test_error_status_is_a_failure_that_keeps_the_page(self):
+        with self.assertRaises(HTTPFailure) as caught:
+            self.fetch({"status": 403, "url": "https://www.upwork.com/", "text": "private"})
+        self.assertEqual("HTTP 403", str(caught.exception))
+        self.assertEqual(403, caught.exception.status_code)
+        self.assertEqual(b"private", caught.exception.body)
+
+    def test_gateway_trouble_is_busy_and_a_final_refusal_is_a_failure(self):
+        for answer in (
+            refusal(503, {"error": "pool_busy"}),
+            refusal(502, {"error": "attempts_exhausted", "retryable": True}),
+            urllib.error.URLError(ConnectionRefusedError()),
+            TimeoutError(),
+        ):
+            with self.subTest(answer=answer), self.assertRaises(GatewayBusy):
+                self.fetch(answer)
+        with self.assertRaises(HTTPFailure) as caught:
+            self.fetch(refusal(400, {"error": "unknown_site", "retryable": False}))
+        self.assertEqual("Gateway: unknown_site", str(caught.exception))
+
+    def test_ready_reads_health_only(self):
+        with patch.object(gateway, "call", return_value={"ok": True, "draining": False}) as call:
+            self.assertTrue(gateway.ready())
+        self.assertEqual(("GET", "/v1/health"), call.call_args.args)
+        with patch.object(gateway, "call", return_value={"ok": True, "draining": True}):
+            self.assertFalse(gateway.ready())
+        with patch.object(gateway, "call", side_effect=GatewayBusy("gateway_unavailable")):
+            self.assertFalse(gateway.ready())
+
+
+class ProxyTests(unittest.TestCase):
+    def test_docker_proxy_host_is_reached_on_loopback(self):
+        with patch.dict("os.environ", {"REQUEST_GATEWAY_URL": "http://127.0.0.1:18890"}):
+            self.assertEqual(
+                "http://u:p@127.0.0.1:18888", gateway.local_proxy("http://u:p@routes:18888")
+            )
+            self.assertEqual(
+                "http://u:p@127.0.0.1:18888", gateway.local_proxy("http://u:p@127.0.0.1:18888")
+            )
+        with patch.dict("os.environ", {"REQUEST_GATEWAY_PROXY_HOST": "10.0.0.5"}):
+            self.assertEqual(
+                "http://u:p@10.0.0.5:18888", gateway.local_proxy("http://u:p@routes:18888")
+            )
+
+
+class FakeHTTP:
+    def __init__(self, answers):
+        self.answers = list(answers)
+        self.headers = {}
+        self.cookies = Mock()
+        self.calls = []
+
+    def get(self, url, **options):
+        self.calls.append((url, options))
+        return self.answers.pop(0)
 
     def close(self):
         pass
 
 
-class FakeHTTP:
-    def __init__(self, responses):
-        self.responses = list(responses)
-        self.headers = {}
-        self.cookies = Mock()
-        self.calls = []
-        self.closed = 0
-
-    def get(self, url, **options):
-        self.calls.append((url, options))
-        return self.responses.pop(0)
-
-    def close(self):
-        self.closed += 1
+def http_answer(status, body, headers=None, url="https://fiverr-res.cloudinary.com/v.mp4"):
+    return Mock(status_code=status, content=body, url=url, headers=headers or {})
 
 
-class GatewayHelperTests(unittest.TestCase):
-    def test_site_mapping_fetch_eligibility_and_extra_domains(self):
-        self.assertEqual("fiverr", site_for_domains(("www.fiverr.com",)))
-        self.assertEqual("upwork", site_for_domains(("www.upwork.com", "upwork.com")))
-        self.assertEqual("freelancehunt", site_for_domains(("api.freelancehunt.com",)))
+class SessionStubTests(unittest.TestCase):
+    def setUp(self):
+        gateway.close_sessions()
+
+    def tearDown(self):
+        gateway.SESSIONS.clear()
+
+    def run_stub(self, answers, verdicts):
+        http = FakeHTTP(answers)
+        calls = []
+
+        def call(method, path, payload=None, **options):
+            calls.append((method, path, payload))
+            if method == "POST" and path == "/v1/sessions":
+                return {"session_id": "s1", "proxy_url": "http://u:p@routes:1", "expires_at": 1e12}
+            if path.endswith("/check"):
+                return verdicts.pop(0)
+            return {}
+
+        with (
+            patch.object(gateway, "call", side_effect=call),
+            patch("curl_cffi.requests.Session", return_value=http),
+        ):
+            try:
+                return gateway.fetch_with_headers(
+                    "fiverr",
+                    "https://fiverr-res.cloudinary.com/v.mp4",
+                    headers={"Range": "bytes=0-9"},
+                    domains=("fiverr-res.cloudinary.com",),
+                    key="test",
+                )
+            finally:
+                self.http, self.calls = http, calls
+
+    def test_binary_range_needs_no_check_and_sends_the_headers(self):
+        response = self.run_stub(
+            [http_answer(206, b"0123456789", {"Content-Type": "video/mp4"})], []
+        )
+        self.assertEqual(206, response.status)
+        self.assertEqual({"Range": "bytes=0-9"}, self.http.calls[0][1]["headers"])
         self.assertEqual(
-            "freelancehunt",
-            site_for_domains(("freelancehunt.com", "content.freelancehunt.com", "youtube.com")),
+            {"site": "fiverr", "ttl_seconds": 900, "domains": ["fiverr-res.cloudinary.com"]},
+            self.calls[0][2],
         )
-        self.assertIsNone(site_for_domains(("fiverr-res.cloudinary.com",)))
-        self.assertTrue(can_gateway_fetch("https://api.freelancehunt.com/v2/projects"))
-        self.assertTrue(can_gateway_fetch("https://www.upwork.com/jobs/~01"))
-        self.assertTrue(can_gateway_fetch("https://www.fiverr.com/categories"))
-        self.assertFalse(can_gateway_fetch("https://fiverr-res.cloudinary.com/image.webp"))
-        self.assertEqual(
-            ("youtube.com", "youtu.be"),
-            extra_domains_for_site(
-                "freelancehunt",
-                ("freelancehunt.com", "content.freelancehunt.com", "youtube.com", "youtu.be"),
-            ),
+        self.assertFalse([c for c in self.calls if c[1].endswith("/check")])
+
+    def test_a_solved_page_is_asked_again_and_a_closed_session_is_busy(self):
+        response = self.run_stub(
+            [http_answer(403, b"challenge"), http_answer(200, b"<html>ok</html>")],
+            [{"action": "continue", "reason": "solved"}, {"action": "continue"}],
         )
-
-    def test_docker_proxy_host_relocation(self):
-        client = GatewayClient("http://127.0.0.1:18890")
-        relocated = client._relocate_session(
-            {"session_id": "s1", "proxy_url": "http://u:p@routes:18888"}
-        )
-        self.assertEqual("http://u:p@127.0.0.1:18888", relocated["proxy_url"])
-        untouched = client._relocate_session(
-            {"session_id": "s1", "proxy_url": "http://u:p@127.0.0.1:18888"}
-        )
-        self.assertEqual("http://u:p@127.0.0.1:18888", untouched["proxy_url"])
-        self.assertEqual(
-            "http://u:p@10.0.0.5:18888",
-            relocate_proxy_url("http://u:p@127.0.0.1:18888", "10.0.0.5"),
-        )
+        self.assertEqual(b"<html>ok</html>", response.body)
+        self.assertEqual(2, len(self.http.calls))
+        gateway.SESSIONS.clear()
+        with self.assertRaises(GatewayBusy):
+            self.run_stub(
+                [http_answer(403, b"blocked")],
+                [{"action": "closed", "error": "route_blocked"}],
+            )
+        self.assertNotIn("test", gateway.SESSIONS)
 
 
-class GatewayTransportTests(unittest.TestCase):
-    def _session(self, sid="sess-1", exit_ip="1.2.3.4", solved=False):
-        return {
-            "session_id": sid,
-            "site": "upwork",
-            "route": "opera-eu",
-            "exit_ip": exit_ip,
-            "expires_at": time.time() + 900,
-            "proxy_url": f"http://{sid}:pw@127.0.0.1:18888",
-            "cookies": [{"name": "cf_clearance", "value": "tok", "domain": ".upwork.com"}],
-            "user_agent": "ChromeTest",
-            "solved_at_issue": solved,
-        }
+class PaceTests(unittest.TestCase):
+    def test_starts_are_spaced_across_threads(self):
+        pace = Pace(0.05)
+        starts = []
 
-    def test_default_gateway_mode_uses_v1_fetch_without_local_http(self):
-        gateway = Mock()
-        gateway.fetch.return_value = {
-            "status": 200,
-            "url": "https://www.upwork.com/jobs/~01",
-            "headers": {"content-type": "text/html"},
-            "text": "<html>ok</html>",
-            "route": "opera-eu",
-            "exit_ip": "1.2.3.4",
-            "solved": True,
-            "replaced": False,
-        }
-        with (
-            patch("fl_curiosity.transport.requests.Session") as http_ctor,
-            HubTransport(("www.upwork.com",), gateway=gateway) as transport,
-        ):
-            body, status, effective = transport.get("https://www.upwork.com/jobs/~01")
-            self.assertEqual(b"<html>ok</html>", body)
-            self.assertEqual(200, status)
-            self.assertEqual("https://www.upwork.com/jobs/~01", effective)
-            self.assertEqual("1.2.3.4", transport.route["session_report"]["exit_ip"])
-            http_ctor.assert_not_called()
-        gateway.fetch.assert_called_once_with("https://www.upwork.com/jobs/~01")
+        def one():
+            pace.wait()
+            starts.append(time.monotonic())
 
-    def test_gateway_fetch_maps_errors_and_403_status(self):
-        gateway = Mock()
-        gateway.fetch.side_effect = GatewayError(503, "shutting_down", retryable=True)
-        with HubTransport(("www.upwork.com",), gateway=gateway) as transport:
-            with self.assertRaises(HubMaintenance):
-                transport.get("https://www.upwork.com/jobs/~01")
-        gateway.fetch.side_effect = GatewayError(
-            503, "solver_local_state_or_result_unknown", retryable=True
-        )
-        with HubTransport(("www.upwork.com",), gateway=gateway) as transport:
-            with self.assertRaises(HubLeaseUnavailable):
-                transport.get("https://www.upwork.com/jobs/~01")
-        gateway.fetch.side_effect = None
-        gateway.fetch.return_value = {
-            "status": 403,
-            "url": "https://www.upwork.com/jobs/~01",
-            "headers": {},
-            "text": "private",
-            "route": "opera-eu",
-            "exit_ip": "1.2.3.4",
-        }
-        with HubTransport(("www.upwork.com",), gateway=gateway) as transport:
-            with self.assertRaises(HTTPFailure) as caught:
-                transport.get("https://www.upwork.com/jobs/~01")
-            self.assertEqual(403, caught.exception.status_code)
+        threads = [threading.Thread(target=one) for _ in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        starts.sort()
+        gaps = [b - a for a, b in zip(starts, starts[1:])]
+        self.assertTrue(all(gap >= 0.04 for gap in gaps), gaps)
 
-    def test_gateway_session_mode_clean_page_and_close(self):
-        gateway = Mock()
-        gateway.create_session.return_value = self._session("s1", solved=True)
-        gateway.check_session.return_value = {"action": "continue", "reason": "clean"}
-        http = FakeHTTP([FakeResponse(b"<html>ok</html>", 200)])
-        with (
-            patch("fl_curiosity.transport.requests.Session", return_value=http),
-            HubTransport(("www.upwork.com",), gateway=gateway, use_session=True) as transport,
-        ):
-            body, status, effective = transport.get("https://www.upwork.com/jobs/~01")
-            self.assertEqual(b"<html>ok</html>", body)
-            self.assertEqual(200, status)
-            self.assertEqual("https://www.upwork.com/jobs/~01", effective)
-            self.assertEqual("1.2.3.4", transport.route["session_report"]["exit_ip"])
-            self.assertEqual("ChromeTest", http.headers["User-Agent"])
-        gateway.close_session.assert_called_once_with("s1")
-
-    def test_gateway_session_mode_solves_and_retries_same_session(self):
-        gateway = Mock()
-        gateway.create_session.return_value = self._session("s1", solved=False)
-        gateway.check_session.side_effect = [
-            {
-                "action": "continue",
-                "reason": "solved",
-                "cookies": [{"name": "cf_clearance", "value": "fresh", "domain": ".upwork.com"}],
-                "user_agent": "SolvedUA",
-            },
-            {"action": "continue", "reason": "clean"},
-        ]
-        http = FakeHTTP(
-            [
-                FakeResponse(b"<title>Just a moment...</title>", 403),
-                FakeResponse(b"<html>job</html>", 200),
-            ]
-        )
-        with (
-            patch("fl_curiosity.transport.requests.Session", return_value=http),
-            HubTransport(("www.upwork.com",), gateway=gateway, use_session=True) as transport,
-        ):
-            body, status, _ = transport.get("https://www.upwork.com/jobs/~01")
-            self.assertEqual(b"<html>job</html>", body)
-            self.assertEqual(200, status)
-            self.assertEqual("SolvedUA", http.headers["User-Agent"])
-            self.assertEqual("s1", transport.route["lease_id"])
-
-    def test_gateway_session_mode_replaces_session_and_retries(self):
-        gateway = Mock()
-        gateway.create_session.return_value = self._session("s1", exit_ip="1.1.1.1")
-        gateway.check_session.side_effect = [
-            {"action": "replaced", "reason": "blocked", "session": self._session("s2", "2.2.2.2")},
-            {"action": "continue", "reason": "clean"},
-        ]
-        http1 = FakeHTTP([FakeResponse(b"blocked", 403)])
-        http2 = FakeHTTP([FakeResponse(b"ok-new-ip", 200)])
-        with (
-            patch("fl_curiosity.transport.requests.Session", side_effect=[http1, http2]),
-            HubTransport(("www.upwork.com",), gateway=gateway, use_session=True) as transport,
-        ):
-            body, status, _ = transport.get("https://www.upwork.com/jobs/~01")
-            self.assertEqual(b"ok-new-ip", body)
-            self.assertEqual(200, status)
-            self.assertEqual("s2", transport.route["lease_id"])
-            self.assertEqual("2.2.2.2", transport.route["session_report"]["exit_ip"])
-        self.assertEqual(1, http1.closed)
-        self.assertEqual(1, http2.closed)
-        gateway.close_session.assert_called_once_with("s2")
-
-    def test_all_default_transports_use_gateway_client_never_direct_hub(self):
-        for domains, extra in (
-            (("www.fiverr.com",), {}),
-            (("fiverr-res.cloudinary.com",), {"site": "fiverr", "use_session": True}),
-            (("api.freelancehunt.com",), {}),
-            (("www.upwork.com",), {}),
-        ):
-            with HubTransport(domains, **extra) as transport:
-                self.assertIsInstance(transport.gateway, GatewayClient)
-                self.assertIsNone(transport.hub)
+    def test_zero_pace_never_waits(self):
+        with patch("time.sleep", side_effect=AssertionError("waited")):
+            Pace(0).wait()
+            Pace(0).wait()
 
 
 if __name__ == "__main__":

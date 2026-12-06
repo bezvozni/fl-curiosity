@@ -349,17 +349,17 @@ def http_request(function):
                 "failed",
                 type(error).__name__,
                 worker=worker_id,
-                **values(http_status=status, blocked=getattr(error, "blocked", False) is True),
+                **values(http_status=status),
             )
             raise
-        observation.add(bytes=len(result[0]))
-        http_response(result[1], result[2], len(result[0]))
+        observation.add(bytes=len(result.body))
+        http_response(result.status, result.url, len(result.body))
         observation.send(
             "done",
             worker=worker_id,
             **values(
-                http_status=result[1],
-                response_bytes=len(result[0]),
+                http_status=result.status,
+                response_bytes=len(result.body),
                 elapsed_seconds=round(time.monotonic() - started, 3),
             ),
         )

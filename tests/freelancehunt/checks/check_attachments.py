@@ -3,16 +3,12 @@ import sqlite3
 import re
 import sys
 import tempfile
-from contextlib import contextmanager, closing
+from contextlib import closing
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import patch
 from fl_curiosity.freelancehunt.legacy.save_files import prepare_database, save_files
 from fl_curiosity.freelancehunt.legacy.save_project import save_project
 from fl_curiosity.freelancehunt.kinds.project import parse_project
 from fl_curiosity.freelancehunt.kinds.project import parse_project_files
-from fl_curiosity.freelancehunt.internals.pool import make_fetch, shots
-from fl_curiosity.freelancehunt.legacy.runs_main import main, group_categories, checkpoint
 from fl_curiosity.tests.paths import FREELANCEHUNT_FIXTURES, REPO_ROOT
 
 ROOT = REPO_ROOT / "freelancehunt" / "legacy"
@@ -108,78 +104,8 @@ def check_attachments():
             assert stored[0] == project["bids"]["items"][0]["text"]
             assert json.loads(stored[1])["text_html"] == project["bids"]["items"][0]["text_html"]
             assert json.loads(stored[2]) is None
-        with closing(sqlite3.connect(dbpath)) as db:
-            db.execute("INSERT INTO categories(category_id,name,group_id) VALUES(113,'edit',8)")
-            db.execute("INSERT INTO category_groups(group_id,name) VALUES(1,'other')")
-            db.execute("INSERT INTO categories(category_id,name,group_id) VALUES(999,'other',1)")
-            db.commit()
-        assert group_categories(dbpath, 8) == [113, 192]
-        with (
-            patch(
-                "pathlib.Path.replace", side_effect=[PermissionError("sharing violation"), None]
-            ) as replace,
-            patch("fl_curiosity.freelancehunt.legacy.runs_main.time.sleep"),
-        ):
-            checkpoint(root / "locked.json", {"test": True})
-            assert replace.call_count == 2
-        calls = []
-
-        @contextmanager
-        def session(**options):
-            assert options["profile_id"] == 0
-
-            def collect(categories):
-                calls.append(categories)
-                return [{"url": raw["url"], "category_ids": [113, 192]}]
-
-            yield collect
-
-        output = root / "run.json"
-        with patch("fl_curiosity.freelancehunt.legacy.runs_main.shot_session", session):
-            result = main(database=dbpath, output=output)
-        assert (
-            calls == [[113, 192]]
-            and result["complete"]
-            and result["projects"] == [{"url": raw["url"], "category_ids": [113, 192]}]
-            and result["saved_projects"] == 1
-        )
-        assert json.loads(output.read_text(encoding="utf-8")) == result
-        with closing(sqlite3.connect(dbpath)) as db:
-            assert db.execute(
-                "SELECT category_id FROM project_categories WHERE project_record_id=(SELECT max(record_id) FROM projects) ORDER BY category_id"
-            ).fetchall() == [(113,), (192,)]
-            db.execute("UPDATE categories SET group_id=1")
-            db.commit()
-        with patch(
-            "fl_curiosity.freelancehunt.legacy.runs_main.shot_session",
-            side_effect=AssertionError("Unexpected browser"),
-        ):
-            try:
-                main(database=dbpath, output=output)
-            except ValueError:
-                pass
-            else:
-                raise AssertionError("Empty group accepted")
-    page = SimpleNamespace(url=raw["url"])
-
-    def opener(url):
-        return page
-
-    opener.page = page
-    with patch(
-        "fl_curiosity.freelancehunt.internals.pool.fetch_page", return_value=raw
-    ) as fetch_page:
-        fetch = make_fetch(opener, reuse=True, pause=lambda _: None)
-        fetch(raw["url"])
-        fetch(raw["url"].replace("/ua/project/", "/project/"))
-        assert fetch_page.call_count == 1
-        page.url = "https://freelancehunt.com/ua/"
-        fetch(raw["url"])
-        assert fetch_page.call_count == 2
-    fake = lambda url, **options: raw
-    fake.file = lambda *args: (_ for _ in ()).throw(AssertionError("Unexpected file request"))
     print(
-        "PASS: real project/bid/work fixture, migration, immutable observations, attachment states, group-8 main dispatch, JSON output, empty group rejection, page reuse"
+        "PASS: real project/bid/work fixture, migration, immutable observations, attachment states"
     )
 
 

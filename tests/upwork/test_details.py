@@ -8,10 +8,11 @@ import unittest
 
 from fl_curiosity.model import Page, Record
 from fl_curiosity.store import Store
-from fl_curiosity.transport import HTTPFailure
+from fl_curiosity.gateway import HTTPFailure
 from fl_curiosity.upwork import parser
-from fl_curiosity.upwork.details import collect_details
-from fl_curiosity.upwork.dom_parser import Catalogue
+from fl_curiosity.runner import collect
+from fl_curiosity.upwork.details import STORAGE_ERRORS, detail_queue, detail_summary
+from fl_curiosity.tests.fake import site
 from fl_curiosity.tests.paths import STATE_TESTS, UPWORK_FIXTURES
 
 
@@ -24,12 +25,9 @@ class DetailTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.store = Store(self.root / "orders.sqlite")
         self.addCleanup(self.store.close)
-        self.catalogue = Catalogue(self.root / "catalogue.sqlite")
-        self.addCleanup(self.catalogue.db.close)
         self.source = parser.start_url("video")
         self.responses = {}
         self.calls = []
-        self.closed = []
         run = UPWORK_FIXTURES / "runs/slow-2026-09-25T14-56-44-126Z"
         items = json.loads((run / "queue.json").read_bytes())["items"][:2]
         self.records = []
@@ -67,9 +65,6 @@ class DetailTests(unittest.TestCase):
                     raise value
                 return value, 200, url
 
-            def close(self):
-                case.closed.append(True)
-
         return Transport()
 
     def retry_pause_passes(self):
@@ -77,14 +72,26 @@ class DetailTests(unittest.TestCase):
         with self.store.db:
             self.store.db.execute("UPDATE tasks SET ready_at=0 WHERE status='pending'")
 
-    def collect(self, **kwargs):
-        return collect_details(
-            self.store,
-            transport_factory=self.factory,
-            catalogue=self.catalogue,
-            max_requests=10,
-            pause=0,
-            **kwargs,
+    def collect(self, max_requests=10, **_):
+        """One pass of the watch's detail lane: queue what needs a page, fetch each once."""
+        run_ids, fatal = detail_queue(self.store)
+        requests = 0
+        for run_id in run_ids[:max_requests]:
+            source = self.store.db.execute("SELECT source FROM runs WHERE id=?", (run_id,))
+            result = collect(
+                self.store,
+                parser,
+                site(self.factory()),
+                source_url=source.fetchone()[0],
+                run_id=run_id,
+                kind="detail",
+                max_requests=1,
+            )
+            requests += result["requests_this_invocation"]
+        errors = self.store.db.execute("SELECT error FROM tasks WHERE kind='detail'")
+        fatal = fatal or [row for row in errors if row[0] in STORAGE_ERRORS]
+        return dict(
+            detail_summary(self.store), requests_this_invocation=requests, fatal=bool(fatal)
         )
 
     def test_rich_details_are_saved_once_and_cards_cannot_overwrite_them(self):
@@ -109,9 +116,6 @@ class DetailTests(unittest.TestCase):
                 json.loads(row[0])["capture_kind"] == "detail"
                 for row in self.store.db.execute("SELECT data_json FROM records")
             )
-        )
-        self.assertEqual(
-            2, self.catalogue.db.execute("SELECT count(*) FROM observations").fetchone()[0]
         )
 
     def test_jsonld_contract_suffix_keeps_verified_visible_detail_fields(self):
@@ -140,9 +144,7 @@ class DetailTests(unittest.TestCase):
 
     def test_only_safe_terminal_challenge_retries_next_cycle(self):
         for record in self.records:
-            self.responses[record.url] = HTTPFailure(
-                "Not enough lease lifetime for solver", blocked=True, permanent=True
-            )
+            self.responses[record.url] = HTTPFailure("Not enough lease lifetime for solver")
         blocked = self.collect(workers=1)
         self.assertFalse(blocked["fatal"])
         self.assertGreater(blocked["retrying_jobs"], 0)
@@ -155,13 +157,10 @@ class DetailTests(unittest.TestCase):
 
     def test_unknown_paid_outcome_is_retried_in_the_next_cycle_without_stopping_other_id(self):
         for record in self.records:
-            self.responses[record.url] = HTTPFailure(
-                "Solver failed: SolverUnsettled", blocked=True, permanent=True
-            )
+            self.responses[record.url] = HTTPFailure("Solver failed: SolverUnsettled")
         result = self.collect(workers=1)
         self.assertFalse(result["fatal"])
         self.assertEqual(2, result["requests_this_invocation"])
-        self.assertEqual("request_budget", result["stop_reason"])
         self.assertEqual(2, len(self.calls))
         first_calls = len(self.calls)
         self.retry_pause_passes()
@@ -172,9 +171,7 @@ class DetailTests(unittest.TestCase):
 
     def test_typed_unresolved_attempt_is_retried_in_a_later_detail_cycle(self):
         first, second = self.records
-        self.responses[first.url] = HTTPFailure(
-            "Solver failed: SolverAttemptUnresolved", blocked=True, permanent=True
-        )
+        self.responses[first.url] = HTTPFailure("Solver failed: SolverAttemptUnresolved")
         result = self.collect(workers=1)
         self.assertFalse(result["fatal"])
         self.retry_pause_passes()
@@ -184,32 +181,10 @@ class DetailTests(unittest.TestCase):
         self.assertEqual(2, self.calls.count(first.url))
         self.assertEqual(1, self.calls.count(second.url))
 
-    def test_failed_detail_commit_stops_batch_and_restart_before_new_requests(self):
-        from unittest.mock import patch
-        import sqlite3
-
-        with patch.object(
-            self.store, "finish", side_effect=sqlite3.IntegrityError("controlled commit failure")
-        ):
-            result = self.collect(workers=1)
-        self.assertTrue(result["fatal"])
-        self.assertEqual("task_error", result["stop_reason"])
-        self.assertEqual(1, result["requests_this_invocation"])
-        self.assertEqual(1, len(self.calls))
-        saved = self.store.db.execute(
-            "SELECT status,error,attempts FROM tasks WHERE url=? AND kind='detail'",
-            (self.calls[0],),
-        ).fetchone()
-        self.assertEqual(("pending", "IntegrityError", 1), tuple(saved))
-        before = list(self.calls)
-        restarted = self.collect(workers=1)
-        self.assertTrue(restarted["fatal"])
-        self.assertEqual(before, self.calls)
-
-    def test_unknown_hub_acquisition_leaves_no_response_and_is_retried_later(self):
+    def test_gateway_failure_without_page_leaves_no_response_and_is_retried_later(self):
         first, second = self.records
-        reason = "Hub lease acquisition outcome unknown"
-        self.responses[first.url] = HTTPFailure(reason, blocked=True, permanent=True)
+        reason = "Gateway: session_closed"
+        self.responses[first.url] = HTTPFailure(reason)
         result = self.collect(workers=1)
         self.assertFalse(result["fatal"])
         self.assertEqual(1, result["detailed_jobs"])
@@ -240,8 +215,6 @@ class DetailTests(unittest.TestCase):
             reason,
             body=b"original detail challenge",
             status_code=403,
-            blocked=True,
-            permanent=True,
         )
         result = self.collect(workers=1)
         self.assertFalse(result["fatal"])
@@ -260,9 +233,7 @@ class DetailTests(unittest.TestCase):
         self.assertEqual(2, self.calls.count(first.url))
 
     def test_http404_is_kept_explicit_and_does_not_resubmit_or_hide_other_projects(self):
-        self.responses[self.records[0].url] = HTTPFailure(
-            "HTTP 404", status_code=404, permanent=True
-        )
+        self.responses[self.records[0].url] = HTTPFailure("HTTP 404", status_code=404)
         first = self.collect(workers=1)
         self.assertFalse(first["fatal"])
         result = self.collect(workers=1)
@@ -270,25 +241,11 @@ class DetailTests(unittest.TestCase):
         self.assertEqual(1, result["detailed_jobs"])
         self.assertEqual(1, self.calls.count(self.records[0].url))
 
-    def test_request_budget_and_stop_leave_pending_details_for_resume(self):
-        stopped = self.collect(workers=2, stop_requested=lambda: True)
-        self.assertEqual(0, stopped["requests_this_invocation"])
-        self.assertEqual(2, stopped["pending_jobs"])
-        one = collect_details(
-            self.store, transport_factory=self.factory, max_requests=1, pause=0, workers=2
-        )
-        self.assertEqual(1, one["detailed_jobs"])
-        self.assertEqual(1, one["pending_jobs"])
-        resumed = self.collect(workers=2)
-        self.assertEqual(2, resumed["detailed_jobs"])
-
     def test_known_challenge_does_not_starve_another_unattempted_id(self):
         first = self.records[0]
-        self.responses[first.url] = HTTPFailure("Browser challenge", blocked=True, permanent=True)
+        self.responses[first.url] = HTTPFailure("Browser challenge")
         for _ in range(3):
-            collect_details(
-                self.store, transport_factory=self.factory, max_requests=1, workers=1, pause=0
-            )
+            self.collect(max_requests=1)
         self.assertEqual(1, self.calls.count(self.records[1].url))
         self.assertEqual(
             1,

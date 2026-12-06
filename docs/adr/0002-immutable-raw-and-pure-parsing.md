@@ -25,4 +25,4 @@
 - `tests/core/test_platforms.py` — чистый разбор реальных сохранённых фикстур Fiverr и Upwork без сети.
 - `tests/core/test_legacy_fields.py` — сохранение нулей, `None`, совпадение ID и нативных полей.
 - `tests/fiverr/test_v7.py` — Fiverr: журналы снимков v7 не теряют прежние наблюдения (хранилище наблюдений v6 удалено 06.12.2026, issue #91).
-- `tests/upwork/test_collect.mjs` — неизменяемость raw, проверка целостности и восстановление очереди после сбоя.
+- `tests/upwork/test_watch.py` — восстановление очереди Upwork после сбоя без потери сохранённых ответов (Node-проверки test_collect.mjs удалены 06.12.2026, ADR-0010).

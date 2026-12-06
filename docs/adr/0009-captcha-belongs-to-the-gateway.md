@@ -22,6 +22,6 @@
 
 ## Verification
 
-- `tests/core/test_captcha_policy.py` — ни одна команда сборщика не принимает CAPTCHA-опцию, у транспорта нет параметров решателя; решённый шлюзом challenge доходит до сборщика страницей.
-- `tests/core/test_gateway.py`, `tests/core/test_managed_transport.py` — после решения шлюзом запрос повторяется на той же сессии с новыми cookies.
-- `tests/freelancehunt/test_watch.py` — нерешённый challenge остужает маршрут и повторяется после паузы.
+- `tests/core/test_gateway.py` — после решения шлюзом запрос сессии повторяется с новыми cookies; закрытая сессия — `GatewayBusy`.
+- `tests/freelancehunt/test_watch.py` — нерешённый challenge повторяется после паузы (остывание маршрута — работа шлюза, ADR-0010).
+(test_captcha_policy.py и test_managed_transport.py удалены вместе с транспортом 06.12.2026, ADR-0010.)

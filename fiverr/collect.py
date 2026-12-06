@@ -1,7 +1,7 @@
 """Fiverr collector: one database (v7) holds the results and the queue of pages to fetch.
 
 Ars, 2026-12-06: Fiverr keeps one database. Its table ``queue`` lists every page URL once;
-each worker thread takes the next ready page, fetches it through its own Hub transport,
+each worker thread takes the next ready page, gets it from the site adapter (fetch.py),
 parses it with its entity in kinds/ and saves the entity and the pages it leads to in one
 transaction. Nothing else is written there, and no raw page is kept: a page that fails is
 kept as a debug file in incidents/ (Ars, 2026-12-05) and tried again later.
@@ -41,11 +41,11 @@ from ..artifacts import write_json
 from ..model import BlockedError, ParseError
 from ..paths import FIVERR_DATA, FIVERR_V7_DB
 from ..store import GONE_STATUSES, retry_pause
-from ..transport import HTTPFailure, HubMaintenance
+from ..gateway import GatewayBusy, HTTPFailure, is_binary
 from .db.core import prepare, transaction
 from .kinds import BY_KIND, kind_of
-from .fetch.transport import MEDIA_HOSTS, MEDIA_MAX_BYTES, binary_media
-from .fetch.transport import media_transport, page_transport
+from . import fetch
+from .fetch import MEDIA_HOSTS
 from .urls import gig_url
 
 DIRECTORY = "https://www.fiverr.com/categories"
@@ -64,7 +64,6 @@ REFRESH = {
 # The order in which ready pages are taken: what a listing found before the next listing.
 ORDER = ("reviews", "portfolio", "seller", "gig", "listing", "directory", "sitemap")
 MEDIA = ("media",)
-MEDIA_CHUNK = 8 * 1024 * 1024
 EXTENSIONS = {
     "image/jpeg": ".jpg",
     "image/png": ".png",
@@ -87,7 +86,7 @@ MEDIA_SCOPES = {
     "gig": ("gig_gallery", "delivered_work", "seller_intro_video"),
     "portfolio": ("seller_portfolio",),
 }
-MAINTENANCE_PAUSE = 30
+BUSY_PAUSE = 30
 IDLE_SLEEP_MAX = 60
 INCIDENTS = "incidents"
 STATUS = "status.json"
@@ -219,58 +218,6 @@ def save(database, task, body, now):
     return saved
 
 
-def media_type(headers):
-    value = (headers.get("content-type") or "").split(";")[0].strip().lower()
-    if not value.startswith(("image/", "video/", "audio/")) and value not in (
-        "application/pdf",
-        "application/octet-stream",
-    ):
-        raise ValueError("not_media_content_type")
-    return value
-
-
-def content_range(value):
-    """(start, end, total) of 'bytes start-end/total'."""
-    match = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+)", value or "")
-    if match is None:
-        raise ValueError("range_mismatch")
-    start, end, total = (int(part) for part in match.groups())
-    if not start <= end < total:
-        raise ValueError("range_mismatch")
-    return start, end, total
-
-
-def download(transport, url):
-    """The whole file in 8 MB ranges (one ranged GET must fit the request deadline)."""
-    chunks, offset, kind = [], 0, None
-    while True:
-        body, status, _ = transport.get(
-            url, headers={"Range": f"bytes={offset}-{offset + MEDIA_CHUNK - 1}"}
-        )
-        headers = {str(k).lower(): v for k, v in (transport.last_headers or {}).items()}
-        kind = kind or media_type(headers)
-        if status == 200 and offset == 0:
-            data = body
-            break
-        if status != 206:
-            raise ValueError(f"http_{status}")
-        start, end, total = content_range(headers.get("content-range"))
-        if start != offset or len(body) != end - start + 1:
-            raise ValueError("range_mismatch")
-        if total > MEDIA_MAX_BYTES:
-            raise ValueError("media_too_large")
-        chunks.append(body)
-        offset = end + 1
-        if offset == total:
-            data = b"".join(chunks)
-            break
-    if not data:
-        raise ValueError("empty_media")
-    if data[:64].lstrip().lower().startswith((b"<html", b"<!doctype html")):
-        raise ValueError("html_instead_of_media")
-    return data, kind
-
-
 def save_media(database, directory, task, data, content_type, now):
     digest = hashlib.sha256(data).hexdigest()
     folder = Path(directory) / "media"
@@ -335,26 +282,24 @@ def incident(directory, task, error, status, body, headers, attempts):
 
 
 class Collector:
-    """Page and media workers on one v7 database; each owns its transport (one session)."""
+    """Page and media workers on one v7 database; the site adapter gets every page and file."""
 
     def __init__(
         self,
         database,
         directory,
-        transport_factory,
         *,
         workers=4,
         media_workers=0,
-        media_transport_factory=None,
-        pause=0.5,
+        page=fetch.get,
+        media=fetch.media,
     ):
         self.database = Path(database)
         self.directory = Path(directory)
-        self.transport_factory = transport_factory
-        self.media_transport_factory = media_transport_factory
+        self.page = page
+        self.media = media
         self.workers = workers
-        self.media_workers = media_workers if media_transport_factory else 0
-        self.pause = pause
+        self.media_workers = media_workers
         self.stopping = threading.Event()
         self.lock = threading.Lock()
         self.totals = {"fetched": 0, "saved": 0, "failed": 0, "media": 0}
@@ -369,14 +314,10 @@ class Collector:
         self.budget = max_requests
         self.until_idle = until_idle
         threads = [
-            threading.Thread(
-                target=self.work, args=(ORDER, self.transport_factory), name=f"page-{n}"
-            )
+            threading.Thread(target=self.work, args=(ORDER,), name=f"page-{n}")
             for n in range(self.workers)
         ] + [
-            threading.Thread(
-                target=self.work, args=(MEDIA, self.media_transport_factory), name=f"media-{n}"
-            )
+            threading.Thread(target=self.work, args=(MEDIA,), name=f"media-{n}")
             for n in range(self.media_workers)
         ]
         for thread in threads:
@@ -413,83 +354,71 @@ class Collector:
             totals = dict(self.totals)
         return {**totals, "tasks": counts(self.database)}
 
-    def work(self, kinds, transport_factory):
-        transport = None
-        try:
-            while not self.stopping.is_set():
-                with self.lock:
-                    if self.budget is not None and self.budget <= 0:
+    def work(self, kinds):
+        while not self.stopping.is_set():
+            with self.lock:
+                if self.budget is not None and self.budget <= 0:
+                    return
+            task = claim(self.database, time.time(), kinds)
+            if task is None:
+                if self.until_idle:
+                    # Idle only when no other worker may still queue more work.
+                    if not counts(self.database).get("running"):
                         return
-                task = claim(self.database, time.time(), kinds)
-                if task is None:
-                    if self.until_idle:
-                        # Idle only when no other worker may still queue more work.
-                        if not counts(self.database).get("running"):
-                            return
-                        self.stopping.wait(0.05)
-                        continue
-                    self.idle(kinds)
+                    self.stopping.wait(0.05)
                     continue
-                with self.lock:
-                    if self.budget is not None:
-                        self.budget -= 1
-                if transport is None:
-                    transport = transport_factory()
-                if not self.one(transport, task):
-                    # Any failure starts the next page on a new session and route.
-                    transport.close()
-                    transport = None
-                if self.pause:
-                    self.stopping.wait(self.pause)
-        finally:
-            if transport is not None:
-                transport.close()
+                self.idle(kinds)
+                continue
+            with self.lock:
+                if self.budget is not None:
+                    self.budget -= 1
+            self.one(task)
 
     def idle(self, kinds):
         ready = next_ready(self.database, kinds)
         wait = IDLE_SLEEP_MAX if ready is None else ready - time.time()
         self.stopping.wait(min(IDLE_SLEEP_MAX, max(1.0, wait)))
 
-    def one(self, transport, task):
+    def one(self, task):
         """Fetch and save one page or file; True when it was saved."""
-        body, status = None, 0
+        body, status, headers = None, 0, None
         try:
             if task["kind"] == "media":
-                body, content_type = download(transport, task["url"])
+                body, content_type = self.media(task["url"])
                 self.count("fetched")
                 save_media(self.database, self.directory, task, body, content_type, time.time())
                 self.count("media")
                 return True
-            body, status, _ = transport.get(task["url"])
+            response = self.page(task["url"])
+            body, status, headers = response.body, response.status, response.headers
             self.count("fetched")
             save(self.database, task, body, time.time())
-        except HubMaintenance:
-            # The Hub had no route before any request: the page waits, no attempt is spent.
+        except GatewayBusy:
+            # Nothing reached Fiverr: the page waits, no attempt is spent.
             with transaction(self.database) as db:
-                db.execute(LATER, (time.time() + MAINTENANCE_PAUSE, task["url"]))
-            self.stopping.wait(MAINTENANCE_PAUSE)
+                db.execute(LATER, (time.time() + BUSY_PAUSE, task["url"]))
+            self.stopping.wait(BUSY_PAUSE)
             return False
         except HTTPFailure as error:
             body = error.body if error.body is not None else body
-            self.failed(task, str(error), error.status_code, body, transport)
+            self.failed(task, str(error), error.status_code, body, error.headers)
             return False
         except (ParseError, BlockedError, ValueError) as error:
-            self.failed(task, f"{type(error).__name__}: {error}", status, body, transport)
+            self.failed(task, f"{type(error).__name__}: {error}", status, body, headers)
             return False
         except Exception as error:
             message = type(error).__name__ + ": " + str(error)
-            self.failed(task, message, status, body, transport, error)
+            self.failed(task, message, status, body, headers, error)
             return False
         self.count("saved")
         return True
 
-    def failed(self, task, message, status, body, transport, error=None):
+    def failed(self, task, message, status, body, headers, error=None):
         self.count("failed")
         attempts = fail(self.database, task, message or "error", status, time.time())
-        headers = getattr(transport, "last_headers", None)
         if error is not None:
             message += "\n" + "".join(traceback.format_exception(error)[-12:])
-        if task["kind"] == "media" and body and binary_media(headers):
+        if task["kind"] == "media" and body and is_binary(headers):
             body = None  # a media file is not a debug page
         incident(self.directory, task, message, status, body, headers, attempts)
 
@@ -500,26 +429,15 @@ def main(argv=None):
     cli.add_argument("--directory", type=Path, default=FIVERR_DATA / "collect")
     cli.add_argument("--workers", type=int, default=4)
     cli.add_argument("--media-workers", type=int, default=2)
-    cli.add_argument("--pause", type=float, default=0.5)
     cli.add_argument("--max-requests", type=int)
     args = cli.parse_args(argv)
-    if not 1 <= args.workers <= 64 or not 0 <= args.media_workers <= 64 or args.pause < 0:
+    if not 1 <= args.workers <= 64 or not 0 <= args.media_workers <= 64:
         cli.error("invalid collection limits")
     if args.max_requests is not None and args.max_requests < 1:
         cli.error("invalid --max-requests")
     args.directory.mkdir(parents=True, exist_ok=True)
-
-    def pages():
-        return page_transport()
-
     collector = Collector(
-        args.db,
-        args.directory,
-        pages,
-        workers=args.workers,
-        media_workers=args.media_workers,
-        media_transport_factory=media_transport,
-        pause=args.pause,
+        args.db, args.directory, workers=args.workers, media_workers=args.media_workers
     )
     with telemetry.observe("fiverr", "fl_curiosity.fiverr.collect"):
         result = collector.run(

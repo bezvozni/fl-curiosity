@@ -6,12 +6,12 @@
 
 | Где | Что |
 |---|---|
-| `../runs/fiverr_collect.py` → `collect.py` | сборщик: очередь `queue` в v7, работники страниц и медиа, каждый со своим транспортом, разбор и сохранение через `kinds/`, отладочные файлы сбоев в `incidents/`, пульс `status.json` |
+| `../runs/fiverr_collect.py` → `collect.py` | сборщик: очередь `queue` в v7, работники страниц и медиа, разбор и сохранение через `kinds/`, отладочные файлы сбоев в `incidents/`, пульс `status.json`; сети не знает |
 | `../runs/fiverr_discover.py` → `discover.py`, `sdk.py`, `discovery.py` | один вызов поиска гигов: JSON-запрос → JSON-результат, без базы |
 | `kinds/<сущность>.py` | всё об одной сущности Fiverr: URL-признак её страницы, разбор, SQL сохранения в v7, к каким сущностям ведёт, полнота, discovery-вызов. Сущности: `directory` (справочник категорий → все категории с фильтрами), `listing` (выдачи и ранги по группам фильтров), `gig`, `seller`, `reviews` (все отзывы продавца по страницам), `portfolio`, `sitemap`. Таблицы и поля — в [карте сущностей Fiverr](../entity-map/fiverr.md) |
 | `kinds/__init__.py`, `../kind.py` | реестр сущностей `ENTITIES` и общий контракт строки `Kind`; образцы страниц — `tests/fixtures/fiverr/samples/` (`../samples.py`) |
 | `db/schema_v7.sql`, `db/core.py` | одна схема v7 (ключи — id Fiverr, журналы `*_snapshots`, `queue`, `media_files`), открытие, транзакция, общие продавцы/категории/медиа |
-| `fetch/transport.py` | транспорт страниц через шлюз и транспорт файлов CDN; CAPTCHA решает шлюз |
+| `fetch.py` | адаптер сайта ([ADR-0010](../docs/adr/0010-site-adapters.md)): `get(url)` — страница через шлюз, `media(url)` — файл CDN кусками по 8 МБ (`Range`), пауза-заглушка `PACE`; сеть, защиту и CAPTCHA делает шлюз |
 | `parsing/page.py`, `parsing/portfolio.py` | общий декодер perseus JSON и модели гига, выдачи и портфолио (одни на все сущности) |
 | `parser.py`, `urls.py` | канонический `parse()` (ADR-0002); все URL-правила |
 
@@ -25,13 +25,13 @@
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.runs.fiverr_collect --workers 4 --media-workers 2
 ```
 
-Опции: `--db` (по умолчанию база v7 в корне earnings), `--directory` (папка сборщика, по умолчанию `data/fiverr/collect`: `incidents/`, `media/`, `status.json`, `captcha-solves.json`), `--workers`, `--media-workers`, `--pause`, `--max-requests N` (проба: остановится после N запросов или когда делать нечего).
+Опции: `--db` (по умолчанию база v7 в корне earnings), `--directory` (папка сборщика, по умолчанию `data/fiverr/collect`: `incidents/`, `media/`, `status.json`), `--workers`, `--media-workers`, `--max-requests N` (проба: остановится после N запросов или когда делать нечего).
 
 - Очередь `queue`: каждый URL один раз. `pending` ждёт `ready_at`; `done` снова берётся, когда наступит `ready_at` = время обновления из `REFRESH` (выдачи раз в сутки, справочник, гиги, продавцы и отзывы раз в неделю, портфолио раз в месяц, файл — никогда); `failed` — только 404/410. Ссылка на уже известную страницу её не сбрасывает, так что гиг в v7 ждёт своего обновления. При старте `running` возвращается в `pending` (одна программа на базу).
 - Начало — справочник `/categories`; `kinds/directory.py` ведёт к каждой категории (от `/categories/a/b`) с пятью фильтрами продавца (`seller_language` uk/ru, `seller_location` UA/RU/BY) и двумя сортировками (`rating`, `new`). Выдача ведёт к следующей странице и гигам, гиг — к продавцу и портфолио, продавец — к своим гигам и всем отзывам.
 - Сначала берутся страницы деталей (отзывы, портфолио, продавцы, гиги), потом выдачи. Медиа качают отдельные работники.
-- Медиа: из каждого слайда галереи гига, работы, видео-визитки продавца и проекта портфолио берётся один лучший вариант (`videoSrc`, `mediaUrl`, `media.original`, `src`, `media.medium`); файл скачивается кусками по 8 МБ в `media/<sha256>.<расширение>` и записывается в `media_files`.
-- Сбой — пауза `store.RETRY_PAUSES` (1 мин … сутки) и новая попытка (ADR-0008); тело ответа, заголовки и ошибка — в `incidents/<время>-<хеш>.json` + `.body.gz` (из него делается образец: `samples.py --from-incident`). Отсутствие маршрута в Hub попытку не тратит.
+- Медиа: из каждого слайда галереи гига, работы, видео-визитки продавца и проекта портфолио берётся один лучший вариант (`videoSrc`, `mediaUrl`, `media.original`, `src`, `media.medium`); адаптер скачивает файл кусками по 8 МБ, он ложится в `media/<sha256>.<расширение>` и записывается в `media_files`. Пока `/v1/fetch` не принимает заголовки и CDN `fiverr-res.cloudinary.com`, куски идут через сессию шлюза (заглушка, [docs/gateway-requests.md](../docs/gateway-requests.md)).
+- Сбой — пауза `store.RETRY_PAUSES` (1 мин … сутки) и новая попытка (ADR-0008); тело ответа, заголовки и ошибка — в `incidents/<время>-<хеш>.json` + `.body.gz` (из него делается образец: `samples.py --from-incident`). Занятый шлюз (`503 pool_busy`, недоступен) попытку не тратит: задание ждёт 30 с.
 
 Новая сущность: скопировать ближайший файл из `kinds/`, поменять разбор и SQL, таблицы — в `db/schema_v7.sql`, URL-правило — в `urls.py`, строку — в `ENTITIES`. Изменился сайт: страница из `incidents/` → образец (`samples.py --from-incident`) → правка разбора → `samples.py --refresh`.
 
@@ -57,4 +57,4 @@ result = FiverrDiscovery().category(
 result.to_dict()  # {"source", "source_url", "gigs", "followups", "pagination", "limitations"}
 ```
 
-`FiverrDiscovery(fetch=callback)` принимает функцию, возвращающую `{"status": 200, "content": bytes, "url": effective_url}`, для офлайн-проверок. Ошибки HTTP, схемы, challenge и подмены ресурса — исключения, не пустой успех. `pagination=end` означает конец выдачи, а не полноту Fiverr. Редирект не может изменить путь, ключи или порядок повторяющихся значений запроса. Образцы и их SHA-256 — `tests/fixtures/fiverr/discovery/provenance.json`. Не проверены на реальных ответах: HTML тегов и непустой `moreServices`.
+`FiverrDiscovery(page=get)` принимает функцию `get(url) -> gateway.Response` вместо адаптера `fetch.get` для офлайн-проверок. Ошибки HTTP, схемы, challenge и подмены ресурса — исключения, не пустой успех. `pagination=end` означает конец выдачи, а не полноту Fiverr. Редирект не может изменить путь, ключи или порядок повторяющихся значений запроса. Образцы и их SHA-256 — `tests/fixtures/fiverr/discovery/provenance.json`. Не проверены на реальных ответах: HTML тегов и непустой `moreServices`.

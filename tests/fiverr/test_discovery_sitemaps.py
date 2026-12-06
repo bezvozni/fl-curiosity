@@ -3,6 +3,8 @@
 import gzip
 from pathlib import Path
 import unittest
+
+from fl_curiosity.gateway import Response
 from unittest.mock import patch
 
 from fl_curiosity.fiverr.sdk import FiverrDiscovery
@@ -34,9 +36,9 @@ class Sitemaps(unittest.TestCase):
 
             def fetch(url):
                 calls.append(url)
-                return {"status": 200, "content": body}
+                return Response(200, url, body)
 
-            result = FiverrDiscovery(fetch=fetch).sitemap(
+            result = FiverrDiscovery(page=fetch).sitemap(
                 f"https://www.fiverr.com/sitemap_{family}.xml.gz"
             )
             self.assertEqual(1, len(calls))

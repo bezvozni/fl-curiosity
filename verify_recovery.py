@@ -1,4 +1,4 @@
-"""Run restored contracts; optional local Chrome fixtures and historical migration."""
+"""Run restored contracts and the optional historical migration regression."""
 
 import argparse
 import importlib
@@ -15,17 +15,12 @@ CHECKS = {
     "check_attachments": ("check_attachments",),
     "check_freelancer_collection": ("check_collection",),
     "check_portfolio": ("check_portfolio", "check_downloader"),
-    "check_shot_interface": ("check_interface", "check_categories"),
-    "check_parallel_shots": ("check_parallel", "check_resume"),
-    "check_monitor": ("check_pool", "check_storage", "check_cycles"),
-    "check_backfill": ("check",),
-    "check_media_ranges": ("check_ranges", "check_stream"),
+    "check_shot_interface": ("check_categories",),
 }
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--browser-fixtures", action="store_true")
     parser.add_argument(
         "--legacy-root",
         type=Path,
@@ -49,10 +44,6 @@ def main(argv=None):
         )
     suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
     checks = dict(CHECKS)
-    if args.browser_fixtures:
-        checks["check_scroll"] = ("check_scroll",)
-        checks["check_shot_spec"] = ("check_spec",)
-        checks["check_portfolio"] += ("check_page_spec",)
     for module, names in checks.items():
         loaded = importlib.import_module("fl_curiosity.tests.freelancehunt.checks." + module)
         for name in names:

@@ -124,12 +124,10 @@ class WatchStore:
         ).fetchone()
         head_pending = self.store.db.execute(
             "SELECT 1 FROM tasks WHERE url=? AND kind='listing' AND status!='done' "
-            "AND coalesce(error,'') NOT IN "
-            "('watch_interrupted','watch_acquire_unknown','watch_release_unknown') LIMIT 1",
+            "AND coalesce(error,'') != 'watch_interrupted' LIMIT 1",
             (source,),
         ).fetchone()
-        # A later read-only feed poll is an independent run. Keep an older
-        # uncertain acquisition or release quarantined; never reclaim its task or POST.
+        # A later read-only feed poll is an independent run; an interrupted one is not reclaimed.
         if not head_pending and (last is None or time.time() >= last[0] + interval):
             self.store.start(parser.NAME, source, fresh=True, scope="full")
         row = self.store.db.execute(

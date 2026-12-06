@@ -22,7 +22,7 @@ from ..model import ParseError
 from ..parallel import AdmissionStopped, FetchPool
 from ..runner import save_task
 from ..store import Store
-from ..transport import HTTPFailure, HubMaintenance, HubLeaseUnavailable
+from ..gateway import GatewayBusy, HTTPFailure
 from ..paths import UPWORK_V2_DB
 from . import parser
 from .db.core import prepare as prepare_results, transaction as results_transaction
@@ -35,7 +35,7 @@ from .details import (
     detail_queue,
     detail_summary,
 )
-from .polite import PoliteTransport, RateGate
+from . import fetch
 
 SOURCE = parser.BASE + "/nx/search/jobs/?sort=recency&page=1"
 from ..paths import UPWORK_DATA
@@ -141,7 +141,7 @@ class Watch:
         self.last_results_error = None
         if results is not None:
             prepare_results(results)
-        self.maintenance_until = 0
+        self.gateway_busy_until = 0
         self.minimum_poll, self.maximum_poll = minimum_poll, maximum_poll
         self.state = (
             state
@@ -392,7 +392,7 @@ class Watch:
         return self.store.claim(run, owner, now=self.clock(), kinds=(kind,))
 
     def choose(self, index):
-        if self.clock() < self.maintenance_until:
+        if self.clock() < self.gateway_busy_until:
             return None
         owner = self.owner_prefix + ":" + str(index)
         if index == 0:
@@ -529,9 +529,8 @@ class Watch:
             self.write_results(task, acquired, now)
         if not saved:
             error = acquired.error
-            if isinstance(error, HubMaintenance):
-                if not isinstance(error, HubLeaseUnavailable):
-                    self.maintenance_until = now + error.retry_after_seconds
+            if isinstance(error, GatewayBusy):
+                self.gateway_busy_until = now + error.retry_after_seconds
                 return
             if error is None:
                 # The page arrived but the queue could not commit it: a storage fault,
@@ -738,7 +737,7 @@ class Watch:
 
 def run_watch(
     store,
-    transport_factory,
+    get=fetch.get,
     *,
     state=None,
     workers=8,
@@ -783,9 +782,9 @@ def run_watch(
         # One database summary at start and at the end; counts_sampled_at dates it.
         telemetry.stage("весь Upwork: проверка сохранённого состояния", **watch.result(force=True))
         checkpoint_result(watch.result())
-        with FetchPool(workers, transport_factory, 0, None, stop) as pool:
+        with FetchPool(workers, get, stop) as pool:
             while True:
-                if watch.fatal or stop.is_set() or pool.close_errors:
+                if watch.fatal or stop.is_set():
                     stop.set()
                 for index in range(workers):
                     if (
@@ -819,20 +818,18 @@ def run_watch(
                     store.release(task["owner"])
                 else:
                     watch.accept(role, task, acquired, observation)
-                    if isinstance(acquired.error, HubMaintenance):
+                    if isinstance(acquired.error, GatewayBusy):
                         admitted -= 1
                 result = watch.result()
                 stage = (
-                    "ожидание VPN Hub: задание отложено"
-                    if isinstance(acquired.error, HubMaintenance)
+                    "шлюз занят: задание отложено"
+                    if isinstance(acquired.error, GatewayBusy)
                     else "весь Upwork: результат сохранён"
                 )
                 telemetry.stage(stage, **result)
                 checkpoint_result(result)
         if fatal_error is not None:
             raise fatal_error
-        if pool.close_errors:
-            raise pool.close_errors[0]
         result = watch.result(force=True)
         checkpoint_result(result)
         return result
@@ -850,23 +847,20 @@ def arguments(argv=None):
         "--refresh-days", type=float, default=7, help="re-read job pages this long; 0: never"
     )
     cli.add_argument("--state", type=Path, default=DEFAULT_STATE)
-    cli.add_argument("--provider", default="auto")
     cli.add_argument("--workers", type=int, default=8)
     cli.add_argument("--poll", type=float, default=15)
     cli.add_argument("--max-poll", type=float, default=60)
-    cli.add_argument("--per-ip", type=float, default=15)
     cli.add_argument("--max-requests", type=int)
     args = cli.parse_args(argv)
     if (
         not 2 <= args.workers <= 64
-        or not all(math.isfinite(v) for v in (args.poll, args.max_poll, args.per_ip))
+        or not all(math.isfinite(v) for v in (args.poll, args.max_poll))
         or args.poll < 15
         or args.max_poll < args.poll
-        or args.per_ip < 15
         or args.max_requests is not None
         and args.max_requests < 1
     ):
-        cli.error("invalid watch limits; polling and per-IP pause must be at least 15 seconds")
+        cli.error("invalid watch limits; polling must be at least 15 seconds")
     return args
 
 
@@ -891,14 +885,6 @@ def main(argv=None):
         # Job pages are not archived: their data is taken now. Search pages stay (compressed)
         # because restarts resume pagination from the last one.
         store = Store(args.db, keep_bodies=LISTING_BODIES)
-        gate = RateGate(stop, path=args.state / "rates.json", per_ip=args.per_ip)
-
-        def factory():
-            return PoliteTransport(
-                parser.DOMAINS,
-                provider=args.provider,
-                gate=gate,
-            )
 
         def checkpoint(state, result):
             write_json(args.state / "schedule.json", state)
@@ -918,7 +904,7 @@ def main(argv=None):
             )
             result = run_watch(
                 store,
-                factory,
+                fetch.get,
                 state=state,
                 workers=args.workers,
                 minimum_poll=args.poll,

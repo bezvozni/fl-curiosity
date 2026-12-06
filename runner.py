@@ -3,13 +3,14 @@ import uuid
 
 from . import telemetry
 from .model import BlockedError, ParseError
-from .transport import HTTPFailure, HubMaintenance, HubTransport, validate_url
+from .gateway import GatewayBusy, HTTPFailure
+from .model import validate_url
 
 
-def wait_for_maintenance(stop_requested=None, seconds=HubMaintenance.retry_after_seconds):
+def wait_for_gateway(stop_requested=None, seconds=GatewayBusy.retry_after_seconds):
     """Wait with no task claim, checking a cooperative stop between short sleeps."""
     deadline = time.monotonic() + seconds
-    with telemetry.waiting("обслуживание VPN Hub", seconds):
+    with telemetry.waiting("шлюз занят", seconds):
         while (remaining := deadline - time.monotonic()) > 0:
             if stop_requested is not None and stop_requested():
                 return False
@@ -21,26 +22,22 @@ def wait_for_maintenance(stop_requested=None, seconds=HubMaintenance.retry_after
 def collect(
     store,
     adapter,
-    transport,
+    get,
     *,
     query="",
     max_requests=20,
     fresh=False,
     retry_failed=False,
     details=True,
-    pause=1.0,
     emit=None,
     source_url=None,
     kind="listing",
     run_id=None,
     task_kinds=None,
     followup_policy=None,
-    workers=1,
-    transport_factory=None,
     stop_requested=None,
 ):
-    if type(workers) is not int or not 1 <= workers <= 64:
-        raise ValueError("invalid_worker_count")
+    """One worker over one run of the shared queue; get(url) is the site adapter's fetch."""
     if task_kinds is not None and (
         not task_kinds or any(kind not in ("listing", "detail") for kind in task_kinds)
     ):
@@ -56,36 +53,6 @@ def collect(
         kind=kind,
         **({"run_id": run_id} if run_id is not None else {}),
     )
-    if workers != 1:
-        from .parallel import execute_queue
-
-        if transport_factory is None:
-            raise ValueError("parallel_requires_transport_factory")
-        stats = execute_queue(
-            store,
-            adapter,
-            [run_id],
-            workers=workers,
-            transport_factory=transport_factory,
-            max_requests=max_requests,
-            pause=pause,
-            details=details,
-            phase=(
-                "details"
-                if task_kinds is not None and set(task_kinds) == {"detail"}
-                else (
-                    "discovery"
-                    if task_kinds is not None and set(task_kinds) == {"listing"}
-                    else "all"
-                )
-            ),
-            followup_policy=followup_policy,
-            emit=emit,
-            stop_requested=stop_requested,
-        )
-        result = store.summary(run_id)
-        result.update(stats)
-        return result
     store.reset_running([run_id])
     owner = uuid.uuid4().hex
     processed = 0
@@ -105,7 +72,7 @@ def collect(
             if not task:
                 # The rest waits for its retry pause; a later run takes it.
                 break
-            acquired = acquire_task(adapter, transport, task)
+            acquired = acquire_task(adapter, get, task)
             save_task(
                 store,
                 adapter,
@@ -115,14 +82,11 @@ def collect(
                 followup_policy=followup_policy,
                 emit=emit,
             )
-            if isinstance(acquired.error, HubMaintenance):
-                if not wait_for_maintenance(stop_requested):
+            if isinstance(acquired.error, GatewayBusy):
+                if not wait_for_gateway(stop_requested):
                     break
                 continue
             processed += 1
-            if pause and processed < max_requests:
-                with telemetry.waiting("между заданиями", pause):
-                    time.sleep(pause)
     finally:
         store.release(owner)
     summary = store.summary(run_id)
@@ -140,17 +104,16 @@ class Acquisition:
         self.error = None
 
 
-def acquire_task(adapter, transport, task):
-    if isinstance(transport, HubTransport):
-        # The queue owns retries; never spend its 120-second claim in a 600-second SDK wait.
-        transport.maintenance_wait_seconds = 0
+def acquire_task(adapter, get, task):
+    """Fetch one task through the site adapter and parse it; errors are kept, not raised."""
     result = Acquisition()
     telemetry.task_started(adapter.NAME, task)
     body, status = None, 0
     try:
-        body, status, effective_url = transport.get(task["url"])
+        response = get(task["url"])
+        body, status = response.body, response.status
         telemetry.stage("разбор страницы")
-        page = adapter.parse(body, effective_url, task["kind"])
+        page = adapter.parse(body, response.url, task["kind"])
         telemetry.check(
             "page_contract",
             "recognized_page",
@@ -200,7 +163,7 @@ def save_task(store, adapter, task, result, *, details=True, followup_policy=Non
                 )
             )
         return True
-    except HubMaintenance as exc:
+    except GatewayBusy as exc:
         store.defer_maintenance(task, ready_at=time.time() + exc.retry_after_seconds)
         return False
     except HTTPFailure as exc:

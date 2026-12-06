@@ -1,6 +1,6 @@
 # Карта сущностей — Ядро коллектора
 
-> Ручная карта (DeepSeek, 05.12.2026), не генерируется и может отставать от кода. Карты площадок генерирует `entity_map.py`.
+> Ручная карта (DeepSeek, 05.12.2026; сеть переписана 06.12.2026 по ADR-0010), не генерируется и может отставать от кода. Карты площадок генерирует `entity_map.py`.
 
 Полная схема: все сущности, поля с типами и ограничениями, связи с кардинальностью. Рендерится в Mermaid на GitHub/GitLab/VS Code.
 
@@ -21,16 +21,11 @@ erDiagram
     Store ||--o{ responses : "self.db"
     Store ||--o{ records : "self.db"
     Store ||--o{ observations : "self.db"
-    GatewayClient ||--o{ GatewaySession : "create_session/close_session"
-    GatewayClient ||--o{ GatewayCheckResult : "check_session"
-    GatewayClient ||--o{ GatewayFetchPage : "fetch"
-    GatewayCheckResult ||--|| GatewaySession : "session"
-    HubTransport ||--|| GatewayClient : "gateway"
-    HubTransport ||--|| GatewaySession : "gateway_session"
+    SiteAdapter ||--o{ Response : "get(url)"
+    Response ||--|| Acquisition : "body/status/url"
     Acquisition ||--|| Page : "page"
     FetchPool ||--o{ Acquisition : "results"
     Observation ||--|| WorkerPageContract : "values"
-    BufferedResponse ||--|| ParserFailure : "parser_failure"
     ParseError
     BlockedError
     Record {
@@ -106,93 +101,12 @@ erDiagram
         pathlib.Path path "Путь к файлу БД"
         sqlite3.Connection db "Открытое соединение (row_factory=sqlite3.Row, foreign_keys=ON, journal_mode=WAL, synchronous=FULL)"
     }
-    SITE_DOMAINS {
-        string fiverr
-        string upwork
-        string freelancehunt
-    }
-    RouteMaintenanceTimeout {
-        str code "Классификатор причины (hub_maintenance)"
-    }
-    GatewayError {
-        int status "HTTP-статус"
-        str code "Код ошибки шлюза"
-        bool retryable "Признак повторяемости (по умолчанию status in (429,502,503,504))"
-    }
-    GatewayClient {
-        str api_url "Базовый URL шлюза (api_url | REQUEST_GATEWAY_URL | DEFAULT_GATEWAY_URL 'http://127.0.0.1:18890')"
-        int timeout "Таймаут запросов"
-        urllib.request.OpenerDirector opener "HTTP-опенер без прокси (ProxyHandler({}))"
-    }
-    GatewaySession {
-        str session_id "Идентификатор сессии"
-        str proxy_url "URL локального прокси маршрута"
-        str | None route "Имя провайдера/маршрута"
-        float | str | None expires_at "Время истечения сессии"
-        str | None exit_ip "Выходной IP маршрута"
-        bool | None solved_at_issue "Признак решённого challenge при выдаче сессии"
-        str site "Имя площадки (вход create_session)"
-        int ttl_seconds "Время жизни (вход create_session, ограничено 600..3600)"
-        list[str] domains "Дополнительные домены (вход create_session)"
-    }
-    GatewayCheckResult {
-        str action "Действие: continue | replaced | closed"
-        str | None reason "Причина (например 'solved')"
-        dict | None session "Замещающая сессия при action=replaced"
-        str | None error "Код ошибки при action=closed"
-        bool retryable "Признак повторяемости при закрытии"
-    }
-    GatewayFetchPage {
-        str | None content_base64 "Тело в base64"
-        bytes content "Декодированное бинарное тело"
-        str | None text "Текст тела (альтернатива content)"
-        int status "HTTP-статус"
-        dict headers "Заголовки ответа"
-        str url "Эффективный URL"
-        str | None route "Имя маршрута"
-        str | None exit_ip "Выходной IP"
-        bool | None solved "Признак решения challenge"
-    }
-    HubMaintenance {
-        int retry_after_seconds "Задержка перед повтором"
-        str reason "Стабильная причина для вызывающих из очереди"
-        str | None detail "Конкретная причина (detail), reason остаётся стабильной"
-    }
-    HubLeaseUnavailable {
-        str reason "Причина"
-    }
     HTTPFailure {
         str message "Сообщение"
         bytes | None body "Тело ответа"
         int status_code "HTTP-код (0 — ответа не было)"
         bool blocked "Признак блокировки"
         bool permanent "Признак необратимой ошибки"
-    }
-    HubTransport {
-        tuple[str, ...] domains "Разрешённые домены площадки (allowlist)"
-        int ttl_seconds "Время жизни lease (60..3600)"
-        str provider "Провайдер"
-        int timeout "Таймаут запроса"
-        int max_body_bytes "Лимит размера тела (16 МБ)"
-        dict last_headers "Заголовки последнего ответа"
-        str | None site "Имя площадки шлюза (site | site_for_domains(domains))"
-        bool use_session "Использовать сессию вместо /v1/fetch"
-        object | None hub "Инъектированный Hub (только legacy test double)"
-        GatewayClient | None gateway "Клиент шлюза"
-        dict | None gateway_session "Активная сессия шлюза"
-        dict | None route "Активный маршрут/lease"
-        curl_cffi.requests.Session | None http "HTTP-сессия curl_cffi"
-        float deadline "Монотонный дедлайн lease"
-        int maintenance_wait_seconds "Ожидание обслуживания Hub"
-        object | None _challenge_response "Отложенный ответ challenge"
-        object | None _challenge_headers "Отложенные заголовки challenge"
-    }
-    BINARY_MEDIA_TYPES {
-        string image/
-        string video/
-        string audio/
-        string application/pdf
-        string application/octet-stream
     }
     Acquisition {
         bytes | None body "Тело ответа"
@@ -205,18 +119,19 @@ erDiagram
         list[queue.Queue] inputs "Входные очереди (по одной на работника)"
         queue.Queue results "Очередь результатов"
         list[threading.Thread] threads "Потоки работников"
-        callable factory "Фабрика транспортов"
-        float pause "Пауза между запросами"
-        callable | None before_request "Хук перед запросом"
+        callable get "get(url) адаптера сайта"
         threading.Event stop "Событие остановки"
-        threading.Lock gate "Замок допуска"
-        float | None last_start "Время последнего старта"
-        int used "Счётчик использованных транспортов"
-        list close_errors "Ошибки закрытия транспортов"
-        Observation | None parent "Родительское телеметрическое наблюдение"
-        bool halted_by_error "Флаг остановки по ошибке"
-        bool halt_on_error "Останавливать допуск при ошибке"
-        bool recycle_on_error "Пересоздавать транспорт при ошибке"
+        Observation parent "Родительское телеметрическое наблюдение"
+    }
+    Response {
+        int status "HTTP-код ответа сайта"
+        str url "Итоговый URL после переходов"
+        bytes body "Тело ответа"
+        dict headers "Заголовки ответа"
+        str route "Маршрут шлюза (для отчёта)"
+    }
+    SiteAdapter {
+        callable get "get(url) -> Response"
     }
     IncompleteFile {
         str message "Сообщение"
@@ -294,25 +209,6 @@ erDiagram
         string fl_curiosity.upwork.upwork
         string fl_curiosity.upwork.details
         string fl_curiosity.upwork.watch
-    }
-    ProxyOptions {
-        str server "http://127.0.0.1:PORT"
-        str username "Имя пользователя прокси (url-decoded)"
-        str password "Пароль прокси (url-decoded)"
-    }
-    BufferedResponse {
-        int status_code "HTTP-код"
-        str url "Эффективный URL"
-        str encoding "Кодировка"
-        dict headers "Заголовки ответа"
-        bytes content "Тело ответа"
-        dict | None parser_failure "Ошибка разбора при HTTPFailure (см. ParserFailure)"
-    }
-    ParserFailure {
-        str type "Тип ошибки"
-        int status_code "HTTP-код"
-        bool blocked "Признак блокировки"
-        bool permanent "Признак необратимой ошибки"
     }
 ```
 
@@ -486,169 +382,59 @@ erDiagram
 | path | `pathlib.Path` |  | Путь к файлу БД |
 | db | `sqlite3.Connection` |  | Открытое соединение (row_factory=sqlite3.Row, foreign_keys=ON, journal_mode=WAL, synchronous=FULL) |
 
-### SITE_DOMAINS
+### Response
 
-**Вид:** enum / классификатор · **Источник:** `gateway.py`
+**Вид:** dataclass · **Источник:** `gateway.py`
 
-Классификатор базовых доменов площадок для Request Gateway: fiverr → (www.fiverr.com, fiverr.com); upwork → (www.upwork.com, upwork.com); freelancehunt → (freelancehunt.com).
+Ответ сайта, полученный у шлюза: то, что адаптер сайта отдаёт сборщику. `header(name)` читает заголовок без учёта регистра.
 
-Значения: `fiverr`, `upwork`, `freelancehunt`
+| Поле | Тип | Ограничения | Описание |
+|---|---|---|---|
+| status | `int` |  | HTTP-код ответа сайта |
+| url | `str` |  | Итоговый URL после переходов |
+| body | `bytes` |  | Тело ответа |
+| headers | `dict` | DEFAULT {} | Заголовки ответа |
+| route | `str \| None` | DEFAULT None | Маршрут шлюза, только для отчёта |
 
-
-### RouteMaintenanceTimeout
+### GatewayBusy
 
 **Вид:** класс · **Источник:** `gateway.py`
 
-Отсрочка до запроса при временной недоступности шлюза/бэкенда. Наследует TimeoutError.
+Шлюз занят (`503 pool_busy`), недоступен или закрыл сессию: задание откладывается без траты попытки. Наследует Exception.
 
 | Поле | Тип | Ограничения | Описание |
 |---|---|---|---|
-| code | `str` | DEFAULT 'hub_maintenance' | Классификатор причины (hub_maintenance) |
-
-### GatewayError
-
-**Вид:** класс · **Источник:** `gateway.py`
-
-Структурированная HTTP-ошибка API Request Gateway. Наследует RuntimeError.
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| status | `int` |  | HTTP-статус |
-| code | `str` |  | Код ошибки шлюза |
-| retryable | `bool` |  | Признак повторяемости (по умолчанию status in (429,502,503,504)) |
-
-### GatewayClient
-
-**Вид:** класс · **Источник:** `gateway.py`
-
-HTTP-клиент Request Gateway и Session Service (127.0.0.1:18890).
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| api_url | `str` |  | Базовый URL шлюза (api_url \| REQUEST_GATEWAY_URL \| DEFAULT_GATEWAY_URL 'http://127.0.0.1:18890') |
-| timeout | `int` | DEFAULT 600 | Таймаут запросов |
-| opener | `urllib.request.OpenerDirector` |  | HTTP-опенер без прокси (ProxyHandler({})) |
-
-### GatewaySession
-
-**Вид:** контракт / interface · **Источник:** `gateway.py`
-
-Контракт ответа шлюза: сессия (create_session, поле session в check_session/close_session).
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| session_id | `str` |  | Идентификатор сессии |
-| proxy_url | `str` |  | URL локального прокси маршрута |
-| route | `str \| None` |  | Имя провайдера/маршрута |
-| expires_at | `float \| str \| None` |  | Время истечения сессии |
-| exit_ip | `str \| None` |  | Выходной IP маршрута |
-| solved_at_issue | `bool \| None` |  | Признак решённого challenge при выдаче сессии |
-| site | `str` |  | Имя площадки (вход create_session) |
-| ttl_seconds | `int` |  | Время жизни (вход create_session, ограничено 600..3600) |
-| domains | `list[str]` |  | Дополнительные домены (вход create_session) |
-
-### GatewayCheckResult
-
-**Вид:** контракт / interface · **Источник:** `gateway.py`
-
-Контракт ответа POST /v1/sessions/{id}/check.
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| action | `str` |  | Действие: continue \| replaced \| closed |
-| reason | `str \| None` |  | Причина (например 'solved') |
-| session | `dict \| None` |  | Замещающая сессия при action=replaced |
-| error | `str \| None` |  | Код ошибки при action=closed |
-| retryable | `bool` |  | Признак повторяемости при закрытии |
-
-### GatewayFetchPage
-
-**Вид:** контракт / interface · **Источник:** `gateway.py`
-
-Контракт ответа GET /v1/fetch.
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| content_base64 | `str \| None` |  | Тело в base64 |
-| content | `bytes` |  | Декодированное бинарное тело |
-| text | `str \| None` |  | Текст тела (альтернатива content) |
-| status | `int` |  | HTTP-статус |
-| headers | `dict` |  | Заголовки ответа |
-| url | `str` |  | Эффективный URL |
-| route | `str \| None` |  | Имя маршрута |
-| exit_ip | `str \| None` |  | Выходной IP |
-| solved | `bool \| None` |  | Признак решения challenge |
-
-### HubMaintenance
-
-**Вид:** класс · **Источник:** `transport.py`
-
-Отсрочка до получения ресурса: нет lease и GET ресурса. Наследует TimeoutError.
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| retry_after_seconds | `int` | DEFAULT 5 | Задержка перед повтором |
-| reason | `str` | DEFAULT 'hub_maintenance' | Стабильная причина для вызывающих из очереди |
-| detail | `str \| None` |  | Конкретная причина (detail), reason остаётся стабильной |
-
-### HubLeaseUnavailable
-
-**Вид:** класс · **Источник:** `transport.py`
-
-Явный известный отказ API без выжившей lease или запроса ресурса. Наследует HubMaintenance.
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| reason | `str` | DEFAULT 'hub_lease_temporarily_unavailable' | Причина |
+| code | `str` |  | Код шлюза (`pool_busy`, `request_failed:…`) |
+| retry_after_seconds | `int` | DEFAULT 5 | Через сколько секунд спросить снова |
 
 ### HTTPFailure
 
-**Вид:** класс · **Источник:** `transport.py`
+**Вид:** класс · **Источник:** `gateway.py`
 
-Ошибка HTTP-запроса коллектора. Наследует RuntimeError.
+Ответ сайта не 2xx или окончательный отказ шлюза; ответ сайта сохраняется для отчёта. Наследует Exception.
 
 | Поле | Тип | Ограничения | Описание |
 |---|---|---|---|
-| message | `str` |  | Сообщение |
+| message | `str` |  | Фиксированная причина (`HTTP 403`, `Browser challenge`, …) |
 | body | `bytes \| None` | DEFAULT None | Тело ответа |
-| status_code | `int` | DEFAULT 0 | HTTP-код (0 — ответа не было) |
-| blocked | `bool` | DEFAULT False | Признак блокировки |
-| permanent | `bool` | DEFAULT False | Признак необратимой ошибки |
+| status_code | `int \| None` | DEFAULT None | HTTP-код |
+| headers | `dict \| None` | DEFAULT None | Заголовки ответа |
 
-### HubTransport
+### Pace
 
-**Вид:** класс · **Источник:** `transport.py`
+**Вид:** класс · **Источник:** `gateway.py`
 
-HTTP-транспорт коллектора исключительно через Request Gateway (127.0.0.1:18890); без прямого Hub и без прямого fallback.
+ЗАГЛУШКА до пауз в шлюзе (docs/gateway-requests.md, требование 2): минимальный промежуток между началами запросов площадки в процессе.
 
 | Поле | Тип | Ограничения | Описание |
 |---|---|---|---|
-| domains | `tuple[str, ...]` |  | Разрешённые домены площадки (allowlist) |
-| ttl_seconds | `int` |  | Время жизни lease (60..3600) |
-| provider | `str` | DEFAULT 'auto' | Провайдер |
-| timeout | `int` | DEFAULT 35 | Таймаут запроса |
-| max_body_bytes | `int` | DEFAULT 16777216 | Лимит размера тела (16 МБ) |
-| last_headers | `dict` | DEFAULT {} | Заголовки последнего ответа |
-| site | `str \| None` |  | Имя площадки шлюза (site \| site_for_domains(domains)) |
-| use_session | `bool` | DEFAULT False | Использовать сессию вместо /v1/fetch |
-| hub | `object \| None` | DEFAULT None | Инъектированный Hub (только legacy test double) |
-| gateway | `GatewayClient \| None` | DEFAULT None | Клиент шлюза |
-| gateway_session | `dict \| None` | DEFAULT None | Активная сессия шлюза |
-| route | `dict \| None` | DEFAULT None | Активный маршрут/lease |
-| http | `curl_cffi.requests.Session \| None` | DEFAULT None | HTTP-сессия curl_cffi |
-| deadline | `float` | DEFAULT 0 | Монотонный дедлайн lease |
-| maintenance_wait_seconds | `int` | DEFAULT 600 | Ожидание обслуживания Hub |
-| _challenge_response | `object \| None` | DEFAULT None | Отложенный ответ challenge |
-| _challenge_headers | `object \| None` | DEFAULT None | Отложенные заголовки challenge |
+| seconds | `float` |  | Промежуток между началами запросов |
 
-### BINARY_MEDIA_TYPES
+### SiteAdapter
 
-**Вид:** enum / классификатор · **Источник:** `transport.py`
+**Вид:** контракт / interface · **Источник:** `<площадка>/fetch.py`
 
-Классификатор префиксов Content-Type бинарных медиа: такой ответ не классифицируется как защита (challenge/blocked).
-
-Значения: `image/`, `video/`, `audio/`, `application/pdf`, `application/octet-stream`
-
+Адаптер сайта (ADR-0010): знает хосты, API, заголовки и докачку медиа своей площадки и спрашивает шлюз через `gateway.fetch` (или заглушки `fetch_with_headers`, `session_proxy`). Сборщики получают от него только `get(url) -> Response`; Fiverr добавляет `media(url)`, Freelancehunt — `reviews`, `file`, `youtube`.
 
 ### Acquisition
 
@@ -674,25 +460,16 @@ HTTP-транспорт коллектора исключительно чере
 
 **Вид:** класс · **Источник:** `parallel.py`
 
-Пул ограниченных HTTP-работников над общей очередью с одним транзакционным писателем.
+Пул ограниченных работников над общей очередью с одним транзакционным писателем; работник берёт страницу у адаптера сайта и разбирает её.
 
 | Поле | Тип | Ограничения | Описание |
 |---|---|---|---|
 | inputs | `list[queue.Queue]` |  | Входные очереди (по одной на работника) |
 | results | `queue.Queue` |  | Очередь результатов |
 | threads | `list[threading.Thread]` |  | Потоки работников |
-| factory | `callable` |  | Фабрика транспортов |
-| pause | `float` |  | Пауза между запросами |
-| before_request | `callable \| None` |  | Хук перед запросом |
+| get | `callable` |  | `get(url) -> Response` адаптера сайта |
 | stop | `threading.Event` |  | Событие остановки |
-| gate | `threading.Lock` |  | Замок допуска |
-| last_start | `float \| None` | DEFAULT None | Время последнего старта |
-| used | `int` | DEFAULT 0 | Счётчик использованных транспортов |
-| close_errors | `list` | DEFAULT [] | Ошибки закрытия транспортов |
 | parent | `Observation \| None` | DEFAULT None | Родительское телеметрическое наблюдение |
-| halted_by_error | `bool` | DEFAULT False | Флаг остановки по ошибке |
-| halt_on_error | `bool` | DEFAULT True | Останавливать допуск при ошибке |
-| recycle_on_error | `bool` | DEFAULT False | Пересоздавать транспорт при ошибке |
 
 ### IncompleteFile
 
@@ -795,45 +572,3 @@ HTTP-транспорт коллектора исключительно чере
 Отображение модулей парсеров на проект для запуска существующего CLI с мониторингом: fl_curiosity.freelancehunt→freelancehunt; fl_curiosity.fiverr.*→fiverr; fl_curiosity.upwork.*→upwork.
 
 Значения: `fl_curiosity.freelancehunt`, `fl_curiosity.fiverr.pipeline`, `fl_curiosity.fiverr.bulk_details`, `fl_curiosity.fiverr.search`, `fl_curiosity.fiverr.gig_loader`, `fl_curiosity.fiverr.gig_writer`, `fl_curiosity.upwork.upwork`, `fl_curiosity.upwork.details`, `fl_curiosity.upwork.watch`
-
-
-### ProxyOptions
-
-**Вид:** контракт / interface · **Источник:** `network.py`
-
-Контракт опций прокси, извлекаемых из маршрута lease (network.proxy_options).
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| server | `str` |  | http://127.0.0.1:PORT |
-| username | `str` |  | Имя пользователя прокси (url-decoded) |
-| password | `str` |  | Пароль прокси (url-decoded) |
-
-### BufferedResponse
-
-**Вид:** контракт / interface · **Источник:** `network.py`
-
-Буферизованный ответ requests.Response, совместимый с интерфейсами восстановленных стадий (network.get).
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| status_code | `int` |  | HTTP-код |
-| url | `str` |  | Эффективный URL |
-| encoding | `str` | DEFAULT 'utf-8' | Кодировка |
-| headers | `dict` |  | Заголовки ответа |
-| content | `bytes` |  | Тело ответа |
-| parser_failure | `dict \| None` | DEFAULT None | Ошибка разбора при HTTPFailure (см. ParserFailure) |
-
-### ParserFailure
-
-**Вид:** контракт / interface · **Источник:** `network.py`
-
-Контракт parser_failure на ответе network.get при HTTPFailure.
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| type | `str` | DEFAULT 'HTTPFailure' | Тип ошибки |
-| status_code | `int` |  | HTTP-код |
-| blocked | `bool` |  | Признак блокировки |
-| permanent | `bool` |  | Признак необратимой ошибки |
-

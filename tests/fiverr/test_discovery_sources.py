@@ -10,9 +10,9 @@ from fl_curiosity.fiverr.sdk import FiverrDiscovery
 from fl_curiosity.fiverr.kinds.listing import parse_listing
 from fl_curiosity.fiverr.kinds.gig import parse_related
 from fl_curiosity.fiverr.kinds.seller import parse_seller
-from fl_curiosity.gateway import GatewayError
+from fl_curiosity.gateway import GatewayBusy, Response
 from fl_curiosity.model import BlockedError, ParseError
-from fl_curiosity.transport import HTTPFailure
+from fl_curiosity.gateway import HTTPFailure
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/fiverr/discovery"
 SELLER = "https://www.fiverr.com/user134"
@@ -41,9 +41,11 @@ class Sources(unittest.TestCase):
 
         def fetch(url):
             calls.append(url)
-            return {"status": status, "content": body, "url": effective or url}
+            if status >= 400:
+                raise HTTPFailure("HTTP " + str(status), body=body, status_code=status)
+            return Response(status, effective or url, body)
 
-        return FiverrDiscovery(fetch=fetch), calls
+        return FiverrDiscovery(page=fetch), calls
 
     def test_seller_real_fields_only_and_json_roundtrip(self):
         data = fixture("seller")
@@ -165,7 +167,7 @@ class Sources(unittest.TestCase):
         def forbidden(url):
             raise AssertionError("external import must not fetch")
 
-        sdk = FiverrDiscovery(fetch=forbidden)
+        sdk = FiverrDiscovery(page=forbidden)
         result = sdk.external([GIG, GIG], source="provided-index-results")
         self.assertEqual(1, len(result.gigs))
         self.assertIsNone(result.gigs[0].id)
@@ -173,11 +175,11 @@ class Sources(unittest.TestCase):
         self.assertEqual("not_applicable", result.pagination)
 
     def test_external_native_zero_prefixed_id_is_not_rewritten(self):
-        result = FiverrDiscovery(fetch=lambda _: None).external([{"url": GIG, "id": "001"}])
+        result = FiverrDiscovery(page=lambda _: None).external([{"url": GIG, "id": "001"}])
         self.assertEqual("001", result.gigs[0].id)
 
     def test_external_rejects_foreign_results_and_wrong_shapes(self):
-        sdk = FiverrDiscovery(fetch=lambda _: None)
+        sdk = FiverrDiscovery(page=lambda _: None)
         for items in (["https://example.org/seller/service"], ["/categories/data"], [1], {}):
             with self.subTest(items=items), self.assertRaises(ParseError):
                 sdk.external(items)
@@ -204,15 +206,15 @@ class Sources(unittest.TestCase):
         self.assertEqual(1, len(calls))
 
     def test_gateway_failure_is_not_converted_or_replayed(self):
-        error = GatewayError(503, "solver_local_state_or_result_unknown", retryable=False)
+        error = GatewayBusy("pool_busy")
         calls = []
 
         def fetch(url):
             calls.append(url)
             raise error
 
-        with self.assertRaises(GatewayError) as caught:
-            FiverrDiscovery(fetch=fetch).seller(SELLER)
+        with self.assertRaises(GatewayBusy) as caught:
+            FiverrDiscovery(page=fetch).seller(SELLER)
         self.assertIs(error, caught.exception)
         self.assertEqual(1, len(calls))
 
@@ -224,10 +226,8 @@ class Sources(unittest.TestCase):
         with self.assertRaisesRegex(ParseError, "redirect_changed_resource"):
             sdk.seller(SELLER)
 
-    def test_missing_or_oversized_gateway_body_fails(self):
-        with self.assertRaisesRegex(ParseError, "missing_response_body"):
-            FiverrDiscovery(fetch=lambda _: {"status": 200}).seller(SELLER)
-        sdk = FiverrDiscovery(fetch=lambda _: {"status": 200, "text": "xxx"}, max_bytes=2)
+    def test_oversized_gateway_body_fails(self):
+        sdk = FiverrDiscovery(page=lambda url: Response(200, url, b"xxx"), max_bytes=2)
         with self.assertRaisesRegex(ParseError, "response_too_large"):
             sdk.seller(SELLER)
 

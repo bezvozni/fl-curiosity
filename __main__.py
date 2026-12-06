@@ -11,7 +11,7 @@ from . import telemetry
 from .runner import collect
 from .store import Store
 from .paths import SHARED_DB
-from .transport import HubTransport, validate_url
+from .model import validate_url
 
 DEFAULT_DB = SHARED_DB
 
@@ -33,13 +33,10 @@ def main(argv=None):
         if name == "replay":
             sub.add_argument("file", type=Path)
         else:
-            sub.add_argument("--provider", default="auto")
             sub.add_argument("--max-requests", type=int, default=20)
-            sub.add_argument("--pause", type=float, default=1.0)
             sub.add_argument("--fresh", action="store_true")
             sub.add_argument("--retry-failed", action="store_true")
             sub.add_argument("--no-details", action="store_true")
-            sub.add_argument("--workers", type=int, default=1)
             if name == "monitor":
                 sub.add_argument(
                     "--latest-only",
@@ -52,12 +49,8 @@ def main(argv=None):
     status.add_argument("--limit", type=int, default=10)
     args = parser.parse_args(argv)
     if args.command in ("collect", "monitor"):
-        if args.max_requests < 1 or args.pause < 0:
-            parser.error("max-requests must be positive; pause must be nonnegative")
-        if not 1 <= args.workers <= 64:
-            parser.error("workers must be between 1 and 64")
-        if args.workers > 1 and args.platform != "upwork":
-            parser.error("parallel CLI workers are currently supported for Upwork")
+        if args.max_requests < 1:
+            parser.error("max-requests must be positive")
         if args.command == "monitor" and (
             args.interval < 30 or (args.cycles is not None and args.cycles < 1)
         ):
@@ -108,33 +101,20 @@ def main(argv=None):
                 response_bytes=None,
             )
 
-            def make_transport():
-                return HubTransport(
-                    adapter.DOMAINS,
-                    provider=args.provider,
-                )
-
-            with make_transport() as transport:
-                result = collect(
-                    store,
-                    adapter,
-                    transport,
-                    query=args.query,
-                    max_requests=args.max_requests,
-                    fresh=latest_only or (args.fresh and cycle == 0),
-                    retry_failed=args.retry_failed and cycle == 0,
-                    details=args.command != "monitor" and not args.no_details,
-                    pause=args.pause,
-                    emit=output,
-                    source_url=args.url,
-                    kind=args.kind,
-                    followup_policy=(lambda page, task: []) if latest_only else None,
-                    **(
-                        dict(workers=args.workers, transport_factory=make_transport)
-                        if args.workers > 1
-                        else {}
-                    ),
-                )
+            result = collect(
+                store,
+                adapter,
+                importlib.import_module(f"fl_curiosity.{args.platform}.fetch").get,
+                query=args.query,
+                max_requests=args.max_requests,
+                fresh=latest_only or (args.fresh and cycle == 0),
+                retry_failed=args.retry_failed and cycle == 0,
+                details=args.command != "monitor" and not args.no_details,
+                emit=output,
+                source_url=args.url,
+                kind=args.kind,
+                followup_policy=(lambda page, task: []) if latest_only else None,
+            )
             if latest_only:
                 result.update(polling_scope="first_page_only", full_catalogue_complete=False)
             result["database"] = str(args.db.resolve())
@@ -144,7 +124,7 @@ def main(argv=None):
                 return 0 if result["status"] == "complete" else 2
             # A failed page does not end monitoring: it waits for its retry pause.
             deadline = time.monotonic() + args.interval
-            with telemetry.waiting("интервал после закрытия транспорта", args.interval):
+            with telemetry.waiting("интервал между циклами", args.interval):
                 while time.monotonic() < deadline:
                     time.sleep(min(1, max(0, deadline - time.monotonic())))
     except KeyboardInterrupt:

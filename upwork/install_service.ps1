@@ -4,9 +4,7 @@ param(
     [switch]$Install,
     [string]$Python,
     [string]$Database,
-    [string]$State,
-    [ValidatePattern('^[a-zA-Z0-9_-]+$')]
-    [string]$Provider = 'opera-pool'
+    [string]$State
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,8 +32,8 @@ if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) {
 }
 $argumentTokens = @(
     '-X', 'utf8', '-B', $launcher, '--module', 'fl_curiosity.upwork.service',
-    '--db', $Database, '--state', $State, '--provider', $Provider,
-    '--workers', '8', '--poll', '15', '--max-poll', '60', '--per-ip', '15'
+    '--db', $Database, '--state', $State,
+    '--workers', '8', '--poll', '15', '--max-poll', '60'
 )
 $quotedArguments = foreach ($token in $argumentTokens) {
     # These arguments contain no embedded quotes or trailing directory separators.
