@@ -3,6 +3,7 @@
 import argparse
 from contextlib import closing
 from datetime import datetime, timezone
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -143,7 +144,11 @@ class Catalogue:
                 ).fetchall()
                 if previous and previous != [(self.config["id"],)]:
                     raise ValueError("catalogue_manifest_identity_mismatch")
+        # Detail bodies are not kept (Ars, 2026-12-05): each page is saved to v7 and v6 while
+        # it is in memory (page_fetched), a failed page's body goes to incidents/.
         self.queue = ScopedStore(self.directory / "queue.sqlite")
+        self.queue.on_finish = self.page_fetched
+        self.queue.on_fail = self.failed_body
         self.rankings = (
             RankingStore(self.queue.db, self.campaign_plan)
             if self.campaign_plan is not None
@@ -223,6 +228,7 @@ class Catalogue:
         self.media_retry_at = {"gig": None, "portfolio": None}
         self.v7_database = v7_database(self.directory)
         self.v7 = {}
+        self.v7_prepared = False
         self.maintenance_reported_at = 0.0
         self.recover_transient_tasks()
 
@@ -340,6 +346,8 @@ class Catalogue:
         ).fetchone()
         name = f"{task_id}-{task['attempts']}"
         folder = self.directory / INCIDENTS
+        body = response[3] if response is not None else None
+        kept = (folder / (name + ".body.gz")).exists()
         record = {
             "recorded_at": datetime.now(timezone.utc).isoformat(),
             "task": {key: task[key] for key in task.keys()},
@@ -348,8 +356,8 @@ class Catalogue:
                     "fetched_at": response[0],
                     "status_code": response[1],
                     "sha256": response[2],
-                    "bytes": len(response[3] or b""),
-                    "body_file": name + ".body" if response[3] else None,
+                    "bytes": len(body) if body else None,
+                    "body_file": name + ".body.gz" if body or kept else None,
                 }
                 if response is not None
                 else None
@@ -359,8 +367,8 @@ class Catalogue:
         }
         try:
             folder.mkdir(exist_ok=True)
-            if response is not None and response[3]:
-                (folder / (name + ".body")).write_bytes(response[3])
+            if body and not kept:
+                (folder / (name + ".body.gz")).write_bytes(gzip.compress(body))
             write_json(folder / (name + ".json"), record)
         except OSError:
             return False
@@ -674,34 +682,106 @@ class Catalogue:
         rows = self.queue.db.execute(
             "SELECT t.id,t.url,r.body,r.fetched_at,r.status_code FROM tasks t "
             "JOIN responses r ON r.task_id=t.id WHERE t.kind='detail' AND t.status='done' "
+            "AND length(r.body)>0 "
             "AND EXISTS(SELECT 1 FROM observations page WHERE page.task_id=t.id AND page.kind='gig') "
             "AND NOT EXISTS(SELECT 1 FROM details.observations o "
             "WHERE o.observation_id=? || t.id) " + scoped + "ORDER BY t.id LIMIT ?",
             (self.prefix, *((self.scope.scope_id,) if self.scope is not None else ()), limit),
         ).fetchall()
         for row in rows:
-            raw = {
-                "schema_version": VERSION,
-                "kind": RAW,
-                "ok": True,
-                "acquisition_id": self.prefix + str(row[0]),
-                "url": row[1],
-                "observed_at": datetime.fromtimestamp(row[3], timezone.utc).isoformat(),
-                "provider": "hub",
-                "payload": parser.extract_json(row[2], row[1]),
-                "transport": {"http_status": row[4]},
-            }
-            raw_path = save_artifact(self.directory / "raw/gig.json", raw, "raw")
-            parsed = gig.parse_gig(raw_path, self.directory / "parsed/gig.json")
-            save_gig(
-                parsed,
-                self.directory / "saved/gig.json",
-                self.database,
-                source_id=self.source_id,
-                run_id=self.config["id"],
-                context={"queue_task_id": row[0], "queue_database": "queue.sqlite"},
-            )
+            self.project_detail(*row)
         return len(rows)
+
+    def project_detail(self, task_id, url, body, fetched_at, status_code):
+        """Write one fetched gig page through the v6 file chain into the v6 database."""
+        raw = {
+            "schema_version": VERSION,
+            "kind": RAW,
+            "ok": True,
+            "acquisition_id": self.prefix + str(task_id),
+            "url": url,
+            "observed_at": datetime.fromtimestamp(fetched_at, timezone.utc).isoformat(),
+            "provider": "hub",
+            "payload": parser.extract_json(body, url),
+            "transport": {"http_status": status_code},
+        }
+        raw_path = save_artifact(self.directory / "raw/gig.json", raw, "raw")
+        parsed = gig.parse_gig(raw_path, self.directory / "parsed/gig.json")
+        save_gig(
+            parsed,
+            self.directory / "saved/gig.json",
+            self.database,
+            source_id=self.source_id,
+            run_id=self.config["id"],
+            context={"queue_task_id": task_id, "queue_database": "queue.sqlite"},
+        )
+
+    def page_fetched(self, task, page, body, status_code):
+        """Save a finished page to v7 and, for a gig, to v6 while its body is in memory.
+
+        A page that does not parse or save keeps its body in incidents/ for the parser fix;
+        the collection goes on either way.
+        """
+        # The same time the queue recorded, so v6 receipts and v7 rows name one observation.
+        row = self.queue.db.execute(
+            "SELECT fetched_at FROM responses WHERE task_id=?", (task["id"],)
+        ).fetchone()
+        fetched = row[0] if row is not None else time.time()
+        try:
+            if not self.v7_prepared:
+                v7.prepare(self.v7_database)
+                self.v7_prepared = True
+            entity, outcome, error = v7.save_fetched(
+                self.v7_database,
+                v7.archive_name(self.directory / "queue.sqlite"),
+                task["id"],
+                task["url"],
+                task["kind"],
+                body,
+                datetime.fromtimestamp(fetched, timezone.utc).isoformat(),
+            )
+        except Exception as failure:
+            entity, outcome, error = None, "failed", type(failure).__name__ + ": " + str(failure)
+            self.v7 = {**self.v7, "v7_error": error[:200]}
+        if entity is not None:
+            totals = self.v7.get("v7_pages", {})
+            key = outcome + ":" + entity
+            totals[key] = totals.get(key, 0) + 1
+            self.v7 = {**self.v7, "v7_pages": totals}
+        if error:
+            errors = self.v7.get("v7_last_errors", [])
+            errors = [*errors, {"task_id": task["id"], "url": task["url"], "error": error}][-5:]
+            self.v7 = {**self.v7, "v7_last_errors": errors}
+            self.keep_body(task["id"], body, "v7: " + error)
+        if task["kind"] == "detail" and any(record.kind == "gig" for record in page.records):
+            try:
+                self.project_detail(task["id"], task["url"], body, fetched, status_code)
+            except Exception as failure:
+                self.keep_body(task["id"], body, "v6: " + type(failure).__name__)
+
+    def failed_body(self, task, message, body, status_code):
+        """The body of a failed task, which the queue no longer keeps, for its incident."""
+        self.keep_body(task["id"], body, message)
+
+    def keep_body(self, task_id, body, reason):
+        row = self.queue.db.execute("SELECT attempts FROM tasks WHERE id=?", (task_id,)).fetchone()
+        name = f"{task_id}-{row[0] if row else 0}"
+        try:
+            (self.directory / INCIDENTS).mkdir(exist_ok=True)
+            (self.directory / INCIDENTS / (name + ".body.gz")).write_bytes(gzip.compress(body))
+            if not (self.directory / INCIDENTS / (name + ".json")).exists():
+                write_json(
+                    self.directory / INCIDENTS / (name + ".json"),
+                    {
+                        "recorded_at": datetime.now(timezone.utc).isoformat(),
+                        "task_id": task_id,
+                        "reason": reason[:500],
+                        "body_file": name + ".body.gz",
+                        "collection": self.config["id"],
+                    },
+                )
+        except OSError:
+            pass
 
     def project_v7(self, limit=500):
         """Parse fetched pages not yet in v7 into it; v6 projections above stay as they are.

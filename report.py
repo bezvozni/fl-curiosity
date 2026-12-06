@@ -88,23 +88,30 @@ def upwork_coverage(db, since, now):
         "WHERE julianday(first_seen_at) >= julianday(?)",
         (iso(since),),
     ).fetchall()
-    found, detail, gone = [], [], 0
+    # Speed counts only jobs published inside the period: older ones come from the slow
+    # backfill of the catalogue and say nothing about how fast new jobs are found.
+    found, detail, gone, backfilled, waiting = [], [], 0, 0, 0
     for published, first, observed, availability in rows:
         first_at, published_at, observed_at = seconds(first), seconds(published), seconds(observed)
-        if published_at is not None and first_at is not None:
+        if published_at is not None and published_at < since:
+            backfilled += 1
+        elif published_at is not None and first_at is not None:
             found.append(max(0, first_at - published_at))
         if observed_at is not None and first_at is not None:
             detail.append(max(0, observed_at - first_at))
         if availability in ("no_longer_available", "private"):
             gone += 1
+        elif observed_at is None:
+            waiting += 1
 
     def minutes(values, pick):
         return round(pick(values) / 60, 1) if values else None
 
     return {
         "new_jobs": len(rows),
+        "published_earlier": backfilled,
         "with_job_page": len(detail),
-        "without_job_page": len(rows) - len(detail),
+        "without_job_page": waiting,
         "gone": gone,
         "minutes_publish_to_found_median": minutes(found, statistics.median),
         "minutes_publish_to_found_max": minutes(found, max),
@@ -171,10 +178,14 @@ def problems(name, section):
         if run.get("head_age_seconds") and run["head_age_seconds"] > HEAD_STALE:
             found.append("свежая выдача не читалась больше 15 мин")
         if run.get("results_errors"):
-            found.append(f"{run['results_errors']} страниц не записались в v2 (есть в очереди)")
+            found.append(
+                f"{run['results_errors']} страниц не записались в v2 (страница в файле сбоя)"
+            )
         cover = section.get("coverage") or {}
         if cover.get("without_job_page"):
-            found.append(f"{cover['without_job_page']} новых заказов пока без страницы заказа")
+            found.append(
+                f"{cover['without_job_page']} новых заказов пока без страницы заказа (без закрытых и приватных)"
+            )
     elif run.get("status") in ("blocked", "paused") or run.get("v7_error"):
         found.append(
             f"сборщик {run.get('status')}: {run.get('stop_reason') or run.get('v7_error')}"

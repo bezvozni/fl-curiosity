@@ -1,11 +1,13 @@
-"""Fill the v7 database from an archive of fetched pages, without any request.
+"""Write fetched pages to the v7 database: as they arrive, and from an older archive.
 
-The catalogue keeps every fetched page in its queue database (tasks + responses). Each
-successful response goes, oldest first, through the current kinds/ parse and save. The v7
-table archive_pages remembers which pages of which archive are done, so the collector calls
-project() after every cycle and only new pages are parsed; a replay with again=True
-processes every page once more, e.g. after a parser fix. Pages of no known kind are
-skipped; a page that does not parse is recorded as failed with its error, the rest go on.
+save_fetched() saves one page while its body is still in memory; the catalogue calls it for
+every finished task, because the queue no longer keeps detail bodies (Ars, 2026-12-05: no
+raw pages; a page that misses something is fixed in the parser for the future).
+
+project() reads an archive of pages kept from before, oldest first, through the current
+kinds/ parse and save. archive_pages remembers which pages of which archive are done, so
+only new ones are parsed; again=True processes every kept page once more. Pages of no known
+entity are skipped; a page that does not parse is recorded as failed with its error.
 """
 
 from collections import Counter
@@ -14,12 +16,14 @@ from pathlib import Path
 import sqlite3
 
 from ..model import BlockedError, ParseError
+from ..store import unpack
 from .db.core import prepare, transaction
 from .kinds import BY_KIND, kind_of
 
 RESPONSES = """
 SELECT r.task_id, r.fetched_at FROM responses r
-WHERE r.status_code BETWEEN 200 AND 299 ORDER BY r.fetched_at, r.task_id
+WHERE r.status_code BETWEEN 200 AND 299 AND length(r.body) > 0
+ORDER BY r.fetched_at, r.task_id
 """
 PAGE = """
 SELECT t.url, t.kind, r.body FROM tasks t JOIN responses r ON r.task_id=t.id WHERE t.id=?
@@ -40,6 +44,24 @@ def observed(fetched_at):
 
 def archive_name(queue):
     return Path(queue).resolve().as_posix()
+
+
+def save_fetched(database, archive, task_id, url, task, body, observed_at):
+    """Parse and save one fetched page; returns (entity or None, outcome, error)."""
+    kind = kind_of(url, task)
+    error = None
+    data = None
+    if kind is not None:
+        try:
+            data = kind.parse(body, url)
+        except (ParseError, BlockedError, ValueError) as failure:
+            error = str(failure) or type(failure).__name__
+    outcome = "skipped" if kind is None else "failed" if error else "saved"
+    with transaction(database) as db:
+        if data is not None:
+            kind.save(db, data, observed_at)
+        db.execute(RECORD, (archive, task_id, observed_at, kind and kind.kind, outcome, error))
+    return (kind and kind.kind, outcome, error)
 
 
 def project(queue, database, *, kinds=None, limit=None, again=False):
@@ -71,6 +93,7 @@ def project(queue, database, *, kinds=None, limit=None, again=False):
             pending = pending[:limit]
         for task_id, fetched_at in pending:
             url, task, body = source.execute(PAGE, (task_id,)).fetchone()
+            body = unpack(body)
             at = observed(fetched_at)
             kind = kind_of(url, task)
             if kind is None or (kinds and kind.kind not in kinds):

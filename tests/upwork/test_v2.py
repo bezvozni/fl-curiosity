@@ -226,6 +226,19 @@ class UpworkV2Tests(unittest.TestCase):
         self.assertIsNone(first["body_file"])
         self.assertEqual(watch.result()["incidents"], 2)
 
+    def test_private_jobs_are_not_counted_as_blocked(self):
+        from fl_curiosity.store import Store
+        from fl_curiosity.upwork.details import detail_summary
+
+        store = Store(self.folder / "orders.sqlite")
+        self.addCleanup(store.close)
+        for url, error in ((JOB, parser.JOB_PRIVATE), (JOB + "2", "Solver failed: X")):
+            run = store.start("upwork", url, kind="detail", scope="detail", fresh=True)
+            store.fail(store.claim(run, "test"), error, blocked=True, permanent=True)
+        summary = detail_summary(store)
+        self.assertEqual(summary["blocked_jobs"], 1)
+        self.assertEqual(summary["unavailable_jobs"], 1)
+
     def test_young_job_pages_are_read_again_by_age(self):
         from fl_curiosity.model import Page, Record
         from fl_curiosity.store import Store

@@ -1,5 +1,6 @@
 """Catalogue traversal, durable projection and real file download without external traffic."""
 
+import gzip
 import json
 import sqlite3
 from contextlib import closing, contextmanager
@@ -397,9 +398,12 @@ class CatalogueTests(unittest.TestCase):
                     self.assertEqual(tuple(row), ("pending", 1, error, clock[0] + delay))
                     self.assertFalse(catalogue.global_error())
                     self.assertEqual(
-                        catalogue.queue.db.execute(
-                            "SELECT body,status_code FROM responses WHERE task_id=?", (task["id"],)
-                        ).fetchone()[:],
+                        tuple(
+                            catalogue.queue.db.execute(
+                                "SELECT body,status_code FROM responses WHERE task_id=?",
+                                (task["id"],),
+                            ).fetchone()
+                        ),
                         (b"native challenge", 403),
                     )
                 finally:
@@ -736,10 +740,10 @@ class CatalogueTests(unittest.TestCase):
                 return actual_save(output, value, stage)
 
             with patch.object(gig_writer, "save_artifact", side_effect=interrupted):
-                with self.assertRaisesRegex(OSError, "fixture hard exit"):
-                    catalogue.run(
-                        workers=1, pause=0, media_requester=lambda *a, **k: MediaResponse()
-                    )
+                # The interrupted receipt no longer ends the collection: the page body is
+                # kept in incidents/ and the receipt is restored on the next start.
+                catalogue.run(workers=1, pause=0, media_requester=lambda *a, **k: MediaResponse())
+            self.assertTrue(list((self.root / "incidents").glob("*.body.gz")))
             self.assertEqual(
                 catalogue.queue.db.execute("SELECT COUNT(*) FROM details.gigs").fetchone()[0], 1
             )
@@ -964,9 +968,11 @@ class CatalogueTests(unittest.TestCase):
                 self.assertEqual(tuple(row[4:]), (None, None))
                 self.assertEqual(row[3], clock[0] + 4)
                 self.assertEqual(
-                    catalogue.queue.db.execute(
-                        "SELECT body,status_code FROM responses WHERE task_id=?", (task["id"],)
-                    ).fetchone()[:],
+                    tuple(
+                        catalogue.queue.db.execute(
+                            "SELECT body,status_code FROM responses WHERE task_id=?", (task["id"],)
+                        ).fetchone()
+                    ),
                     (b"saved temporary response", 503),
                 )
                 ready_at = row[3]
@@ -1445,6 +1451,27 @@ class CatalogueTests(unittest.TestCase):
         finally:
             catalogue.close()
 
+    def test_failed_detail_body_is_kept_only_in_its_incident(self):
+        def fail(url):
+            if url == URL:
+                raise HTTPFailure(
+                    "Browser challenge", blocked=True, body=b"challenge page", status_code=403
+                )
+
+        catalogue = Catalogue(self.root, transport_factory=Factory(fail))
+        try:
+            catalogue.run(workers=1, pause=0, media_requester=lambda *a, **k: MediaResponse())
+            task_id, body = catalogue.queue.db.execute(
+                "SELECT t.id,r.body FROM tasks t JOIN responses r ON r.task_id=t.id WHERE t.url=?",
+                (URL,),
+            ).fetchone()
+            self.assertEqual(body, b"")
+            record = read_json(self.root / "incidents" / f"{task_id}-1.json")
+            kept = self.root / "incidents" / record["response"]["body_file"]
+            self.assertEqual(gzip.decompress(kept.read_bytes()), b"challenge page")
+        finally:
+            catalogue.close()
+
     def test_unknown_acquisition_is_recorded_and_other_partitions_continue(self):
         def fail(url):
             if url != DIRECTORY:
@@ -1471,7 +1498,7 @@ class CatalogueTests(unittest.TestCase):
             self.assertEqual(record["task"]["error"], "Hub lease acquisition outcome unknown")
             self.assertEqual(record["response"]["status_code"], 502)
             body = self.root / "incidents" / record["response"]["body_file"]
-            self.assertEqual(body.read_bytes(), b"gateway said nothing")
+            self.assertEqual(gzip.decompress(body.read_bytes()), b"gateway said nothing")
         finally:
             catalogue.close()
 
@@ -1591,10 +1618,19 @@ class CatalogueTests(unittest.TestCase):
             catalogue.close()
         catalogue = Catalogue(self.root, transport_factory=lambda: self.fail("Unexpected HTTP"))
         try:
-            self.assertEqual(catalogue.project_details(), 1)
+            # The gig was written while its body was in memory; the queue no longer keeps it.
             self.assertEqual(catalogue.project_details(), 0)
             parsed = read_json(next((self.root / "parsed").glob("*.json")))
             self.assertEqual(parsed["raw"]["payload"], json.loads(detail()))
+            self.assertEqual(
+                catalogue.queue.db.execute(
+                    "SELECT r.body FROM responses r JOIN tasks t ON t.id=r.task_id "
+                    "WHERE t.kind='detail'"
+                ).fetchone()[0],
+                b"",
+            )
+            gigs = sqlite3.connect(catalogue.v7_database).execute("SELECT gig_id FROM gigs")
+            self.assertEqual([row[0] for row in gigs], [1])
         finally:
             catalogue.close()
 
