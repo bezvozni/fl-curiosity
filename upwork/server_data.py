@@ -138,7 +138,8 @@ def search(soup, url, visible):
         ordered.append(record)
     if set(records) - seen:
         raise ParseError("upwork_server_search_visible_mismatch")
-    if len(ordered) != paging["count"]:
+    # paging.count echoes the page size; the last page holds only what is left of the total.
+    if len(ordered) != min(paging["count"], max(paging["total"] - paging["offset"], 0)):
         raise ParseError("upwork_server_search_paging_invalid")
     filters = root.get("vuex", {}).get("jobsFilters", {}).get("filters", {})
     taxonomy = filters.get("categories")

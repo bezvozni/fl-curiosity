@@ -70,7 +70,19 @@ class HttpFetch:
         )
         body, status, effective = response.body, response.status, response.url
         if _identity(url) != _identity(effective):
-            raise ParseError("freelancehunt_http_document_identity_changed")
+            # Keep where the site sent us (a moved or removed page), for the failure record.
+            error = ParseError("freelancehunt_http_document_identity_changed")
+            error.body = json.dumps(
+                {
+                    "format": "freelancehunt-redirect-v1",
+                    "requested_url": url,
+                    "effective_url": effective,
+                    "status": status,
+                    "page": body.decode("utf-8", "replace"),
+                },
+                ensure_ascii=False,
+            ).encode("utf-8")
+            raise error
         soup = BeautifulSoup(body.decode("utf-8-sig"), "html.parser")
         issues = []
         if ready and soup.select_one(ready) is None:
