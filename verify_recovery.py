@@ -1,22 +1,10 @@
 """Run restored contracts and the optional historical migration regression."""
 
 import argparse
-import importlib
 import os
 from pathlib import Path
 import tempfile
 import unittest
-
-CHECKS = {
-    "check_categories": ("check_categories",),
-    "check_project_category": ("check_project_category",),
-    "check_project_attachments": ("check_project_attachments",),
-    "check_files": ("check_files",),
-    "check_attachments": ("check_attachments",),
-    "check_freelancer_collection": ("check_collection",),
-    "check_portfolio": ("check_portfolio", "check_downloader"),
-    "check_shot_interface": ("check_categories",),
-}
 
 
 def main(argv=None):
@@ -43,11 +31,6 @@ def main(argv=None):
             for p in sorted((root / "tests" / group).glob("test*.py"))
         )
     suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
-    checks = dict(CHECKS)
-    for module, names in checks.items():
-        loaded = importlib.import_module("fl_curiosity.tests.freelancehunt.checks." + module)
-        for name in names:
-            suite.addTest(unittest.FunctionTestCase(getattr(loaded, name)))
     from .paths import TMP_DIR
     from .tests.database_guard import runner
 

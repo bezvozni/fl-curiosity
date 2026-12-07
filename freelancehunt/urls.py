@@ -1,135 +1,134 @@
 """Every Freelancehunt address in one place: URL patterns, ids and logins taken from URLs.
 
-No network, no database: other layers import these helpers instead of their own regexes."""
+No network, no database: kinds and the collector import these helpers instead of their own
+regexes. Pages are queued under their canonical URL: https, no language prefix, no query.
+"""
 
 import re
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
+SITE = "https://freelancehunt.com"
+API = "https://api.freelancehunt.com/v2"
+FEED = API + "/projects?page%5Bsize%5D=50"
+LANGUAGE = r"(?:ua/|en/|ru/)?"
 PROJECT_URL = re.compile(
-    r"(?P<url>https://freelancehunt\.com/(?:ua/|en/|ru/)?project/[^/?#\s]+/(?P<id>[1-9]\d*)\.html)(?:[?#][^\s]*)?"
+    r"https://freelancehunt\.com/"
+    + LANGUAGE
+    + r"project/(?P<slug>[^/?#\s]+)/(?P<id>[1-9]\d*)\.html"
 )
+PROFILE_URL = re.compile(
+    r"https://freelancehunt\.com/"
+    + LANGUAGE
+    + r"(?P<role>employer|freelancer)/(?P<login>[^/?#\s]+)\.html"
+)
+WORK_URL = re.compile(
+    r"https://freelancehunt\.com/"
+    + LANGUAGE
+    + r"showcase/work/(?P<slug>[^/?#\s]+)/(?P<id>[1-9]\d*)\.html"
+)
+REVIEWS_URL = re.compile(
+    r"https://freelancehunt\.com/"
+    + LANGUAGE
+    + r"profile/dofetchreviews/about/(?P<role>employer|developer)/profile/(?P<id>[1-9]\d*)"
+)
+FEED_PATH = "/v2/projects"
+
+
+def bare(url):
+    """The URL without query and fragment."""
+    parts = urlsplit(url)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+
+
+def without_language(url):
+    return re.sub(r"^https://freelancehunt\.com/(?:ua|en|ru)/", SITE + "/", url)
 
 
 def project_url(url):
-    match = PROJECT_URL.fullmatch(url) if isinstance(url, str) else None
+    """(canonical project URL, project id); ValueError for any other URL."""
+    match = PROJECT_URL.fullmatch(bare(url)) if isinstance(url, str) else None
     if match is None:
         raise ValueError("Expected an HTTPS Freelancehunt project URL")
-    return match["url"], int(match["id"])
+    return f"{SITE}/project/{match['slug']}/{match['id']}.html", int(match["id"])
 
 
-EMPLOYER_URL = re.compile(
-    r"(?P<url>https://freelancehunt\.com/(?:ua/|en/|ru/)?employer/(?P<name>[^/?#\s]+)\.html)(?:[?#][^\s]*)?"
-)
+def profile_url(url, role=None):
+    """(canonical profile URL, role, login) of an employer or freelancer page."""
+    match = PROFILE_URL.fullmatch(bare(url)) if isinstance(url, str) else None
+    if match is None or (role is not None and match["role"] != role):
+        raise ValueError("Expected an HTTPS Freelancehunt profile URL")
+    return profile(match["login"], match["role"]), match["role"], match["login"]
 
 
-def employer_url(url):
-    match = EMPLOYER_URL.fullmatch(url) if isinstance(url, str) else None
+def profile(login, role):
+    return f"{SITE}/{role}/{login}.html"
+
+
+def work_url(url):
+    """(canonical work URL, work id) of a portfolio work page."""
+    match = WORK_URL.fullmatch(bare(url)) if isinstance(url, str) else None
     if match is None:
-        raise ValueError("Expected an HTTPS Freelancehunt employer URL")
-    return match["url"], match["name"]
+        raise ValueError("Expected an HTTPS Freelancehunt portfolio work URL")
+    return f"{SITE}/showcase/work/{match['slug']}/{match['id']}.html", int(match["id"])
 
 
-FREELANCER_URL = re.compile(
-    r"(?P<url>https://freelancehunt\.com/(?:ua/|en/|ru/)?freelancer/(?P<name>[^/?#\s]+)\.html)(?:[?#][^\s]*)?"
-)
+def reviews_url(role, profile_id, page=1):
+    """The reviews endpoint of a profile: role 'employer' or 'developer' (a freelancer)."""
+    return f"{SITE}/profile/dofetchreviews/about/{role}/profile/{profile_id}?" + urlencode(
+        {"page": page}
+    )
 
 
-def freelancer_url(url):
-    match = FREELANCER_URL.fullmatch(url) if isinstance(url, str) else None
+def reviews_page(url):
+    """(role, profile id, page) of a reviews endpoint URL; ValueError otherwise."""
+    match = REVIEWS_URL.fullmatch(bare(url)) if isinstance(url, str) else None
     if match is None:
-        raise ValueError("Expected an HTTPS Freelancehunt freelancer URL")
-    return match["url"], match["name"]
+        raise ValueError("Expected a Freelancehunt reviews endpoint URL")
+    pages = parse_qs(urlsplit(url).query).get("page", ["1"])
+    if len(pages) != 1 or not pages[0].isdigit() or int(pages[0]) < 1:
+        raise ValueError("Invalid reviews page")
+    return match["role"], int(match["id"]), int(pages[0])
 
 
-# Any employer or freelancer profile; role says which of the two.
-PROFILE_URL = re.compile(
-    r"https://freelancehunt\.com/(?:ua/|en/|ru/)?(?P<role>employer|freelancer)/[^/?#\s]+\.html"
-)
+def feed_page(url):
+    """The page number of a projects feed URL of the API; ValueError otherwise."""
+    parts = urlsplit(url) if isinstance(url, str) else None
+    if parts is None or parts.scheme != "https" or parts.hostname != "api.freelancehunt.com":
+        raise ValueError("Expected the Freelancehunt API projects feed")
+    if parts.path != FEED_PATH:
+        raise ValueError("Expected the Freelancehunt API projects feed")
+    query = parse_qs(parts.query)
+    numbers = query.get("page[number]", ["1"])
+    if len(numbers) != 1 or not numbers[0].isdigit():
+        raise ValueError("Invalid projects feed page")
+    return int(numbers[0])
 
 
-SHOWCASE_URL = re.compile(
-    r"https://freelancehunt\.com/(?:ua/|en/|ru/)?showcase/work/[^/?#\s]+/([1-9]\d*)\.html(?:[?#][^\s]*)?"
-)
-
-
-def profile_url(url, role):
-    parsed = urlsplit(url)
-    parts = parsed.path.strip("/").split("/")
-    if parts[0] in ("ua", "ru", "en"):
-        parts = parts[1:]
-    if (
-        parsed.scheme != "https"
-        or parsed.netloc != "freelancehunt.com"
-        or len(parts) != 2
-        or parts[0] != role
-        or not parts[1].endswith(".html")
-    ):
-        raise ValueError("Invalid profile URL")
-    return urlunsplit(("https", parsed.netloc, "/" + "/".join(parts), "", ""))
-
-
-def login(url, role):
-    """The login of a profile URL; the language prefix is not part of it."""
-    parts = urlsplit(url).path.strip("/").split("/")
-    if parts and parts[0] in ("ua", "ru", "en"):
-        parts = parts[1:]
-    if (
-        urlsplit(url).scheme != "https"
-        or urlsplit(url).hostname != "freelancehunt.com"
-        or len(parts) != 2
-        or parts[0] != role
-        or not parts[1].endswith(".html")
-        or len(parts[1]) <= len(".html")
-    ):
-        raise ValueError("Invalid profile URL")
-    return parts[1][: -len(".html")]
-
-
-def profile(login_name, role):
-    return f"https://freelancehunt.com/{role}/{login_name}.html"
-
-
-def public_url(url):
-    parts = urlsplit(url)
-    if (
-        parts.scheme == "https"
-        and parts.netloc == "api.freelancehunt.com"
-        and parts.path == "/v2/projects"
-    ):
-        query = [
-            (key, value)
-            for key, value in parse_qsl(parts.query)
-            if key in ("page[size]", "page[number]") and value.isdigit()
-        ]
-        return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), ""))
+def canonical(url):
+    """The queue URL of a page, or None when it is no page the collector reads."""
+    for reader in (project_url, work_url):
+        try:
+            return reader(url)[0]
+        except ValueError:
+            pass
     try:
-        return entity(url)[2]
+        return profile_url(url)[0]
+    except ValueError:
+        pass
+    try:
+        role, identity, page = reviews_page(url)
+        return reviews_url(role, identity, page)
+    except ValueError:
+        pass
+    try:
+        feed_page(url)
+        return url
     except ValueError:
         return None
 
 
-def entity(url):
-    parts = urlsplit(url)
-    clean = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
-    for language in ("ua", "ru", "en"):
-        clean = clean.replace("freelancehunt.com/" + language + "/", "freelancehunt.com/", 1)
-    if "/project/" in clean:
-        canonical, identity = project_url(clean)
-        return "project", str(identity), canonical
-    if "/employer/" in clean:
-        _, identity = employer_url(clean)
-        return "employer", identity, profile_url(clean, "employer")
-    if "/freelancer/" in clean:
-        _, identity = freelancer_url(clean)
-        return "freelancer", identity, profile_url(clean, "freelancer")
-    match = SHOWCASE_URL.fullmatch(clean)
-    if match:
-        return "showcase", match[1], clean
-    raise ValueError("unsupported_freelancehunt_entity")
-
-
 def youtube_url(url):
+    """The watch URL of a YouTube video link, or None."""
     target = urlsplit(url)
     if target.scheme not in ("http", "https") or target.username or target.password:
         return None
@@ -143,19 +142,14 @@ def youtube_url(url):
         "youtube-nocookie.com",
         "www.youtube-nocookie.com",
     ):
-        identity = (
-            parse_qs(target.query).get("v", [""])[0]
-            if target.path == "/watch"
-            else (
-                target.path.rsplit("/", 1)[-1]
-                if target.path.startswith(("/embed/", "/shorts/", "/live/"))
-                else ""
-            )
-        )
+        if target.path == "/watch":
+            identity = parse_qs(target.query).get("v", [""])[0]
+        elif target.path.startswith(("/embed/", "/shorts/", "/live/")):
+            identity = target.path.rsplit("/", 1)[-1]
+        else:
+            identity = ""
     else:
         return None
-    return (
-        "https://www.youtube.com/watch?v=" + identity
-        if re.fullmatch(r"[A-Za-z0-9_-]{11}", identity)
-        else None
-    )
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", identity):
+        return None
+    return "https://www.youtube.com/watch?v=" + identity

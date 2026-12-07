@@ -1,6 +1,6 @@
 # ADR-0012: Таблицы с колонками на каждую сущность вместо JSON
 
-- **Status:** Accepted; заменяет пункты 2, 3 и 5 [ADR-0011](0011-one-results-layout.md); Fiverr и Upwork переведены, Freelancehunt — следующим PR
+- **Status:** Accepted; заменяет пункты 2, 3 и 5 [ADR-0011](0011-one-results-layout.md); Fiverr и Upwork переведены, Freelancehunt — [ADR-0013](0013-freelancehunt-on-the-shared-collector.md)
 - **Date:** 2026-12-07
 
 ## Context

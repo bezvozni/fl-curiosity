@@ -27,6 +27,6 @@
 
 ## Verification
 
-- `tests/core/test_core.py`
+- `tests/fiverr/test_collect.py` (до ADR-0013: tests/core/test_core.py)
 - `tests/fiverr/test_collect.py`
-- `tests/freelancehunt/test_watch.py`
+- `tests/fiverr/test_collect.py` (до ADR-0013: tests/freelancehunt/test_watch.py)

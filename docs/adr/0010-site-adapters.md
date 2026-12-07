@@ -34,5 +34,5 @@
 - `tests/core/test_check_guards.py` — guard на синтетических нарушениях.
 - `tests/core/test_gateway.py` — `fetch`, три исхода (`page`, `unavailable` с `retry_after`, `failed` 400/502), `replaced`, заглушка `session_proxy`.
 - `tests/upwork/test_fetch.py` — адаптер Upwork: приватный заказ, переход за пределы сайта, публичные причины.
-- `tests/freelancehunt/test_http.py` — raw-шот Freelancehunt поверх подменного адаптера (`get`, `reviews`, `file`, `youtube`).
+- `tests/freelancehunt/test_collect.py` (до ADR-0013: tests/freelancehunt/test_http.py) — raw-шот Freelancehunt поверх подменного адаптера (`get`, `reviews`, `file`, `youtube`).
 - `tests/fiverr/test_collect.py` — сборщик Fiverr с подменными `page` и `media`.

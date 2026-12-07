@@ -1,0 +1,29 @@
+{
+ "body": "freelancehunt/samples/project-no-bids.body.gz",
+ "expected": {
+  "attachments": [
+   {
+    "name": "IMG_0716_50MB.mp4",
+    "url": "https://content.freelancehunt.com/project/9535f5e9-6810-484d-8c5d-d06224068d44/742184/IMG_0716_50MB.mp4"
+   },
+   {
+    "name": "IMG_0715_50MB.mp4",
+    "url": "https://content.freelancehunt.com/project/1578532f-5a96-40b6-bf62-0ea0acf97606/742185/IMG_0715_50MB.mp4"
+   }
+  ],
+  "bids": [],
+  "bids_count": null,
+  "bids_hidden_notice": 0,
+  "budget_cents": null,
+  "category": "Видеосъемка",
+  "currency": null,
+  "employer_login": "user020",
+  "project_id": 1668303,
+  "status_id": 11,
+  "title": "Техническая поддержка в проведении розыгрыша AirPods четвертого поколения среди подписчиков ТикТок",
+  "url": "https://freelancehunt.com/project/tehnicheskaya-podderzhka-provedenii-rozyigryisha-airpods/1668303.html",
+  "views": 144
+ },
+ "kind": "project",
+ "url": "https://freelancehunt.com/project/tehnicheskaya-podderzhka-provedenii-rozyigryisha-airpods/1668303.html"
+}

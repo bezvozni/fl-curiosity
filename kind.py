@@ -7,8 +7,7 @@ replay, entity maps) learns entities only from there. tests/core/test_entity_con
 checks every registered entity against this contract and against its saved samples in
 tests/fixtures/<platform>/samples/ (see samples.py).
 
-Freelancehunt, the first platform, keeps its own richer row (freelancehunt/kind.py:
-path, shot, refresh); Fiverr, Upwork and every new platform use this one.
+Every platform (Fiverr, Upwork, Freelancehunt) and every new one uses this row.
 """
 
 from dataclasses import dataclass

@@ -23,5 +23,5 @@
 ## Verification
 
 - `tests/core/test_gateway.py` — после решения шлюзом запрос сессии повторяется с новыми cookies; закрытая сессия — `GatewayBusy`.
-- `tests/freelancehunt/test_watch.py` — нерешённый challenge повторяется после паузы (остывание маршрута — работа шлюза, ADR-0010).
+- `tests/fiverr/test_collect.py` (до ADR-0013: tests/freelancehunt/test_watch.py) — нерешённый challenge повторяется после паузы (остывание маршрута — работа шлюза, ADR-0010).
 (test_captcha_policy.py и test_managed_transport.py удалены вместе с транспортом 06.12.2026, ADR-0010.)

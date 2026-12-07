@@ -1,0 +1,22 @@
+{
+ "body": "freelancehunt/samples/work-image.body.gz",
+ "expected": {
+  "category": "Логотипы",
+  "description": "В основе дизайна знака лежит начальная буква названия компании. Главным образом является использование завитка в виде листочка в самой букве.",
+  "freelancer_login": "user041",
+  "media": [
+   {
+    "media_type": "image",
+    "url": "https://content.freelancehunt.com/snippet/b8c423d7-bdb0-4f90-9f24-7903d7d645bf/1955671/3.jpg"
+   }
+  ],
+  "published_on": "2025-07-03",
+  "title": "Логотип для цветочного магазина",
+  "uploaded_at": null,
+  "url": "https://freelancehunt.com/showcase/work/logotip-dlya-tsvetochnogo-magazina/1955671.html",
+  "views": 245,
+  "work_id": 1955671
+ },
+ "kind": "work",
+ "url": "https://freelancehunt.com/showcase/work/logotip-dlya-tsvetochnogo-magazina/1955671.html"
+}

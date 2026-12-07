@@ -1,149 +1,28 @@
+"""fl-curiosity: run one platform's collector.
+
+    python -X utf8 -B run.py collect fiverr|upwork|freelancehunt [collector options]
+
+The same as ``run.py --module fl_curiosity.<platform>.collect``; options are the collector's
+own (``run.py collect upwork --help``).
+"""
+
 import argparse
 import importlib
-import json
-from pathlib import Path
 import sys
-import time
-import uuid
 
-from .model import ParseError
-from . import telemetry
-from .runner import collect
-from .store import Store
-from .paths import SHARED_DB
-from .model import validate_url
-
-DEFAULT_DB = SHARED_DB
-
-
-def output(value):
-    print(json.dumps(value, ensure_ascii=False), flush=True)
+PLATFORMS = ("fiverr", "upwork", "freelancehunt")
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Resumable public marketplace collector")
-    parser.add_argument("--db", type=Path, default=DEFAULT_DB)
+    arguments = sys.argv[1:] if argv is None else argv
+    parser = argparse.ArgumentParser(description=__doc__.strip().split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("collect", "monitor", "replay"):
-        sub = commands.add_parser(name)
-        sub.add_argument("platform", choices=("freelancehunt", "upwork", "fiverr"))
-        sub.add_argument("--query", default="")
-        sub.add_argument("--url")
-        sub.add_argument("--kind", choices=("listing", "detail"), default="listing")
-        if name == "replay":
-            sub.add_argument("file", type=Path)
-        else:
-            sub.add_argument("--max-requests", type=int, default=20)
-            sub.add_argument("--fresh", action="store_true")
-            sub.add_argument("--retry-failed", action="store_true")
-            sub.add_argument("--no-details", action="store_true")
-            if name == "monitor":
-                sub.add_argument(
-                    "--latest-only",
-                    action="store_true",
-                    help="Recheck the source page each cycle without following pagination or details",
-                )
-                sub.add_argument("--interval", type=float, default=300)
-                sub.add_argument("--cycles", type=int, help="Stop after this many cycles")
-    status = commands.add_parser("status")
-    status.add_argument("--limit", type=int, default=10)
-    args = parser.parse_args(argv)
-    if args.command in ("collect", "monitor"):
-        if args.max_requests < 1:
-            parser.error("max-requests must be positive")
-        if args.command == "monitor" and (
-            args.interval < 30 or (args.cycles is not None and args.cycles < 1)
-        ):
-            parser.error("monitor interval must be at least 30 seconds; cycles must be positive")
-    latest_only = args.command == "monitor" and args.latest_only
-    store = Store(args.db)
-    try:
-        if args.command == "status":
-            ids = [
-                r[0]
-                for r in store.db.execute(
-                    "SELECT id FROM runs ORDER BY started_at DESC LIMIT ?", (args.limit,)
-                )
-            ]
-            output({"database": str(args.db.resolve()), "runs": [store.summary(r) for r in ids]})
-            return 0
-        adapter = importlib.import_module("fl_curiosity." + args.platform)
-        if args.command == "replay":
-            url = args.url or adapter.start_url(args.query)
-            validate_url(url, adapter.DOMAINS)
-            body = args.file.read_bytes()
-            page = adapter.parse(body, url, args.kind)
-            run = store.start(adapter.NAME, url, fresh=True, mode="replay", kind=args.kind)
-            task = store.claim(run, uuid.uuid4().hex)
-            store.finish(task, page, body, follow=False)
-            result = store.summary(run)
-            result.update(
-                fixture=str(args.file.resolve()), network=False, scope="single saved response"
-            )
-            output(result)
-            return 0
-        cycle = 0
-        while True:
-            telemetry.stage(
-                "начало цикла",
-                cycle=cycle + 1,
-                wait=None,
-                page_context=None,
-                task_id=None,
-                task_kind=None,
-                attempt=None,
-                http_status=None,
-                effective_page=None,
-                check=None,
-                checks=[],
-                parsed_records=None,
-                discovered_requests=None,
-                response_bytes=None,
-            )
-
-            result = collect(
-                store,
-                adapter,
-                importlib.import_module(f"fl_curiosity.{args.platform}.fetch").get,
-                query=args.query,
-                max_requests=args.max_requests,
-                fresh=latest_only or (args.fresh and cycle == 0),
-                retry_failed=args.retry_failed and cycle == 0,
-                details=args.command != "monitor" and not args.no_details,
-                emit=output,
-                source_url=args.url,
-                kind=args.kind,
-                followup_policy=(lambda page, task: []) if latest_only else None,
-            )
-            if latest_only:
-                result.update(polling_scope="first_page_only", full_catalogue_complete=False)
-            result["database"] = str(args.db.resolve())
-            output(result)
-            cycle += 1
-            if args.command != "monitor" or (args.cycles is not None and cycle >= args.cycles):
-                return 0 if result["status"] == "complete" else 2
-            # A failed page does not end monitoring: it waits for its retry pause.
-            deadline = time.monotonic() + args.interval
-            with telemetry.waiting("интервал между циклами", args.interval):
-                while time.monotonic() < deadline:
-                    time.sleep(min(1, max(0, deadline - time.monotonic())))
-    except KeyboardInterrupt:
-        output(
-            {
-                "status": "interrupted",
-                "resume": "Run the same command; committed records remain saved",
-            }
-        )
-        return 130
-    except (ParseError, ValueError, FileNotFoundError) as exc:
-        output({"status": "error", "error": str(exc)})
-        return 2
-    except Exception as exc:
-        output({"status": "error", "error": type(exc).__name__})
-        return 2
-    finally:
-        store.close()
+    collect = commands.add_parser("collect", help="run a platform's collector")
+    collect.add_argument("platform", choices=PLATFORMS)
+    args, rest = parser.parse_known_args(arguments)
+    module = importlib.import_module(f"fl_curiosity.{args.platform}.collect")
+    return module.main(rest)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())

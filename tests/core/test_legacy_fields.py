@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import unittest
 
-from fl_curiosity import fiverr, upwork, freelancehunt
+from fl_curiosity import fiverr, upwork
 from fl_curiosity.model import ParseError
 from fl_curiosity.upwork.parser import money_display, price_mentions
 from fl_curiosity.tests.paths import CORE_FIXTURES
@@ -14,28 +14,6 @@ FIXTURES = CORE_FIXTURES
 
 
 class LegacyFieldTests(unittest.TestCase):
-    def test_freelancehunt_detail_must_match_requested_project(self):
-        data = {
-            "data": {
-                "type": "project",
-                "id": 31,
-                "attributes": {
-                    "name": "Video project",
-                    "description": "Brief",
-                    "budget": None,
-                    "bid_count": 0,
-                },
-            }
-        }
-        body = json.dumps(data).encode()
-        matching = freelancehunt.BASE + "/projects/31"
-        record = freelancehunt.parse(body, matching, "detail").records[0]
-        self.assertEqual(record.id, "31")
-        self.assertEqual(record.data["attributes"]["bid_count"], 0)
-        self.assertIsNone(record.data["attributes"]["budget"])
-        with self.assertRaisesRegex(ParseError, "identity mismatch"):
-            freelancehunt.parse(body, freelancehunt.BASE + "/projects/32", "detail")
-
     def test_fiverr_categories_packages_and_optional_values(self):
         data = json.loads((FIXTURES / "fiverr-gig-20261001.json").read_bytes())
         fields = (

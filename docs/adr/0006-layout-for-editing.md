@@ -14,7 +14,7 @@ ADR-0005 раскладывал площадку по слоям (`entities`, `s
 1. **Один вид страницы — один файл** `<площадка>/kinds/<вид>.py`. В нём сверху вниз: SQL записи этого вида, запрос (`fetch_<вид>`, `prepare_<вид>`), разбор raw → dict, шот, `save_<вид>`, куда страница ведёт (`leads_to`), когда снимок полный (`complete`) и в конце строка `KIND = Kind(...)`.
 2. **Реестр** `kinds/__init__.py`: `ENTITIES` в порядке очереди, `BY_KIND`, `children()`, `capture_complete()`. Поля строки описаны в `kind.py`. Механика (`internals/`) узнаёт виды только отсюда.
 3. **Общее для нескольких видов** лежит рядом, а не в файле вида: `reviews.py` (отзывы профилей), `db/core.py` (люди, работы, файлы, журналы снимков, транзакция), `db/schema_v2.sql` (одна схема базы), `urls.py` (шаблоны URL и `entity()`).
-4. **Переразбор сохранённого:** `replay.py` (команда `runs/fh_replay.py`) прогоняет архив сбора (`captures/` и `raw/`) через нынешний разбор без запросов и показывает, что разобралось так же, иначе (пути полей) или упало. Нужный снимок становится образцом в `tests/fixtures/freelancehunt/samples/`, и `tests/freelancehunt/test_samples.py` проверяет все образцы при каждом прогоне.
+4. **Переразбор сохранённого:** `replay.py` (команда `runs/fh_replay.py`) прогоняет архив сбора (`captures/` и `raw/`) через нынешний разбор без запросов и показывает, что разобралось так же, иначе (пути полей) или упало. Нужный снимок становится образцом в `tests/fixtures/freelancehunt/samples/`, и `tests/core/test_entity_contract.py` (до ADR-0013: tests/freelancehunt/test_samples.py) проверяет все образцы при каждом прогоне.
 5. **Границы**, которые проверяет тест: файл вида не ходит в сеть, `Store`, `legacy/` и механику (пул, очередь, сеанс); `db/` не знает про виды; шаблоны URL только в `urls.py`; каждый файл в `kinds/` зарегистрирован, и его `KIND.kind` совпадает с именем файла.
 6. Остаётся из ADR-0005: команды в корневом `runs/` с префиксом площадки, механика в `<площадка>/internals/`, браузерный код и БД v1 в `legacy/`, общий слой пакета появляется, когда механику использует вторая площадка.
 
@@ -41,10 +41,10 @@ ADR-0005 раскладывал площадку по слоям (`entities`, `s
 
 ## Verification
 
-- `tests/freelancehunt/test_layout.py` — границы файлов видов и `db/`, регистрация каждого файла в папке kinds, шаблоны URL только в файле urls.
-- `tests/freelancehunt/test_samples.py` — каждый образец разбирается в ожидаемый результат.
-- `tests/freelancehunt/test_replay.py` — переразбор архива сбора, образец из снимка и обновление образцов.
-- `tests/freelancehunt/test_deploy.py` — deploy запускает и новые, и прежние релизы по их раскладке модулей.
+- `tests/fiverr/test_layout.py` (до ADR-0013: tests/freelancehunt/test_layout.py) — границы файлов видов и `db/`, регистрация каждого файла в папке kinds, шаблоны URL только в файле urls.
+- `tests/core/test_entity_contract.py` (до ADR-0013: tests/freelancehunt/test_samples.py) — каждый образец разбирается в ожидаемый результат.
+- `tests/core/test_entity_contract.py` (до ADR-0013: tests/freelancehunt/test_replay.py) — переразбор архива сбора, образец из снимка и обновление образцов.
+- `tests/core/test_entity_contract.py` (до ADR-0013: tests/freelancehunt/test_deploy.py) — deploy запускает и новые, и прежние релизы по их раскладке модулей.
 - `tests/core/test_entity_contract.py` — контракт и образцы каждой сущности всех площадок.
 - `tests/core/test_entity_map.py` — карты сущностей совпадают с кодом.
 

@@ -20,8 +20,6 @@ Commands (from earnings): python -X utf8 -B fl-curiosity/run.py --module fl_curi
     --platform fiverr --add KIND NAME URL BODY_FILE
     --platform upwork --from-incident PATH/TO/INCIDENT.json NAME
     --platform upwork --refresh [--kind KIND]
-
-Freelancehunt keeps its own sample format (freelancehunt/replay.py, raw API JSON).
 """
 
 import argparse
@@ -35,7 +33,7 @@ from .paths import REPO_ROOT
 
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
 # Platforms whose kinds follow kind.Kind: parse(body, url).
-PLATFORMS = ("fiverr", "upwork")
+PLATFORMS = ("fiverr", "upwork", "freelancehunt")
 
 
 def registry(platform):

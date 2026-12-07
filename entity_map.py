@@ -141,17 +141,6 @@ def traced_writes(platform, item):
     return written, leads
 
 
-def freelancehunt_samples(kind):
-    """Freelancehunt samples keep their own format (freelancehunt/replay.py)."""
-    folder = REPO_ROOT / "tests" / "fixtures" / "freelancehunt" / "samples"
-    found = []
-    for path in sorted(folder.glob("*.json")):
-        if not path.name.endswith(".raw.json"):
-            if json.loads(path.read_text(encoding="utf-8")).get("kind") == kind:
-                found.append(path)
-    return found
-
-
 def describe_entities(platform, table_names):
     kinds = importlib.import_module(f"fl_curiosity.{platform}.kinds")
     known = {name.lower(): name for name in table_names}
@@ -160,15 +149,10 @@ def describe_entities(platform, table_names):
         module = getattr(kinds, item.kind)
         source = Path(module.__file__).read_text(encoding="utf-8")
         written = {known[name.lower()] for name in WRITES.findall(source) if name.lower() in known}
-        leads = set()
-        if platform in samples.PLATFORMS:
-            traced, leads = traced_writes(platform, item)
-            written |= {known[name.lower()] for name in traced if name.lower() in known}
-            sampled = [path.name for path, _ in samples.load(platform, item.kind)]
-            route = item.task
-        else:
-            sampled = [path.name for path in freelancehunt_samples(item.kind)]
-            route = "/" + item.path
+        traced, leads = traced_writes(platform, item)
+        written |= {known[name.lower()] for name in traced if name.lower() in known}
+        sampled = [path.name for path, _ in samples.load(platform, item.kind)]
+        route = item.task
         doc = (module.__doc__ or "").strip().split("\n\n")[0].replace("\n", " ")
         entities.append(
             {
