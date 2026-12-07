@@ -1,0 +1,31 @@
+{
+ "body": "freelancehunt/samples/employer-company.body.gz",
+ "expected": {
+  "arbitrations": 0,
+  "availability": null,
+  "average_grade": null,
+  "company": "Outsource2ukraine",
+  "company_url": "https://freelancehunt.com/company/outsource2ukraine.html",
+  "freelancer_login": "user007",
+  "freelancers_hired": 14,
+  "grade_contact": 4.9,
+  "grade_payment": 5.0,
+  "grade_requirements": 5.0,
+  "grade_task": 5.0,
+  "has_plus": 0,
+  "is_verified": 0,
+  "location": "Киев, Украина",
+  "login": "user018",
+  "member_for": "7 лет",
+  "name": "Person 076",
+  "profile_id": 594394,
+  "projects": 20,
+  "projects_completed": 21,
+  "rating": 434,
+  "reviews_count": 19,
+  "safe_projects": 20,
+  "url": "https://freelancehunt.com/employer/user018.html"
+ },
+ "kind": "employer",
+ "url": "https://freelancehunt.com/employer/user018.html"
+}

@@ -9,7 +9,6 @@ import unittest
 from bs4 import BeautifulSoup
 
 from fl_curiosity.model import ParseError
-from fl_curiosity.store import Store
 from fl_curiosity.fiverr.parsing.portfolio import (
     parse_api,
     portfolio_media,
@@ -272,31 +271,6 @@ class PortfolioAPITests(unittest.TestCase):
         self.assertEqual(page.records[1].title, "Portfolio project one")
         self.assertIsNone(page.records[1].data["source"]["title"])
         self.assertTrue(page.records[0].data["all_projects"])
-
-    def test_missing_native_display_titles_can_be_saved_without_rewriting_the_source(self):
-        root = STATE_TESTS
-        root.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=root) as directory:
-            store = Store(Path(directory) / "portfolio.sqlite")
-            try:
-                for index, title in enumerate((None, "", "   ")):
-                    source = project("item-" + str(index))
-                    source["title"] = title
-                    url = API + "/" + source["id"]
-                    page = self.parse(source, url)
-                    run = store.start("fiverr", url, kind="detail")
-                    task = store.claim(run, "portfolio-test")
-                    store.finish(task, page, json.dumps(source).encode())
-                    saved = store.db.execute(
-                        "SELECT title,data_json FROM records WHERE record_id=?",
-                        ("editor:" + source["id"],),
-                    ).fetchone()
-                    self.assertEqual(saved["title"], "Portfolio project " + source["id"])
-                    self.assertEqual(
-                        json.loads(saved["data_json"])["data"]["source"]["title"], title
-                    )
-            finally:
-                store.close()
 
     def test_missing_full_first_project_requests_each_observed_project(self):
         page = self.parse({"projects": [project()], "firstProject": None, "totalProjects": 1})

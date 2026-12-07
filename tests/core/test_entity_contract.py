@@ -4,7 +4,7 @@ One entity is one file <platform>/kinds/<kind>.py ending with ``KIND = Kind(...)
 line in the registry ENTITIES. For each platform this test checks:
 
 - every file in kinds/ is registered, under its own file name, and nothing else is;
-- the row is the shared ``kind.Kind`` (Freelancehunt: its own row) with callable fields;
+- the row is the shared ``kind.Kind`` with callable fields;
 - every entity has at least one real saved page in tests/fixtures/<platform>/samples/,
   or stands in MISSING_SAMPLES with the reason; the list may only shrink;
 - every sample: the URL is the entity's own (``kind_of``), the page parses into the
@@ -23,9 +23,6 @@ import unittest
 
 from fl_curiosity import kind as contract
 from fl_curiosity import samples
-from fl_curiosity.freelancehunt import kind as freelancehunt_kind
-from fl_curiosity.freelancehunt import kinds as freelancehunt_kinds
-from fl_curiosity.freelancehunt.replay import SAMPLES as FREELANCEHUNT_SAMPLES
 from fl_curiosity.tests.paths import REPO_ROOT
 
 PLATFORMS = ("fiverr", "upwork", "freelancehunt")
@@ -42,10 +39,7 @@ MISSING_SAMPLES = {
         "head": "the newest-jobs page parses as search (kinds/head.py reuses it); no own capture",
         "search": "the saved listing was a public category (now kinds/category.py); take a search page from an incident",
     },
-    "freelancehunt": {
-        "employer": "no saved employer capture in the repository",
-        "freelancer": "no saved freelancer capture in the repository",
-    },
+    "freelancehunt": {},
 }
 
 
@@ -71,8 +65,6 @@ def arity(function):
 
 class EntityContractTests(unittest.TestCase):
     def registry(self, platform):
-        if platform == "freelancehunt":
-            return freelancehunt_kinds
         return samples.registry(platform)
 
     def test_every_kind_file_is_one_registered_entity(self):
@@ -93,28 +85,15 @@ class EntityContractTests(unittest.TestCase):
         for platform in PLATFORMS:
             for item in self.registry(platform).ENTITIES:
                 with self.subTest(platform=platform, kind=item.kind):
-                    if platform == "freelancehunt":
-                        self.assertIsInstance(item, freelancehunt_kind.Kind)
-                        self.assertEqual(1, arity(item.parse))
-                        self.assertTrue(callable(item.shot))
-                    else:
-                        self.assertIsInstance(item, contract.Kind)
-                        self.assertIn(item.task, ("listing", "detail"))
-                        self.assertEqual(1, arity(item.matches))
-                        self.assertEqual(2, arity(item.parse))
-                        self.assertEqual(3, arity(item.save))
+                    self.assertIsInstance(item, contract.Kind)
+                    self.assertIn(item.task, ("listing", "detail"))
+                    self.assertEqual(1, arity(item.matches))
+                    self.assertEqual(2, arity(item.parse))
+                    self.assertEqual(3, arity(item.save))
                     self.assertEqual(1, arity(item.leads_to))
                     self.assertEqual(1, arity(item.complete))
 
     def sampled(self, platform):
-        if platform == "freelancehunt":
-            import json
-
-            return {
-                json.loads(path.read_text(encoding="utf-8"))["kind"]
-                for path in Path(FREELANCEHUNT_SAMPLES).glob("*.json")
-                if not path.name.endswith(".raw.json")
-            }
         return {sample["kind"] for _, sample in samples.load(platform)}
 
     def test_every_entity_has_a_sample_or_a_reason(self):

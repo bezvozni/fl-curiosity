@@ -24,6 +24,6 @@ ADR-0003 запрещал автоматически повторять стра
 
 ## Verification
 
-- `tests/freelancehunt/test_watch.py` — неизвестная оплата и выдача lease получают паузу и возвращаются в очередь.
+- `tests/fiverr/test_collect.py` (до ADR-0013: tests/freelancehunt/test_watch.py) — неизвестная оплата и выдача lease получают паузу и возвращаются в очередь.
 - `tests/fiverr/test_collect.py` — любая ошибка страницы возвращает её в очередь после паузы; карантина нет (Upwork на том же общем сборщике, ADR-0011).
 - `tests/fiverr/test_collect.py` — любой сбой страницы Fiverr повторяется после паузы, остальные страницы идут (каталог заменён сборщиком на одной базе, issue #91).

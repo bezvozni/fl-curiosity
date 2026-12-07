@@ -52,7 +52,7 @@ Freelancehunt переведён первым, Fiverr — вторым (без `
 2. Свои `urls.py`, `fetch/`, `parsing/`, `db/`, `shot.py`, `plan.py`, `entities.py`.
 3. `internals/` площадки сначала берёт механику Freelancehunt: то, что совпадает, переносится в общий слой пакета (пункт 4 решения), а не копируется.
 4. Команды пользователя: `runs/<площадка>_collect.py`, при необходимости `runs/<площадка>_deploy.py`.
-5. Тест слоёв: копия `tests/freelancehunt/test_layout.py` для новой папки.
+5. Тест слоёв: копия `tests/fiverr/test_layout.py` (до ADR-0013: tests/freelancehunt/test_layout.py) для новой папки.
 
 Закрытый PR, оставленный как материал: `codex/1/32-readable-project-bids` (#33) для разбора проекта и ставок FH в `parsing/project.py` и `db/save.py`.
 
@@ -63,5 +63,5 @@ Freelancehunt переведён первым, Fiverr — вторым (без `
 
 ## Verification
 
-- `tests/freelancehunt/test_layout.py` — импорты слоёв только вниз, от `freelancehunt/legacy/` зависят только известные модули, шаблоны URL только в `freelancehunt/urls.py`.
-- `tests/freelancehunt/test_deploy.py` — deploy запускает и новые, и прежние релизы по их раскладке модулей.
+- `tests/fiverr/test_layout.py` (до ADR-0013: tests/freelancehunt/test_layout.py) — импорты слоёв только вниз, от `freelancehunt/legacy/` зависят только известные модули, шаблоны URL только в `freelancehunt/urls.py`.
+- `tests/core/test_entity_contract.py` (до ADR-0013: tests/freelancehunt/test_deploy.py) — deploy запускает и новые, и прежние релизы по их раскладке модулей.

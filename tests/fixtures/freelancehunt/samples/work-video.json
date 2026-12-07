@@ -1,0 +1,22 @@
+{
+ "body": "freelancehunt/samples/work-video.body.gz",
+ "expected": {
+  "category": "Аудио и видео монтаж",
+  "description": "Ролик в формате челленджа с раундами, дорожкой выбора и реакциями футболистов. Сгенерированы картинки, подобраны видеофрагменты и собран монтаж для удержания зрителей.\n#видеомонтаж\n#ИИкартинки\n#футбол\n#поискфрагментов\n#tiktok\n#shorts\n#reels",
+  "freelancer_login": "user002",
+  "media": [
+   {
+    "media_type": "video",
+    "url": "https://content.freelancehunt.com/snippet/ba9b018a-3ab7-4284-8085-cb0b4c424ec6/2105236/WORK%20%283%29-compressed.mp4"
+   }
+  ],
+  "published_on": "2026-11-19",
+  "title": "Интерактивный ролик с футболистами и выбором",
+  "uploaded_at": "2026-11-19T11:56:40+00:00",
+  "url": "https://freelancehunt.com/showcase/work/interaktivnyiy-rolik-futbolistami-vyiborom/2105236.html",
+  "views": 59,
+  "work_id": 2105236
+ },
+ "kind": "work",
+ "url": "https://freelancehunt.com/showcase/work/interaktivnyiy-rolik-futbolistami-vyiborom/2105236.html"
+}

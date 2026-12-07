@@ -17,12 +17,12 @@ import signal
 import subprocess
 import sys
 
-from .paths import FIVERR_DATA, FREELANCEHUNT_V2_WATCH, UPWORK_DATA
+from .paths import FIVERR_DATA, FREELANCEHUNT_DATA, UPWORK_DATA
 
 # The receipt that names the top process of each collector, and the key of its PID.
 RECEIPTS = {
     "upwork": (UPWORK_DATA / "collect" / "status.json", "pid"),
-    "freelancehunt": (FREELANCEHUNT_V2_WATCH / "supervisor.json", "pid"),
+    "freelancehunt": (FREELANCEHUNT_DATA / "collect" / "status.json", "pid"),
     "fiverr": (FIVERR_DATA / "collect" / "status.json", "pid"),
 }
 

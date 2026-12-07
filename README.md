@@ -13,15 +13,15 @@ ename-to-fl-curiosity.ps1`, а не код репозитория.
 
 ## Команды
 
-Всё, что запускает пользователь, лежит в [`runs/`](runs/): по короткому файлу на команду с примером вызова. Freelancehunt: `runs/fh_collect.py` (сбор), `runs/fh_deploy.py` (выкладка и откат). Upwork: `runs/upwork_collect.py` (одна база `upwork.sqlite` с очередью). Fiverr: `runs/fiverr_collect.py` (одна база `fiverr.sqlite` с очередью и списком медиа, общее устройство `results.py`). Утренний отчёт по Upwork и Fiverr: `runs/morning_report.py` (прирост за ночь, свежесть, причины остановки, решённые CAPTCHA и их оценочная цена; без запросов).
+Всё, что запускает пользователь, лежит в [`runs/`](runs/): по короткому файлу на команду с примером вызова. Freelancehunt: `runs/freelancehunt_collect.py` (одна база `freelancehunt.sqlite` с очередью и файлами в `downloads/freelancehunt/`, [ADR-0013](docs/adr/0013-freelancehunt-on-the-shared-collector.md)). Upwork: `runs/upwork_collect.py` (одна база `upwork.sqlite` с очередью). Fiverr: `runs/fiverr_collect.py` (одна база `fiverr.sqlite` с очередью и списком медиа, общее устройство `results.py`). Утренний отчёт по Upwork и Fiverr: `runs/morning_report.py` (прирост за ночь, свежесть, причины остановки, решённые CAPTCHA и их оценочная цена; без запросов).
 
 ## Тесты, CI и архитектурные решения (ADR)
 
 ## Остановка сборщика
 
-STOP-, DRAIN- и stop.requested-файлов нет (Ars, 06.12.2026, issue #85). Каждая страница сохраняется своей транзакцией, поэтому сборщик останавливают убийством: `python -X utf8 -B run.py --module fl_curiosity.stop upwork|freelancehunt|fiverr` читает PID из квитанции сборщика (`status.json` Upwork и Fiverr, `supervisor.json` Freelancehunt) и убивает всё дерево процессов (на Windows `taskkill /T /F`: убитый родитель сам детей не забирает); `--pid N` убивает любое дерево. Страница, которую сборщик в этот момент получал, при следующем старте возвращается в очередь. Чтобы сборщик не поднялся сам, отключить его задачу автозапуска Windows.
+STOP-, DRAIN- и stop.requested-файлов нет (Ars, 06.12.2026, issue #85). Каждая страница сохраняется своей транзакцией, поэтому сборщик останавливают убийством: `python -X utf8 -B run.py --module fl_curiosity.stop upwork|freelancehunt|fiverr` читает PID из квитанции сборщика (`status.json` в папке `data/<площадка>/collect`) и убивает всё дерево процессов (на Windows `taskkill /T /F`: убитый родитель сам детей не забирает); `--pid N` убивает любое дерево. Страница, которую сборщик в этот момент получал, при следующем старте возвращается в очередь. Чтобы сборщик не поднялся сам, отключить его задачу автозапуска Windows.
 
-Все тесты, проверки Freelancehunt и фикстуры находятся в [`tests/`](tests/) (`core/`, `fiverr/`, `freelancehunt/`, `upwork/`, `fixtures/`).
+Все тесты и фикстуры находятся в [`tests/`](tests/) (`core/`, `fiverr/`, `freelancehunt/`, `upwork/`, `fixtures/`).
 
 ```powershell
 # Быстрая локальная проверка (~5 с): guards + ADR-ссылки + Black + Node-тесты
@@ -68,11 +68,11 @@ CAPTCHA по-прежнему требует сверки её исхода.
 
 Восстановление больше не ограничивается тремя краткими адаптерами. Рабочие пакеты:
 
-- [Freelancehunt](freelancehunt/README.md): шоты проектов, ставок, заказчиков, фрилансеров, отзывов, портфолио и вложений; отдельные сейверы, спецификации браузера, категории, API-ресурсы, циклы и дозаполнение.
+- [Freelancehunt](freelancehunt/README.md): сбор в одну базу `freelancehunt.sqlite` (лента API, проекты со ставками, заказчики, фрилансеры, отзывы, работы портфолио и их файлы).
 - [Fiverr](fiverr/README.md): сбор в одну базу `fiverr.sqlite` (очередь, сущности `kinds/`, медиа), поиск гигов (discovery).
 - [Upwork](upwork/README.md): DOM/HTML-сбор, категории и очередь, парсеры DOM и текстовых снимков, Catalogue/экспорт и явный импорт прежних API-ответов Apify.
 
-Пакеты экспортируют прежние `parse/start_url/DOMAINS`; команды общего сборщика ниже сохранены. Его `marketplaces.sqlite` (в корне заработка `D:/coding-agents/earnings`, `paths.SHARED_DB`) не заменена и не смешана с подробными схемами площадок. Схемы и пути собственных БД указаны в README каждого пакета; приватное состояние находится в `state`.
+Общий `Store` и `marketplaces.sqlite` удалены 07.12.2026 ([ADR-0013](docs/adr/0013-freelancehunt-on-the-shared-collector.md)): у каждой площадки одна реляционная база в корне заработка (`results.py`, схема в `<площадка>/db/schema.sql`) и общий сборщик `collector.py`.
 
 Канонический вход каждой площадки — `<площадка>/parser.py`, общий интерфейс — `parse(body, url, kind) -> Page`. Правила стадий, HTTP-сеансов, ошибок, полноты, совместимости и стиля находятся в `AGENTS.md`. У Fiverr Page, таблицы v6 и исследовательский формат используют одно ядро. У Upwork разбор каждой страницы лежит в `upwork/kinds/`, общие текстовые поля — в `upwork/fields.py`. Старые дубли удалены, прежние БД и очереди сохранены. Файловая команда Fiverr — `python fl-curiosity/run.py --module fl_curiosity.fiverr.parser`; детали совместимости старых артефактов — в README Fiverr.
 
@@ -110,61 +110,26 @@ python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.verify_recovery --le
 
 - Пакеты `freelancehunt`, `upwork`, `fiverr` экспортируют разбор байтов и определение следующих запросов без сети и БД из `parser.py`. Загрузка и сохранение принадлежат отдельным стадиям.
 - Три слоя ([ADR-0010](docs/adr/0010-site-adapters.md)). `gateway.py` — единственный сетевой модуль: `fetch(url, headers=...)` спрашивает шлюз `POST /v1/fetch` (заголовки вроде `Range` уходят сайту), а то, чего шлюз пока не умеет (паузы по IP, прокси для yt-dlp), закрывают помеченные заглушки ([docs/gateway-requests.md](docs/gateway-requests.md)). `<площадка>/fetch.py` — адаптер сайта: его хосты, API, заголовки, докачка медиа; отдаёт `get(url) -> Response`. Парсеры, сборщики и базы сети не знают; это проверяет guard `network_outside_gateway`.
-- `store.py` хранит запросы, ответы, наблюдения и актуальные записи в SQLite. Ключ записи — `(platform, kind, record_id)`. ID разных площадок не смешиваются.
-- Результаты страницы, исходный ответ, новые задания и завершение текущего задания записываются одной транзакцией. Сбой до commit не оставляет частично завершённую страницу.
-- Работник получает временное владение заданием. После истечения владения задача доступна снова; устаревший работник не может записать результат. При штатной остановке незавершённая задача освобождается сразу.
-- Выдача имеет приоритет перед подробными карточками. Монитор собирает выдачи в независимом `discovery`-обходе; большой `full`-обход с деталями не блокирует его очередь.
-- Подробный результат не затирается краткой карточкой. Каждое наблюдение остаётся в `observations`, исходный ответ — в `responses`.
+- `results.py` хранит сущности площадки: таблица `X` по id сайта, версии строками в `X_version` (новая только при изменении содержимого), списки и справочники отдельными таблицами, представления `X_current`. `collector.py` — общий сборщик с очередью в той же базе.
+- Результаты страницы, новые задания и завершение текущего задания записываются одной транзакцией. Сбой до commit не оставляет частично завершённую страницу.
 - HTTP 403/challenge и неизвестная структура — ошибки доступа/разбора, а не успешная пустая страница. Любая ошибка ждёт повтора 1 мин, 5 мин, 30 мин, 2 ч, 1 сутки; HTTP 404/410 окончательны сразу, любая другая ошибка — после последней паузы, с отчётом сбоя ([ADR-0008](docs/adr/0008-one-retry-rule.md)). `--retry-failed` заново открывает и их.
-- Подробный API-ответ Freelancehunt принимается только при совпадении ID ресурса с запрошенным URL. Нативные поля ответа сохраняются без потерь; сведения о числе ставок не подменяют подробные ставки.
 
 Завершённый обход означает завершение доступной очереди выбранного источника. Он не означает сбор всей площадки. Для публичных sample-категорий Upwork записи содержат `full_catalogue_complete=false` и заявленное количество.
 
 ## Запуск
 
-Python 3.10+, уже работающий шлюз запросов:
+Python 3.10+, уже работающий шлюз запросов. Каждый сборщик работает до убийства процесса,
+сам продолжает очередь после перезапуска и пишет квитанцию в `data/<площадка>/collect/status.json`:
 
 ```powershell
 Set-Location D:\coding-agents\earnings
 python -m pip install -r requirements-fl_curiosity.txt
-python -X utf8 -B fl-curiosity/run.py collect freelancehunt --max-requests 20 --no-details
-python -X utf8 -B fl-curiosity/run.py collect fiverr --query "video editing" --max-requests 5
-python -X utf8 -B fl-curiosity/run.py collect fiverr --url https://www.fiverr.com/categories --max-requests 5 --no-details
-python -X utf8 -B fl-curiosity/run.py collect upwork --query category:video-editing --max-requests 5
-python -X utf8 -B fl-curiosity/run.py status
+python -X utf8 -B fl-curiosity/run.py collect fiverr
+python -X utf8 -B fl-curiosity/run.py collect upwork
+python -X utf8 -B fl-curiosity/run.py collect freelancehunt
 ```
 
-`--max-requests` ограничивает число обработанных заданий за запуск; сетевой повтор ошибки может занять отдельную попытку. Если бюджет закончился, состояние остаётся `pending`, следующая команда продолжает очередь. Код выхода 2 означает незавершённый/ошибочный обход; сохранённые данные остаются в БД.
-
-Freelancehunt: пустой `--query` — все открытые проекты, `--query 192,113` — явный фильтр навыков. Upwork: пустой запрос — каталог публичных категорий, `category:<slug>` — конкретная категория, обычный текст — поиск `/nx/search/jobs/`. Публичная категория содержит ограниченную выборку и не заменяет защищённый поиск.
-
-Fiverr: `--url https://www.fiverr.com/categories` открывает каталог разделов и сохраняет найденные выдачи в общую очередь. На проверке 21.11.2026 найдено 960 URL выдач; 12 общих страниц верхнего уровня исключены как страницы группировки. Каталог не создаёт фиктивных гигов. Дальше работают обычные пагинация, серверные курсоры и возобновление той же командой. Реальные пути могут содержать заглавные буквы: регистр сохраняется. Обход доступных разделов не доказывает полноту всей площадки.
-
-Живая проверка: каталог и две выдачи вернули HTTP 200, сохранены 82 карточки. Повторный запуск продолжил тот же обход со следующего раздела. Очередь остаётся незавершённой после исчерпания `--max-requests`; фонового обхода Fiverr эта команда не создаёт.
-
-Конкретную карточку можно снять отдельно:
-
-```powershell
-python -X utf8 -B fl-curiosity/run.py collect fiverr --url "https://www.fiverr.com/seller/gig-slug" --kind detail --max-requests 1
-```
-
-Периодическое обновление без установки автозапуска Windows:
-
-```powershell
-python -X utf8 -B fl-curiosity/run.py monitor freelancehunt --interval 300 --max-requests 20
-python -X utf8 -B fl-curiosity/run.py monitor upwork --query category:video-editing --interval 300 --max-requests 5
-```
-
-Монитор работает до Ctrl+C или до убийства процесса. Он останавливается при блокировке/ошибке, сохраняя очередь. Новый полный цикл начинается после завершения предыдущего. На большом каталоге бюджет и продолжительность обхода определяют реальную задержку обновления.
-
-При восстановлении запущен **один фоновый монитор Freelancehunt**, интервал 300 секунд после завершения обхода, провайдер `opera-eu`. Первый обход завершился успешно. PID/параметры — `data/freelancehunt-monitor.json`, stdout/stderr — рядом. Автозапуска Windows нет. Штатная остановка: создать пустой файл `fl-curiosity/data/stop-freelancehunt`; он проверяется между запросами циклов и каждую секунду ожидания. Перед повторным запуском убрать этот stop-файл и проверить завершение старого процесса. Upwork/Fiverr фоновые мониторы не запускались.
-
-Офлайн-разбор не обращается к сети:
-
-```powershell
-python -X utf8 -B fl-curiosity/run.py --db fl-curiosity/data/replay.sqlite replay freelancehunt recovery/fh-listing.json
-python -X utf8 -B fl-curiosity/run.py --db fl-curiosity/data/replay.sqlite replay upwork fl-curiosity/data/upwork-video-editing.html --url https://www.upwork.com/freelance-jobs/video-editing/
-```
+Те же команды есть файлами в `runs/` (`fiverr_collect.py`, `upwork_collect.py`, `freelancehunt_collect.py`), параметры — `--help`.
 
 ## CAPTCHA
 

@@ -9,7 +9,6 @@ from unittest import mock
 
 from fl_curiosity import instance
 from fl_curiosity.freelancehunt.db import core as save
-from fl_curiosity.store import Store
 
 
 def environment(**values):
@@ -81,16 +80,12 @@ class InstanceTest(unittest.TestCase):
     def test_databases_refuse_the_other_version(self):
         with environment():
             instance.bind(self.root, self.root / "main")
-            Store(self.root / "main/marketplaces.sqlite").close()
-            save.prepare(self.root / "main/freelancehunt-v2.sqlite")
+            save.prepare(self.root / "main/freelancehunt.sqlite")
         with test_version():
             with self.assertRaisesRegex(instance.InstanceError, "main version"):
-                Store(self.root / "main/marketplaces.sqlite")
-            with self.assertRaisesRegex(instance.InstanceError, "main version"):
-                save.prepare(self.root / "main/freelancehunt-v2.sqlite")
+                save.prepare(self.root / "main/freelancehunt.sqlite")
             instance.bind(self.root, self.root / "probe")
-            Store(self.root / "probe/marketplaces.sqlite").close()
-            save.prepare(self.root / "probe/freelancehunt-v2.sqlite")
+            save.prepare(self.root / "probe/freelancehunt.sqlite")
 
     def test_launch_is_recorded_and_children_inherit_it(self):
         data = self.root / "probe"

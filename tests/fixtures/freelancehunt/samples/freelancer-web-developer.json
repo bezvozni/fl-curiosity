@@ -1,0 +1,158 @@
+{
+ "body": "freelancehunt/samples/freelancer-web-developer.body.gz",
+ "expected": {
+  "arbitrations": 0,
+  "availability": "Свободен для работы",
+  "average_grade": 4.9,
+  "bids_two_weeks": null,
+  "clients": 68,
+  "compliments": [],
+  "employer_login": null,
+  "grade_contact": 4.9,
+  "grade_price": 5.0,
+  "grade_professionalism": 4.9,
+  "grade_quality": 5.0,
+  "grade_schedule": 4.9,
+  "has_plus": 0,
+  "headline": "Создание сайтов под ключ",
+  "is_verified": 1,
+  "languages": [],
+  "location": "Харьков, Украина",
+  "login": "user170",
+  "name": "Персона 133",
+  "negative_reviews": 0,
+  "portfolio_count": 5,
+  "positive_reviews": 103,
+  "profile_id": 268207,
+  "projects": 96,
+  "rating": 6165,
+  "resume": "Привет, меня зовут Персона 132, я занимаюсь веб-программированием более 8 лет.\nМоя основная цель - обеспечить выполнение Вашего проекта качественно и в срок.\nЯ выполняю полный спектр услуг по разработке и интернет-маркетингу:\n✔ Создание интернет-магазинов\n✔ Создание корпоративных сайтов\n✔ Сайты-визитки\n✔ Сайты-витрины\n✔ Интернет-магазины на различных CMS (Opencart, Joomla, Wordpress, 1С-Битрикс)\n✔ Полное маркетинговое сопровождение\n✔ Оптимизация и CEO-продвижение\n✔ Настройка контекстной рекламы\n✔ Продвижение в социальных сетях",
+  "reviews_count": 103,
+  "safe_projects": 96,
+  "skills": [
+   {
+    "currency": "UAH",
+    "name": "Веб-программирование",
+    "price_cents": 50000,
+    "price_unit": "hour",
+    "skill_group": "Программирование",
+    "skill_slug": "veb-programmirovanie"
+   },
+   {
+    "currency": "UAH",
+    "name": "CMS",
+    "price_cents": 50000,
+    "price_unit": "hour",
+    "skill_group": "Программирование",
+    "skill_slug": "cms"
+   },
+   {
+    "currency": "UAH",
+    "name": "HTML и CSS верстка",
+    "price_cents": 50000,
+    "price_unit": "hour",
+    "skill_group": "Программирование",
+    "skill_slug": "html-css-verstka"
+   },
+   {
+    "currency": "UAH",
+    "name": "Javascript и Typescript",
+    "price_cents": 50000,
+    "price_unit": "hour",
+    "skill_group": "Программирование",
+    "skill_slug": "javascript"
+   },
+   {
+    "currency": "UAH",
+    "name": "PHP",
+    "price_cents": 50000,
+    "price_unit": "hour",
+    "skill_group": "Программирование",
+    "skill_slug": "php"
+   },
+   {
+    "currency": "UAH",
+    "name": "Базы данных и SQL",
+    "price_cents": 50000,
+    "price_unit": "hour",
+    "skill_group": "Программирование",
+    "skill_slug": "bazyi-dannyih"
+   },
+   {
+    "currency": "UAH",
+    "name": "Интернет-магазины и e-commerce",
+    "price_cents": 50000,
+    "price_unit": "hour",
+    "skill_group": "Услуги",
+    "skill_slug": "elektronnaya-kommertsiya"
+   },
+   {
+    "currency": "UAH",
+    "name": "Интеграция платежных систем",
+    "price_cents": 50000,
+    "price_unit": "hour",
+    "skill_group": "Услуги",
+    "skill_slug": "integratsiya-platezhnyih-sistem"
+   },
+   {
+    "currency": "UAH",
+    "name": "Сопровождение сайтов",
+    "price_cents": 50000,
+    "price_unit": "hour",
+    "skill_group": "Услуги",
+    "skill_slug": "soprovozhdenie-saytov"
+   }
+  ],
+  "specializations": [
+   {
+    "currency": "UAH",
+    "name": "Веб-программирование",
+    "price_cents": 50000,
+    "price_unit": "hour",
+    "rank": 557,
+    "rank_of": 7789,
+    "skill_slug": "veb-programmirovanie"
+   },
+   {
+    "currency": "UAH",
+    "name": "Интернет-магазины и e-commerce",
+    "price_cents": 50000,
+    "price_unit": "hour",
+    "rank": 176,
+    "rank_of": 1177,
+    "skill_slug": "elektronnaya-kommertsiya"
+   }
+  ],
+  "success_rate": 100,
+  "tags": [
+   "сайт на Wordpress",
+   "интеграция платежных систем",
+   "OpenCart"
+  ],
+  "url": "https://freelancehunt.com/freelancer/user170.html",
+  "works": [
+   {
+    "url": "https://freelancehunt.com/showcase/work/internet-magazin-avtoaksessuarov-autofanatik/1073325.html",
+    "work_id": 1073325
+   },
+   {
+    "url": "https://freelancehunt.com/showcase/work/sayt-dlya-avtosalona-akt-motors/1073189.html",
+    "work_id": 1073189
+   },
+   {
+    "url": "https://freelancehunt.com/showcase/work/internet-magazin-zhenskoy-odezhdyi-raslov/1073178.html",
+    "work_id": 1073178
+   },
+   {
+    "url": "https://freelancehunt.com/showcase/work/sayt-vizitka-sochnoe/1073177.html",
+    "work_id": 1073177
+   },
+   {
+    "url": "https://freelancehunt.com/showcase/work/internet-magazin-detskih-tovarov-baby-bottle/1073175.html",
+    "work_id": 1073175
+   }
+  ]
+ },
+ "kind": "freelancer",
+ "url": "https://freelancehunt.com/freelancer/user170.html"
+}

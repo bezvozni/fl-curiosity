@@ -307,7 +307,7 @@ class MediaTest(Database):
         collector.run(until_idle=True)
         status, attempts, _, error = self.row(url)
         self.assertEqual(("pending", 1), (status, attempts))
-        self.assertIn("not_media_content_type", error)
+        self.assertIn("page_instead_of_file", error)
 
 
 class DirectoryTest(unittest.TestCase):

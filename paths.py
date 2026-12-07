@@ -36,12 +36,8 @@ RESULTS_DIR = Path(
     os.environ.get("FL_CURIOSITY_RESULTS_DIR")
     or (DATA_DIR if instance.is_test() else earnings_root())
 ).resolve()
-SHARED_DB = RESULTS_DIR / "marketplaces.sqlite"
-# Version 1, append-only records; kept for older releases and the one-off tools.
+# Freelancehunt: the one database in the shared layout of results.py (freelancehunt/collect.py).
 FREELANCEHUNT_DB = RESULTS_DIR / "freelancehunt.sqlite"
-# Version 2, keyed by the site's ids; the watch collector writes here.
-FREELANCEHUNT_V2_DB = RESULTS_DIR / "freelancehunt-v2.sqlite"
-FREELANCEHUNT_V2_WATCH = FREELANCEHUNT_DATA / "v2"
 # Upwork: the one database in the shared layout of results.py, with its queue
 # (upwork/collect.py). The catalogue and API files belong to the offline tools.
 UPWORK_DB = RESULTS_DIR / "upwork.sqlite"
@@ -51,4 +47,4 @@ FIVERR_DB = RESULTS_DIR / "fiverr.sqlite"
 # Downloaded files beside the databases, one folder per platform (Ars, 2026-12-06; issue #101).
 DOWNLOADS_DIR = RESULTS_DIR / "downloads"
 FIVERR_FILES = DOWNLOADS_DIR / "fiverr"
-FREELANCEHUNT_API_DB = RESULTS_DIR / "freelancehunt-api.sqlite"
+FREELANCEHUNT_FILES = DOWNLOADS_DIR / "freelancehunt"

@@ -21,7 +21,7 @@
 
 ## Verification
 
-- `tests/core/test_core.py` — ошибка доступа и неизвестная схема не становятся пустым успехом; занятый шлюз (`GatewayBusy`) возвращает задачу без траты попытки.
+- `tests/fiverr/test_collect.py` (до ADR-0013: tests/core/test_core.py) — ошибка доступа и неизвестная схема не становятся пустым успехом; занятый шлюз (`GatewayBusy`) возвращает задачу без траты попытки.
 - `tests/upwork/test_fetch.py` — приватный заказ и чужой переход — явные причины, а не пустая страница.
-- `tests/freelancehunt/test_watch.py` — занятый шлюз хранит только фиксированный код причины.
+- `tests/fiverr/test_collect.py` (до ADR-0013: tests/freelancehunt/test_watch.py) — занятый шлюз хранит только фиксированный код причины.
 (Прежние test_captcha_policy.py, test_maintenance.py, test_managed_transport.py, test_crawl.mjs удалены вместе с транспортом 06.12.2026, ADR-0010.)
