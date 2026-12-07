@@ -5,8 +5,9 @@ results, the queue and the list of downloaded media. The workers, queue, inciden
 self-recovery are the shared collector's; this module is Fiverr's Site.
 
 Order and refresh:
-- the queue starts from the category directory; the directory leads to every category with
-  the seller filters and sorts (kinds/directory.py), listings to their next pages and gigs,
+- the queue starts from the category directory; the directory leads to every category's own
+  page (kinds/category.py), which queues the seller filters and sorts that have gigs by the
+  site's own counts, listings to their next pages and gigs,
   a gig to its seller and portfolio, a seller to its gigs and reviews;
 - detail pages go before listings, so what a listing found is saved before the next listing;
 - reviews are a newest-first feed (follow): the next page is queued only while every review
@@ -38,6 +39,7 @@ DAY = 86400
 # How long a done page stays done before it is fetched again.
 REFRESH = {
     "directory": 7 * DAY,
+    "category": 7 * DAY,
     "listing": 1 * DAY,
     "gig": 7 * DAY,
     "seller": 7 * DAY,
@@ -46,7 +48,7 @@ REFRESH = {
     "sitemap": 30 * DAY,
 }
 # The order in which ready pages are taken: what a listing found before the next listing.
-ORDER = ("reviews", "portfolio", "seller", "gig", "listing", "directory", "sitemap")
+ORDER = ("reviews", "portfolio", "seller", "gig", "category", "listing", "directory", "sitemap")
 # One media item (a gallery slide, a portfolio attachment) lists several variants of the
 # same file; the first field here that the item has is downloaded.
 VARIANTS = ("videoSrc", "stream_url", "mediaUrl", "media.original", "src", "media.medium")

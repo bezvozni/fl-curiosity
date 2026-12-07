@@ -193,6 +193,36 @@ class CollectTest(Database):
             ).fetchone(),
         )
 
+    def test_a_category_queues_only_filters_with_gigs_and_keeps_the_counts(self):
+        # Ars, 2026-12-07: a filtered listing the site answers empty is a wasted request.
+        kind = BY_KIND["category"]
+        url = "https://www.fiverr.com/categories/video-animation/video-editing"
+        body = gzip.decompress(
+            (FIXTURES / "fiverr" / "category-vertical-video-20261002.html.gz").read_bytes()
+        )
+        data = kind.parse(body, url)
+        self.assertEqual(10, len(kind.leads_to(data)))
+        data["counts"] = [
+            row
+            for row in data["counts"]
+            if (row["facet"], row["value"])
+            not in (("seller_location", "BY"), ("seller_language", "uk"), ("seller_language", "UK"))
+        ]
+        leads = kind.leads_to(data)
+        self.assertEqual(6, len(leads))
+        self.assertFalse(any("BY" in lead or "%3Auk" in lead for lead in leads))
+        with transaction(self.database) as db:
+            kind.save(db, data, "2026-12-07T15:00:00+00:00")
+        self.assertEqual(
+            (680,),
+            self.db.execute(
+                "SELECT f.gigs FROM category_page_current c JOIN category_page_facet f"
+                " ON f.version_id=c.version_id WHERE f.facet='seller_location' AND f.value='UA'"
+            ).fetchone(),
+        )
+        # Without counts every filtered listing is queued, as before.
+        self.assertEqual(10, len(kind.leads_to(dict(data, facets_known=False))))
+
     def count(self, table):
         return self.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
 
@@ -392,7 +422,8 @@ class MediaTest(Database):
 
 
 class DirectoryTest(unittest.TestCase):
-    def test_directory_leads_to_every_category_with_filters_and_sorts(self):
+    def test_directory_leads_to_every_category_page(self):
+        # Each category's own page; it queues the filtered listings that have gigs.
         data = directory.parse(DIRECTORY_BODY, collect.DIRECTORY)
         categories = {
             url.split("?")[0]
@@ -400,14 +431,9 @@ class DirectoryTest(unittest.TestCase):
             if len(url.split("?")[0].split("/")) >= 6  # https: '' host categories a b
         }
         urls = directory.leads_to(data)
-        self.assertEqual(len(categories) * 10, len(urls))
-        self.assertEqual(len(urls), len(set(urls)))
-        self.assertIn(
-            "https://www.fiverr.com/categories/graphics-design/game-art"
-            "?ref=seller_language%3Auk&filter=rating&page=1",
-            urls,
-        )
-        self.assertFalse(any(url.endswith("/categories/graphics-design?") for url in urls))
+        self.assertEqual(sorted(categories), sorted(urls))
+        self.assertIn("https://www.fiverr.com/categories/graphics-design/game-art", urls)
+        self.assertTrue(all(BY_KIND["category"].matches(url) for url in urls))
 
 
 if __name__ == "__main__":

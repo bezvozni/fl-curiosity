@@ -7,7 +7,7 @@ KIND row, plus the discovery call for the same page. A new page is a new module 
 rule in urls.py and one line below; a new entity is a table in db/schema.sql.
 """
 
-from . import directory, gig, listing, portfolio, reviews, seller, sitemap
+from . import category, directory, gig, listing, portfolio, reviews, seller, sitemap
 
 # The order is the order in which a URL is matched: the first kind that matches wins.
 ENTITIES = (
@@ -15,6 +15,7 @@ ENTITIES = (
     sitemap.KIND,
     portfolio.KIND,
     reviews.KIND,
+    category.KIND,
     listing.KIND,
     gig.KIND,
     seller.KIND,

@@ -1,0 +1,2168 @@
+{
+ "body": "fiverr/category-vertical-video-20261002.html.gz",
+ "expected": {
+  "counts": [
+   {
+    "facet": "seller_language",
+    "gigs": 9,
+    "value": "AA"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "AB"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "AE"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 18,
+    "value": "AF"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 75,
+    "value": "AM"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 734,
+    "value": "AR"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 13,
+    "value": "AS"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 26,
+    "value": "AZ"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "BA"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 6,
+    "value": "BE"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 22,
+    "value": "BG"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 9,
+    "value": "BH"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 699,
+    "value": "BN"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 10,
+    "value": "BS"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 23,
+    "value": "CA"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "CE"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "CO"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 30,
+    "value": "CS"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 5,
+    "value": "CY"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 7,
+    "value": "DA"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2928,
+    "value": "DE"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 44,
+    "value": "EL"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 18511,
+    "value": "EN"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "EO"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 4107,
+    "value": "ES"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "EU"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 30,
+    "value": "FA"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 5,
+    "value": "FI"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2975,
+    "value": "FR"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "FY"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "GA"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "GL"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "GN"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 97,
+    "value": "GU"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 5,
+    "value": "HA"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 21,
+    "value": "HE"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3004,
+    "value": "HI"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "HO"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 23,
+    "value": "HR"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 5,
+    "value": "HT"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 23,
+    "value": "HU"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 11,
+    "value": "HY"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "HZ"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 108,
+    "value": "ID"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 13,
+    "value": "IG"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "IK"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "IS"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1031,
+    "value": "IT"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 109,
+    "value": "JA"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 6,
+    "value": "JV"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 12,
+    "value": "KA"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "KI"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 9,
+    "value": "KK"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 4,
+    "value": "KM"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 80,
+    "value": "KN"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 30,
+    "value": "KO"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "KS"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "KU"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "KY"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 11,
+    "value": "LA"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "LB"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 9,
+    "value": "LT"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 8,
+    "value": "LV"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "MG"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "MK"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 108,
+    "value": "ML"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 175,
+    "value": "MR"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 32,
+    "value": "MS"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 8,
+    "value": "MY"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "NB"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 52,
+    "value": "NE"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 246,
+    "value": "NL"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 8,
+    "value": "NO"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "NY"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 5,
+    "value": "OM"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 12,
+    "value": "OR"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "OS"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 255,
+    "value": "PA"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 95,
+    "value": "PL"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 68,
+    "value": "PS"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 506,
+    "value": "PT"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 47,
+    "value": "RO"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 335,
+    "value": "RU"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "RW"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "SA"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 51,
+    "value": "SD"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 93,
+    "value": "SI"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 24,
+    "value": "SK"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 7,
+    "value": "SL"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "SN"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "SO"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 8,
+    "value": "SQ"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 43,
+    "value": "SR"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "SU"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 13,
+    "value": "SV"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 28,
+    "value": "SW"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 280,
+    "value": "TA"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 172,
+    "value": "TE"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "TG"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 6,
+    "value": "TH"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 5,
+    "value": "TI"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "TK"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 95,
+    "value": "TL"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "TN"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 134,
+    "value": "TR"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "TW"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 173,
+    "value": "UK"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2078,
+    "value": "UR"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 29,
+    "value": "UZ"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 29,
+    "value": "VI"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "XH"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 60,
+    "value": "YO"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 183,
+    "value": "ZH"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "ZU"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 21,
+    "value": "aa"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 18,
+    "value": "ab"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "ae"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 74,
+    "value": "af"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "ak"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 98,
+    "value": "am"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "an"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3477,
+    "value": "ar"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 60,
+    "value": "as"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 57,
+    "value": "az"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "ba"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 26,
+    "value": "be"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 60,
+    "value": "bg"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 19,
+    "value": "bh"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3181,
+    "value": "bn"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 7,
+    "value": "bo"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 5,
+    "value": "br"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 56,
+    "value": "bs"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "bt"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 55,
+    "value": "ca"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 6,
+    "value": "ce"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "ch"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "co"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 104,
+    "value": "cs"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "cv"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 5,
+    "value": "cy"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 106,
+    "value": "da"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1008,
+    "value": "de"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "ee"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 175,
+    "value": "el"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 47125,
+    "value": "en"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 27,
+    "value": "eo"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3093,
+    "value": "es"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 11,
+    "value": "et"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "eu"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 175,
+    "value": "fa"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "ff"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 59,
+    "value": "fi"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "fo"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1101,
+    "value": "fr"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "fy"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 26,
+    "value": "ga"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 7,
+    "value": "gd"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 7,
+    "value": "gl"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "gn"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 304,
+    "value": "gu"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 28,
+    "value": "ha"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 220,
+    "value": "he"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 10182,
+    "value": "hi"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "ho"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 132,
+    "value": "hr"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 6,
+    "value": "ht"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 65,
+    "value": "hu"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 34,
+    "value": "hy"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "hz"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "ia"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 719,
+    "value": "id"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 16,
+    "value": "ig"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "ii"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "il"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "is"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 662,
+    "value": "it"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 524,
+    "value": "ja"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 29,
+    "value": "jv"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 9,
+    "value": "jw"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 49,
+    "value": "ka"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 4,
+    "value": "kg"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 7,
+    "value": "ki"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 11,
+    "value": "kk"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 7,
+    "value": "km"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 192,
+    "value": "kn"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 221,
+    "value": "ko"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 15,
+    "value": "ks"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "ku"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 38,
+    "value": "la"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 11,
+    "value": "lb"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "ln"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "lo"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 29,
+    "value": "lt"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 37,
+    "value": "lv"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 5,
+    "value": "mg"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 4,
+    "value": "mi"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 25,
+    "value": "mk"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 329,
+    "value": "ml"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "mn"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 389,
+    "value": "mr"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 127,
+    "value": "ms"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "mt"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 4,
+    "value": "na"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 35,
+    "value": "nb"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "nd"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 201,
+    "value": "ne"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 128,
+    "value": "nl"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "nn"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 45,
+    "value": "no"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 4,
+    "value": "nr"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "ny"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 15,
+    "value": "om"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 37,
+    "value": "or"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "ot"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1177,
+    "value": "pa"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 322,
+    "value": "pl"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 317,
+    "value": "ps"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 839,
+    "value": "pt"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "rm"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 228,
+    "value": "ro"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1236,
+    "value": "ru"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 5,
+    "value": "rw"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 10,
+    "value": "sa"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 197,
+    "value": "sd"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "se"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "sg"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 696,
+    "value": "si"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 43,
+    "value": "sk"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 28,
+    "value": "sl"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 5,
+    "value": "sn"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 14,
+    "value": "so"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 43,
+    "value": "sq"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 223,
+    "value": "sr"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "ss"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "st"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "su"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 134,
+    "value": "sv"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 90,
+    "value": "sw"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 814,
+    "value": "ta"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 358,
+    "value": "te"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 61,
+    "value": "th"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "ti"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 7,
+    "value": "tk"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 297,
+    "value": "tl"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 3,
+    "value": "tn"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 566,
+    "value": "tr"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "ts"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 5,
+    "value": "tt"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 13,
+    "value": "tw"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 5,
+    "value": "ug"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 585,
+    "value": "uk"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 10435,
+    "value": "ur"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 46,
+    "value": "uz"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 129,
+    "value": "vi"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 2,
+    "value": "wo"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 1,
+    "value": "xh"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 119,
+    "value": "yo"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 604,
+    "value": "zh"
+   },
+   {
+    "facet": "seller_language",
+    "gigs": 6,
+    "value": "zu"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 17,
+    "value": ""
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 2,
+    "value": "AD"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 244,
+    "value": "AE"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 98,
+    "value": "AF"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "AG"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 34,
+    "value": "AL"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 49,
+    "value": "AM"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 13,
+    "value": "AO"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 719,
+    "value": "AR"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 73,
+    "value": "AT"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 238,
+    "value": "AU"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 88,
+    "value": "AZ"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 51,
+    "value": "BA"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 3,
+    "value": "BB"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 5618,
+    "value": "BD"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 63,
+    "value": "BE"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 4,
+    "value": "BF"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 88,
+    "value": "BG"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 13,
+    "value": "BH"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "BI"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 14,
+    "value": "BJ"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "BN"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 59,
+    "value": "BO"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 749,
+    "value": "BR"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "BS"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "BT"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 8,
+    "value": "BW"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 38,
+    "value": "BY"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "BZ"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 434,
+    "value": "CA"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 3,
+    "value": "CD"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "CF"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 87,
+    "value": "CH"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 16,
+    "value": "CI"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 123,
+    "value": "CL"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 58,
+    "value": "CM"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 166,
+    "value": "CN"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 773,
+    "value": "CO"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 12,
+    "value": "CR"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "CW"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 14,
+    "value": "CY"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 73,
+    "value": "CZ"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 992,
+    "value": "DE"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 26,
+    "value": "DK"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 50,
+    "value": "DO"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 668,
+    "value": "DZ"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 112,
+    "value": "EC"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 15,
+    "value": "EE"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 520,
+    "value": "EG"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "ER"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 550,
+    "value": "ES"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 232,
+    "value": "ET"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 31,
+    "value": "FI"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 603,
+    "value": "FR"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "GA"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 2663,
+    "value": "GB"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 3,
+    "value": "GD"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 116,
+    "value": "GE"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 61,
+    "value": "GH"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "GI"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "GM"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 4,
+    "value": "GP"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "GQ"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 104,
+    "value": "GR"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 27,
+    "value": "GT"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 2,
+    "value": "GY"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 20,
+    "value": "HK"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 8,
+    "value": "HN"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 80,
+    "value": "HR"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 5,
+    "value": "HT"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 78,
+    "value": "HU"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1097,
+    "value": "ID"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 60,
+    "value": "IE"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 106,
+    "value": "IL"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 11861,
+    "value": "IN"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "IS"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 704,
+    "value": "IT"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 36,
+    "value": "JM"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 34,
+    "value": "JO"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 54,
+    "value": "JP"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 223,
+    "value": "KE"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 13,
+    "value": "KG"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 12,
+    "value": "KH"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 24,
+    "value": "KR"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 15,
+    "value": "KW"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 86,
+    "value": "KZ"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 3,
+    "value": "LA"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 2,
+    "value": "LC"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1669,
+    "value": "LK"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "LR"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 53,
+    "value": "LT"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 2,
+    "value": "LU"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 52,
+    "value": "LV"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 7,
+    "value": "LY"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 785,
+    "value": "MA"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 6,
+    "value": "MC"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 50,
+    "value": "MD"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 13,
+    "value": "ME"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 26,
+    "value": "MG"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 57,
+    "value": "MK"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 2,
+    "value": "ML"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 16,
+    "value": "MM"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 3,
+    "value": "MN"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "MO"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "MQ"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 2,
+    "value": "MT"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 10,
+    "value": "MU"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 4,
+    "value": "MV"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 4,
+    "value": "MW"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 386,
+    "value": "MX"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 146,
+    "value": "MY"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 9,
+    "value": "MZ"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 3,
+    "value": "NA"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 3115,
+    "value": "NG"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 10,
+    "value": "NI"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 280,
+    "value": "NL"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 49,
+    "value": "NO"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 304,
+    "value": "NP"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 27,
+    "value": "NZ"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 14,
+    "value": "OM"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 21,
+    "value": "PA"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 153,
+    "value": "PE"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "PF"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 2,
+    "value": "PG"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 767,
+    "value": "PH"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 20420,
+    "value": "PK"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 296,
+    "value": "PL"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 19,
+    "value": "PR"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 10,
+    "value": "PS"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 170,
+    "value": "PT"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 39,
+    "value": "PY"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 38,
+    "value": "QA"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 3,
+    "value": "RE"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 252,
+    "value": "RO"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 266,
+    "value": "RS"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 27,
+    "value": "RU"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 30,
+    "value": "RW"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 122,
+    "value": "SA"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 10,
+    "value": "SD"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 51,
+    "value": "SE"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 43,
+    "value": "SG"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 34,
+    "value": "SI"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 43,
+    "value": "SK"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 7,
+    "value": "SL"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "SM"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 6,
+    "value": "SN"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 14,
+    "value": "SO"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "SS"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 24,
+    "value": "SV"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 9,
+    "value": "TG"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 52,
+    "value": "TH"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 4,
+    "value": "TJ"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "TL"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 2,
+    "value": "TM"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 101,
+    "value": "TN"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 466,
+    "value": "TR"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 15,
+    "value": "TT"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 9,
+    "value": "TW"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 14,
+    "value": "TZ"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 680,
+    "value": "UA"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 21,
+    "value": "UG"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 3628,
+    "value": "US"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 49,
+    "value": "UY"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 120,
+    "value": "UZ"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 1,
+    "value": "VC"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 416,
+    "value": "VE"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 228,
+    "value": "VN"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 17,
+    "value": "XK"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 8,
+    "value": "YE"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 184,
+    "value": "ZA"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 4,
+    "value": "ZM"
+   },
+   {
+    "facet": "seller_location",
+    "gigs": 12,
+    "value": "ZW"
+   }
+  ],
+  "facets_known": true,
+  "gigs_total": 67374,
+  "path": "/categories/video-animation/video-editing",
+  "url": "https://www.fiverr.com/categories/video-animation/video-editing"
+ },
+ "kind": "category",
+ "url": "https://www.fiverr.com/categories/video-animation/video-editing"
+}
