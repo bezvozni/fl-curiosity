@@ -41,6 +41,7 @@ from .results import (
     queue_fail,
     queue_later,
     queue_next_ready,
+    queue_revive,
     queue_take,
     queue_wake,
     save_file,
@@ -101,6 +102,10 @@ class Site:
     media_wanted: Callable = no_media  # media_wanted(kind_name, data) -> file URLs
     media: Callable = None  # media(url) -> (bytes, content type)
 
+    def seed_urls(self):
+        """The queue URLs of the seeds: the pages collection starts from, never given up."""
+        return {url for url, _ in map(self.key, self.seeds) if url is not None}
+
     def key(self, url):
         if self.queue_url is not None:
             return self.queue_url(url)
@@ -126,10 +131,13 @@ def add(site, db, urls, now, *, wake=False, kind=None):
 
 
 def start(site, database):
-    """Prepare the database and seed it."""
+    """Prepare the database and seed it; a seed given up before is ready again (issue #148)."""
     site.prepare(database)
+    now = time.time()
     with transaction(database) as db:
-        add(site, db, site.seeds, time.time())
+        add(site, db, site.seeds, now)
+        for url in site.seed_urls():
+            queue_revive(db, url, now)
 
 
 def save(site, database, task, body, now):
@@ -166,7 +174,9 @@ def save_media(database, files, task, data, content_type, now):
     return len(data)
 
 
-def incident(directory, task, error, status, body, headers, attempts, effective_url=None):
+def incident(
+    directory, task, error, status, body, headers, attempts, effective_url=None, final=None
+):
     """incidents/<time>-<hash>.json (+ .body.gz): what an agent needs to debug the page.
 
     The same format samples.py --from-incident reads. A failed write never stops the work.
@@ -184,7 +194,9 @@ def incident(directory, task, error, status, body, headers, attempts, effective_
         "effective_url": effective_url,
         "kind": task["kind"],
         "attempt": attempts,
-        "given_up": status not in GONE_STATUSES and given_up(attempts),
+        "given_up": (
+            status not in GONE_STATUSES and given_up(attempts) if final is None else final
+        ),
         "error": error,
         "http_status": status or None,
         "headers": {str(k): str(v) for k, v in (headers or {}).items()},
@@ -228,6 +240,7 @@ class Collector:
         self.files = Path(files) if files is not None else self.directory / "files"
         self.workers = workers
         self.media_workers = media_workers if site.media is not None else 0
+        self.seed_urls = site.seed_urls()
         self.stopping = threading.Event()
         self.lock = threading.Lock()
         self.totals = {"fetched": 0, "saved": 0, "failed": 0, "media": 0, "troubles": 0}
@@ -427,9 +440,12 @@ class Collector:
     def failed(self, work, reason, task, message, status, body, headers, error=None, *, url=None):
         """A page that did not work: queue it again (or give it up) and write the incident."""
         self.count("failed")
-        attempts = queue_fail(self.database, task, message or "error", status, time.time())
-        gone = status in GONE_STATUSES
-        final = gone or given_up(attempts)
+        keep = task["url"] in self.seed_urls
+        attempts = queue_fail(
+            self.database, task, message or "error", status, time.time(), keep=keep
+        )
+        gone = status in GONE_STATUSES and not keep
+        final = not keep and (gone or given_up(attempts))
         work.failed(reason, message, status, gone=gone, final=final)
         if final and not gone:
             log.warning(
@@ -444,7 +460,8 @@ class Collector:
             message += "\n" + "".join(traceback.format_exception(error)[-12:])
         if task["kind"] == MEDIA and body and is_binary(headers):
             body = None  # a media file is not a debug page
-        incident(self.directory, task, message, status, body, headers, attempts, url)
+        given = final and not gone
+        incident(self.directory, task, message, status, body, headers, attempts, url, given)
 
 
 def run_forever(collector, *, max_requests=None):
