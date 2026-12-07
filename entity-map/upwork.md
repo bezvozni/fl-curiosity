@@ -16,8 +16,12 @@
 |---|---|---|---|---|---|---|---|
 | `head` | [upwork/kinds/head.py](../upwork/kinds/head.py) | `listing` | — | — | — | — | **нет** |
 | `job` | [upwork/kinds/job.py](../upwork/kinds/job.py) | `detail` | — | — | — | — | **нет** |
-| `search` | [upwork/kinds/search.py](../upwork/kinds/search.py) | `listing` | `job_card` | `job` | — | `job` | 1 |
+| `search` | [upwork/kinds/search.py](../upwork/kinds/search.py) | `listing` | — | — | — | — | **нет** |
+| `category` | [upwork/kinds/category.py](../upwork/kinds/category.py) | `listing` | `job_card` | `job` | — | `job` | 1 |
+| `directory` | [upwork/kinds/directory.py](../upwork/kinds/directory.py) | `listing` | — | — | — | `category` | 1 |
 
 - **`head`** — The newest jobs of all Upwork (/nx/search/jobs/?sort=recency&page=1), read every minute.
 - **`job`** — Job page (/jobs/~id): the job, its terms, the client block and the page's server state.
 - **`search`** — Search and category pages: job cards, the next page and finer searches.
+- **`category`** — Public category pages (/freelance-jobs/<category>/): a sample of the category's jobs.
+- **`directory`** — The public job directory (/freelance-jobs/): the list of public categories, no jobs.

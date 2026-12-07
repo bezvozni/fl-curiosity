@@ -1,5 +1,6 @@
-"""Decode the observed Nuxt JSON reference format without executing scripts."""
+"""The page's server state (__NUXT_DATA__): decoded from its JSON reference format, never run."""
 
+from datetime import datetime
 import json
 
 from ..model import ParseError
@@ -61,3 +62,24 @@ def decode(text):
     if not isinstance(result, dict):
         raise ParseError("upwork_nuxt_root_invalid")
     return result
+
+
+def state(soup):
+    """The decoded server state of a page, or None when the page has none."""
+    script = soup.find("script", id="__NUXT_DATA__", type="application/json")
+    return decode(script.get_text()) if script is not None else None
+
+
+def timestamp(value):
+    """A server time kept as the site wrote it, after checking it is an ISO time with a zone."""
+    if value is None:
+        return None
+    try:
+        valid = (
+            isinstance(value, str) and datetime.fromisoformat(value.replace("Z", "+00:00")).tzinfo
+        )
+    except ValueError:
+        valid = False
+    if not valid:
+        raise ParseError("upwork_server_timestamp_invalid")
+    return value

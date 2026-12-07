@@ -46,6 +46,8 @@ def refresh(kind, data):
         return HEAD_POLL
     if kind == "search":
         return DAY if data["page"] == 1 else NEVER
+    if kind in ("category", "directory"):
+        return DAY
     if data["availability"] != "available":
         return NEVER
     seconds = age(data.get("published_at"), time.time())
@@ -57,10 +59,12 @@ def refresh(kind, data):
 def follow(kind, data, created):
     if kind.kind == "job":
         return Follow()
+    if kind.kind == "directory":
+        return Follow(add=kind.leads_to(data))
     new = {key for name, key in created if name == "job"}
     jobs = [card["url"] for card in data["cards"] if card["job_id"] in new]
-    following = Follow(add=jobs + list(data["splits"]))
-    if data["next_url"] and data["cards"] and data["cards"][-1]["job_id"] in new:
+    following = Follow(add=jobs + list(data.get("splits", [])))
+    if data.get("next_url") and data["cards"] and data["cards"][-1]["job_id"] in new:
         following.wake.append(data["next_url"])
     return following
 

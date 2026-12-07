@@ -151,7 +151,6 @@ erDiagram
         pathlib.Path FREELANCEHUNT_V2_WATCH "FREELANCEHUNT_DATA/v2"
         pathlib.Path UPWORK_DB "RESULTS_DIR/upwork.sqlite"
         pathlib.Path UPWORK_CATALOGUE_DB "RESULTS_DIR/upwork-catalogue.sqlite"
-        pathlib.Path UPWORK_API_DB "RESULTS_DIR/upwork-api.sqlite"
         pathlib.Path FIVERR_DB "RESULTS_DIR/fiverr.sqlite"
         pathlib.Path FIVERR_CATALOGUE_DB "RESULTS_DIR/fiverr-catalogue.sqlite"
         pathlib.Path FREELANCEHUNT_API_DB "RESULTS_DIR/freelancehunt-api.sqlite"
@@ -492,7 +491,6 @@ erDiagram
 | FREELANCEHUNT_V2_WATCH | `pathlib.Path` |  | FREELANCEHUNT_DATA/v2 |
 | UPWORK_DB | `pathlib.Path` |  | RESULTS_DIR/upwork.sqlite (results.py, ADR-0011) |
 | UPWORK_CATALOGUE_DB | `pathlib.Path` |  | RESULTS_DIR/upwork-catalogue.sqlite |
-| UPWORK_API_DB | `pathlib.Path` |  | RESULTS_DIR/upwork-api.sqlite |
 | FIVERR_DB | `pathlib.Path` |  | RESULTS_DIR/fiverr.sqlite |
 | FIVERR_CATALOGUE_DB | `pathlib.Path` |  | RESULTS_DIR/fiverr-catalogue.sqlite |
 | FREELANCEHUNT_API_DB | `pathlib.Path` |  | RESULTS_DIR/freelancehunt-api.sqlite |

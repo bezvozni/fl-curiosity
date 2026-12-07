@@ -128,22 +128,6 @@ class ModularTests(unittest.TestCase):
                     raw["data"] if isinstance(raw["data"], list) else [raw["data"]],
                 )
 
-    def test_upwork_api_import_preserves_zero_and_unknown_native_fields(self):
-        from fl_curiosity.upwork.api import import_response, connect
-        from contextlib import closing
-
-        with tempfile.TemporaryDirectory(dir=STATE_TESTS) as temp:
-            root = Path(temp)
-            source = root / "api.json"
-            database = root / "api.sqlite"
-            item = {"uid": "~001", "budget": {"fixedBudget": 0}, "extra": {"retained": True}}
-            source.write_text(json.dumps([item]), encoding="utf-8")
-            self.assertFalse(import_response(source, database)["network"])
-            with closing(connect(database)) as db:
-                budget, raw = db.execute("SELECT fixed_budget,raw_json FROM upwork_job").fetchone()
-                self.assertEqual(budget, 0)
-                self.assertEqual(json.loads(raw), item)
-
     def test_api_resource_keeps_zero_and_rejects_other_identity(self):
         raw = {
             "data": {
