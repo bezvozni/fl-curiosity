@@ -104,8 +104,8 @@ class Store:
     def __init__(self, path, *, keep_bodies=None):
         """keep_bodies=None stores every response body as is (the old behaviour).
 
-        A set of task kinds keeps only those bodies, compressed; other responses keep their
-        status, time and sha256 with an empty body. The page's data is taken at collection
+        A set of task kinds keeps only those bodies, compressed, and only the latest done one of
+        each run; other responses keep their status, time and sha256 with an empty body. The page's data is taken at collection
         time, so a later re-parse needs a parser fix and a fresh request, not an archive.
         """
         self.keep_bodies = None if keep_bodies is None else frozenset(keep_bodies)
@@ -300,6 +300,14 @@ class Store:
                     self.kept(row["kind"], body),
                 ),
             )
+            if self.keep_bodies is not None and row["kind"] in self.keep_bodies:
+                # Raw pages are not an archive (Ars, 2026-12-05): a run keeps only its latest
+                # done body, the one a restart resumes from. Failed pages keep theirs.
+                self.db.execute(
+                    "UPDATE responses SET body=X'' WHERE length(body)>0 AND task_id IN "
+                    "(SELECT id FROM tasks WHERE run_id=? AND kind=? AND status='done' AND id<>?)",
+                    (row["run_id"], row["kind"], task["id"]),
+                )
             for record in page.records:
                 if not record.id or not record.title or not record.url:
                     raise ParseError("Record requires ID, title and URL")

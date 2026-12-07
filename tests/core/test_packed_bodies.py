@@ -7,7 +7,7 @@ import sqlite3
 import tempfile
 import unittest
 
-from fl_curiosity.model import Page, Record
+from fl_curiosity.model import Page, Record, Request
 from fl_curiosity.store import PACKED, Store, pack, unpack
 
 
@@ -46,6 +46,23 @@ class PackedBodies(unittest.TestCase):
                 stored = plain.execute("SELECT body FROM responses").fetchone()[0]
             self.assertTrue(stored.startswith(PACKED))
             self.assertLess(len(stored), len(body) // 10)
+
+    def test_a_run_keeps_only_its_latest_done_listing_body(self):
+        first, second = b"<html>page 1</html>", b"<html>page 2</html>"
+        with tempfile.TemporaryDirectory() as folder:
+            store = Store(Path(folder) / "queue.sqlite", keep_bodies={"listing"})
+            source = "https://www.upwork.com/nx/search/jobs/?page=1"
+            run = store.start("upwork", source)
+            task = store.claim(run, "test")
+            following = Request(source.replace("page=1", "page=2"))
+            store.finish(task, Page(records=[], followups=[following]), first)
+            store.finish(store.claim(run, "test"), Page(records=[], followups=[]), second)
+            rows = store.db.execute(
+                "SELECT body, sha256 FROM responses ORDER BY task_id"
+            ).fetchall()
+            self.assertEqual([b"", second], [row["body"] for row in rows])
+            self.assertEqual(sha256(first).hexdigest(), rows[0]["sha256"])
+            store.db.close()
 
     def test_other_kinds_keep_only_the_receipt(self):
         body = b"<html>job page</html>"

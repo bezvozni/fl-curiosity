@@ -882,8 +882,8 @@ def main(argv=None):
             database=str(args.db.resolve()),
         )
         write_json(args.state / "worker.json", receipt)
-        # Job pages are not archived: their data is taken now. Search pages stay (compressed)
-        # because restarts resume pagination from the last one.
+        # Job pages are not archived: their data is taken now. Only the latest search page of
+        # each run stays (compressed): a restart resumes pagination from it.
         store = Store(args.db, keep_bodies=LISTING_BODIES)
 
         def checkpoint(state, result):
