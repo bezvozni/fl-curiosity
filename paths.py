@@ -48,7 +48,8 @@ UPWORK_DETAILS_DB = RESULTS_DIR / "upwork-project-details.sqlite"
 UPWORK_CATALOGUE_DB = RESULTS_DIR / "upwork-catalogue.sqlite"
 UPWORK_API_DB = RESULTS_DIR / "upwork-api.sqlite"
 UPWORK_V2_DB = RESULTS_DIR / "upwork-v2.sqlite"
-# Fiverr: the one database, version 7 (keyed by the site's ids with snapshot journals); it
-# also holds the collector's queue and its media file list (fiverr/collect.py).
-FIVERR_V7_DB = RESULTS_DIR / "fiverr-v7.sqlite"
+# Fiverr: the one database in the shared layout of results.py (entities, versions, links,
+# files, queue); downloaded media files lie beside it in fiverr-files (Ars, 2026-12-06).
+FIVERR_DB = RESULTS_DIR / "fiverr.sqlite"
+FIVERR_FILES = RESULTS_DIR / "fiverr-files"
 FREELANCEHUNT_API_DB = RESULTS_DIR / "freelancehunt-api.sqlite"

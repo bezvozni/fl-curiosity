@@ -7,7 +7,8 @@ seller's reviews (kinds/reviews.py). Review and navigation links are never taken
 from urllib.parse import urlsplit
 
 from ...model import ParseError
-from ..db.core import gig_stub, seller_data, seller_name
+from ...results import Link, Seen
+from ..db.core import saving
 from ..discovery import DiscoveryResult, Gig, decode, native_id, unique_gigs
 from ...kind import Kind
 from ..urls import gig_url, seller_reviews_url, seller_url
@@ -62,22 +63,16 @@ def parse(body, url):
     }
 
 
-def save(db, data, observed_at):
-    username, seller_id = data["username"], data["seller_id"]
-    seller_name(db, username, seller_id, observed_at)
-    changed = seller_data(db, username, seller_id, {"profile": data["seller"]}, observed_at)
+def records(data):
+    username = data["username"]
+    items = [Seen("seller", username, {"seller_id": data["seller_id"], "profile": data["seller"]})]
     for gig in data["gigs"]:
-        gig_stub(
-            db,
-            int(gig["gig_id"]),
-            gig["url"],
-            username,
-            seller_id,
-            gig["title"],
-            (None, None, None),
-            observed_at,
-        )
-    return {"seller_snapshot": int(changed), "gigs": len(data["gigs"])}
+        items.append(Seen("gig", int(gig["gig_id"])))
+        items.append(Link("gig", int(gig["gig_id"]), "seller", "seller", username))
+    return items
+
+
+save = saving(records)
 
 
 def leads_to(data):

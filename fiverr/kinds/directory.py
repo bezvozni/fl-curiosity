@@ -8,6 +8,7 @@ Nothing of the directory itself is saved.
 
 from urllib.parse import urlencode, urlsplit
 
+from ..db.core import saving
 from ...kind import Kind
 from ..parsing.page import parse as parse_page
 
@@ -30,8 +31,11 @@ def parse(body, url):
     return {"url": url, "listings": [item.url for item in page.followups]}
 
 
-def save(db, data, observed_at):
-    return {"listings": len(data["listings"])}
+def records(data):
+    return []
+
+
+save = saving(records)
 
 
 def filtered(category_url):

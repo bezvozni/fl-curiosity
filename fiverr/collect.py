@@ -1,6 +1,7 @@
-"""Fiverr collector: one database (v7) holds the results and the queue of pages to fetch.
+"""Fiverr collector: one database holds the results and the queue of pages to fetch.
 
-Ars, 2026-12-06: Fiverr keeps one database. Its table ``queue`` lists every page URL once;
+Ars, 2026-12-06: Fiverr keeps one database, in the shared layout of results.py. Its table
+``queue`` lists every page URL once;
 each worker thread takes the next ready page, gets it from the site adapter (fetch.py),
 parses it with its entity in kinds/ and saves the entity and the pages it leads to in one
 transaction. Nothing else is written there, and no raw page is kept: a page that fails is
@@ -12,18 +13,19 @@ Order and refresh:
   a gig to its seller and portfolio, a seller to its gigs and reviews;
 - detail pages go before listings, so what a listing found is saved before the next listing;
 - a done page is fetched again once its refresh time (REFRESH) has passed; a URL that is
-  already queued is not reset by being found again, so a gig in v7 waits for its refresh;
+  already queued is not reset by being found again, so a known gig waits for its refresh;
 - media files: the best variant of every gallery and portfolio item goes to the queue as
-  kind "media"; media workers download it from the CDN into <directory>/media/<sha256>.<ext>
-  and note it in media_files; a file is fetched once;
-- a failed page waits store.RETRY_PAUSES (1 min ... 1 day) and is tried again; 404/410
-  end it at once and the last pause gives it up as 'failed', its incident kept (ADR-0008). One collector per database: a start resets 'running' pages.
+  kind "media"; media workers download it from the CDN into fiverr-files/<sha256>.<ext>
+  beside the database and note it in files; a file is fetched once;
+- a failed page waits results.RETRY_PAUSES (1 min ... 1 day) and is tried again; 404/410
+  end it at once and the last pause gives it up as 'failed', its incident kept (ADR-0008);
+- a worker that takes a page moves its ready_at on by results.IN_WORK; nothing else keeps
+  two workers apart, and a page fetched twice makes no new version (Ars, 2026-12-07).
 
     python -X utf8 -B run.py --module fl_curiosity.fiverr.collect --workers 4
 """
 
 import argparse
-from datetime import datetime, timezone
 import gzip
 import hashlib
 import json
@@ -39,10 +41,23 @@ from urllib.parse import urlsplit
 from .. import telemetry
 from ..artifacts import write_json
 from ..model import ParseError
-from ..paths import FIVERR_DATA, FIVERR_V7_DB
-from ..store import GONE_STATUSES, given_up, retry_pause
+from ..paths import FIVERR_DATA, FIVERR_DB, FIVERR_FILES
 from ..gateway import GatewayBusy, HTTPFailure, is_binary
-from .db.core import prepare, transaction
+from ..results import (
+    GONE_STATUSES,
+    given_up,
+    queue_add,
+    queue_counts,
+    queue_done,
+    queue_fail,
+    queue_later,
+    queue_next_ready,
+    queue_take,
+    save_file,
+    transaction,
+    utc,
+)
+from .db.core import prepare
 from .kinds import BY_KIND, kind_of
 from . import fetch
 from .fetch import MEDIA_HOSTS
@@ -91,31 +106,6 @@ INCIDENTS = "incidents"
 STATUS = "status.json"
 HEARTBEAT_SECONDS = 30
 
-ADD = """
-INSERT INTO queue(url,kind,status,attempts,ready_at,added_at) VALUES(?,?,'pending',0,?,?)
-ON CONFLICT(url) DO NOTHING
-"""
-NEXT = """
-SELECT url,kind,attempts FROM queue
-WHERE kind=? AND status IN ('pending','done') AND ready_at<=?
-ORDER BY ready_at LIMIT 1
-"""
-DONE = """
-UPDATE queue SET status='done',attempts=0,error=NULL,ready_at=?,done_at=? WHERE url=?
-"""
-SAVE_FILE = """
-INSERT INTO media_files(url,sha256,path,bytes,content_type,downloaded_at) VALUES(?,?,?,?,?,?)
-ON CONFLICT(url) DO UPDATE SET sha256=excluded.sha256, path=excluded.path,
-    bytes=excluded.bytes, content_type=excluded.content_type,
-    downloaded_at=excluded.downloaded_at
-"""
-FAILED = "UPDATE queue SET status=?,attempts=?,error=?,ready_at=? WHERE url=?"
-LATER = "UPDATE queue SET status='pending',ready_at=? WHERE url=?"
-
-
-def utc(moment=None):
-    return datetime.fromtimestamp(time.time() if moment is None else moment, timezone.utc)
-
 
 def queue_url(url):
     """The queue key of a page: gig pages without their tracking query."""
@@ -136,7 +126,7 @@ def add(db, urls, now, kind=None):
         else:
             kind_name = kind
         if kind_name is not None:
-            added += db.execute(ADD, (url, kind_name, now, utc(now).isoformat())).rowcount
+            added += queue_add(db, url, kind_name, now)
     return added
 
 
@@ -168,39 +158,23 @@ def media_wanted(kind, data):
 
 
 def start(database):
-    """Prepare v7, reset pages left running by a stopped collector and seed the directory."""
+    """Prepare the database and seed the directory."""
     prepare(database)
-    now = time.time()
     with transaction(database) as db:
-        db.execute("UPDATE queue SET status='pending' WHERE status='running'")
-        add(db, [DIRECTORY], now)
+        add(db, [DIRECTORY], time.time())
 
 
 def claim(database, now, kinds=ORDER):
-    """The next ready page of these kinds, marked running; None when none is ready."""
-    with transaction(database) as db:
-        for kind in kinds:
-            row = db.execute(NEXT, (kind, now)).fetchone()
-            if row is not None:
-                db.execute("UPDATE queue SET status='running' WHERE url=?", (row[0],))
-                return {"url": row[0], "kind": row[1], "attempts": row[2]}
-    return None
+    """The next ready page of these kinds; None when none is ready."""
+    return queue_take(database, now, kinds)
 
 
 def next_ready(database, kinds=ORDER):
-    marks = ",".join("?" * len(kinds))
-    with transaction(database) as db:
-        value = db.execute(
-            f"SELECT min(ready_at) FROM queue WHERE status IN ('pending','done') AND kind IN ({marks})",
-            kinds,
-        ).fetchone()[0]
-    return value
+    return queue_next_ready(database, kinds)
 
 
 def counts(database):
-    with transaction(database) as db:
-        rows = db.execute("SELECT status,count(*) FROM queue GROUP BY status").fetchall()
-    return dict(rows)
+    return queue_counts(database)
 
 
 def save(database, task, body, now):
@@ -213,13 +187,14 @@ def save(database, task, body, now):
         saved["queued"] = add(db, kind.leads_to(data), now)
         saved["media_queued"] = add(db, media_wanted(kind.kind, data), now, "media")
         saved["complete"] = bool(kind.complete(data))
-        db.execute(DONE, (now + REFRESH[kind.kind], observed_at, task["url"]))
+        queue_done(db, task["url"], now + REFRESH[kind.kind], observed_at)
     return saved
 
 
-def save_media(database, directory, task, data, content_type, now):
+def save_media(database, files, task, data, content_type, now):
+    """Write a downloaded file into files/<sha256>.<ext> (once) and note it by URL."""
     digest = hashlib.sha256(data).hexdigest()
-    folder = Path(directory) / "media"
+    folder = Path(files)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / (digest + EXTENSIONS.get(content_type, ".bin"))
     if not path.exists():
@@ -228,23 +203,14 @@ def save_media(database, directory, task, data, content_type, now):
         temporary.replace(path)
     observed_at = utc(now).isoformat()
     with transaction(database) as db:
-        db.execute(
-            SAVE_FILE, (task["url"], digest, path.name, len(data), content_type, observed_at)
-        )
-        db.execute(DONE, (now + REFRESH["media"], observed_at, task["url"]))
+        save_file(db, task["url"], digest, path.name, len(data), content_type, observed_at)
+        queue_done(db, task["url"], now + REFRESH["media"], observed_at)
     return {"bytes": len(data)}
 
 
 def fail(database, task, error, status, now):
     """A page that did not work: pending after a pause, or given up (404/410, last attempt)."""
-    attempts = task["attempts"] + 1
-    status_name = "failed" if status in GONE_STATUSES or given_up(attempts) else "pending"
-    with transaction(database) as db:
-        db.execute(
-            FAILED,
-            (status_name, attempts, error[:500], now + retry_pause(attempts), task["url"]),
-        )
-    return attempts
+    return queue_fail(database, task, error, status, now)
 
 
 def incident(directory, task, error, status, body, headers, attempts, effective_url=None):
@@ -283,13 +249,14 @@ def incident(directory, task, error, status, body, headers, attempts, effective_
 
 
 class Collector:
-    """Page and media workers on one v7 database; the site adapter gets every page and file."""
+    """Page and media workers on one database; the site adapter gets every page and file."""
 
     def __init__(
         self,
         database,
         directory,
         *,
+        files=None,
         workers=4,
         media_workers=0,
         page=fetch.get,
@@ -297,6 +264,7 @@ class Collector:
     ):
         self.database = Path(database)
         self.directory = Path(directory)
+        self.files = Path(files) if files is not None else self.directory / "files"
         self.page = page
         self.media = media
         self.workers = workers
@@ -304,6 +272,7 @@ class Collector:
         self.stopping = threading.Event()
         self.lock = threading.Lock()
         self.totals = {"fetched": 0, "saved": 0, "failed": 0, "media": 0}
+        self.busy = 0  # pages being worked on now; idle (for tests) only when none is
 
     def count(self, name):
         with self.lock:
@@ -360,11 +329,16 @@ class Collector:
             with self.lock:
                 if self.budget is not None and self.budget <= 0:
                     return
+            with self.lock:
+                self.busy += 1
             task = claim(self.database, time.time(), kinds)
             if task is None:
+                with self.lock:
+                    self.busy -= 1
+                    busy = self.busy
                 if self.until_idle:
                     # Idle only when no other worker may still queue more work.
-                    if not counts(self.database).get("running"):
+                    if not busy:
                         return
                     self.stopping.wait(0.05)
                     continue
@@ -373,7 +347,11 @@ class Collector:
             with self.lock:
                 if self.budget is not None:
                     self.budget -= 1
-            self.one(task)
+            try:
+                self.one(task)
+            finally:
+                with self.lock:
+                    self.busy -= 1
 
     def idle(self, kinds):
         ready = next_ready(self.database, kinds)
@@ -387,7 +365,7 @@ class Collector:
             if task["kind"] == "media":
                 body, content_type = self.media(task["url"])
                 self.count("fetched")
-                save_media(self.database, self.directory, task, body, content_type, time.time())
+                save_media(self.database, self.files, task, body, content_type, time.time())
                 self.count("media")
                 return True
             response = self.page(task["url"])
@@ -397,8 +375,7 @@ class Collector:
             save(self.database, task, body, time.time())
         except GatewayBusy as error:
             # Nothing reached Fiverr: the page waits the gateway's retry_after, no attempt spent.
-            with transaction(self.database) as db:
-                db.execute(LATER, (time.time() + error.retry_after_seconds, task["url"]))
+            queue_later(self.database, task["url"], time.time() + error.retry_after_seconds)
             self.stopping.wait(error.retry_after_seconds)
             return False
         except HTTPFailure as error:
@@ -429,8 +406,9 @@ class Collector:
 
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--db", type=Path, default=FIVERR_V7_DB)
+    cli.add_argument("--db", type=Path, default=FIVERR_DB)
     cli.add_argument("--directory", type=Path, default=FIVERR_DATA / "collect")
+    cli.add_argument("--files", type=Path, default=FIVERR_FILES, help="downloaded media")
     cli.add_argument("--workers", type=int, default=4)
     cli.add_argument("--media-workers", type=int, default=2)
     cli.add_argument("--max-requests", type=int)
@@ -441,7 +419,11 @@ def main(argv=None):
         cli.error("invalid --max-requests")
     args.directory.mkdir(parents=True, exist_ok=True)
     collector = Collector(
-        args.db, args.directory, workers=args.workers, media_workers=args.media_workers
+        args.db,
+        args.directory,
+        files=args.files,
+        workers=args.workers,
+        media_workers=args.media_workers,
     )
     with telemetry.observe("fiverr", "fl_curiosity.fiverr.collect"):
         result = collector.run(

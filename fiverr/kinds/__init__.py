@@ -1,9 +1,10 @@
 """Every Fiverr entity, one module each (entity-map/fiverr.md lists their tables).
 
 A module holds what is specific to its page: URL match, parse (on the shared decoder in
-parsing/page.py), the SQL that saves it to the v7 database, what it leads to and when a page
-is complete, ending with a KIND row, plus the discovery call for the same page. A new kind is
-a new module here, its tables in db/schema_v7.sql, its URL rule in urls.py and one line below.
+parsing/page.py), ``records(data)`` - the entities and links the page saw (no SQL; the
+shared layout is results.py), what it leads to and when a page is complete, ending with a
+KIND row, plus the discovery call for the same page. A new page is a new module here, its URL
+rule in urls.py and one line below; a new entity kind is one line in db/core.py KINDS.
 """
 
 from . import directory, gig, listing, portfolio, reviews, seller, sitemap

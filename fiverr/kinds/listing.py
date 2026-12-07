@@ -1,8 +1,11 @@
-"""Category and search listings: cards, positions (ranks per filter group), next page.
+"""Category and search listings: the gigs of a page in order, the result count, next page.
 
 One listing is a category or search path with its filters and sort (seller_language,
-seller_location, filter=new or rating, ...) and without the page number; its positions are
-kept as a history in listing_positions, so ranks of one filter group compare over time.
+seller_location, filter=new or rating, ...). A listing page is an entity of its own
+(listing_page, keyed by the listing URL with its page number): its version is the ordered
+gig ids with the reported total, so a new version is written only when the order or the
+count changed, and ranks of one filter group compare over time. A card only names its gig,
+seller and categories; their data comes from their own pages.
 Also the discovery call for the same pages (parse_listing -> DiscoveryResult).
 """
 
@@ -10,32 +13,13 @@ import json
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from ...model import ParseError
-from ...snapshots import encode
-from ..db.core import category, gig_stub, seller_name, snapshot
+from ...results import Link, Seen
+from ..db.core import saving
 from ..discovery import DiscoveryResult, Followup, Gig, unique_gigs
 from ...kind import Kind
 from ..parsing.page import _decode, _listing
 from ..parsing.page import parse as parse_page
 from ..urls import category_listing_url, gig_url, page_url, search_url
-
-UPSERT_LISTING = """
-INSERT INTO listings(listing_url,path,filters_json,first_seen_at,last_seen_at) VALUES(?,?,?,?,?)
-ON CONFLICT(listing_url) DO UPDATE SET
-    first_seen_at=min(listings.first_seen_at, excluded.first_seen_at),
-    last_seen_at=max(listings.last_seen_at, excluded.last_seen_at)
-"""
-
-INSERT_PAGE = """
-INSERT INTO listing_pages(listing_url,page,observed_at,cards,reported_total,has_more)
-VALUES(?,?,?,?,?,?)
-ON CONFLICT(listing_url,page,observed_at) DO NOTHING
-"""
-
-INSERT_POSITION = """
-INSERT INTO listing_positions(listing_url,page,observed_at,position,rank,gig_id)
-VALUES(?,?,?,?,?,?)
-ON CONFLICT(listing_url,page,observed_at,position) DO NOTHING
-"""
 
 IGNORED_QUERY = ("page", "offset", "ref_ctx_id", "source", "search_in")
 
@@ -103,56 +87,49 @@ def parse(body, url):
     }
 
 
-def save(db, data, observed_at):
-    address, path, filters = listing_key(data["url"])
-    db.execute(UPSERT_LISTING, (address, path, encode(filters), observed_at, observed_at))
-    db.execute(
-        INSERT_PAGE,
-        (
-            address,
-            data["page"],
-            observed_at,
-            len(data["cards"]),
-            data["reported_total"],
-            int(data["has_more"]),
-        ),
-    )
-    changed = 0
+LEVELS = ("category_id", "sub_category_id", "nested_sub_category_id")
+ROLES = ("categoryId", "subCategoryId", "nestedSubCategoryId")
+
+
+def page_key(data):
+    """The listing URL (no tracking, filters sorted) with its page number."""
+    address, _, _ = listing_key(data["url"])
+    return address + ("&" if "?" in address else "?") + "page=" + str(data["page"])
+
+
+def records(data):
+    key = page_key(data)
+    version = {
+        "page": data["page"],
+        "page_size": data["page_size"],
+        "reported_total": data["reported_total"],
+        "has_more": data["has_more"],
+        "gig_ids": [card["gig_id"] for card in data["cards"]],
+    }
+    items = [Seen("listing_page", key, version)]
     for card in data["cards"]:
+        gig_id = card["gig_id"]
+        items.append(Seen("gig", gig_id))
         seller = card["card"]["seller"]
+        username = seller.get("seller_name")
+        if isinstance(username, str) and username:
+            items.append(Seen("seller", username))
+            items.append(Link("gig", gig_id, "seller", "seller", username))
         categories = card["card"]["categories"]
-        username = seller.get("seller_name") if isinstance(seller.get("seller_name"), str) else None
-        seller_id = seller.get("seller_id") if type(seller.get("seller_id")) is int else None
-        seller_name(db, username, seller_id, observed_at)
-        ids = [
-            value if type(value) is int else None
-            for value in (
-                categories.get("category_id"),
-                categories.get("sub_category_id"),
-                categories.get("nested_sub_category_id"),
-            )
-        ]
         parent = None
-        for level, value in zip(("categoryId", "subCategoryId", "nestedSubCategoryId"), ids):
-            if value:
-                category(db, value, parent, level, None, observed_at)
-                parent = value
-        gig_stub(
-            db, card["gig_id"], card["url"], username, seller_id, card["title"], ids, observed_at
-        )
-        rank = None
-        if data["page_size"]:
-            rank = (data["page"] - 1) * data["page_size"] + card["position"]
-        elif data["page"] == 1:
-            rank = card["position"]
-        db.execute(
-            INSERT_POSITION,
-            (address, data["page"], observed_at, card["position"], rank, card["gig_id"]),
-        )
-        card_data = {"title": card["title"], **card["card"], "source": card["source"]}
-        card_data.pop("position_on_page", None)
-        changed += snapshot(db, "gig_card", card["gig_id"], card_data, observed_at)
-    return {"cards": len(data["cards"]), "card_snapshots": changed}
+        for level, role in zip(LEVELS, ROLES):
+            value = categories.get(level)
+            if type(value) is not int or not value:
+                continue
+            items.append(Seen("category", value))
+            items.append(Link("gig", gig_id, role, "category", value))
+            if parent is not None:
+                items.append(Link("category", value, "parent", "category", parent))
+            parent = value
+    return items
+
+
+save = saving(records)
 
 
 def leads_to(data):
