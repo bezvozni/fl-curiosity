@@ -12,13 +12,13 @@
 
 | Страница | Файл | Задача очереди | Версии | Только id | Списки | Справочники | Ведёт к | Образцы |
 |---|---|---|---|---|---|---|---|---|
-| `head` | [upwork/kinds/head.py](../upwork/kinds/head.py) | `listing` | — | — | — | — | — | **нет** |
-| `job` | [upwork/kinds/job.py](../upwork/kinds/job.py) | `detail` | — | — | — | — | — | **нет** |
-| `search` | [upwork/kinds/search.py](../upwork/kinds/search.py) | `listing` | — | — | — | — | — | **нет** |
+| `head` | [upwork/kinds/head.py](../upwork/kinds/head.py) | `listing` | `job_card` | `job` | — | — | `job`, `search` | 1 |
+| `job` | [upwork/kinds/job.py](../upwork/kinds/job.py) | `detail` | `job` | — | `job_allowed_country`, `job_qualification`, `job_question`, `job_segment`, `job_skill`, `job_tool` | `category`, `skill`, `unmapped_field` | — | 4 |
+| `search` | [upwork/kinds/search.py](../upwork/kinds/search.py) | `listing` | `job_card` | `job` | — | — | `job`, `search` | 2 |
 | `category` | [upwork/kinds/category.py](../upwork/kinds/category.py) | `listing` | `job_card` | `job` | — | — | `job` | 1 |
 | `directory` | [upwork/kinds/directory.py](../upwork/kinds/directory.py) | `listing` | — | — | — | — | `category` | 1 |
 
-- **`head`** — The newest jobs of all Upwork (/nx/search/jobs/?sort=recency&page=1), read every minute.
+- **`head`** — The newest jobs of all Upwork (/nx/search/jobs/?sort=recency&page=1), read every 30 s.
 - **`job`** — Job page (/jobs/~id): the job, its terms, the client block and the page's server state.
 - **`search`** — Search and category pages: job cards, the next page and finer searches.
 - **`category`** — Public category pages (/freelance-jobs/<category>/): a sample of the category's jobs.
@@ -31,7 +31,11 @@
 | `category` | category_slug, name, group_slug, group_name |
 | `skill` | skill_uid, name |
 | `job` | job_id, first_seen_at, last_seen_at, current_version_id |
-| `job_version` | version_id, job_id, observed_at, last_seen_at, content_hash, availability, url, job_uid, title, description, posted_at, published_at, renewed, contract_type, budget_cents, hourly_min_cents, hourly_max_cents, currency, duration_label, duration_weeks, workload, experience_level, positions_to_hire, contract_to_hire, category_slug, occupation, proposals, proposals_range, interviewing, invites_sent, unanswered_invites, hired, client_last_active_at, client_country, client_city, client_timezone, client_payment_verified, client_phone_verified, client_spent_cents, client_rating, client_reviews, client_hires, client_active_hires, client_member_since, client_company_size, client_industry, client_is_enterprise, client_is_top, min_job_success_score, min_hours, english_level, rising_talent, portfolio_required, raw_tail |
+| `job_version` | version_id, job_id, observed_at, last_seen_at, content_hash, availability, url, job_uid, title, description, posted_at, published_at, renewed, contract_type, budget_cents, hourly_min_cents, hourly_max_cents, currency, duration_label, duration_weeks, workload, experience_level, positions_to_hire, contract_to_hire, category_slug, occupation, proposals, proposals_range, interviewing, invites_sent, unanswered_invites, hired, client_last_active_at, client_country, client_city, client_timezone, client_payment_verified, client_phone_verified, client_spent_cents, client_rating, client_reviews, client_hires, client_active_hires, client_member_since, client_company_size, client_industry, client_is_enterprise, client_is_top, min_job_success_score, min_hours, english_level, rising_talent, portfolio_required, local_market, location_check_required, deadline, hiring_now, job_status, client_hours, client_assignments, client_utc_offset_minutes |
 | `job_skill` | version_id, position, skill_uid, relevance |
+| `job_segment` | version_id, position, name, label, type, value |
+| `job_tool` | version_id, position, name |
+| `job_question` | version_id, position, question |
+| `job_qualification` | version_id, position, text |
 | `job_allowed_country` | version_id, country |
 | `job_card` | job_id, first_seen_at, last_seen_at, search_url, page, position, title, published_at, contract_type, budget_cents, hourly_min_cents, hourly_max_cents, duration_label, experience_level, client_payment_verified, client_reviews, premium |

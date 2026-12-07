@@ -1,0 +1,1469 @@
+{
+ "body": "upwork/samples/search-recency-page2.body.gz",
+ "expected": {
+  "cards": [
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": null,
+      "hourly_max": null,
+      "hourly_min": null,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": null,
+       "hourly_min": null,
+       "model": "hourly",
+       "symbol": null
+      },
+      "description": null,
+      "job_id": "~022129942182035723116",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "10 minutes ago",
+      "published_at": null,
+      "title": "Web Developer for Website Project",
+      "url": "https://www.upwork.com/jobs/~022129942182035723116"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "API Integration",
+        "prettyName": "API Integration",
+        "uid": "1110580482566246400"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Google Analytics",
+        "prettyName": "Google Analytics",
+        "uid": "1031626741842952192"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Web Development",
+        "prettyName": "Web Development",
+        "uid": "1031626795211276288"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Web Application",
+        "prettyName": "Web Application",
+        "uid": "1110580737240190976"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Web Design",
+        "prettyName": "Web Design",
+        "uid": "1031626795181916160"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "API",
+        "prettyName": "API",
+        "uid": "1110580482322976768"
+       }
+      ],
+      "ciphertext": "~022129942182035723116",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:12:43.777Z",
+      "description": "We are seeking a dedicated and motivated Web Developer to join our team and play a crucial role in bringing our website project to successful completion. The project has already been initiated and needs a skilled developer who can jump in, drive progress, and ensure its seamless execution until the final launch.\n\nResponsibilities:\n-Collaborate with the existing team to understand the project scope, objectives, and technical requirements.\n-Take ownership of the development process, from coding and testing to deployment and maintenance.\n-Ensure the project's steady advancement by resolving any technical challenges and roadblocks promptly.\n-Implement integrations with third-party platforms, including Clio Grow and Stripe, to enhance functionality and user experience.\n-Maintain and manage website and domain hosting, leveraging your proficiency in Linode and GoDaddy services.\n-Optimize website performance, ensuring fast loading times, responsiveness, and smooth user interactions.\n\nQualifications:\n-Proven experience as a Web Developer with a strong portfolio showcasing past projects.\n-Proficiency in Linode for website hosting and GoDaddy for domain hosting and management.\n-Expertise in integrating and working with third-party APIs, specifically Clio Grow and Stripe.\n-Solid understanding of web development technologies, including HTML, CSS, JavaScript, and relevant frameworks (e.g., React, Vue.js).\n-Detail-oriented mindset with a focus on delivering high-quality, polished work.\n-Effective problem-solving skills and the ability to work independently to overcome challenges.\n-Strong communication skills to collaborate effectively with the existing team.\n\nRequirements:\n-Previous experience in web development and a strong grasp of best practices.\n-Demonstrated ability to work on projects that are already in progress and see them through to completion.\n-Self-motivated and proactive attitude with a strong sense of ownership over tasks.\n-Reliable and committed to meeting deadlines and delivering results.\n-Availability for regular communication and updates on the project's status.\n\nHow to Apply:\nIf you're a skilled Web Developer with a passion for driving projects to successful outcomes, we want to hear from you. \n\nTo apply, please provide:\n-Your resume and a link to your portfolio showcasing relevant projects.\n-A brief cover letter outlining your experience with Linode, GoDaddy, Clio Grow, and Stripe integrations.\n-Details of your availability and your approach to managing projects already in progress.\n\nWe look forward to reviewing your applications and finding a dedicated Web Developer who shares our commitment to completing the website project with excellence.\n\nNote: All applications should be submitted through Upwork. Only shortlisted candidates will be contacted for further evaluation. Thank you for your interest!",
+      "durationLabel": "3 to 6 months",
+      "engagement": "usnuxt_Engagement_421.partTime",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 0,
+       "min": 0
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:12:47.573Z",
+      "renewedOn": null,
+      "tierText": "jsn_Intermediate_206",
+      "title": "Web Developer for Website Project",
+      "type": 2,
+      "uid": "2129942182035723116",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 10 minutes ago\nWeb Developer for Website Project\nHourly\nIntermediate\nEst. time:\n3 to 6 months, Less than 30 hrs/week\nWe are seeking a dedicated and motivated Web Developer to join our team and play a crucial role in bringing our website project to successful completion. The project has already been initiated and needs a skilled developer who can jump in, drive progress, and ensure its seamless execution until the final launch.\n\nResponsibilities:\n-Collaborate with the existing team to understand the project scope, objectives, and technical requirements.\n-Take ownership of the development process, from coding and testing to deployment and maintenance.\n-Ensure the project's steady advancement by resolving any technical challenges and roadblocks promptly.\n-Implement integrations with third-party platforms, including Clio Grow and Stripe, to enhance functionality and user experience.\n-Maintain and manage website and domain hosting, leveraging your proficiency in Linode and GoDaddy services.\n-Optimize website performance, ensuring fast loading times, responsiveness, and smooth user interactions.\n\nQualifications:\n-Proven experience as a Web Developer with a strong portfolio showcasing past projects.\n-Proficiency in Linode for website hosting and GoDaddy for domain hosting and management.\n-Expertise in integrating and working with third-party APIs, specifically Clio Grow and Stripe.\n-Solid understanding of web development technologies, including HTML, CSS, JavaScript, and relevant frameworks (e.g., React, Vue.js).\n-Detail-oriented mindset with a focus on delivering high-quality, polished work.\n-Effective problem-solving skills and the ability to work independently to overcome challenges.\n-Strong communication skills to collaborate effectively with the existing team.\n\nRequirements:\n-Previous experience in web development and a strong grasp of best practices.\n-Demonstrated ability to work on projects that are already in progress and see them through to completion.\n-Self-motivated and proactive attitude with a strong sense of ownership over tasks.\n-Reliable and committed to meeting deadlines and delivering results.\n-Availability for regular communication and updates on the project's status.\n\nHow to Apply:\nIf you're a skilled Web Developer with a passion for driving projects to successful outcomes, we want to hear from you. \n\nTo apply, please provide:\n-Your resume and a link to your portfolio showcasing relevant projects.\n-A brief cover letter outlining your experience with Linode, GoDaddy, Clio Grow, and Stripe integrations.\n-Details of your availability and your approach to managing projects already in progress.\n\nWe look forward to reviewing your applications and finding a dedicated Web Developer who shares our commitment to completing the website project with excellence.\n\nNote: All applications should be submitted through Upwork. Only shortlisted candidates will be contacted for further evaluation. Thank you for your interest!\nAPI Integration\nGoogle Analytics\nWeb Development\nWeb Application\nWeb Design\nAPI",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Web-Developer-for-Website-Project_~022129942182035723116/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 10 minutes ago\nWeb Developer for Website Project\nHourly\nIntermediate\nEst. time:\n3 to 6 months, Less than 30 hrs/week\nWe are seeking a dedicated and motivated Web Developer to join our team and play a crucial role in bringing our website project to successful completion. The project has already been initiated and needs a skilled developer who can jump in, drive progress, and ensure its seamless execution until the final launch.\n\nResponsibilities:\n-Collaborate with the existing team to understand the project scope, objectives, and technical requirements.\n-Take ownership of the development process, from coding and testing to deployment and maintenance.\n-Ensure the project's steady advancement by resolving any technical challenges and roadblocks promptly.\n-Implement integrations with third-party platforms, including Clio Grow and Stripe, to enhance functionality and user experience.\n-Maintain and manage website and domain hosting, leveraging your proficiency in Linode and GoDaddy services.\n-Optimize website performance, ensuring fast loading times, responsiveness, and smooth user interactions.\n\nQualifications:\n-Proven experience as a Web Developer with a strong portfolio showcasing past projects.\n-Proficiency in Linode for website hosting and GoDaddy for domain hosting and management.\n-Expertise in integrating and working with third-party APIs, specifically Clio Grow and Stripe.\n-Solid understanding of web development technologies, including HTML, CSS, JavaScript, and relevant frameworks (e.g., React, Vue.js).\n-Detail-oriented mindset with a focus on delivering high-quality, polished work.\n-Effective problem-solving skills and the ability to work independently to overcome challenges.\n-Strong communication skills to collaborate effectively with the existing team.\n\nRequirements:\n-Previous experience in web development and a strong grasp of best practices.\n-Demonstrated ability to work on projects that are already in progress and see them through to completion.\n-Self-motivated and proactive attitude with a strong sense of ownership over tasks.\n-Reliable and committed to meeting deadlines and delivering results.\n-Availability for regular communication and updates on the project's status.\n\nHow to Apply:\nIf you're a skilled Web Developer with a passion for driving projects to successful outcomes, we want to hear from you. \n\nTo apply, please provide:\n-Your resume and a link to your portfolio showcasing relevant projects.\n-A brief cover letter outlining your experience with Linode, GoDaddy, Clio Grow, and Stripe integrations.\n-Details of your availability and your approach to managing projects already in progress.\n\nWe look forward to reviewing your applications and finding a dedicated Web Developer who shares our commitment to completing the website project with excellence.\n\nNote: All applications should be submitted through Upwork. Only shortlisted candidates will be contacted for further evaluation. Thank you for your interest!\nAPI Integration\nGoogle Analytics\nWeb Development\nWeb Application\nWeb Design\nAPI",
+      "title": "Web Developer for Website Project",
+      "url": "https://www.upwork.com/jobs/~022129942182035723116"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "Responsibilities:\n-Collaborate with the existing team to understand the project scope, objectives, and technical requirements.\n-Take ownership of the development process, from coding and testing to deployment and maintenance.\n-Ensure the project's steady advancement by resolving any technical challenges and roadblocks promptly.\n-Implement integrations with third-party platforms, including Clio Grow and Stripe, to enhance functionality and user experience.\n-Maintain and manage website and domain hosting, leveraging your proficiency in Linode and GoDaddy services.\n-Optimize website performance, ensuring fast loading times, responsiveness, and smooth user interactions.\n\nQualifications:\n-Proven experience as a Web Developer with a strong portfolio showcasing past projects.\n-Proficiency in Linode for website hosting and GoDaddy for domain hosting and management.\n-Expertise in integrating and working with third-party APIs, specifically Clio Grow and Stripe.\n-Solid understanding of web development technologies, including HTML, CSS, JavaScript, and relevant frameworks (e.g., React, Vue.js).\n-Detail-oriented mindset with a focus on delivering high-quality, polished work.\n-Effective problem-solving skills and the ability to work independently to overcome challenges.\n-Strong communication skills to collaborate effectively with the existing team.\n\nRequirements:\n-Previous experience in web development and a strong grasp of best practices.\n-Demonstrated ability to work on projects that are already in progress and see them through to completion.\n-Self-motivated and proactive attitude with a strong sense of ownership over tasks.\n-Reliable and committed to meeting deadlines and delivering results.\n-Availability for regular communication and updates on the project's status.\n\nHow to Apply:\nIf you're a skilled Web Developer with a passion for driving projects to successful outcomes, we want to hear from you. \n\nTo apply, please provide:\n-Your resume and a link to your portfolio showcasing relevant projects.\n-A brief cover letter outlining your experience with Linode, GoDaddy, Clio Grow, and Stripe integrations.\n-Details of your availability and your approach to managing projects already in progress.\n\nWe look forward to reviewing your applications and finding a dedicated Web Developer who shares our commitment to completing the website project with excellence.\n\nNote: All applications should be submitted through Upwork. Only shortlisted candidates will be contacted for further evaluation. Thank you for your interest!\nAPI Integration\nGoogle Analytics\nWeb Development\nWeb Application\nWeb Design\nAPI",
+    "hourly_max": null,
+    "hourly_min": null,
+    "job_id": "~022129942182035723116",
+    "published_at": "2026-12-07T14:12:47.573Z",
+    "title": "Web Developer for Website Project",
+    "url": "https://www.upwork.com/jobs/~022129942182035723116"
+   },
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": "$",
+      "hourly_max": 5.0,
+      "hourly_min": 3.0,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": 5.0,
+       "hourly_min": 3.0,
+       "model": "hourly",
+       "symbol": "$"
+      },
+      "description": null,
+      "job_id": "~022129942015642528012",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "10 minutes ago",
+      "published_at": null,
+      "title": "Email List Building & Lead Generation Expert",
+      "url": "https://www.upwork.com/jobs/~022129942015642528012"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "List Building",
+        "prettyName": "List Building",
+        "uid": "1534904453491408896"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Prospect List",
+        "prettyName": "Prospect List",
+        "uid": "1534904229452660736"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Lead Generation Services",
+        "prettyName": "Lead Generation Services",
+        "uid": "1110580617434091520"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Email List",
+        "prettyName": "Email List",
+        "uid": "1534904245953052672"
+       }
+      ],
+      "ciphertext": "~022129942015642528012",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:12:04.088Z",
+      "description": "We are looking for an experienced lead generation specialist to build a targeted email list for our book.\n\nThe book focuses on breathing techniques, yoga, pranayama, stress management, mindfulness, and overall wellness.\n\nTarget Market: United States (USA)\n\nTarget Audience:\n•\tBook club leaders, librarians, and indie booksellers, for women 50+ who read memoir or Western romance\n•\tMemoir and romance reviewers on Goodreads and Bookstagram\n•\tTherapists and women's-empowerment coaches, for the healing and finding-your-voice themes (the book includes abuse and sexual content, so flag that)\n•\tCamino pilgrim groups, since she walked it more than once and gives it a full chapter\n•\tLocal media in Seattle and Oklahoma, where she lives and where the book is set\n\nRequirements:\n•\tFind relevant individuals, businesses, and organizations within the above niches.\n•\tCollect verified and active professional email addresses.\n•\tProvide contact names, email addresses, website URLs, and relevant details.\n•\tDeliver the list in an organized Excel or Google Sheet.",
+      "durationLabel": "Less than 1 month",
+      "engagement": "usnuxt_Engagement_421.notSure",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 5,
+       "min": 3
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:12:12.995Z",
+      "renewedOn": null,
+      "tierText": "jsn_EntryLevel_205",
+      "title": "Email List Building & Lead Generation Expert",
+      "type": 2,
+      "uid": "2129942015642528012",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 10 minutes ago\nEmail List Building & Lead Generation Expert\nHourly: $3.00 - $5.00\nEntry Level\nEst. time:\nLess than 1 month, Not sure\nWe are looking for an experienced lead generation specialist to build a targeted email list for our book.\n\nThe book focuses on breathing techniques, yoga, pranayama, stress management, mindfulness, and overall wellness.\n\nTarget Market: United States (USA)\n\nTarget Audience:\n•\tBook club leaders, librarians, and indie booksellers, for women 50+ who read memoir or Western romance\n•\tMemoir and romance reviewers on Goodreads and Bookstagram\n•\tTherapists and women's-empowerment coaches, for the healing and finding-your-voice themes (the book includes abuse and sexual content, so flag that)\n•\tCamino pilgrim groups, since she walked it more than once and gives it a full chapter\n•\tLocal media in Seattle and Oklahoma, where she lives and where the book is set\n\nRequirements:\n•\tFind relevant individuals, businesses, and organizations within the above niches.\n•\tCollect verified and active professional email addresses.\n•\tProvide contact names, email addresses, website URLs, and relevant details.\n•\tDeliver the list in an organized Excel or Google Sheet.\nList Building\nProspect List\nLead Generation Services\nEmail List",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Email-List-Building-Lead-Generation-Expert_~022129942015642528012/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 10 minutes ago\nEmail List Building & Lead Generation Expert\nHourly: $3.00 - $5.00\nEntry Level\nEst. time:\nLess than 1 month, Not sure\nWe are looking for an experienced lead generation specialist to build a targeted email list for our book.\n\nThe book focuses on breathing techniques, yoga, pranayama, stress management, mindfulness, and overall wellness.\n\nTarget Market: United States (USA)\n\nTarget Audience:\n•\tBook club leaders, librarians, and indie booksellers, for women 50+ who read memoir or Western romance\n•\tMemoir and romance reviewers on Goodreads and Bookstagram\n•\tTherapists and women's-empowerment coaches, for the healing and finding-your-voice themes (the book includes abuse and sexual content, so flag that)\n•\tCamino pilgrim groups, since she walked it more than once and gives it a full chapter\n•\tLocal media in Seattle and Oklahoma, where she lives and where the book is set\n\nRequirements:\n•\tFind relevant individuals, businesses, and organizations within the above niches.\n•\tCollect verified and active professional email addresses.\n•\tProvide contact names, email addresses, website URLs, and relevant details.\n•\tDeliver the list in an organized Excel or Google Sheet.\nList Building\nProspect List\nLead Generation Services\nEmail List",
+      "title": "Email List Building & Lead Generation Expert",
+      "url": "https://www.upwork.com/jobs/~022129942015642528012"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "The book focuses on breathing techniques, yoga, pranayama, stress management, mindfulness, and overall wellness.\n\nTarget Market: United States (USA)\n\nTarget Audience:\n•\tBook club leaders, librarians, and indie booksellers, for women 50+ who read memoir or Western romance\n•\tMemoir and romance reviewers on Goodreads and Bookstagram\n•\tTherapists and women's-empowerment coaches, for the healing and finding-your-voice themes (the book includes abuse and sexual content, so flag that)\n•\tCamino pilgrim groups, since she walked it more than once and gives it a full chapter\n•\tLocal media in Seattle and Oklahoma, where she lives and where the book is set\n\nRequirements:\n•\tFind relevant individuals, businesses, and organizations within the above niches.\n•\tCollect verified and active professional email addresses.\n•\tProvide contact names, email addresses, website URLs, and relevant details.\n•\tDeliver the list in an organized Excel or Google Sheet.\nList Building\nProspect List\nLead Generation Services\nEmail List",
+    "hourly_max": 5.0,
+    "hourly_min": 3.0,
+    "job_id": "~022129942015642528012",
+    "published_at": "2026-12-07T14:12:12.995Z",
+    "title": "Email List Building & Lead Generation Expert",
+    "url": "https://www.upwork.com/jobs/~022129942015642528012"
+   },
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": null,
+      "hourly_max": null,
+      "hourly_min": null,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": null,
+       "hourly_min": null,
+       "model": "hourly",
+       "symbol": null
+      },
+      "description": null,
+      "job_id": "~022129942010294790412",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "10 minutes ago",
+      "published_at": null,
+      "title": "Make.com Specialist",
+      "url": "https://www.upwork.com/jobs/~022129942010294790412"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Data Entry",
+        "prettyName": "Data Entry",
+        "uid": "1031626730136649728"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Email Communication",
+        "prettyName": "Email Communication",
+        "uid": "1110580557883363328"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Form Completion",
+        "prettyName": "Form Completion",
+        "uid": "1110580576568987648"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Zapier",
+        "prettyName": "Zapier",
+        "uid": "1031626797853687808"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Asana",
+        "prettyName": "Asana",
+        "uid": "1031626716266086400"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Slack",
+        "prettyName": "Slack",
+        "uid": "1031626780573155328"
+       }
+      ],
+      "ciphertext": "~022129942010294790412",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:12:02.819Z",
+      "description": "As we continue to grow, we are seeking a talented and experienced Make.com Specialist to join our team. If you are passionate about automation and have a keen eye for detail, this is an exciting opportunity to contribute to our success.\n\nPosition Overview:\nWe are looking for a Make.com Specialist who will be responsible for moving essential automation from Zapier to Make.com. The ideal candidate has a strong background in Make.com and Zapier automations and a proven track record of success in automation projects.",
+      "durationLabel": "1 to 3 months",
+      "engagement": "usnuxt_Engagement_421.partTime",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 0,
+       "min": 0
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:12:05.725Z",
+      "renewedOn": null,
+      "tierText": "jsn_Intermediate_206",
+      "title": "Make.com Specialist",
+      "type": 2,
+      "uid": "2129942010294790412",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 10 minutes ago\nMake.com Specialist\nHourly\nIntermediate\nEst. time:\n1 to 3 months, Less than 30 hrs/week\nAs we continue to grow, we are seeking a talented and experienced Make.com Specialist to join our team. If you are passionate about automation and have a keen eye for detail, this is an exciting opportunity to contribute to our success.\n\nPosition Overview:\nWe are looking for a Make.com Specialist who will be responsible for moving essential automation from Zapier to Make.com. The ideal candidate has a strong background in Make.com and Zapier automations and a proven track record of success in automation projects.\nData Entry\nEmail Communication\nForm Completion\nZapier\nAsana\nSlack",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Make-com-Specialist_~022129942010294790412/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 10 minutes ago\nMake.com Specialist\nHourly\nIntermediate\nEst. time:\n1 to 3 months, Less than 30 hrs/week\nAs we continue to grow, we are seeking a talented and experienced Make.com Specialist to join our team. If you are passionate about automation and have a keen eye for detail, this is an exciting opportunity to contribute to our success.\n\nPosition Overview:\nWe are looking for a Make.com Specialist who will be responsible for moving essential automation from Zapier to Make.com. The ideal candidate has a strong background in Make.com and Zapier automations and a proven track record of success in automation projects.\nData Entry\nEmail Communication\nForm Completion\nZapier\nAsana\nSlack",
+      "title": "Make.com Specialist",
+      "url": "https://www.upwork.com/jobs/~022129942010294790412"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "Position Overview:\nWe are looking for a Make.com Specialist who will be responsible for moving essential automation from Zapier to Make.com. The ideal candidate has a strong background in Make.com and Zapier automations and a proven track record of success in automation projects.\nData Entry\nEmail Communication\nForm Completion\nZapier\nAsana\nSlack",
+    "hourly_max": null,
+    "hourly_min": null,
+    "job_id": "~022129942010294790412",
+    "published_at": "2026-12-07T14:12:05.725Z",
+    "title": "Make.com Specialist",
+    "url": "https://www.upwork.com/jobs/~022129942010294790412"
+   },
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": "$",
+      "hourly_max": 80.0,
+      "hourly_min": 44.0,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": 80.0,
+       "hourly_min": 44.0,
+       "model": "hourly",
+       "symbol": "$"
+      },
+      "description": null,
+      "job_id": "~022129941815495623872",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "11 minutes ago",
+      "published_at": null,
+      "title": "Agricultural Drone Operator — Multispectral Orchard Mapping POC | California",
+      "url": "https://www.upwork.com/jobs/~022129941815495623872"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "API Integration",
+        "prettyName": "API Integration",
+        "uid": "1110580482566246400"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Digital Mapping",
+        "prettyName": "Digital Mapping",
+        "uid": "1031626731831148544"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Data Visualization",
+        "prettyName": "Data Visualization",
+        "uid": "1052162208890146823"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Multidimensional Expressions",
+        "prettyName": "Multidimensional Expressions",
+        "uid": "1031626757236047872"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Drone",
+        "prettyName": "Drone",
+        "uid": "1031626733089439744"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Building Information Modeling",
+        "prettyName": "Building Information Modeling",
+        "uid": "1031626719537643520"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "3D Modeling",
+        "prettyName": "3D Modeling",
+        "uid": "1031626786457763840"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "ArcGIS",
+        "prettyName": "ArcGIS",
+        "uid": "1031626715477557248"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Architectural Design",
+        "prettyName": "Architectural Design",
+        "uid": "1052162208781094925"
+       }
+      ],
+      "ciphertext": "~022129941815495623872",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:11:16.277Z",
+      "description": "We’re developing a proof of concept for a managed agricultural mapping service and are looking for an experienced local drone operator in Northern or Central California.\n\nThe proposed service combines local multispectral capture with centralized processing, quality checks, and consistent reporting for orchard advisers and growers. We’re looking for a practical capture partner who can help us validate flight requirements, costs, and data quality.\n\nInitial engagement\n\nStart with a paid consultation and capture plan covering:\n- Your service area, equipment, and orchard mapping experience.\n- Recommended flight specifications, calibration workflow, and seasonal timing.\n- Realistic acreage per day, including travel between nearby orchard blocks.\n- Pricing, minimum charges, turnaround, and weather/reflight arrangements.\n- Requirements for handing raw imagery to a separate processing team.\nA subsequent paid field assignment will depend on confirmation of the site, landowner permission, project scope, contracts, and insurance arrangements. No flight is currently booked.\n\nPotential field scope\n\nFor planning and pricing, we are evaluating approximately 500 orchard acres, with a possible expansion to 1,000 acres. Please distinguish a single capture from three seasonal visits during the 2027 growing season. These are planning scenarios; final acreage and dates remain open.\n\nWe are primarily interested in capture-only support. Please price processing separately if you also offer it.\n\nRequired experience and equipment\n- Current FAA Part 107 remote pilot credentials.\n- Own or have reliable access to a multispectral drone with green, red, red-edge, and near-infrared bands, plus RGB imagery.\n- Experience capturing agricultural mapping data; orchard experience strongly preferred.\n- Documented calibration and image-quality procedures.\n- Ability to provide aviation liability insurance documentation before field work.\n- Ability to deliver original imagery and supporting metadata for independent processing.\n- Willingness to follow an agreed capture specification across repeat visits.\nExpected field deliverables\n- Original multispectral and RGB images with geotags and timestamps.\n- Calibration images and relevant sensor metadata.\n- Flight logs and a brief capture summary identifying any gaps or issues.\n- RTK/ground-control information, if used.\n- Organized upload with a file manifest.\nProcessed orthomosaics, NDVI/NDRE layers, and other outputs may be added as separately priced deliverables. Agronomic diagnosis and treatment recommendations are outside the capture scope.\n\nPlease answer these questions\n1. Where are you based, and which California counties can you cover economically?\n2. What aircraft, multispectral sensor, and positioning equipment do you use?\n3. What comparable agricultural or orchard projects have you completed? Please share an existing sample you have permission to show.\n4. What daily coverage is realistic for 500–1,000 acres across nearby orchard blocks?\n5. What are your paid consultation rate, capture minimum/day or per-acre rates, travel charges, and optional processing fees?\n6. Can you provide raw imagery for third-party processing, and what data-use restrictions would apply?\n7. What are your turnaround, weather-rescheduling, and reflight terms?\nSuccessful validation may lead to recurring seasonal capture assignments. Future volume is not guaranteed.",
+      "durationLabel": "More than 6 months",
+      "engagement": "usnuxt_Engagement_421.fullTime",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 80,
+       "min": 44
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:11:33.082Z",
+      "renewedOn": null,
+      "tierText": "jsn_Intermediate_206",
+      "title": "Agricultural Drone Operator — Multispectral Orchard Mapping POC | California",
+      "type": 2,
+      "uid": "2129941815495623872",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 11 minutes ago\nAgricultural Drone Operator — Multispectral Orchard Mapping POC | California\nHourly: $44.00 - $80.00\nIntermediate\nEst. time:\nMore than 6 months, 30+ hrs/week\nWe’re developing a proof of concept for a managed agricultural mapping service and are looking for an experienced local drone operator in Northern or Central California.\n\nThe proposed service combines local multispectral capture with centralized processing, quality checks, and consistent reporting for orchard advisers and growers. We’re looking for a practical capture partner who can help us validate flight requirements, costs, and data quality.\n\nInitial engagement\n\nStart with a paid consultation and capture plan covering:\n- Your service area, equipment, and orchard mapping experience.\n- Recommended flight specifications, calibration workflow, and seasonal timing.\n- Realistic acreage per day, including travel between nearby orchard blocks.\n- Pricing, minimum charges, turnaround, and weather/reflight arrangements.\n- Requirements for handing raw imagery to a separate processing team.\nA subsequent paid field assignment will depend on confirmation of the site, landowner permission, project scope, contracts, and insurance arrangements. No flight is currently booked.\n\nPotential field scope\n\nFor planning and pricing, we are evaluating approximately 500 orchard acres, with a possible expansion to 1,000 acres. Please distinguish a single capture from three seasonal visits during the 2027 growing season. These are planning scenarios; final acreage and dates remain open.\n\nWe are primarily interested in capture-only support. Please price processing separately if you also offer it.\n\nRequired experience and equipment\n- Current FAA Part 107 remote pilot credentials.\n- Own or have reliable access to a multispectral drone with green, red, red-edge, and near-infrared bands, plus RGB imagery.\n- Experience capturing agricultural mapping data; orchard experience strongly preferred.\n- Documented calibration and image-quality procedures.\n- Ability to provide aviation liability insurance documentation before field work.\n- Ability to deliver original imagery and supporting metadata for independent processing.\n- Willingness to follow an agreed capture specification across repeat visits.\nExpected field deliverables\n- Original multispectral and RGB images with geotags and timestamps.\n- Calibration images and relevant sensor metadata.\n- Flight logs and a brief capture summary identifying any gaps or issues.\n- RTK/ground-control information, if used.\n- Organized upload with a file manifest.\nProcessed orthomosaics, NDVI/NDRE layers, and other outputs may be added as separately priced deliverables. Agronomic diagnosis and treatment recommendations are outside the capture scope.\n\nPlease answer these questions\n1. Where are you based, and which California counties can you cover economically?\n2. What aircraft, multispectral sensor, and positioning equipment do you use?\n3. What comparable agricultural or orchard projects have you completed? Please share an existing sample you have permission to show.\n4. What daily coverage is realistic for 500–1,000 acres across nearby orchard blocks?\n5. What are your paid consultation rate, capture minimum/day or per-acre rates, travel charges, and optional processing fees?\n6. Can you provide raw imagery for third-party processing, and what data-use restrictions would apply?\n7. What are your turnaround, weather-rescheduling, and reflight terms?\nSuccessful validation may lead to recurring seasonal capture assignments. Future volume is not guaranteed.\nAPI Integration\nDigital Mapping\nData Visualization\nMultidimensional Expressions\nDrone\nBuilding Information Modeling\n3D Modeling\nArcGIS\nArchitectural Design",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Agricultural-Drone-Operator-Multispectral-Orchard-Mapping-POC-California_~022129941815495623872/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 11 minutes ago\nAgricultural Drone Operator — Multispectral Orchard Mapping POC | California\nHourly: $44.00 - $80.00\nIntermediate\nEst. time:\nMore than 6 months, 30+ hrs/week\nWe’re developing a proof of concept for a managed agricultural mapping service and are looking for an experienced local drone operator in Northern or Central California.\n\nThe proposed service combines local multispectral capture with centralized processing, quality checks, and consistent reporting for orchard advisers and growers. We’re looking for a practical capture partner who can help us validate flight requirements, costs, and data quality.\n\nInitial engagement\n\nStart with a paid consultation and capture plan covering:\n- Your service area, equipment, and orchard mapping experience.\n- Recommended flight specifications, calibration workflow, and seasonal timing.\n- Realistic acreage per day, including travel between nearby orchard blocks.\n- Pricing, minimum charges, turnaround, and weather/reflight arrangements.\n- Requirements for handing raw imagery to a separate processing team.\nA subsequent paid field assignment will depend on confirmation of the site, landowner permission, project scope, contracts, and insurance arrangements. No flight is currently booked.\n\nPotential field scope\n\nFor planning and pricing, we are evaluating approximately 500 orchard acres, with a possible expansion to 1,000 acres. Please distinguish a single capture from three seasonal visits during the 2027 growing season. These are planning scenarios; final acreage and dates remain open.\n\nWe are primarily interested in capture-only support. Please price processing separately if you also offer it.\n\nRequired experience and equipment\n- Current FAA Part 107 remote pilot credentials.\n- Own or have reliable access to a multispectral drone with green, red, red-edge, and near-infrared bands, plus RGB imagery.\n- Experience capturing agricultural mapping data; orchard experience strongly preferred.\n- Documented calibration and image-quality procedures.\n- Ability to provide aviation liability insurance documentation before field work.\n- Ability to deliver original imagery and supporting metadata for independent processing.\n- Willingness to follow an agreed capture specification across repeat visits.\nExpected field deliverables\n- Original multispectral and RGB images with geotags and timestamps.\n- Calibration images and relevant sensor metadata.\n- Flight logs and a brief capture summary identifying any gaps or issues.\n- RTK/ground-control information, if used.\n- Organized upload with a file manifest.\nProcessed orthomosaics, NDVI/NDRE layers, and other outputs may be added as separately priced deliverables. Agronomic diagnosis and treatment recommendations are outside the capture scope.\n\nPlease answer these questions\n1. Where are you based, and which California counties can you cover economically?\n2. What aircraft, multispectral sensor, and positioning equipment do you use?\n3. What comparable agricultural or orchard projects have you completed? Please share an existing sample you have permission to show.\n4. What daily coverage is realistic for 500–1,000 acres across nearby orchard blocks?\n5. What are your paid consultation rate, capture minimum/day or per-acre rates, travel charges, and optional processing fees?\n6. Can you provide raw imagery for third-party processing, and what data-use restrictions would apply?\n7. What are your turnaround, weather-rescheduling, and reflight terms?\nSuccessful validation may lead to recurring seasonal capture assignments. Future volume is not guaranteed.\nAPI Integration\nDigital Mapping\nData Visualization\nMultidimensional Expressions\nDrone\nBuilding Information Modeling\n3D Modeling\nArcGIS\nArchitectural Design",
+      "title": "Agricultural Drone Operator — Multispectral Orchard Mapping POC | California",
+      "url": "https://www.upwork.com/jobs/~022129941815495623872"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "The proposed service combines local multispectral capture with centralized processing, quality checks, and consistent reporting for orchard advisers and growers. We’re looking for a practical capture partner who can help us validate flight requirements, costs, and data quality.\n\nInitial engagement\n\nStart with a paid consultation and capture plan covering:\n- Your service area, equipment, and orchard mapping experience.\n- Recommended flight specifications, calibration workflow, and seasonal timing.\n- Realistic acreage per day, including travel between nearby orchard blocks.\n- Pricing, minimum charges, turnaround, and weather/reflight arrangements.\n- Requirements for handing raw imagery to a separate processing team.\nA subsequent paid field assignment will depend on confirmation of the site, landowner permission, project scope, contracts, and insurance arrangements. No flight is currently booked.\n\nPotential field scope\n\nFor planning and pricing, we are evaluating approximately 500 orchard acres, with a possible expansion to 1,000 acres. Please distinguish a single capture from three seasonal visits during the 2027 growing season. These are planning scenarios; final acreage and dates remain open.\n\nWe are primarily interested in capture-only support. Please price processing separately if you also offer it.\n\nRequired experience and equipment\n- Current FAA Part 107 remote pilot credentials.\n- Own or have reliable access to a multispectral drone with green, red, red-edge, and near-infrared bands, plus RGB imagery.\n- Experience capturing agricultural mapping data; orchard experience strongly preferred.\n- Documented calibration and image-quality procedures.\n- Ability to provide aviation liability insurance documentation before field work.\n- Ability to deliver original imagery and supporting metadata for independent processing.\n- Willingness to follow an agreed capture specification across repeat visits.\nExpected field deliverables\n- Original multispectral and RGB images with geotags and timestamps.\n- Calibration images and relevant sensor metadata.\n- Flight logs and a brief capture summary identifying any gaps or issues.\n- RTK/ground-control information, if used.\n- Organized upload with a file manifest.\nProcessed orthomosaics, NDVI/NDRE layers, and other outputs may be added as separately priced deliverables. Agronomic diagnosis and treatment recommendations are outside the capture scope.\n\nPlease answer these questions\n1. Where are you based, and which California counties can you cover economically?\n2. What aircraft, multispectral sensor, and positioning equipment do you use?\n3. What comparable agricultural or orchard projects have you completed? Please share an existing sample you have permission to show.\n4. What daily coverage is realistic for 500–1,000 acres across nearby orchard blocks?\n5. What are your paid consultation rate, capture minimum/day or per-acre rates, travel charges, and optional processing fees?\n6. Can you provide raw imagery for third-party processing, and what data-use restrictions would apply?\n7. What are your turnaround, weather-rescheduling, and reflight terms?\nSuccessful validation may lead to recurring seasonal capture assignments. Future volume is not guaranteed.\nAPI Integration\nDigital Mapping\nData Visualization\nMultidimensional Expressions\nDrone\nBuilding Information Modeling\n3D Modeling\nArcGIS\nArchitectural Design",
+    "hourly_max": 80.0,
+    "hourly_min": 44.0,
+    "job_id": "~022129941815495623872",
+    "published_at": "2026-12-07T14:11:33.082Z",
+    "title": "Agricultural Drone Operator — Multispectral Orchard Mapping POC | California",
+    "url": "https://www.upwork.com/jobs/~022129941815495623872"
+   },
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": null,
+      "hourly_max": null,
+      "hourly_min": null,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": null,
+       "hourly_min": null,
+       "model": "hourly",
+       "symbol": null
+      },
+      "description": null,
+      "job_id": "~022129941805584483520",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "11 minutes ago",
+      "published_at": null,
+      "title": "Experienced Copywriter for Engaging and Informative Newsletters",
+      "url": "https://www.upwork.com/jobs/~022129941805584483520"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "SEO Audit",
+        "prettyName": "SEO Audit",
+        "uid": "1031626778861879296"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Content SEO",
+        "prettyName": "Content SEO",
+        "uid": "1204836450305163264"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "B2C Marketing",
+        "prettyName": "B2C Marketing",
+        "uid": "1045317610047045632"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Search Engine Marketing Strategy",
+        "prettyName": "Search Engine Marketing Strategy",
+        "uid": "1204836475588427776"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Newsletter",
+        "prettyName": "Newsletter",
+        "uid": "1110580640418877440"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Copywriting",
+        "prettyName": "Copywriting",
+        "uid": "1031626727318077440"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "English",
+        "prettyName": "English",
+        "uid": "1031626735228534784"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Creative Writing",
+        "prettyName": "Creative Writing",
+        "uid": "1031626728416985088"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Content Writing",
+        "prettyName": "Content Writing",
+        "uid": "1031626727099973632"
+       }
+      ],
+      "ciphertext": "~022129941805584483520",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:11:13.905Z",
+      "description": "We are on the lookout for a talented copywriter to join our team and help craft newsletters that resonate with our diverse audience. Our goal is to communicate effectively in English, making sure our content is not only informative but also relatable to a global audience.\n\nResponsibilities:\n1. Craft Engaging Content:\n-Develop compelling and engaging content for newsletters that capture the attention of our readers.\n-Ensure the content is not overly salesy but focuses on being informative and relatable.\n2. Efficient English Communication:\n-Emphasize the importance of clear and efficient English communication in all written materials.\n-Edit and refine content to maintain a high standard of language proficiency.\n3. Understand Diverse Audiences:\n-Tailor content to resonate with a diverse, international audience.\n-Research cultural nuances to create content that appeals to different regions and demographics.\n\nRequirements:\n1. Proven Experience:\n-Demonstrated experience as a copywriter with a portfolio showcasing previous work.\n-Experience in creating content for newsletters or similar platforms.\n2. Exceptional English Proficiency:\n-Native or near-native English proficiency is essential.\n-Strong attention to Canadian grammar, punctuation, and overall language quality.\n3. Creativity and Adaptability:\n-Ability to think creatively and adapt writing style to different topics and audiences.\n-Openness to feedback and a collaborative mindset.\n\nHow to Apply:\n-If you're passionate about creating content that speaks to a global audience and can seamlessly blend information with relatability, we want to hear from you! Please submit your Upwork proposal with the following:\n1. A brief introduction about yourself and your experience.\n2. Examples of previous newsletter or content writing work.\n3. Your approach to creating content that is both informative and relatable.\n\nJoin us in making a meaningful impact through effective and engaging communication. We look forward to reviewing your applications!",
+      "durationLabel": "3 to 6 months",
+      "engagement": "usnuxt_Engagement_421.partTime",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 0,
+       "min": 0
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:11:17.828Z",
+      "renewedOn": null,
+      "tierText": "jsn_Intermediate_206",
+      "title": "Experienced Copywriter for Engaging and Informative Newsletters",
+      "type": 2,
+      "uid": "2129941805584483520",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 11 minutes ago\nExperienced Copywriter for Engaging and Informative Newsletters\nHourly\nIntermediate\nEst. time:\n3 to 6 months, Less than 30 hrs/week\nWe are on the lookout for a talented copywriter to join our team and help craft newsletters that resonate with our diverse audience. Our goal is to communicate effectively in English, making sure our content is not only informative but also relatable to a global audience.\n\nResponsibilities:\n1. Craft Engaging Content:\n-Develop compelling and engaging content for newsletters that capture the attention of our readers.\n-Ensure the content is not overly salesy but focuses on being informative and relatable.\n2. Efficient English Communication:\n-Emphasize the importance of clear and efficient English communication in all written materials.\n-Edit and refine content to maintain a high standard of language proficiency.\n3. Understand Diverse Audiences:\n-Tailor content to resonate with a diverse, international audience.\n-Research cultural nuances to create content that appeals to different regions and demographics.\n\nRequirements:\n1. Proven Experience:\n-Demonstrated experience as a copywriter with a portfolio showcasing previous work.\n-Experience in creating content for newsletters or similar platforms.\n2. Exceptional English Proficiency:\n-Native or near-native English proficiency is essential.\n-Strong attention to Canadian grammar, punctuation, and overall language quality.\n3. Creativity and Adaptability:\n-Ability to think creatively and adapt writing style to different topics and audiences.\n-Openness to feedback and a collaborative mindset.\n\nHow to Apply:\n-If you're passionate about creating content that speaks to a global audience and can seamlessly blend information with relatability, we want to hear from you! Please submit your Upwork proposal with the following:\n1. A brief introduction about yourself and your experience.\n2. Examples of previous newsletter or content writing work.\n3. Your approach to creating content that is both informative and relatable.\n\nJoin us in making a meaningful impact through effective and engaging communication. We look forward to reviewing your applications!\nSEO Audit\nContent SEO\nB2C Marketing\nSearch Engine Marketing Strategy\nNewsletter\nCopywriting\nEnglish\nCreative Writing\nContent Writing",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Experienced-Copywriter-for-Engaging-and-Informative-Newsletters_~022129941805584483520/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 11 minutes ago\nExperienced Copywriter for Engaging and Informative Newsletters\nHourly\nIntermediate\nEst. time:\n3 to 6 months, Less than 30 hrs/week\nWe are on the lookout for a talented copywriter to join our team and help craft newsletters that resonate with our diverse audience. Our goal is to communicate effectively in English, making sure our content is not only informative but also relatable to a global audience.\n\nResponsibilities:\n1. Craft Engaging Content:\n-Develop compelling and engaging content for newsletters that capture the attention of our readers.\n-Ensure the content is not overly salesy but focuses on being informative and relatable.\n2. Efficient English Communication:\n-Emphasize the importance of clear and efficient English communication in all written materials.\n-Edit and refine content to maintain a high standard of language proficiency.\n3. Understand Diverse Audiences:\n-Tailor content to resonate with a diverse, international audience.\n-Research cultural nuances to create content that appeals to different regions and demographics.\n\nRequirements:\n1. Proven Experience:\n-Demonstrated experience as a copywriter with a portfolio showcasing previous work.\n-Experience in creating content for newsletters or similar platforms.\n2. Exceptional English Proficiency:\n-Native or near-native English proficiency is essential.\n-Strong attention to Canadian grammar, punctuation, and overall language quality.\n3. Creativity and Adaptability:\n-Ability to think creatively and adapt writing style to different topics and audiences.\n-Openness to feedback and a collaborative mindset.\n\nHow to Apply:\n-If you're passionate about creating content that speaks to a global audience and can seamlessly blend information with relatability, we want to hear from you! Please submit your Upwork proposal with the following:\n1. A brief introduction about yourself and your experience.\n2. Examples of previous newsletter or content writing work.\n3. Your approach to creating content that is both informative and relatable.\n\nJoin us in making a meaningful impact through effective and engaging communication. We look forward to reviewing your applications!\nSEO Audit\nContent SEO\nB2C Marketing\nSearch Engine Marketing Strategy\nNewsletter\nCopywriting\nEnglish\nCreative Writing\nContent Writing",
+      "title": "Experienced Copywriter for Engaging and Informative Newsletters",
+      "url": "https://www.upwork.com/jobs/~022129941805584483520"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "Responsibilities:\n1. Craft Engaging Content:\n-Develop compelling and engaging content for newsletters that capture the attention of our readers.\n-Ensure the content is not overly salesy but focuses on being informative and relatable.\n2. Efficient English Communication:\n-Emphasize the importance of clear and efficient English communication in all written materials.\n-Edit and refine content to maintain a high standard of language proficiency.\n3. Understand Diverse Audiences:\n-Tailor content to resonate with a diverse, international audience.\n-Research cultural nuances to create content that appeals to different regions and demographics.\n\nRequirements:\n1. Proven Experience:\n-Demonstrated experience as a copywriter with a portfolio showcasing previous work.\n-Experience in creating content for newsletters or similar platforms.\n2. Exceptional English Proficiency:\n-Native or near-native English proficiency is essential.\n-Strong attention to Canadian grammar, punctuation, and overall language quality.\n3. Creativity and Adaptability:\n-Ability to think creatively and adapt writing style to different topics and audiences.\n-Openness to feedback and a collaborative mindset.\n\nHow to Apply:\n-If you're passionate about creating content that speaks to a global audience and can seamlessly blend information with relatability, we want to hear from you! Please submit your Upwork proposal with the following:\n1. A brief introduction about yourself and your experience.\n2. Examples of previous newsletter or content writing work.\n3. Your approach to creating content that is both informative and relatable.\n\nJoin us in making a meaningful impact through effective and engaging communication. We look forward to reviewing your applications!\nSEO Audit\nContent SEO\nB2C Marketing\nSearch Engine Marketing Strategy\nNewsletter\nCopywriting\nEnglish\nCreative Writing\nContent Writing",
+    "hourly_max": null,
+    "hourly_min": null,
+    "job_id": "~022129941805584483520",
+    "published_at": "2026-12-07T14:11:17.828Z",
+    "title": "Experienced Copywriter for Engaging and Informative Newsletters",
+    "url": "https://www.upwork.com/jobs/~022129941805584483520"
+   },
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": "$",
+      "hourly_max": 10.0,
+      "hourly_min": 5.0,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": 10.0,
+       "hourly_min": 5.0,
+       "model": "hourly",
+       "symbol": "$"
+      },
+      "description": null,
+      "job_id": "~022129941639024477376",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "12 minutes ago",
+      "published_at": null,
+      "title": "Native Yoruba Speaker to check 60 prepared phrases and record audio",
+      "url": "https://www.upwork.com/jobs/~022129941639024477376"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Native Fluency",
+        "prettyName": "Native Fluency",
+        "uid": "1484275249895362560"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Yoruba",
+        "prettyName": "Yoruba",
+        "uid": "1062075112454467584"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Proofreading",
+        "prettyName": "Proofreading",
+        "uid": "1031626771307937792"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Voice-Over",
+        "prettyName": "Voice-Over",
+        "uid": "1031626794057842688"
+       }
+      ],
+      "ciphertext": "~022129941639024477376",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:10:34.228Z",
+      "description": "I am building a communication tool that helps carers speak respectfully with elderly people in their own language. I need a native Yoruba speaker to check and record a first batch of 60 short phrases.\n\nThe Yoruba wording for all 60 phrases is already prepared. I do not need you to translate from scratch. Your job is to check it, improve it, and record it.\n\nWHAT YOU WILL DO\n1. Check each phrase for correct meaning, grammar, tone marks (ẹ, ọ, ṣ) and respectful wording for speaking to elders.\n2. Correct anything that is wrong or unnatural, with a short note on what you changed.\n3. Mark any phrase you are not sure about as \"Not sure\". Please do not guess.\n4. Record clear audio of each phrase. Where it applies, record both versions: Màmá (to a woman) and Bàbá (to a man).\n\nRULES\n- I will supply the written Yoruba standard.\n- No AI, machine translation or synthetic voice. The work must be done by you, a native speaker, in your own voice.\n- You will sign a short agreement before starting, and the work is confidential.\n\nTIMING\nI would like to start today. The first batch should take up to 3 hours. If the first batch goes well, there is more work.\n\nHOW TO APPLY\nPlease include:\n1. Your hourly rate.\n2. How many phrases per hour you can check and record.\n3. A 10-second voice clip saying \"Good morning, Màmá. How are you today?\" in Yoruba.\n4. A line on your Yoruba background (where you grew up, which dialect you speak).",
+      "durationLabel": "Less than 1 month",
+      "engagement": "usnuxt_Engagement_421.partTime",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 10,
+       "min": 5
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:10:39.623Z",
+      "renewedOn": null,
+      "tierText": "jsn_Intermediate_206",
+      "title": "Native Yoruba Speaker to check 60 prepared phrases and record audio",
+      "type": 2,
+      "uid": "2129941639024477376",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 12 minutes ago\nNative Yoruba Speaker to check 60 prepared phrases and record audio\nHourly: $5.00 - $10.00\nIntermediate\nEst. time:\nLess than 1 month, Less than 30 hrs/week\nI am building a communication tool that helps carers speak respectfully with elderly people in their own language. I need a native Yoruba speaker to check and record a first batch of 60 short phrases.\n\nThe Yoruba wording for all 60 phrases is already prepared. I do not need you to translate from scratch. Your job is to check it, improve it, and record it.\n\nWHAT YOU WILL DO\n1. Check each phrase for correct meaning, grammar, tone marks (ẹ, ọ, ṣ) and respectful wording for speaking to elders.\n2. Correct anything that is wrong or unnatural, with a short note on what you changed.\n3. Mark any phrase you are not sure about as \"Not sure\". Please do not guess.\n4. Record clear audio of each phrase. Where it applies, record both versions: Màmá (to a woman) and Bàbá (to a man).\n\nRULES\n- I will supply the written Yoruba standard.\n- No AI, machine translation or synthetic voice. The work must be done by you, a native speaker, in your own voice.\n- You will sign a short agreement before starting, and the work is confidential.\n\nTIMING\nI would like to start today. The first batch should take up to 3 hours. If the first batch goes well, there is more work.\n\nHOW TO APPLY\nPlease include:\n1. Your hourly rate.\n2. How many phrases per hour you can check and record.\n3. A 10-second voice clip saying \"Good morning, Màmá. How are you today?\" in Yoruba.\n4. A line on your Yoruba background (where you grew up, which dialect you speak).\nNative Fluency\nYoruba\nProofreading\nVoice-Over",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Native-Yoruba-Speaker-check-prepared-phrases-and-record-audio_~022129941639024477376/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 12 minutes ago\nNative Yoruba Speaker to check 60 prepared phrases and record audio\nHourly: $5.00 - $10.00\nIntermediate\nEst. time:\nLess than 1 month, Less than 30 hrs/week\nI am building a communication tool that helps carers speak respectfully with elderly people in their own language. I need a native Yoruba speaker to check and record a first batch of 60 short phrases.\n\nThe Yoruba wording for all 60 phrases is already prepared. I do not need you to translate from scratch. Your job is to check it, improve it, and record it.\n\nWHAT YOU WILL DO\n1. Check each phrase for correct meaning, grammar, tone marks (ẹ, ọ, ṣ) and respectful wording for speaking to elders.\n2. Correct anything that is wrong or unnatural, with a short note on what you changed.\n3. Mark any phrase you are not sure about as \"Not sure\". Please do not guess.\n4. Record clear audio of each phrase. Where it applies, record both versions: Màmá (to a woman) and Bàbá (to a man).\n\nRULES\n- I will supply the written Yoruba standard.\n- No AI, machine translation or synthetic voice. The work must be done by you, a native speaker, in your own voice.\n- You will sign a short agreement before starting, and the work is confidential.\n\nTIMING\nI would like to start today. The first batch should take up to 3 hours. If the first batch goes well, there is more work.\n\nHOW TO APPLY\nPlease include:\n1. Your hourly rate.\n2. How many phrases per hour you can check and record.\n3. A 10-second voice clip saying \"Good morning, Màmá. How are you today?\" in Yoruba.\n4. A line on your Yoruba background (where you grew up, which dialect you speak).\nNative Fluency\nYoruba\nProofreading\nVoice-Over",
+      "title": "Native Yoruba Speaker to check 60 prepared phrases and record audio",
+      "url": "https://www.upwork.com/jobs/~022129941639024477376"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "The Yoruba wording for all 60 phrases is already prepared. I do not need you to translate from scratch. Your job is to check it, improve it, and record it.\n\nWHAT YOU WILL DO\n1. Check each phrase for correct meaning, grammar, tone marks (ẹ, ọ, ṣ) and respectful wording for speaking to elders.\n2. Correct anything that is wrong or unnatural, with a short note on what you changed.\n3. Mark any phrase you are not sure about as \"Not sure\". Please do not guess.\n4. Record clear audio of each phrase. Where it applies, record both versions: Màmá (to a woman) and Bàbá (to a man).\n\nRULES\n- I will supply the written Yoruba standard.\n- No AI, machine translation or synthetic voice. The work must be done by you, a native speaker, in your own voice.\n- You will sign a short agreement before starting, and the work is confidential.\n\nTIMING\nI would like to start today. The first batch should take up to 3 hours. If the first batch goes well, there is more work.\n\nHOW TO APPLY\nPlease include:\n1. Your hourly rate.\n2. How many phrases per hour you can check and record.\n3. A 10-second voice clip saying \"Good morning, Màmá. How are you today?\" in Yoruba.\n4. A line on your Yoruba background (where you grew up, which dialect you speak).\nNative Fluency\nYoruba\nProofreading\nVoice-Over",
+    "hourly_max": 10.0,
+    "hourly_min": 5.0,
+    "job_id": "~022129941639024477376",
+    "published_at": "2026-12-07T14:10:39.623Z",
+    "title": "Native Yoruba Speaker to check 60 prepared phrases and record audio",
+    "url": "https://www.upwork.com/jobs/~022129941639024477376"
+   },
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": null,
+      "hourly_max": null,
+      "hourly_min": null,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": null,
+       "hourly_min": null,
+       "model": "hourly",
+       "symbol": null
+      },
+      "description": null,
+      "job_id": "~022129941523852580498",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "12 minutes ago",
+      "published_at": null,
+      "title": "Seeking Part-Time ClickFunnels Expert for Immigration Law Firm",
+      "url": "https://www.upwork.com/jobs/~022129941523852580498"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Marketing Strategy",
+        "prettyName": "Marketing Strategy",
+        "uid": "1031626756493656064"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Lead Generation",
+        "prettyName": "Lead Generation",
+        "uid": "1031626753582809088"
+       }
+      ],
+      "ciphertext": "~022129941523852580498",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:10:06.851Z",
+      "description": "Are you a ClickFunnels whiz with a passion for helping businesses succeed? Do you thrive on crafting compelling sales funnels that convert leads into loyal clients? If so, we are looking for you! \n\nWe're a leading immigration law firm dedicated to helping individuals and businesses navigate the complexities of immigration law. Now, we're seeking a talented ClickFunnels expert to join our team on a part-time basis. In this role, you'll leverage your expertise in ClickFunnels strategy to create engaging sales funnels designed to promote and sell our immigration consultation services. \n\nResponsibilities: \n-Develop and implement ClickFunnels strategies to generate leads and drive conversions for our immigration consultation services. \n-Collaborate with our marketing team to design and optimize sales funnels for maximum effectiveness. \n-Analyze funnel performance metrics and adjust strategies as needed to improve results. \n-Stay updated on the latest trends and best practices in ClickFunnels strategy and funnel optimization. \n\nRequirements: \n-Proven experience in creating successful sales funnels using ClickFunnels. \n-Strong understanding of funnel optimization techniques and strategies. \n-Excellent analytical skills with the ability to interpret data and make data-driven decisions. \n-Creative thinker with a keen eye for design and user experience. \n-Excellent communication and collaboration skills. \n-Previous experience in the legal or immigration industry is a plus, but not required. \n\nBenefits: \n-Flexible part-time schedule. \n-Opportunity to work remotely. \n-Chance to make a meaningful impact by helping individuals and businesses navigate the immigration process. \n\nIf you're ready to put your ClickFunnels skills to work in a dynamic and rewarding environment, we want to hear from you! Apply now with your resume and a brief cover letter outlining your experience and why you'd be a great fit for our team.",
+      "durationLabel": "3 to 6 months",
+      "engagement": "usnuxt_Engagement_421.partTime",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 0,
+       "min": 0
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:10:12.632Z",
+      "renewedOn": null,
+      "tierText": "jsn_Intermediate_206",
+      "title": "Seeking Part-Time ClickFunnels Expert for Immigration Law Firm",
+      "type": 2,
+      "uid": "2129941523852580498",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 12 minutes ago\nSeeking Part-Time ClickFunnels Expert for Immigration Law Firm\nHourly\nIntermediate\nEst. time:\n3 to 6 months, Less than 30 hrs/week\nAre you a ClickFunnels whiz with a passion for helping businesses succeed? Do you thrive on crafting compelling sales funnels that convert leads into loyal clients? If so, we are looking for you! \n\nWe're a leading immigration law firm dedicated to helping individuals and businesses navigate the complexities of immigration law. Now, we're seeking a talented ClickFunnels expert to join our team on a part-time basis. In this role, you'll leverage your expertise in ClickFunnels strategy to create engaging sales funnels designed to promote and sell our immigration consultation services. \n\nResponsibilities: \n-Develop and implement ClickFunnels strategies to generate leads and drive conversions for our immigration consultation services. \n-Collaborate with our marketing team to design and optimize sales funnels for maximum effectiveness. \n-Analyze funnel performance metrics and adjust strategies as needed to improve results. \n-Stay updated on the latest trends and best practices in ClickFunnels strategy and funnel optimization. \n\nRequirements: \n-Proven experience in creating successful sales funnels using ClickFunnels. \n-Strong understanding of funnel optimization techniques and strategies. \n-Excellent analytical skills with the ability to interpret data and make data-driven decisions. \n-Creative thinker with a keen eye for design and user experience. \n-Excellent communication and collaboration skills. \n-Previous experience in the legal or immigration industry is a plus, but not required. \n\nBenefits: \n-Flexible part-time schedule. \n-Opportunity to work remotely. \n-Chance to make a meaningful impact by helping individuals and businesses navigate the immigration process. \n\nIf you're ready to put your ClickFunnels skills to work in a dynamic and rewarding environment, we want to hear from you! Apply now with your resume and a brief cover letter outlining your experience and why you'd be a great fit for our team.\nMarketing Strategy\nLead Generation",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Seeking-Part-Time-ClickFunnels-Expert-for-Immigration-Law-Firm_~022129941523852580498/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 12 minutes ago\nSeeking Part-Time ClickFunnels Expert for Immigration Law Firm\nHourly\nIntermediate\nEst. time:\n3 to 6 months, Less than 30 hrs/week\nAre you a ClickFunnels whiz with a passion for helping businesses succeed? Do you thrive on crafting compelling sales funnels that convert leads into loyal clients? If so, we are looking for you! \n\nWe're a leading immigration law firm dedicated to helping individuals and businesses navigate the complexities of immigration law. Now, we're seeking a talented ClickFunnels expert to join our team on a part-time basis. In this role, you'll leverage your expertise in ClickFunnels strategy to create engaging sales funnels designed to promote and sell our immigration consultation services. \n\nResponsibilities: \n-Develop and implement ClickFunnels strategies to generate leads and drive conversions for our immigration consultation services. \n-Collaborate with our marketing team to design and optimize sales funnels for maximum effectiveness. \n-Analyze funnel performance metrics and adjust strategies as needed to improve results. \n-Stay updated on the latest trends and best practices in ClickFunnels strategy and funnel optimization. \n\nRequirements: \n-Proven experience in creating successful sales funnels using ClickFunnels. \n-Strong understanding of funnel optimization techniques and strategies. \n-Excellent analytical skills with the ability to interpret data and make data-driven decisions. \n-Creative thinker with a keen eye for design and user experience. \n-Excellent communication and collaboration skills. \n-Previous experience in the legal or immigration industry is a plus, but not required. \n\nBenefits: \n-Flexible part-time schedule. \n-Opportunity to work remotely. \n-Chance to make a meaningful impact by helping individuals and businesses navigate the immigration process. \n\nIf you're ready to put your ClickFunnels skills to work in a dynamic and rewarding environment, we want to hear from you! Apply now with your resume and a brief cover letter outlining your experience and why you'd be a great fit for our team.\nMarketing Strategy\nLead Generation",
+      "title": "Seeking Part-Time ClickFunnels Expert for Immigration Law Firm",
+      "url": "https://www.upwork.com/jobs/~022129941523852580498"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "We're a leading immigration law firm dedicated to helping individuals and businesses navigate the complexities of immigration law. Now, we're seeking a talented ClickFunnels expert to join our team on a part-time basis. In this role, you'll leverage your expertise in ClickFunnels strategy to create engaging sales funnels designed to promote and sell our immigration consultation services. \n\nResponsibilities: \n-Develop and implement ClickFunnels strategies to generate leads and drive conversions for our immigration consultation services. \n-Collaborate with our marketing team to design and optimize sales funnels for maximum effectiveness. \n-Analyze funnel performance metrics and adjust strategies as needed to improve results. \n-Stay updated on the latest trends and best practices in ClickFunnels strategy and funnel optimization. \n\nRequirements: \n-Proven experience in creating successful sales funnels using ClickFunnels. \n-Strong understanding of funnel optimization techniques and strategies. \n-Excellent analytical skills with the ability to interpret data and make data-driven decisions. \n-Creative thinker with a keen eye for design and user experience. \n-Excellent communication and collaboration skills. \n-Previous experience in the legal or immigration industry is a plus, but not required. \n\nBenefits: \n-Flexible part-time schedule. \n-Opportunity to work remotely. \n-Chance to make a meaningful impact by helping individuals and businesses navigate the immigration process. \n\nIf you're ready to put your ClickFunnels skills to work in a dynamic and rewarding environment, we want to hear from you! Apply now with your resume and a brief cover letter outlining your experience and why you'd be a great fit for our team.\nMarketing Strategy\nLead Generation",
+    "hourly_max": null,
+    "hourly_min": null,
+    "job_id": "~022129941523852580498",
+    "published_at": "2026-12-07T14:10:12.632Z",
+    "title": "Seeking Part-Time ClickFunnels Expert for Immigration Law Firm",
+    "url": "https://www.upwork.com/jobs/~022129941523852580498"
+   },
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": "$",
+      "hourly_max": 5.0,
+      "hourly_min": 3.0,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": 5.0,
+       "hourly_min": 3.0,
+       "model": "hourly",
+       "symbol": "$"
+      },
+      "description": null,
+      "job_id": "~022129941510343103340",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "12 minutes ago",
+      "published_at": null,
+      "title": "Social Media Editor and Manager",
+      "url": "https://www.upwork.com/jobs/~022129941510343103340"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Social Media Marketing",
+        "prettyName": "Social Media Marketing",
+        "uid": "1031626781114220544"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Social Media Content",
+        "prettyName": "Social Media Content",
+        "uid": "1110580696895180800"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Social Media Management",
+        "prettyName": "Social Media Management",
+        "uid": "1031626781101637632"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Social Media Content Creation",
+        "prettyName": "Social Media Content Creation",
+        "uid": "1204836476859301888"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Facebook",
+        "prettyName": "Facebook",
+        "uid": "1052162208978227208"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Instagram",
+        "prettyName": "Instagram",
+        "uid": "1052162208978227206"
+       }
+      ],
+      "ciphertext": "~022129941510343103340",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:10:03.594Z",
+      "description": "Looking for someone who has great editing skills and also has a very quick turnaround time",
+      "durationLabel": "More than 6 months",
+      "engagement": "usnuxt_Engagement_421.fullTime",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 5,
+       "min": 3
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:10:05.803Z",
+      "renewedOn": null,
+      "tierText": "jsn_Intermediate_206",
+      "title": "Social Media Editor and Manager",
+      "type": 2,
+      "uid": "2129941510343103340",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 12 minutes ago\nSocial Media Editor and Manager\nHourly: $3.00 - $5.00\nIntermediate\nEst. time:\nMore than 6 months, 30+ hrs/week\nLooking for someone who has great editing skills and also has a very quick turnaround time\nSocial Media Marketing\nSocial Media Content\nSocial Media Management\nSocial Media Content Creation\nFacebook\nInstagram",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Social-Media-Editor-and-Manager_~022129941510343103340/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 12 minutes ago\nSocial Media Editor and Manager\nHourly: $3.00 - $5.00\nIntermediate\nEst. time:\nMore than 6 months, 30+ hrs/week\nLooking for someone who has great editing skills and also has a very quick turnaround time\nSocial Media Marketing\nSocial Media Content\nSocial Media Management\nSocial Media Content Creation\nFacebook\nInstagram",
+      "title": "Social Media Editor and Manager",
+      "url": "https://www.upwork.com/jobs/~022129941510343103340"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "",
+    "hourly_max": 5.0,
+    "hourly_min": 3.0,
+    "job_id": "~022129941510343103340",
+    "published_at": "2026-12-07T14:10:05.803Z",
+    "title": "Social Media Editor and Manager",
+    "url": "https://www.upwork.com/jobs/~022129941510343103340"
+   },
+   {
+    "budget": null,
+    "contract_model": "fixed",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": null,
+      "hourly_max": null,
+      "hourly_min": null,
+      "model": "fixed"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": null,
+       "hourly_min": null,
+       "model": "hourly",
+       "symbol": null
+      },
+      "description": null,
+      "job_id": "~022129941473707670258",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "12 minutes ago",
+      "published_at": null,
+      "title": "Children's Book Illustrator — 1 Cover + 13 Illustrations (Character Design Provided)",
+      "url": "https://www.upwork.com/jobs/~022129941473707670258"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Children's Book Illustration",
+        "prettyName": "Children's Book Illustration",
+        "uid": "1031626723950051328"
+       }
+      ],
+      "ciphertext": "~022129941473707670258",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:09:54.893Z",
+      "description": "Hello! I'm a first-time self-publishing author (pen name: Person 011 Delly) looking for an illustrator for my children's story collection, Ava the Aviator: 13 Animal Adventures, for ages 4–8, to be published on Amazon KDP.\n\nThe manuscript is finished and edited. I am NOT asking you to design the main character from scratch — Ava's design is already decided, and I will provide a reference image and a written character sheet. Your job is to draw Ava consistently, exactly as designed, in 14 illustrations.\n\nMeet Ava (must stay identical in every illustration):\n\n- Little girl, cheerful and kind, big brown eyes, freckles\n- Hair in THREE colors — blond, red, and brown, split evenly — in a high ponytail\n- Brown aviator helmet with golden stitching and silver wings on the sides\n- Blue-purple goggles with stars, worn up on the helmet\n- Wide gold bracelet with a wing engraving on her right wrist (it's magic — it lets her fly)\n- Blue t-shirt and blue pants, black boots, brown harness straps\n- A brown BACKPACK carrier — rescued animals ride in it, buckled in\n\nStyle: bright, warm, colorful children's book art matching the attached reference image (glossy 3D-style or a close painted equivalent — please tell me honestly if your style is different).\n\nThe 14 illustrations I need:\nCOVER — Ava flying toward the viewer over a green forest and river, animals looking up at her, happy and exciting. Leave clean space at the top for the title and author name. (Full wrap cover with spine/back comes later, once final page count is set — please quote the front cover now and the wrap as a separate line.)\n\n1. Ava the Aviator (origin) — Ava in the woods, kneeling by a glowing golden bracelet hidden in the leaves, wonder on her face.\n2. The Magical Helmet — Ava proudly trying on her new brown helmet and glowing goggles at home, her parents smiling.\n3. Ricky the Raccoon — Ricky stuck in a treehouse with a broken ladder, Ava flying in to help.\n4. Timmy the Turtle — Ava flying low and slow over a big pond, Timmy buckled in her backpack carrier looking scared but brave, his grandparents waiting on the far shore.\n5. Gary the Groundhog — Gary trapped under a fallen branch, Ava levering the branch up with a sturdy stick and a rock.\n6. Felix the Fox — Looking down into a dark well: Felix at the bottom looking up, Ava descending on a safety rope tied to a tree.\n7. Clara the Chipmunk — Clara clinging to a swaying branch over a wide gap in the treetops, Ava swooping in to reach her.\n8. Ollie the Owl — Ollie tangled in balloon string high in a pine tree, Ava carefully cutting him free with small scissors.\n9. Freddy the Fish — Dramatic rescue: Freddy in a net at the edge of a waterfall, Ava scooping him up just in time.\n10. Della the Dog — Ava trading a shiny star keychain with a raven at its nest, Della's pink collar with a heart tag visible in the nest.\n11. Bella the Bunny — A gentle scene: Ava flying slowly and carefully, sick little Bella resting in the backpack carrier, on the way to the animal hospital.\n12. Toby the Turkey's Family — Ava flying Mama and Papa Turkey over the forest in her carrier to visit Toby and Tilley at their new nest.\n13. Jack the Cat — The reunion in the park: Jack leaping from the carrier into the arms of his boy, James, lost-cat posters on a lamppost nearby, a heart-shaped cloud above.\n\nDeliverables:\n\n- 14 finished illustrations in the same consistent style\n- High-resolution files (300 DPI), sized for print with bleed; keep important details away from the edges (final trim size to be confirmed before you start final files)\n- Source / editable files (PSD, Procreate, or equivalent) included\n- Print-ready versions (PDF or TIFF) plus web versions (PNG/JPG)\n\nRights — very important, please read:\n\n- This is a book I will sell commercially. I require a written agreement (Upwork contract plus a simple signed statement is fine) assigning me the full copyright / commercial publishing rights to the finished illustrations, including use on the cover, inside the book, and in marketing.\n- If full assignment is not how you work, tell me exactly what license you offer instead, in your proposal. Proposals that don't mention rights will not be considered.\n- Please state clearly in your proposal whether you use AI tools in any part of your process. Hand-drawn / digitally painted work only for the final art, please.\n\nProcess:\n\n- Start with ONE paid test illustration (Chapter 4, Timmy the Turtle) so we can confirm Ava looks right in your style before committing to all 14.\n- Character sketch approval first, then rough sketches of all scenes, then final color — I approve at each stage.\n- Please include 2 rounds of revisions per illustration in your quote.\n\nPlease quote:\n\n- Your TOTAL fixed price for all 14 illustrations, broken down as: cover / each interior illustration / test illustration\n- Whether source files and commercial rights are included in that price, or extra (and how much)\n- Your timeline for the test piece, and for the full set\n- Links to 2–3 children's books you have illustrated (Amazon links are perfect)\n\nA note on budget: I am intentionally not stating a budget for this project. Please tell me what you charge — your total, all-in cost, with nothing left out. I will compare the quotes I receive, decide which is right for me, and I may wish to negotiate before we agree on a price. Proposals that ask me to name my budget first, or that do not include a price, will not be considered.\n\nThank you! Ava is inspired by real little girls in my life, and I can't wait to see her come to life in your art.\n— Person 011 Delly",
+      "durationLabel": "1 to 3 months",
+      "engagement": "usnuxt_Engagement_421.asNeeded",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 0,
+       "min": 0
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:10:00.379Z",
+      "renewedOn": null,
+      "tierText": "jsn_Intermediate_206",
+      "title": "Children's Book Illustrator — 1 Cover + 13 Illustrations (Character Design Provided)",
+      "type": 2,
+      "uid": "2129941473707670258",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 12 minutes ago\nChildren's Book Illustrator — 1 Cover + 13 Illustrations (Character Design Provided)\nHourly\nIntermediate\nEst. time:\n1 to 3 months, Hours to be determined\nHello! I'm a first-time self-publishing author (pen name: Person 011 Delly) looking for an illustrator for my children's story collection, Ava the Aviator: 13 Animal Adventures, for ages 4–8, to be published on Amazon KDP.\n\nThe manuscript is finished and edited. I am NOT asking you to design the main character from scratch — Ava's design is already decided, and I will provide a reference image and a written character sheet. Your job is to draw Ava consistently, exactly as designed, in 14 illustrations.\n\nMeet Ava (must stay identical in every illustration):\n\n- Little girl, cheerful and kind, big brown eyes, freckles\n- Hair in THREE colors — blond, red, and brown, split evenly — in a high ponytail\n- Brown aviator helmet with golden stitching and silver wings on the sides\n- Blue-purple goggles with stars, worn up on the helmet\n- Wide gold bracelet with a wing engraving on her right wrist (it's magic — it lets her fly)\n- Blue t-shirt and blue pants, black boots, brown harness straps\n- A brown BACKPACK carrier — rescued animals ride in it, buckled in\n\nStyle: bright, warm, colorful children's book art matching the attached reference image (glossy 3D-style or a close painted equivalent — please tell me honestly if your style is different).\n\nThe 14 illustrations I need:\nCOVER — Ava flying toward the viewer over a green forest and river, animals looking up at her, happy and exciting. Leave clean space at the top for the title and author name. (Full wrap cover with spine/back comes later, once final page count is set — please quote the front cover now and the wrap as a separate line.)\n\n1. Ava the Aviator (origin) — Ava in the woods, kneeling by a glowing golden bracelet hidden in the leaves, wonder on her face.\n2. The Magical Helmet — Ava proudly trying on her new brown helmet and glowing goggles at home, her parents smiling.\n3. Ricky the Raccoon — Ricky stuck in a treehouse with a broken ladder, Ava flying in to help.\n4. Timmy the Turtle — Ava flying low and slow over a big pond, Timmy buckled in her backpack carrier looking scared but brave, his grandparents waiting on the far shore.\n5. Gary the Groundhog — Gary trapped under a fallen branch, Ava levering the branch up with a sturdy stick and a rock.\n6. Felix the Fox — Looking down into a dark well: Felix at the bottom looking up, Ava descending on a safety rope tied to a tree.\n7. Clara the Chipmunk — Clara clinging to a swaying branch over a wide gap in the treetops, Ava swooping in to reach her.\n8. Ollie the Owl — Ollie tangled in balloon string high in a pine tree, Ava carefully cutting him free with small scissors.\n9. Freddy the Fish — Dramatic rescue: Freddy in a net at the edge of a waterfall, Ava scooping him up just in time.\n10. Della the Dog — Ava trading a shiny star keychain with a raven at its nest, Della's pink collar with a heart tag visible in the nest.\n11. Bella the Bunny — A gentle scene: Ava flying slowly and carefully, sick little Bella resting in the backpack carrier, on the way to the animal hospital.\n12. Toby the Turkey's Family — Ava flying Mama and Papa Turkey over the forest in her carrier to visit Toby and Tilley at their new nest.\n13. Jack the Cat — The reunion in the park: Jack leaping from the carrier into the arms of his boy, James, lost-cat posters on a lamppost nearby, a heart-shaped cloud above.\n\nDeliverables:\n\n- 14 finished illustrations in the same consistent style\n- High-resolution files (300 DPI), sized for print with bleed; keep important details away from the edges (final trim size to be confirmed before you start final files)\n- Source / editable files (PSD, Procreate, or equivalent) included\n- Print-ready versions (PDF or TIFF) plus web versions (PNG/JPG)\n\nRights — very important, please read:\n\n- This is a book I will sell commercially. I require a written agreement (Upwork contract plus a simple signed statement is fine) assigning me the full copyright / commercial publishing rights to the finished illustrations, including use on the cover, inside the book, and in marketing.\n- If full assignment is not how you work, tell me exactly what license you offer instead, in your proposal. Proposals that don't mention rights will not be considered.\n- Please state clearly in your proposal whether you use AI tools in any part of your process. Hand-drawn / digitally painted work only for the final art, please.\n\nProcess:\n\n- Start with ONE paid test illustration (Chapter 4, Timmy the Turtle) so we can confirm Ava looks right in your style before committing to all 14.\n- Character sketch approval first, then rough sketches of all scenes, then final color — I approve at each stage.\n- Please include 2 rounds of revisions per illustration in your quote.\n\nPlease quote:\n\n- Your TOTAL fixed price for all 14 illustrations, broken down as: cover / each interior illustration / test illustration\n- Whether source files and commercial rights are included in that price, or extra (and how much)\n- Your timeline for the test piece, and for the full set\n- Links to 2–3 children's books you have illustrated (Amazon links are perfect)\n\nA note on budget: I am intentionally not stating a budget for this project. Please tell me what you charge — your total, all-in cost, with nothing left out. I will compare the quotes I receive, decide which is right for me, and I may wish to negotiate before we agree on a price. Proposals that ask me to name my budget first, or that do not include a price, will not be considered.\n\nThank you! Ava is inspired by real little girls in my life, and I can't wait to see her come to life in your art.\n— Person 011 Delly\nChildren's Book Illustration",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Children-Book-Illustrator-Cover-Illustrations-Character-Design-Provided_~022129941473707670258/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 12 minutes ago\nChildren's Book Illustrator — 1 Cover + 13 Illustrations (Character Design Provided)\nHourly\nIntermediate\nEst. time:\n1 to 3 months, Hours to be determined\nHello! I'm a first-time self-publishing author (pen name: Person 011 Delly) looking for an illustrator for my children's story collection, Ava the Aviator: 13 Animal Adventures, for ages 4–8, to be published on Amazon KDP.\n\nThe manuscript is finished and edited. I am NOT asking you to design the main character from scratch — Ava's design is already decided, and I will provide a reference image and a written character sheet. Your job is to draw Ava consistently, exactly as designed, in 14 illustrations.\n\nMeet Ava (must stay identical in every illustration):\n\n- Little girl, cheerful and kind, big brown eyes, freckles\n- Hair in THREE colors — blond, red, and brown, split evenly — in a high ponytail\n- Brown aviator helmet with golden stitching and silver wings on the sides\n- Blue-purple goggles with stars, worn up on the helmet\n- Wide gold bracelet with a wing engraving on her right wrist (it's magic — it lets her fly)\n- Blue t-shirt and blue pants, black boots, brown harness straps\n- A brown BACKPACK carrier — rescued animals ride in it, buckled in\n\nStyle: bright, warm, colorful children's book art matching the attached reference image (glossy 3D-style or a close painted equivalent — please tell me honestly if your style is different).\n\nThe 14 illustrations I need:\nCOVER — Ava flying toward the viewer over a green forest and river, animals looking up at her, happy and exciting. Leave clean space at the top for the title and author name. (Full wrap cover with spine/back comes later, once final page count is set — please quote the front cover now and the wrap as a separate line.)\n\n1. Ava the Aviator (origin) — Ava in the woods, kneeling by a glowing golden bracelet hidden in the leaves, wonder on her face.\n2. The Magical Helmet — Ava proudly trying on her new brown helmet and glowing goggles at home, her parents smiling.\n3. Ricky the Raccoon — Ricky stuck in a treehouse with a broken ladder, Ava flying in to help.\n4. Timmy the Turtle — Ava flying low and slow over a big pond, Timmy buckled in her backpack carrier looking scared but brave, his grandparents waiting on the far shore.\n5. Gary the Groundhog — Gary trapped under a fallen branch, Ava levering the branch up with a sturdy stick and a rock.\n6. Felix the Fox — Looking down into a dark well: Felix at the bottom looking up, Ava descending on a safety rope tied to a tree.\n7. Clara the Chipmunk — Clara clinging to a swaying branch over a wide gap in the treetops, Ava swooping in to reach her.\n8. Ollie the Owl — Ollie tangled in balloon string high in a pine tree, Ava carefully cutting him free with small scissors.\n9. Freddy the Fish — Dramatic rescue: Freddy in a net at the edge of a waterfall, Ava scooping him up just in time.\n10. Della the Dog — Ava trading a shiny star keychain with a raven at its nest, Della's pink collar with a heart tag visible in the nest.\n11. Bella the Bunny — A gentle scene: Ava flying slowly and carefully, sick little Bella resting in the backpack carrier, on the way to the animal hospital.\n12. Toby the Turkey's Family — Ava flying Mama and Papa Turkey over the forest in her carrier to visit Toby and Tilley at their new nest.\n13. Jack the Cat — The reunion in the park: Jack leaping from the carrier into the arms of his boy, James, lost-cat posters on a lamppost nearby, a heart-shaped cloud above.\n\nDeliverables:\n\n- 14 finished illustrations in the same consistent style\n- High-resolution files (300 DPI), sized for print with bleed; keep important details away from the edges (final trim size to be confirmed before you start final files)\n- Source / editable files (PSD, Procreate, or equivalent) included\n- Print-ready versions (PDF or TIFF) plus web versions (PNG/JPG)\n\nRights — very important, please read:\n\n- This is a book I will sell commercially. I require a written agreement (Upwork contract plus a simple signed statement is fine) assigning me the full copyright / commercial publishing rights to the finished illustrations, including use on the cover, inside the book, and in marketing.\n- If full assignment is not how you work, tell me exactly what license you offer instead, in your proposal. Proposals that don't mention rights will not be considered.\n- Please state clearly in your proposal whether you use AI tools in any part of your process. Hand-drawn / digitally painted work only for the final art, please.\n\nProcess:\n\n- Start with ONE paid test illustration (Chapter 4, Timmy the Turtle) so we can confirm Ava looks right in your style before committing to all 14.\n- Character sketch approval first, then rough sketches of all scenes, then final color — I approve at each stage.\n- Please include 2 rounds of revisions per illustration in your quote.\n\nPlease quote:\n\n- Your TOTAL fixed price for all 14 illustrations, broken down as: cover / each interior illustration / test illustration\n- Whether source files and commercial rights are included in that price, or extra (and how much)\n- Your timeline for the test piece, and for the full set\n- Links to 2–3 children's books you have illustrated (Amazon links are perfect)\n\nA note on budget: I am intentionally not stating a budget for this project. Please tell me what you charge — your total, all-in cost, with nothing left out. I will compare the quotes I receive, decide which is right for me, and I may wish to negotiate before we agree on a price. Proposals that ask me to name my budget first, or that do not include a price, will not be considered.\n\nThank you! Ava is inspired by real little girls in my life, and I can't wait to see her come to life in your art.\n— Person 011 Delly\nChildren's Book Illustration",
+      "title": "Children's Book Illustrator — 1 Cover + 13 Illustrations (Character Design Provided)",
+      "url": "https://www.upwork.com/jobs/~022129941473707670258"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "The manuscript is finished and edited. I am NOT asking you to design the main character from scratch — Ava's design is already decided, and I will provide a reference image and a written character sheet. Your job is to draw Ava consistently, exactly as designed, in 14 illustrations.\n\nMeet Ava (must stay identical in every illustration):\n\n- Little girl, cheerful and kind, big brown eyes, freckles\n- Hair in THREE colors — blond, red, and brown, split evenly — in a high ponytail\n- Brown aviator helmet with golden stitching and silver wings on the sides\n- Blue-purple goggles with stars, worn up on the helmet\n- Wide gold bracelet with a wing engraving on her right wrist (it's magic — it lets her fly)\n- Blue t-shirt and blue pants, black boots, brown harness straps\n- A brown BACKPACK carrier — rescued animals ride in it, buckled in\n\nStyle: bright, warm, colorful children's book art matching the attached reference image (glossy 3D-style or a close painted equivalent — please tell me honestly if your style is different).\n\nThe 14 illustrations I need:\nCOVER — Ava flying toward the viewer over a green forest and river, animals looking up at her, happy and exciting. Leave clean space at the top for the title and author name. (Full wrap cover with spine/back comes later, once final page count is set — please quote the front cover now and the wrap as a separate line.)\n\n1. Ava the Aviator (origin) — Ava in the woods, kneeling by a glowing golden bracelet hidden in the leaves, wonder on her face.\n2. The Magical Helmet — Ava proudly trying on her new brown helmet and glowing goggles at home, her parents smiling.\n3. Ricky the Raccoon — Ricky stuck in a treehouse with a broken ladder, Ava flying in to help.\n4. Timmy the Turtle — Ava flying low and slow over a big pond, Timmy buckled in her backpack carrier looking scared but brave, his grandparents waiting on the far shore.\n5. Gary the Groundhog — Gary trapped under a fallen branch, Ava levering the branch up with a sturdy stick and a rock.\n6. Felix the Fox — Looking down into a dark well: Felix at the bottom looking up, Ava descending on a safety rope tied to a tree.\n7. Clara the Chipmunk — Clara clinging to a swaying branch over a wide gap in the treetops, Ava swooping in to reach her.\n8. Ollie the Owl — Ollie tangled in balloon string high in a pine tree, Ava carefully cutting him free with small scissors.\n9. Freddy the Fish — Dramatic rescue: Freddy in a net at the edge of a waterfall, Ava scooping him up just in time.\n10. Della the Dog — Ava trading a shiny star keychain with a raven at its nest, Della's pink collar with a heart tag visible in the nest.\n11. Bella the Bunny — A gentle scene: Ava flying slowly and carefully, sick little Bella resting in the backpack carrier, on the way to the animal hospital.\n12. Toby the Turkey's Family — Ava flying Mama and Papa Turkey over the forest in her carrier to visit Toby and Tilley at their new nest.\n13. Jack the Cat — The reunion in the park: Jack leaping from the carrier into the arms of his boy, James, lost-cat posters on a lamppost nearby, a heart-shaped cloud above.\n\nDeliverables:\n\n- 14 finished illustrations in the same consistent style\n- High-resolution files (300 DPI), sized for print with bleed; keep important details away from the edges (final trim size to be confirmed before you start final files)\n- Source / editable files (PSD, Procreate, or equivalent) included\n- Print-ready versions (PDF or TIFF) plus web versions (PNG/JPG)\n\nRights — very important, please read:\n\n- This is a book I will sell commercially. I require a written agreement (Upwork contract plus a simple signed statement is fine) assigning me the full copyright / commercial publishing rights to the finished illustrations, including use on the cover, inside the book, and in marketing.\n- If full assignment is not how you work, tell me exactly what license you offer instead, in your proposal. Proposals that don't mention rights will not be considered.\n- Please state clearly in your proposal whether you use AI tools in any part of your process. Hand-drawn / digitally painted work only for the final art, please.\n\nProcess:\n\n- Start with ONE paid test illustration (Chapter 4, Timmy the Turtle) so we can confirm Ava looks right in your style before committing to all 14.\n- Character sketch approval first, then rough sketches of all scenes, then final color — I approve at each stage.\n- Please include 2 rounds of revisions per illustration in your quote.\n\nPlease quote:\n\n- Your TOTAL fixed price for all 14 illustrations, broken down as: cover / each interior illustration / test illustration\n- Whether source files and commercial rights are included in that price, or extra (and how much)\n- Your timeline for the test piece, and for the full set\n- Links to 2–3 children's books you have illustrated (Amazon links are perfect)\n\nA note on budget: I am intentionally not stating a budget for this project. Please tell me what you charge — your total, all-in cost, with nothing left out. I will compare the quotes I receive, decide which is right for me, and I may wish to negotiate before we agree on a price. Proposals that ask me to name my budget first, or that do not include a price, will not be considered.\n\nThank you! Ava is inspired by real little girls in my life, and I can't wait to see her come to life in your art.\n— Person 011 Delly\nChildren's Book Illustration",
+    "hourly_max": null,
+    "hourly_min": null,
+    "job_id": "~022129941473707670258",
+    "published_at": "2026-12-07T14:10:00.379Z",
+    "title": "Children's Book Illustrator — 1 Cover + 13 Illustrations (Character Design Provided)",
+    "url": "https://www.upwork.com/jobs/~022129941473707670258"
+   },
+   {
+    "budget": 375.0,
+    "contract_model": "fixed",
+    "data": {
+     "current_terms": {
+      "budget": 375.0,
+      "currency": null,
+      "display_symbol": "$",
+      "hourly_max": null,
+      "hourly_min": null,
+      "model": "fixed"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": 375.0,
+       "currency": null,
+       "hourly_max": null,
+       "hourly_min": null,
+       "model": "fixed",
+       "symbol": "$"
+      },
+      "description": null,
+      "job_id": "~022129941267526456172",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "13 minutes ago",
+      "published_at": null,
+      "title": "WooCommerce Website + Flutter Android E-commerce App Developer",
+      "url": "https://www.upwork.com/jobs/~022129941267526456172"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 375
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "WooCommerce",
+        "prettyName": "WooCommerce",
+        "uid": "1031626796331155456"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Flutter",
+        "prettyName": "Flutter",
+        "uid": "996364628016885773"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Android App Development",
+        "prettyName": "Android App Development",
+        "uid": "1031626712726093824"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Mobile App Development",
+        "prettyName": "Mobile App Development",
+        "uid": "1031626760125923328"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "PHP",
+        "prettyName": "PHP",
+        "uid": "996364628025274385"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Web Development",
+        "prettyName": "Web Development",
+        "uid": "1031626795211276288"
+       }
+      ],
+      "ciphertext": "~022129941267526456172",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:09:05.845Z",
+      "description": "Project: Clothing E-commerce Website + Flutter Android Shopping App\n\nI am looking for an experienced developer to develop a professional single-vendor clothing e-commerce platform consisting of a website and a proper standalone Android shopping application.\n\n1. E-commerce Website\n\n- WordPress + WooCommerce.\n- Professional, modern and mobile-responsive design.\n- Product categories and product catalogue.\n- Product images, descriptions, sizes and colour variations.\n- Shopping cart and wishlist.\n- Customer registration and login.\n- Checkout and order management.\n- Razorpay/UPI payment integration.\n- Cash on Delivery (COD).\n- Customer order history and tracking.\n\n2. Android Shopping Application\n\n- Developed using Flutter.\n- Proper standalone Android application.\n- NOT a WebView or PWA.\n- Modern shopping interface and native navigation.\n- Customer registration and login.\n- Product search, categories and filters.\n- Product details, sizes and colour selection.\n- Shopping cart and wishlist.\n- Online payment and COD.\n- Order history and tracking.\n- Customer profile and address management.\n- Firebase push notifications.\n\n3. Backend and Admin Dashboard\n\n- Website and Android app must use the same backend and product database.\n- WooCommerce REST API integration.\n- Manage products, prices, sizes, colours and stock.\n- Manage customer orders and inventory.\n- Manage coupons and discounts.\n- Synchronization of products and orders between both platforms.\n\n4. Google Play Store Publication\n\n- Generate Android App Bundle (AAB).\n- Prepare app icon, screenshots and store listing.\n- Assist with privacy policy and Data Safety requirements.\n- Upload and assist with testing and production release through my Google Play Console account.\n- Provide support for technical corrections required during the publishing process.\n\n5. Ownership and Handover\n\n- Complete website and Flutter source code.\n- Domain, hosting and application accounts under my ownership.\n- API credentials and documentation.\n- No compulsory developer-controlled monthly subscription.\n- At least 30 days of bug-fix support after handover.\n\n6. Developer Requirements\n\n- Proven experience with WordPress, WooCommerce and Flutter.\n- Previous WooCommerce API integration experience.\n- Must share working examples of previous e-commerce Android applications.\n- Good communication and regular development updates.\n\n7. Budget and Timeline\n\nMaximum project budget: USD $375 (fixed price).\n\nExpected timeline: 6–8 weeks, with milestones and testing.\n\nPlease provide a detailed quotation explaining what can be delivered within this budget. Reusable, well-tested solutions are acceptable, but quality and reliability are important.\n\nI am looking for a long-term development partner for future improvements.",
+      "durationLabel": "1 to 3 months",
+      "engagement": null,
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 0,
+       "min": 0
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:09:15.853Z",
+      "renewedOn": null,
+      "tierText": "jsn_Intermediate_206",
+      "title": "WooCommerce Website + Flutter Android E-commerce App Developer",
+      "type": 1,
+      "uid": "2129941267526456172",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 13 minutes ago\nWooCommerce Website + Flutter Android E-commerce App Developer\nFixed price\nIntermediate\nEst. budget:\n$375.00\nProject: Clothing E-commerce Website + Flutter Android Shopping App\n\nI am looking for an experienced developer to develop a professional single-vendor clothing e-commerce platform consisting of a website and a proper standalone Android shopping application.\n\n1. E-commerce Website\n\n- WordPress + WooCommerce.\n- Professional, modern and mobile-responsive design.\n- Product categories and product catalogue.\n- Product images, descriptions, sizes and colour variations.\n- Shopping cart and wishlist.\n- Customer registration and login.\n- Checkout and order management.\n- Razorpay/UPI payment integration.\n- Cash on Delivery (COD).\n- Customer order history and tracking.\n\n2. Android Shopping Application\n\n- Developed using Flutter.\n- Proper standalone Android application.\n- NOT a WebView or PWA.\n- Modern shopping interface and native navigation.\n- Customer registration and login.\n- Product search, categories and filters.\n- Product details, sizes and colour selection.\n- Shopping cart and wishlist.\n- Online payment and COD.\n- Order history and tracking.\n- Customer profile and address management.\n- Firebase push notifications.\n\n3. Backend and Admin Dashboard\n\n- Website and Android app must use the same backend and product database.\n- WooCommerce REST API integration.\n- Manage products, prices, sizes, colours and stock.\n- Manage customer orders and inventory.\n- Manage coupons and discounts.\n- Synchronization of products and orders between both platforms.\n\n4. Google Play Store Publication\n\n- Generate Android App Bundle (AAB).\n- Prepare app icon, screenshots and store listing.\n- Assist with privacy policy and Data Safety requirements.\n- Upload and assist with testing and production release through my Google Play Console account.\n- Provide support for technical corrections required during the publishing process.\n\n5. Ownership and Handover\n\n- Complete website and Flutter source code.\n- Domain, hosting and application accounts under my ownership.\n- API credentials and documentation.\n- No compulsory developer-controlled monthly subscription.\n- At least 30 days of bug-fix support after handover.\n\n6. Developer Requirements\n\n- Proven experience with WordPress, WooCommerce and Flutter.\n- Previous WooCommerce API integration experience.\n- Must share working examples of previous e-commerce Android applications.\n- Good communication and regular development updates.\n\n7. Budget and Timeline\n\nMaximum project budget: USD $375 (fixed price).\n\nExpected timeline: 6–8 weeks, with milestones and testing.\n\nPlease provide a detailed quotation explaining what can be delivered within this budget. Reusable, well-tested solutions are acceptable, but quality and reliability are important.\n\nI am looking for a long-term development partner for future improvements.\nWooCommerce\nFlutter\nAndroid App Development\nMobile App Development\nPHP\nWeb Development",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/WooCommerce-Website-Flutter-Android-commerce-App-Developer_~022129941267526456172/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 13 minutes ago\nWooCommerce Website + Flutter Android E-commerce App Developer\nFixed price\nIntermediate\nEst. budget:\n$375.00\nProject: Clothing E-commerce Website + Flutter Android Shopping App\n\nI am looking for an experienced developer to develop a professional single-vendor clothing e-commerce platform consisting of a website and a proper standalone Android shopping application.\n\n1. E-commerce Website\n\n- WordPress + WooCommerce.\n- Professional, modern and mobile-responsive design.\n- Product categories and product catalogue.\n- Product images, descriptions, sizes and colour variations.\n- Shopping cart and wishlist.\n- Customer registration and login.\n- Checkout and order management.\n- Razorpay/UPI payment integration.\n- Cash on Delivery (COD).\n- Customer order history and tracking.\n\n2. Android Shopping Application\n\n- Developed using Flutter.\n- Proper standalone Android application.\n- NOT a WebView or PWA.\n- Modern shopping interface and native navigation.\n- Customer registration and login.\n- Product search, categories and filters.\n- Product details, sizes and colour selection.\n- Shopping cart and wishlist.\n- Online payment and COD.\n- Order history and tracking.\n- Customer profile and address management.\n- Firebase push notifications.\n\n3. Backend and Admin Dashboard\n\n- Website and Android app must use the same backend and product database.\n- WooCommerce REST API integration.\n- Manage products, prices, sizes, colours and stock.\n- Manage customer orders and inventory.\n- Manage coupons and discounts.\n- Synchronization of products and orders between both platforms.\n\n4. Google Play Store Publication\n\n- Generate Android App Bundle (AAB).\n- Prepare app icon, screenshots and store listing.\n- Assist with privacy policy and Data Safety requirements.\n- Upload and assist with testing and production release through my Google Play Console account.\n- Provide support for technical corrections required during the publishing process.\n\n5. Ownership and Handover\n\n- Complete website and Flutter source code.\n- Domain, hosting and application accounts under my ownership.\n- API credentials and documentation.\n- No compulsory developer-controlled monthly subscription.\n- At least 30 days of bug-fix support after handover.\n\n6. Developer Requirements\n\n- Proven experience with WordPress, WooCommerce and Flutter.\n- Previous WooCommerce API integration experience.\n- Must share working examples of previous e-commerce Android applications.\n- Good communication and regular development updates.\n\n7. Budget and Timeline\n\nMaximum project budget: USD $375 (fixed price).\n\nExpected timeline: 6–8 weeks, with milestones and testing.\n\nPlease provide a detailed quotation explaining what can be delivered within this budget. Reusable, well-tested solutions are acceptable, but quality and reliability are important.\n\nI am looking for a long-term development partner for future improvements.\nWooCommerce\nFlutter\nAndroid App Development\nMobile App Development\nPHP\nWeb Development",
+      "title": "WooCommerce Website + Flutter Android E-commerce App Developer",
+      "url": "https://www.upwork.com/jobs/~022129941267526456172"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "I am looking for an experienced developer to develop a professional single-vendor clothing e-commerce platform consisting of a website and a proper standalone Android shopping application.\n\n1. E-commerce Website\n\n- WordPress + WooCommerce.\n- Professional, modern and mobile-responsive design.\n- Product categories and product catalogue.\n- Product images, descriptions, sizes and colour variations.\n- Shopping cart and wishlist.\n- Customer registration and login.\n- Checkout and order management.\n- Razorpay/UPI payment integration.\n- Cash on Delivery (COD).\n- Customer order history and tracking.\n\n2. Android Shopping Application\n\n- Developed using Flutter.\n- Proper standalone Android application.\n- NOT a WebView or PWA.\n- Modern shopping interface and native navigation.\n- Customer registration and login.\n- Product search, categories and filters.\n- Product details, sizes and colour selection.\n- Shopping cart and wishlist.\n- Online payment and COD.\n- Order history and tracking.\n- Customer profile and address management.\n- Firebase push notifications.\n\n3. Backend and Admin Dashboard\n\n- Website and Android app must use the same backend and product database.\n- WooCommerce REST API integration.\n- Manage products, prices, sizes, colours and stock.\n- Manage customer orders and inventory.\n- Manage coupons and discounts.\n- Synchronization of products and orders between both platforms.\n\n4. Google Play Store Publication\n\n- Generate Android App Bundle (AAB).\n- Prepare app icon, screenshots and store listing.\n- Assist with privacy policy and Data Safety requirements.\n- Upload and assist with testing and production release through my Google Play Console account.\n- Provide support for technical corrections required during the publishing process.\n\n5. Ownership and Handover\n\n- Complete website and Flutter source code.\n- Domain, hosting and application accounts under my ownership.\n- API credentials and documentation.\n- No compulsory developer-controlled monthly subscription.\n- At least 30 days of bug-fix support after handover.\n\n6. Developer Requirements\n\n- Proven experience with WordPress, WooCommerce and Flutter.\n- Previous WooCommerce API integration experience.\n- Must share working examples of previous e-commerce Android applications.\n- Good communication and regular development updates.\n\n7. Budget and Timeline\n\nMaximum project budget: USD $375 (fixed price).\n\nExpected timeline: 6–8 weeks, with milestones and testing.\n\nPlease provide a detailed quotation explaining what can be delivered within this budget. Reusable, well-tested solutions are acceptable, but quality and reliability are important.\n\nI am looking for a long-term development partner for future improvements.\nWooCommerce\nFlutter\nAndroid App Development\nMobile App Development\nPHP\nWeb Development",
+    "hourly_max": null,
+    "hourly_min": null,
+    "job_id": "~022129941267526456172",
+    "published_at": "2026-12-07T14:09:15.853Z",
+    "title": "WooCommerce Website + Flutter Android E-commerce App Developer",
+    "url": "https://www.upwork.com/jobs/~022129941267526456172"
+   }
+  ],
+  "next_url": "https://www.upwork.com/nx/search/jobs/?sort=recency&page=3",
+  "page": 2,
+  "per_page": 10,
+  "search_url": "https://www.upwork.com/nx/search/jobs/?sort=recency",
+  "splits": [],
+  "total": 81694
+ },
+ "kind": "search",
+ "url": "https://www.upwork.com/nx/search/jobs/?sort=recency&page=2"
+}

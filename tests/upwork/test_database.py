@@ -1,5 +1,6 @@
 """Upwork database and collector: jobs by Upwork's id, versions only on change, new jobs only."""
 
+import gzip
 import json
 from pathlib import Path
 import sqlite3
@@ -13,6 +14,7 @@ from fl_curiosity.upwork import collect, parser
 from fl_curiosity.upwork.db.core import prepare, transaction
 from fl_curiosity.upwork.kinds import kind_of
 from fl_curiosity.upwork.kinds.search import search_key
+from fl_curiosity.tests.paths import REPO_ROOT
 from fl_curiosity.tests.upwork.test_server_data import nuxt
 
 SEARCH = parser.BASE + "/nx/search/jobs/?sort=recency&page=1"
@@ -113,6 +115,40 @@ class UpworkDatabaseTests(unittest.TestCase):
         )[0]
         self.assertEqual(("Job", "available", 1), row)
 
+    def test_a_real_job_page_fills_columns_and_names_what_it_cannot(self):
+        # A real visitor job page (sample from 07.12.2026, issue #141): client facts and
+        # segments are columns and rows; there is no JSON column; fields without a column
+        # are named in unmapped_field.
+        sample = REPO_ROOT / "tests/fixtures/upwork/samples/job-022129879465803935872.json"
+        meta = json.loads(sample.read_text(encoding="utf-8"))
+        body = gzip.decompress((REPO_ROOT / "tests/fixtures" / meta["body"]).read_bytes())
+        self.save(meta["url"], body, "2026-12-07T14:00:00+00:00")
+        row = self.rows(
+            "SELECT client_spent_cents, client_reviews, client_hours, client_assignments,"
+            " client_utc_offset_minutes, client_country, job_status FROM job_current"
+        )[0]
+        self.assertEqual((61476363, 2230, 32102.67, 5039, -420, "United States", 1), row)
+        self.assertEqual(
+            [("Employment", "One-time project", "EMPLOYMENT_PROJECT")],
+            self.rows("SELECT name, label, value FROM job_segment"),
+        )
+        columns = [name for (_, name, *_) in self.rows("PRAGMA table_info(job_version)")]
+        self.assertNotIn("raw_tail", columns)
+        self.assertIn(("buyer.jobs",), self.rows("SELECT field FROM unmapped_field"))
+
+    def test_visible_questions_and_qualifications_are_rows(self):
+        from fl_curiosity.upwork.kinds.job import lines
+
+        text = "1. Why you?\n\n2. Portfolio link?\n"
+        self.assertEqual(
+            [
+                {"position": 1, "question": "1. Why you?"},
+                {"position": 2, "question": "2. Portfolio link?"},
+            ],
+            lines(text, "question"),
+        )
+        self.assertEqual([], lines(None, "text"))
+
     def test_a_job_gets_a_version_only_when_its_page_changes(self):
         self.save(JOB, job_body(applicants=0), "2026-12-05T10:00:00+00:00", "detail")
         self.save(JOB, job_body(applicants=0), "2026-12-05T11:00:00+00:00", "detail")
@@ -207,14 +243,13 @@ class UpworkCollectTests(unittest.TestCase):
         self.assertEqual(requests.count(SEARCH), 1)
 
     def test_refresh_times(self):
-        now = time.time()
         self.assertEqual(collect.HEAD_POLL, collect.refresh("head", {}))
+        self.assertEqual(collect.DAY, collect.refresh("search", {"page": 1}))
         self.assertEqual(collector.NEVER, collect.refresh("search", {"page": 2}))
-        young = {"availability": "available", "published_at": "2000-01-01T00:00:00Z"}
-        self.assertEqual(collector.NEVER, collect.refresh("job", young))
-        hour_old = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 3600))
-        fresh = {"availability": "available", "published_at": hour_old}
-        self.assertAlmostEqual(900, collect.refresh("job", fresh), delta=5)
+        # A job page is read once, however young the job (issue #141).
+        just_now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 60))
+        fresh = {"availability": "available", "published_at": just_now}
+        self.assertEqual(collector.NEVER, collect.refresh("job", fresh))
         self.assertEqual(collector.NEVER, collect.refresh("job", {"availability": "private"}))
 
     def test_follow_wakes_the_next_page_only_after_a_new_last_card(self):

@@ -206,10 +206,15 @@ def pause(error):
     """Pause every worker; without the gateway's retry_after the pause grows (BUSY_PAUSE)."""
     global paused_until, busy_in_row
     with PAUSE_LOCK:
+        now = time.time()
         if error.retry_after is None:
+            if paused_until > now:
+                # Another worker's answer of the same outage already set the pause: the
+                # pause grows once per outage, not once per worker in flight (issue #141).
+                error.retry_after_seconds = paused_until - now
+                return
             error.retry_after_seconds = min(BUSY_PAUSE_MAX, BUSY_PAUSE * 2**busy_in_row)
             busy_in_row += 1
-        now = time.time()
         if paused_until <= now:
             # One line per pause, not per worker that runs into it.
             log.warning(

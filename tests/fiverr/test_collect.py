@@ -12,6 +12,7 @@ from fl_curiosity.fiverr import collect, fetch
 from fl_curiosity.fiverr.kinds import BY_KIND
 from fl_curiosity.results import queue_take, transaction
 from fl_curiosity.fiverr.kinds import directory
+from fl_curiosity.fiverr.urls import seller_reviews_url
 from fl_curiosity.results import IN_WORK, RETRY_PAUSES
 from fl_curiosity.tests.paths import REPO_ROOT
 from fl_curiosity.gateway import GatewayBusy, HTTPFailure, Response
@@ -115,6 +116,46 @@ class CollectTest(Database):
         record = json.loads(incidents[0].read_text(encoding="utf-8"))
         self.assertEqual(404, record["http_status"])
         self.assertTrue((incidents[0].parent / record["body_file"]).is_file())
+
+    def test_reviews_are_a_feed_read_until_a_known_review(self):
+        # Issue #141: a later page's URL names the review it follows; it is read once, and the
+        # walk stops at the first known review, so a new review does not re-walk the seller.
+        def page(ids, more):
+            reviews = [
+                {"id": i, "gig_id": 7, "username": "b", "value": 5, "comment": "ok"} for i in ids
+            ]
+            return json.dumps({"reviews": reviews, "has_next": more}).encode()
+
+        first = seller_reviews_url(45980)
+        second = seller_reviews_url(45980, {"id": "r2"})
+        self.queue(first)
+        self.run_site(Site({first: page(["r1", "r2"], True), second: page(["r3"], False)}))
+        self.assertEqual(("done", 3), (self.row(second)[0], self.count("review")))
+        self.assertGreater(self.row(first)[2], time.time() + collect.REFRESH["reviews"] - 60)
+        self.assertGreater(self.row(second)[2], time.time() + 50 * 365 * 86400)
+        # A week later one new review: the first page now ends at the known r1, so its next
+        # page (a new cursor URL) is not queued.
+        self.db.execute("UPDATE queue SET ready_at=0 WHERE url=?", (first,))
+        self.db.commit()
+        shifted = seller_reviews_url(45980, {"id": "r1"})
+        site = Site({first: page(["r0", "r1"], True)})
+        self.run_site(site)
+        self.assertEqual([first], site.requests)
+        self.assertIsNone(self.row(shifted))
+        self.assertEqual(4, self.count("review"))
+
+    def test_a_new_page_goes_before_overdue_refreshes_of_its_kind(self):
+        # Issue #141: a page never collected waits behind no refresh of the same kind.
+        old = "https://www.fiverr.com/someone/old-gig"
+        self.queue(old, GIG)
+        self.db.execute("UPDATE queue SET status='done',done_at='x',ready_at=1 WHERE url=?", (old,))
+        self.db.commit()
+        taken = queue_take(self.database, time.time(), ("gig",))
+        self.assertEqual(GIG, taken["url"])
+        self.assertEqual(old, queue_take(self.database, time.time(), ("gig",))["url"])
+
+    def count(self, table):
+        return self.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
 
     def test_details_go_before_listings(self):
         self.queue(CATEGORY, GIG)

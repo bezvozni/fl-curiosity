@@ -1,4 +1,4 @@
-"""The newest jobs of all Upwork (/nx/search/jobs/?sort=recency&page=1), read every minute.
+"""The newest jobs of all Upwork (/nx/search/jobs/?sort=recency&page=1), read every 30 s.
 
 The same page as kinds/search.py, kept as a kind of its own so the queue takes it before
 everything else and reads it again soon: new jobs are found here first. Its next pages and
@@ -26,6 +26,9 @@ def matches(url):
         )
     )
 
+
+# The rows of a head page are those of a search page (entity_map reads records()).
+records = search.records
 
 KIND = Kind(
     kind="head",

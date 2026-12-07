@@ -30,15 +30,8 @@ PLATFORMS = ("fiverr", "upwork", "freelancehunt")
 # Entities without a real saved page yet. Take the first one from a collection incident
 # (samples --from-incident) and remove the line. A kind with a sample must not stay here.
 MISSING_SAMPLES = {
-    "fiverr": {
-        "reviews": "the reviews API answer was never kept; tests build it by hand",
-        "portfolio": "the portfolio API answer was never kept",
-    },
-    "upwork": {
-        "job": "job pages are not stored since 2026-12-05; take one from an incident",
-        "head": "the newest-jobs page parses as search (kinds/head.py reuses it); no own capture",
-        "search": "the saved listing was a public category (now kinds/category.py); take a search page from an incident",
-    },
+    "fiverr": {},
+    "upwork": {},
     "freelancehunt": {},
 }
 

@@ -1,0 +1,1426 @@
+{
+ "body": "upwork/samples/head-newest.body.gz",
+ "expected": {
+  "cards": [
+   {
+    "budget": 5.0,
+    "contract_model": "fixed",
+    "data": {
+     "current_terms": {
+      "budget": 5.0,
+      "currency": null,
+      "display_symbol": "$",
+      "hourly_max": null,
+      "hourly_min": null,
+      "model": "fixed"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": 5.0,
+       "currency": null,
+       "hourly_max": null,
+       "hourly_min": null,
+       "model": "fixed",
+       "symbol": "$"
+      },
+      "description": null,
+      "job_id": "~022129927004147399410",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "2 minutes ago",
+      "published_at": null,
+      "title": "Need People from US/Europe with Tinder Premium account",
+      "url": "https://www.upwork.com/jobs/~022129927004147399410"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 5
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "AI Evaluation",
+        "prettyName": "AI Evaluation",
+        "uid": "2098024698420121600"
+       }
+      ],
+      "ciphertext": "~022129927004147399410",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T13:12:24.973Z",
+      "description": "We are looking for somebody from US/Europe to help us test our app, \nOur app uses Tinder platform, so you need to have a tinder premium account.\n\nOnly apply if you're avaialble to help us.",
+      "durationLabel": "Less than 1 month",
+      "engagement": null,
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 0,
+       "min": 0
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:20:18.094Z",
+      "renewedOn": null,
+      "tierText": "jsn_EntryLevel_205",
+      "title": "Need People from US/Europe with Tinder Premium account",
+      "type": 1,
+      "uid": "2129927004147399410",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 2 minutes ago\nNeed People from US/Europe with Tinder Premium account\nFixed price\nEntry Level\nEst. budget:\n$5.00\nWe are looking for somebody from US/Europe to help us test our app, \nOur app uses Tinder platform, so you need to have a tinder premium account.\n\nOnly apply if you're avaialble to help us.\nAI Evaluation",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Need-People-from-Europe-with-Tinder-Premium-account_~022129927004147399410/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 2 minutes ago\nNeed People from US/Europe with Tinder Premium account\nFixed price\nEntry Level\nEst. budget:\n$5.00\nWe are looking for somebody from US/Europe to help us test our app, \nOur app uses Tinder platform, so you need to have a tinder premium account.\n\nOnly apply if you're avaialble to help us.\nAI Evaluation",
+      "title": "Need People from US/Europe with Tinder Premium account",
+      "url": "https://www.upwork.com/jobs/~022129927004147399410"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "Only apply if you're avaialble to help us.\nAI Evaluation",
+    "hourly_max": null,
+    "hourly_min": null,
+    "job_id": "~022129927004147399410",
+    "published_at": "2026-12-07T14:20:18.094Z",
+    "title": "Need People from US/Europe with Tinder Premium account",
+    "url": "https://www.upwork.com/jobs/~022129927004147399410"
+   },
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": "$",
+      "hourly_max": 45.0,
+      "hourly_min": 13.0,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": 45.0,
+       "hourly_min": 13.0,
+       "model": "hourly",
+       "symbol": "$"
+      },
+      "description": null,
+      "job_id": "~022129943361033733312",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "5 minutes ago",
+      "published_at": null,
+      "title": "Top Level Media Buyers for Meta & TikTok",
+      "url": "https://www.upwork.com/jobs/~022129943361033733312"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Social Media Marketing",
+        "prettyName": "Social Media Marketing",
+        "uid": "1031626781114220544"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Facebook",
+        "prettyName": "Facebook",
+        "uid": "1052162208978227208"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Internet Marketing",
+        "prettyName": "Internet Marketing",
+        "uid": "1031626749027794944"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Content Writing",
+        "prettyName": "Content Writing",
+        "uid": "1031626727099973632"
+       }
+      ],
+      "ciphertext": "~022129943361033733312",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:17:24.755Z",
+      "description": "We’re seeking experienced media buyers to manage paid campaigns for VitaminEnergy.com across Meta and TikTok. You’ll be responsible for launching, optimizing, and scaling campaigns to drive traffic, conversions, and brand awareness. The ideal freelancer has a strong track record in performance marketing and can improve campaign efficiency through data-driven decisions. This is a long-term opportunity for someone who can work independently, communicate clearly, and help grow our brand presence on key social platforms.",
+      "durationLabel": "More than 6 months",
+      "engagement": "usnuxt_Engagement_421.fullTime",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 45,
+       "min": 13
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:17:29.005Z",
+      "renewedOn": null,
+      "tierText": "jsn_Expert_207",
+      "title": "Top Level Media Buyers for Meta & TikTok",
+      "type": 2,
+      "uid": "2129943361033733312",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 5 minutes ago\nTop Level Media Buyers for Meta & TikTok\nHourly: $13.00 - $45.00\nExpert\nEst. time:\nMore than 6 months, 30+ hrs/week\nWe’re seeking experienced media buyers to manage paid campaigns for VitaminEnergy.com across Meta and TikTok. You’ll be responsible for launching, optimizing, and scaling campaigns to drive traffic, conversions, and brand awareness. The ideal freelancer has a strong track record in performance marketing and can improve campaign efficiency through data-driven decisions. This is a long-term opportunity for someone who can work independently, communicate clearly, and help grow our brand presence on key social platforms.\nSocial Media Marketing\nFacebook\nInternet Marketing\nContent Writing",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Top-Level-Media-Buyers-for-Meta-TikTok_~022129943361033733312/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 5 minutes ago\nTop Level Media Buyers for Meta & TikTok\nHourly: $13.00 - $45.00\nExpert\nEst. time:\nMore than 6 months, 30+ hrs/week\nWe’re seeking experienced media buyers to manage paid campaigns for VitaminEnergy.com across Meta and TikTok. You’ll be responsible for launching, optimizing, and scaling campaigns to drive traffic, conversions, and brand awareness. The ideal freelancer has a strong track record in performance marketing and can improve campaign efficiency through data-driven decisions. This is a long-term opportunity for someone who can work independently, communicate clearly, and help grow our brand presence on key social platforms.\nSocial Media Marketing\nFacebook\nInternet Marketing\nContent Writing",
+      "title": "Top Level Media Buyers for Meta & TikTok",
+      "url": "https://www.upwork.com/jobs/~022129943361033733312"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "",
+    "hourly_max": 45.0,
+    "hourly_min": 13.0,
+    "job_id": "~022129943361033733312",
+    "published_at": "2026-12-07T14:17:29.005Z",
+    "title": "Top Level Media Buyers for Meta & TikTok",
+    "url": "https://www.upwork.com/jobs/~022129943361033733312"
+   },
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": "$",
+      "hourly_max": 30.0,
+      "hourly_min": 8.0,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": 30.0,
+       "hourly_min": 8.0,
+       "model": "hourly",
+       "symbol": "$"
+      },
+      "description": null,
+      "job_id": "~022129943097500915346",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "5 minutes ago",
+      "published_at": null,
+      "title": "Sample Project for Content & Social Media Manager",
+      "url": "https://www.upwork.com/jobs/~022129943097500915346"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Instagram",
+        "prettyName": "Instagram",
+        "uid": "1052162208978227206"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "LinkedIn",
+        "prettyName": "LinkedIn",
+        "uid": "1052162208978227205"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Social Media Content Creation",
+        "prettyName": "Social Media Content Creation",
+        "uid": "1204836476859301888"
+       }
+      ],
+      "ciphertext": "~022129943097500915346",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:16:21.985Z",
+      "description": "Social Media Test Project Brief\nDec 7, 2026 · @Dylan B R\nAbout New Earth and this test\nNew Earth Solutions designs, builds and maintains living walls, green roofs, living facades and planters for buildings across Canada, the U.S. and the Middle East. Our clients are architects, interior designers, developers and building operators.\nWe're to make our brand come alive through content, using footage and photos we already have. \nThe message: Healthy buildings should be living\nEverything you make for this test should bring one idea to life: healthy buildings should be living. Nature isn't decoration added at the end. It's designed in, engineered properly and cared for over time.\nThe content should also leave viewers feeling that New Earth is:\nInnovative\nReliable\nTrustworthy\nWho it's for: architects, interior designers, developers and building operators.\nVoice: calm, confident and grounded in craft. Warm, never salesy. No health or performance claims we can't back up.\n\nWhat to deliver\n1.  One Reel (30–45 seconds, vertical 9:16) built from our raw footage, with burned-in captions, music (licensed or from Instagram's library) and a New Earth logo ending.\n2.  One carousel (5–7 slides) for Instagram and LinkedIn, using our photos.\n3.  Captions for both posts, written for Instagram and for LinkedIn, with hashtags for Instagram.\n4.  A short note (under 200 words) or a 2-minute screen recording explaining your idea, your editing choices, and what you'd post next.\nWhat we'll provide, and specs\nIn a shared folder:\n• Raw installation footage, including time-lapses, crews on lifts and close-ups of modules and planting\n• Project photos\n• The New Earth logo and brand colours\nSpecs:\n• Reel: 1080×1920 MP4, under 45 seconds, captions readable on a phone\n• Carousel: 1080×1350 per slide (4:5), PNG or JPG\n• Keep the subject in frame when cropping widescreen footage to vertical\nTimeline, feedback and fee\nTimeline: End of week latest\nFee: $___ flat for the full project, paid whether or not we move forward together.\nOwnership: New Earth may use the final content after payment. Please don't post the work publicly until we've confirmed.",
+      "durationLabel": "Less than 1 month",
+      "engagement": "usnuxt_Engagement_421.partTime",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 30,
+       "min": 8
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:17:05.500Z",
+      "renewedOn": null,
+      "tierText": "jsn_Intermediate_206",
+      "title": "Sample Project for Content & Social Media Manager",
+      "type": 2,
+      "uid": "2129943097500915346",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 5 minutes ago\nSample Project for Content & Social Media Manager\nHourly: $8.00 - $30.00\nIntermediate\nEst. time:\nLess than 1 month, Less than 30 hrs/week\nSocial Media Test Project Brief\nDec 7, 2026 · @Dylan B R\nAbout New Earth and this test\nNew Earth Solutions designs, builds and maintains living walls, green roofs, living facades and planters for buildings across Canada, the U.S. and the Middle East. Our clients are architects, interior designers, developers and building operators.\nWe're to make our brand come alive through content, using footage and photos we already have. \nThe message: Healthy buildings should be living\nEverything you make for this test should bring one idea to life: healthy buildings should be living. Nature isn't decoration added at the end. It's designed in, engineered properly and cared for over time.\nThe content should also leave viewers feeling that New Earth is:\nInnovative\nReliable\nTrustworthy\nWho it's for: architects, interior designers, developers and building operators.\nVoice: calm, confident and grounded in craft. Warm, never salesy. No health or performance claims we can't back up.\n\nWhat to deliver\n1.  One Reel (30–45 seconds, vertical 9:16) built from our raw footage, with burned-in captions, music (licensed or from Instagram's library) and a New Earth logo ending.\n2.  One carousel (5–7 slides) for Instagram and LinkedIn, using our photos.\n3.  Captions for both posts, written for Instagram and for LinkedIn, with hashtags for Instagram.\n4.  A short note (under 200 words) or a 2-minute screen recording explaining your idea, your editing choices, and what you'd post next.\nWhat we'll provide, and specs\nIn a shared folder:\n• Raw installation footage, including time-lapses, crews on lifts and close-ups of modules and planting\n• Project photos\n• The New Earth logo and brand colours\nSpecs:\n• Reel: 1080×1920 MP4, under 45 seconds, captions readable on a phone\n• Carousel: 1080×1350 per slide (4:5), PNG or JPG\n• Keep the subject in frame when cropping widescreen footage to vertical\nTimeline, feedback and fee\nTimeline: End of week latest\nFee: $___ flat for the full project, paid whether or not we move forward together.\nOwnership: New Earth may use the final content after payment. Please don't post the work publicly until we've confirmed.\nInstagram\nLinkedIn\nSocial Media Content Creation",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Sample-Project-for-Content-Social-Media-Manager_~022129943097500915346/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 5 minutes ago\nSample Project for Content & Social Media Manager\nHourly: $8.00 - $30.00\nIntermediate\nEst. time:\nLess than 1 month, Less than 30 hrs/week\nSocial Media Test Project Brief\nDec 7, 2026 · @Dylan B R\nAbout New Earth and this test\nNew Earth Solutions designs, builds and maintains living walls, green roofs, living facades and planters for buildings across Canada, the U.S. and the Middle East. Our clients are architects, interior designers, developers and building operators.\nWe're to make our brand come alive through content, using footage and photos we already have. \nThe message: Healthy buildings should be living\nEverything you make for this test should bring one idea to life: healthy buildings should be living. Nature isn't decoration added at the end. It's designed in, engineered properly and cared for over time.\nThe content should also leave viewers feeling that New Earth is:\nInnovative\nReliable\nTrustworthy\nWho it's for: architects, interior designers, developers and building operators.\nVoice: calm, confident and grounded in craft. Warm, never salesy. No health or performance claims we can't back up.\n\nWhat to deliver\n1.  One Reel (30–45 seconds, vertical 9:16) built from our raw footage, with burned-in captions, music (licensed or from Instagram's library) and a New Earth logo ending.\n2.  One carousel (5–7 slides) for Instagram and LinkedIn, using our photos.\n3.  Captions for both posts, written for Instagram and for LinkedIn, with hashtags for Instagram.\n4.  A short note (under 200 words) or a 2-minute screen recording explaining your idea, your editing choices, and what you'd post next.\nWhat we'll provide, and specs\nIn a shared folder:\n• Raw installation footage, including time-lapses, crews on lifts and close-ups of modules and planting\n• Project photos\n• The New Earth logo and brand colours\nSpecs:\n• Reel: 1080×1920 MP4, under 45 seconds, captions readable on a phone\n• Carousel: 1080×1350 per slide (4:5), PNG or JPG\n• Keep the subject in frame when cropping widescreen footage to vertical\nTimeline, feedback and fee\nTimeline: End of week latest\nFee: $___ flat for the full project, paid whether or not we move forward together.\nOwnership: New Earth may use the final content after payment. Please don't post the work publicly until we've confirmed.\nInstagram\nLinkedIn\nSocial Media Content Creation",
+      "title": "Sample Project for Content & Social Media Manager",
+      "url": "https://www.upwork.com/jobs/~022129943097500915346"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "What to deliver\n1.  One Reel (30–45 seconds, vertical 9:16) built from our raw footage, with burned-in captions, music (licensed or from Instagram's library) and a New Earth logo ending.\n2.  One carousel (5–7 slides) for Instagram and LinkedIn, using our photos.\n3.  Captions for both posts, written for Instagram and for LinkedIn, with hashtags for Instagram.\n4.  A short note (under 200 words) or a 2-minute screen recording explaining your idea, your editing choices, and what you'd post next.\nWhat we'll provide, and specs\nIn a shared folder:\n• Raw installation footage, including time-lapses, crews on lifts and close-ups of modules and planting\n• Project photos\n• The New Earth logo and brand colours\nSpecs:\n• Reel: 1080×1920 MP4, under 45 seconds, captions readable on a phone\n• Carousel: 1080×1350 per slide (4:5), PNG or JPG\n• Keep the subject in frame when cropping widescreen footage to vertical\nTimeline, feedback and fee\nTimeline: End of week latest\nFee: $___ flat for the full project, paid whether or not we move forward together.\nOwnership: New Earth may use the final content after payment. Please don't post the work publicly until we've confirmed.\nInstagram\nLinkedIn\nSocial Media Content Creation",
+    "hourly_max": 30.0,
+    "hourly_min": 8.0,
+    "job_id": "~022129943097500915346",
+    "published_at": "2026-12-07T14:17:05.500Z",
+    "title": "Sample Project for Content & Social Media Manager",
+    "url": "https://www.upwork.com/jobs/~022129943097500915346"
+   },
+   {
+    "budget": 250.0,
+    "contract_model": "fixed",
+    "data": {
+     "current_terms": {
+      "budget": 250.0,
+      "currency": null,
+      "display_symbol": "$",
+      "hourly_max": null,
+      "hourly_min": null,
+      "model": "fixed"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": 250.0,
+       "currency": null,
+       "hourly_max": null,
+       "hourly_min": null,
+       "model": "fixed",
+       "symbol": "$"
+      },
+      "description": null,
+      "job_id": "~022129942919486768320",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "6 minutes ago",
+      "published_at": null,
+      "title": "Law Firm for Subpoena Reply",
+      "url": "https://www.upwork.com/jobs/~022129942919486768320"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 250
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Legal Consulting",
+        "prettyName": "Legal Consulting",
+        "uid": "1031626753763164160"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Trademark Consulting",
+        "prettyName": "Trademark Consulting",
+        "uid": "1031626787242098688"
+       }
+      ],
+      "ciphertext": "~022129942919486768320",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:15:39.513Z",
+      "description": "Seeking a small law firm in Ohio and Illinois to assist with a subpoena related to a federal case in California. The firm should be able to review the subpoena, advise on the appropriate response, and help ensure compliance with legal requirements. Experience handling federal subpoenas and providing clear legal guidance is important for this short-term engagement.",
+      "durationLabel": "Less than 1 month",
+      "engagement": null,
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 0,
+       "min": 0
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:15:49.770Z",
+      "renewedOn": null,
+      "tierText": "jsn_Intermediate_206",
+      "title": "Law Firm for Subpoena Reply",
+      "type": 1,
+      "uid": "2129942919486768320",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 6 minutes ago\nLaw Firm for Subpoena Reply\nFixed price\nIntermediate\nEst. budget:\n$250.00\nSeeking a small law firm in Ohio and Illinois to assist with a subpoena related to a federal case in California. The firm should be able to review the subpoena, advise on the appropriate response, and help ensure compliance with legal requirements. Experience handling federal subpoenas and providing clear legal guidance is important for this short-term engagement.\nLegal Consulting\nTrademark Consulting",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Law-Firm-for-Subpoena-Reply_~022129942919486768320/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 6 minutes ago\nLaw Firm for Subpoena Reply\nFixed price\nIntermediate\nEst. budget:\n$250.00\nSeeking a small law firm in Ohio and Illinois to assist with a subpoena related to a federal case in California. The firm should be able to review the subpoena, advise on the appropriate response, and help ensure compliance with legal requirements. Experience handling federal subpoenas and providing clear legal guidance is important for this short-term engagement.\nLegal Consulting\nTrademark Consulting",
+      "title": "Law Firm for Subpoena Reply",
+      "url": "https://www.upwork.com/jobs/~022129942919486768320"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "",
+    "hourly_max": null,
+    "hourly_min": null,
+    "job_id": "~022129942919486768320",
+    "published_at": "2026-12-07T14:15:49.770Z",
+    "title": "Law Firm for Subpoena Reply",
+    "url": "https://www.upwork.com/jobs/~022129942919486768320"
+   },
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": "$",
+      "hourly_max": 3.0,
+      "hourly_min": 3.0,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": 3.0,
+       "hourly_min": 3.0,
+       "model": "hourly",
+       "symbol": "$"
+      },
+      "description": null,
+      "job_id": "~022129942624442647744",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "8 minutes ago",
+      "published_at": null,
+      "title": "Va - friendly, organized, and great with people",
+      "url": "https://www.upwork.com/jobs/~022129942624442647744"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Virtual Assistance",
+        "prettyName": "Virtual Assistance",
+        "uid": "1110580732286717952"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Administrative Support",
+        "prettyName": "Administrative Support",
+        "uid": "1031626709379039232"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Customer Service",
+        "prettyName": "Customer Service",
+        "uid": "1031626729100656640"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Email Communication",
+        "prettyName": "Email Communication",
+        "uid": "1110580557883363328"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Communications",
+        "prettyName": "Communications",
+        "uid": "1031626726017843200"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Scheduling",
+        "prettyName": "Scheduling",
+        "uid": "1110580688930197504"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Data Entry",
+        "prettyName": "Data Entry",
+        "uid": "1031626730136649728"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Personal Administration",
+        "prettyName": "Personal Administration",
+        "uid": "1045317674387668992"
+       }
+      ],
+      "ciphertext": "~022129942624442647744",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:14:29.157Z",
+      "description": "Virtual Assistant – Friendly, Organized & Great With People\n\nWe’re looking for a friendly, outgoing, and proactive Virtual Assistant to join our growing team!\n\nThis is a great opportunity for someone who enjoys communicating with people, helping a team stay organized, and making sure things get done.\n\nResponsibilities:\n\n* Communicating with team members\n* Following up on tasks and projects\n* Helping coordinate daily activities\n* Keeping things organized\n* Assisting with administrative tasks\n* Helping solve everyday problems\n\nWhat we’re looking for:\n\n* Great English communication skills\n* Friendly, positive personality\n* Organized and dependable\n* Enjoys working with people\n* Takes initiative and doesn’t need constant supervision\n* Good at following through\n\nPrevious VA experience is a plus, but we’re more interested in finding the right person with the right attitude.\n\nTo apply:\n\nJust tell us a little about yourself and your previous work experience.\n\nThat’s it! We look forward to meeting you!",
+      "durationLabel": "More than 6 months",
+      "engagement": "usnuxt_Engagement_421.fullTime",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 3,
+       "min": 3
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:14:32.832Z",
+      "renewedOn": null,
+      "tierText": "jsn_EntryLevel_205",
+      "title": "Va - friendly, organized, and great with people",
+      "type": 2,
+      "uid": "2129942624442647744",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 8 minutes ago\nVa - friendly, organized, and great with people\nHourly: $3.00 - $3.00\nEntry Level\nEst. time:\nMore than 6 months, 30+ hrs/week\nVirtual Assistant – Friendly, Organized & Great With People\n\nWe’re looking for a friendly, outgoing, and proactive Virtual Assistant to join our growing team!\n\nThis is a great opportunity for someone who enjoys communicating with people, helping a team stay organized, and making sure things get done.\n\nResponsibilities:\n\n* Communicating with team members\n* Following up on tasks and projects\n* Helping coordinate daily activities\n* Keeping things organized\n* Assisting with administrative tasks\n* Helping solve everyday problems\n\nWhat we’re looking for:\n\n* Great English communication skills\n* Friendly, positive personality\n* Organized and dependable\n* Enjoys working with people\n* Takes initiative and doesn’t need constant supervision\n* Good at following through\n\nPrevious VA experience is a plus, but we’re more interested in finding the right person with the right attitude.\n\nTo apply:\n\nJust tell us a little about yourself and your previous work experience.\n\nThat’s it! We look forward to meeting you!\nVirtual Assistance\nAdministrative Support\nCustomer Service\nEmail Communication\nCommunications\nScheduling\nData Entry\nPersonal Administration",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/friendly-organized-and-great-with-people_~022129942624442647744/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 8 minutes ago\nVa - friendly, organized, and great with people\nHourly: $3.00 - $3.00\nEntry Level\nEst. time:\nMore than 6 months, 30+ hrs/week\nVirtual Assistant – Friendly, Organized & Great With People\n\nWe’re looking for a friendly, outgoing, and proactive Virtual Assistant to join our growing team!\n\nThis is a great opportunity for someone who enjoys communicating with people, helping a team stay organized, and making sure things get done.\n\nResponsibilities:\n\n* Communicating with team members\n* Following up on tasks and projects\n* Helping coordinate daily activities\n* Keeping things organized\n* Assisting with administrative tasks\n* Helping solve everyday problems\n\nWhat we’re looking for:\n\n* Great English communication skills\n* Friendly, positive personality\n* Organized and dependable\n* Enjoys working with people\n* Takes initiative and doesn’t need constant supervision\n* Good at following through\n\nPrevious VA experience is a plus, but we’re more interested in finding the right person with the right attitude.\n\nTo apply:\n\nJust tell us a little about yourself and your previous work experience.\n\nThat’s it! We look forward to meeting you!\nVirtual Assistance\nAdministrative Support\nCustomer Service\nEmail Communication\nCommunications\nScheduling\nData Entry\nPersonal Administration",
+      "title": "Va - friendly, organized, and great with people",
+      "url": "https://www.upwork.com/jobs/~022129942624442647744"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "We’re looking for a friendly, outgoing, and proactive Virtual Assistant to join our growing team!\n\nThis is a great opportunity for someone who enjoys communicating with people, helping a team stay organized, and making sure things get done.\n\nResponsibilities:\n\n* Communicating with team members\n* Following up on tasks and projects\n* Helping coordinate daily activities\n* Keeping things organized\n* Assisting with administrative tasks\n* Helping solve everyday problems\n\nWhat we’re looking for:\n\n* Great English communication skills\n* Friendly, positive personality\n* Organized and dependable\n* Enjoys working with people\n* Takes initiative and doesn’t need constant supervision\n* Good at following through\n\nPrevious VA experience is a plus, but we’re more interested in finding the right person with the right attitude.\n\nTo apply:\n\nJust tell us a little about yourself and your previous work experience.\n\nThat’s it! We look forward to meeting you!\nVirtual Assistance\nAdministrative Support\nCustomer Service\nEmail Communication\nCommunications\nScheduling\nData Entry\nPersonal Administration",
+    "hourly_max": 3.0,
+    "hourly_min": 3.0,
+    "job_id": "~022129942624442647744",
+    "published_at": "2026-12-07T14:14:32.832Z",
+    "title": "Va - friendly, organized, and great with people",
+    "url": "https://www.upwork.com/jobs/~022129942624442647744"
+   },
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": "$",
+      "hourly_max": 47.0,
+      "hourly_min": 25.0,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": 47.0,
+       "hourly_min": 25.0,
+       "model": "hourly",
+       "symbol": "$"
+      },
+      "description": null,
+      "job_id": "~022129942571488866903",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "8 minutes ago",
+      "published_at": null,
+      "title": "Senior Client-Facing Web Developer",
+      "url": "https://www.upwork.com/jobs/~022129942571488866903"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "JavaScript",
+        "prettyName": "JavaScript",
+        "uid": "996364628025274383"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "PHP",
+        "prettyName": "PHP",
+        "uid": "996364628025274385"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "jQuery",
+        "prettyName": "jQuery",
+        "uid": "1031626751737315328"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Python",
+        "prettyName": "Python",
+        "uid": "996364628025274386"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Back-End Development",
+        "prettyName": "Back-End Development",
+        "uid": "1484275089232547840"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Next.js",
+        "prettyName": "Next.js",
+        "uid": "1031626762688643072"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "PostgreSQL",
+        "prettyName": "PostgreSQL",
+        "uid": "996364628000108546"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "TypeScript",
+        "prettyName": "TypeScript",
+        "uid": "996364628025274389"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Amazon Web Services",
+        "prettyName": "Amazon Web Services",
+        "uid": "996364628012691471"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "CI/CD",
+        "prettyName": "CI/CD",
+        "uid": "1110580518297522176"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Docker",
+        "prettyName": "Docker",
+        "uid": "1031626732393185280"
+       }
+      ],
+      "ciphertext": "~022129942571488866903",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:14:16.622Z",
+      "description": "We are seeking a senior web and software developer with at least 5 years of hands-on experience building and maintaining production applications. You will work directly with clients to lead discovery, translate business needs into technical solutions, and manage timelines and expectations. Responsibilities include end-to-end development across frontend, backend, APIs, and databases, while collaborating with our internal team and communicating progress to both technical and non-technical stakeholders. Experience in an agency, consulting, or customer-facing environment is essential, along with strong Git, deployment, and troubleshooting skills. If you enjoy solving real-world problems through code and building strong client relationships, we would love to hear from you.",
+      "durationLabel": "More than 6 months",
+      "engagement": "usnuxt_Engagement_421.partTime",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 47,
+       "min": 25
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:14:19.082Z",
+      "renewedOn": null,
+      "tierText": "jsn_Expert_207",
+      "title": "Senior Client-Facing Web Developer",
+      "type": 2,
+      "uid": "2129942571488866903",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 8 minutes ago\nSenior Client-Facing Web Developer\nHourly: $25.00 - $47.00\nExpert\nEst. time:\nMore than 6 months, Less than 30 hrs/week\nWe are seeking a senior web and software developer with at least 5 years of hands-on experience building and maintaining production applications. You will work directly with clients to lead discovery, translate business needs into technical solutions, and manage timelines and expectations. Responsibilities include end-to-end development across frontend, backend, APIs, and databases, while collaborating with our internal team and communicating progress to both technical and non-technical stakeholders. Experience in an agency, consulting, or customer-facing environment is essential, along with strong Git, deployment, and troubleshooting skills. If you enjoy solving real-world problems through code and building strong client relationships, we would love to hear from you.\nJavaScript\nPHP\njQuery\nPython\nBack-End Development\nNext.js\nPostgreSQL\nTypeScript\nAmazon Web Services\nCI/CD\nDocker",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Senior-Client-Facing-Web-Developer_~022129942571488866903/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 8 minutes ago\nSenior Client-Facing Web Developer\nHourly: $25.00 - $47.00\nExpert\nEst. time:\nMore than 6 months, Less than 30 hrs/week\nWe are seeking a senior web and software developer with at least 5 years of hands-on experience building and maintaining production applications. You will work directly with clients to lead discovery, translate business needs into technical solutions, and manage timelines and expectations. Responsibilities include end-to-end development across frontend, backend, APIs, and databases, while collaborating with our internal team and communicating progress to both technical and non-technical stakeholders. Experience in an agency, consulting, or customer-facing environment is essential, along with strong Git, deployment, and troubleshooting skills. If you enjoy solving real-world problems through code and building strong client relationships, we would love to hear from you.\nJavaScript\nPHP\njQuery\nPython\nBack-End Development\nNext.js\nPostgreSQL\nTypeScript\nAmazon Web Services\nCI/CD\nDocker",
+      "title": "Senior Client-Facing Web Developer",
+      "url": "https://www.upwork.com/jobs/~022129942571488866903"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "",
+    "hourly_max": 47.0,
+    "hourly_min": 25.0,
+    "job_id": "~022129942571488866903",
+    "published_at": "2026-12-07T14:14:19.082Z",
+    "title": "Senior Client-Facing Web Developer",
+    "url": "https://www.upwork.com/jobs/~022129942571488866903"
+   },
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": "$",
+      "hourly_max": 30.0,
+      "hourly_min": 10.0,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": 30.0,
+       "hourly_min": 10.0,
+       "model": "hourly",
+       "symbol": "$"
+      },
+      "description": null,
+      "job_id": "~022129897199673021292",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "8 minutes ago",
+      "published_at": null,
+      "title": "Native English Writer & Typist",
+      "url": "https://www.upwork.com/jobs/~022129897199673021292"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "English",
+        "prettyName": "English",
+        "uid": "1031626735228534784"
+       }
+      ],
+      "ciphertext": "~022129897199673021292",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T11:13:59.161Z",
+      "description": "We need a native English writer and typist to help with data entry and content creation tasks. You will be responsible for entering information accurately, formatting text clearly, and producing well-written content for our projects. This is a part-time opportunity for someone reliable, detail-oriented, and comfortable working independently. If you have experience with similar tasks and can deliver high-quality work on time, we’d love to hear from you.",
+      "durationLabel": "1 to 3 months",
+      "engagement": "usnuxt_Engagement_421.partTime",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 30,
+       "min": 10
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:14:14.355Z",
+      "renewedOn": null,
+      "tierText": "jsn_Intermediate_206",
+      "title": "Native English Writer & Typist",
+      "type": 2,
+      "uid": "2129897199673021292",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 8 minutes ago\nNative English Writer & Typist\nHourly: $10.00 - $30.00\nIntermediate\nEst. time:\n1 to 3 months, Less than 30 hrs/week\nWe need a native English writer and typist to help with data entry and content creation tasks. You will be responsible for entering information accurately, formatting text clearly, and producing well-written content for our projects. This is a part-time opportunity for someone reliable, detail-oriented, and comfortable working independently. If you have experience with similar tasks and can deliver high-quality work on time, we’d love to hear from you.\nEnglish",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Native-English-Writer-Typist_~022129897199673021292/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 8 minutes ago\nNative English Writer & Typist\nHourly: $10.00 - $30.00\nIntermediate\nEst. time:\n1 to 3 months, Less than 30 hrs/week\nWe need a native English writer and typist to help with data entry and content creation tasks. You will be responsible for entering information accurately, formatting text clearly, and producing well-written content for our projects. This is a part-time opportunity for someone reliable, detail-oriented, and comfortable working independently. If you have experience with similar tasks and can deliver high-quality work on time, we’d love to hear from you.\nEnglish",
+      "title": "Native English Writer & Typist",
+      "url": "https://www.upwork.com/jobs/~022129897199673021292"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "",
+    "hourly_max": 30.0,
+    "hourly_min": 10.0,
+    "job_id": "~022129897199673021292",
+    "published_at": "2026-12-07T14:14:14.355Z",
+    "title": "Native English Writer & Typist",
+    "url": "https://www.upwork.com/jobs/~022129897199673021292"
+   },
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": "$",
+      "hourly_max": 20.0,
+      "hourly_min": 15.0,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": 20.0,
+       "hourly_min": 15.0,
+       "model": "hourly",
+       "symbol": "$"
+      },
+      "description": null,
+      "job_id": "~022129942471509431954",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "8 minutes ago",
+      "published_at": null,
+      "title": "Bilingual- Spanish and English Appointment Setter",
+      "url": "https://www.upwork.com/jobs/~022129942471509431954"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Cold Calling",
+        "prettyName": "Cold Calling",
+        "uid": "1031626725552275456"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Phone Communication",
+        "prettyName": "Phone Communication",
+        "uid": "1110580655694532608"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Scheduling",
+        "prettyName": "Scheduling",
+        "uid": "1110580688930197504"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Customer Service",
+        "prettyName": "Customer Service",
+        "uid": "1031626729100656640"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Communications",
+        "prettyName": "Communications",
+        "uid": "1031626726017843200"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Sales",
+        "prettyName": "Sales",
+        "uid": "1031626776445960192"
+       }
+      ],
+      "ciphertext": "~022129942471509431954",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:13:52.708Z",
+      "description": "We are looking for a hungry, driven, and motivated Spanish-speaking cold caller to join our sales team. This role involves calling churches from a provided lead list, with the primary responsibility of setting qualified appointments. The majority of our leads will be Spanish-speaking, so fluency in Spanish is required.\n\nPosition Requirements:\n\n* Must be fluent in Spanish.\n* Must have your own dialer. We will not provide one.\n* A lead list will be provided. Your job is simply to make calls and set appointments. You will be expected to make 200-250 calls a day\n* No dialer or calling software will be provided.\n* No hourly pay during the initial two-week trial period.\n\nCompensation:\n\n* First two weeks: Commission only, earning 15–20% per closed sale.\n* Opportunity to transition to an hourly contract at $15–$20/hour, depending on your profile rate and performance.\n* Hourly compensation is only available upon transitioning to a full-time position.\n\nHiring Timeline:\n\nWe are hiring immediately. The ideal start date is Wednesday, December 9.\n\nInterviews will take place today, December 7, only. Do not apply if you are unavailable to interview today.\n\nWe are looking for someone competitive, self-motivated, comfortable on the phone, and ready to produce results. If you are hungry for an opportunity and ready to work, we want to hear from you.\n\nDo NOT SEND EMAILS TO OUR COMPANY EMAIL. Apply on UPWORK ONLY",
+      "durationLabel": "More than 6 months",
+      "engagement": "usnuxt_Engagement_421.fullTime",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 20,
+       "min": 15
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:13:59.723Z",
+      "renewedOn": null,
+      "tierText": "jsn_EntryLevel_205",
+      "title": "Bilingual- Spanish and English Appointment Setter",
+      "type": 2,
+      "uid": "2129942471509431954",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 8 minutes ago\nBilingual- Spanish and English Appointment Setter\nHourly: $15.00 - $20.00\nEntry Level\nEst. time:\nMore than 6 months, 30+ hrs/week\nWe are looking for a hungry, driven, and motivated Spanish-speaking cold caller to join our sales team. This role involves calling churches from a provided lead list, with the primary responsibility of setting qualified appointments. The majority of our leads will be Spanish-speaking, so fluency in Spanish is required.\n\nPosition Requirements:\n\n* Must be fluent in Spanish.\n* Must have your own dialer. We will not provide one.\n* A lead list will be provided. Your job is simply to make calls and set appointments. You will be expected to make 200-250 calls a day\n* No dialer or calling software will be provided.\n* No hourly pay during the initial two-week trial period.\n\nCompensation:\n\n* First two weeks: Commission only, earning 15–20% per closed sale.\n* Opportunity to transition to an hourly contract at $15–$20/hour, depending on your profile rate and performance.\n* Hourly compensation is only available upon transitioning to a full-time position.\n\nHiring Timeline:\n\nWe are hiring immediately. The ideal start date is Wednesday, December 9.\n\nInterviews will take place today, December 7, only. Do not apply if you are unavailable to interview today.\n\nWe are looking for someone competitive, self-motivated, comfortable on the phone, and ready to produce results. If you are hungry for an opportunity and ready to work, we want to hear from you.\n\nDo NOT SEND EMAILS TO OUR COMPANY EMAIL. Apply on UPWORK ONLY\nCold Calling\nPhone Communication\nScheduling\nCustomer Service\nCommunications\nSales",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Bilingual-Spanish-and-English-Appointment-Setter_~022129942471509431954/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 8 minutes ago\nBilingual- Spanish and English Appointment Setter\nHourly: $15.00 - $20.00\nEntry Level\nEst. time:\nMore than 6 months, 30+ hrs/week\nWe are looking for a hungry, driven, and motivated Spanish-speaking cold caller to join our sales team. This role involves calling churches from a provided lead list, with the primary responsibility of setting qualified appointments. The majority of our leads will be Spanish-speaking, so fluency in Spanish is required.\n\nPosition Requirements:\n\n* Must be fluent in Spanish.\n* Must have your own dialer. We will not provide one.\n* A lead list will be provided. Your job is simply to make calls and set appointments. You will be expected to make 200-250 calls a day\n* No dialer or calling software will be provided.\n* No hourly pay during the initial two-week trial period.\n\nCompensation:\n\n* First two weeks: Commission only, earning 15–20% per closed sale.\n* Opportunity to transition to an hourly contract at $15–$20/hour, depending on your profile rate and performance.\n* Hourly compensation is only available upon transitioning to a full-time position.\n\nHiring Timeline:\n\nWe are hiring immediately. The ideal start date is Wednesday, December 9.\n\nInterviews will take place today, December 7, only. Do not apply if you are unavailable to interview today.\n\nWe are looking for someone competitive, self-motivated, comfortable on the phone, and ready to produce results. If you are hungry for an opportunity and ready to work, we want to hear from you.\n\nDo NOT SEND EMAILS TO OUR COMPANY EMAIL. Apply on UPWORK ONLY\nCold Calling\nPhone Communication\nScheduling\nCustomer Service\nCommunications\nSales",
+      "title": "Bilingual- Spanish and English Appointment Setter",
+      "url": "https://www.upwork.com/jobs/~022129942471509431954"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "Position Requirements:\n\n* Must be fluent in Spanish.\n* Must have your own dialer. We will not provide one.\n* A lead list will be provided. Your job is simply to make calls and set appointments. You will be expected to make 200-250 calls a day\n* No dialer or calling software will be provided.\n* No hourly pay during the initial two-week trial period.\n\nCompensation:\n\n* First two weeks: Commission only, earning 15–20% per closed sale.\n* Opportunity to transition to an hourly contract at $15–$20/hour, depending on your profile rate and performance.\n* Hourly compensation is only available upon transitioning to a full-time position.\n\nHiring Timeline:\n\nWe are hiring immediately. The ideal start date is Wednesday, December 9.\n\nInterviews will take place today, December 7, only. Do not apply if you are unavailable to interview today.\n\nWe are looking for someone competitive, self-motivated, comfortable on the phone, and ready to produce results. If you are hungry for an opportunity and ready to work, we want to hear from you.\n\nDo NOT SEND EMAILS TO OUR COMPANY EMAIL. Apply on UPWORK ONLY\nCold Calling\nPhone Communication\nScheduling\nCustomer Service\nCommunications\nSales",
+    "hourly_max": 20.0,
+    "hourly_min": 15.0,
+    "job_id": "~022129942471509431954",
+    "published_at": "2026-12-07T14:13:59.723Z",
+    "title": "Bilingual- Spanish and English Appointment Setter",
+    "url": "https://www.upwork.com/jobs/~022129942471509431954"
+   },
+   {
+    "budget": null,
+    "contract_model": "hourly",
+    "data": {
+     "current_terms": {
+      "budget": null,
+      "currency": null,
+      "display_symbol": null,
+      "hourly_max": null,
+      "hourly_min": null,
+      "model": "hourly"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": null,
+       "currency": null,
+       "hourly_max": null,
+       "hourly_min": null,
+       "model": "hourly",
+       "symbol": null
+      },
+      "description": null,
+      "job_id": "~022129942384176558208",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "8 minutes ago",
+      "published_at": null,
+      "title": "Canadian Immigration Paralegal/Immigration Consultant",
+      "url": "https://www.upwork.com/jobs/~022129942384176558208"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 0
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Legal",
+        "prettyName": "Legal",
+        "uid": "1110580618302312448"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Contract Law",
+        "prettyName": "Contract Law",
+        "uid": "1031626727167082496"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Corporate Law",
+        "prettyName": "Corporate Law",
+        "uid": "1031626727926251520"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Immigration Law",
+        "prettyName": "Immigration Law",
+        "uid": "1031626747433959424"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Legal Consulting",
+        "prettyName": "Legal Consulting",
+        "uid": "1031626753763164160"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Legal Translation",
+        "prettyName": "Legal Translation",
+        "uid": "1031626753817690112"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Immigration Document Translation",
+        "prettyName": "Immigration Document Translation",
+        "uid": "1110580600019341312"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Chinese",
+        "prettyName": "Chinese",
+        "uid": "1031626723991994368"
+       },
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "English to Chinese Translation",
+        "prettyName": "English to Chinese Translation",
+        "uid": "1031626787997073408"
+       }
+      ],
+      "ciphertext": "~022129942384176558208",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T14:13:31.923Z",
+      "description": "Looking for contract additional support for flat fee files for Canadian immigration matters.  I have a fee schedule we can review and agree on.",
+      "durationLabel": "1 to 3 months",
+      "engagement": "usnuxt_Engagement_421.partTime",
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 0,
+       "min": 0
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:13:43.342Z",
+      "renewedOn": null,
+      "tierText": "jsn_Intermediate_206",
+      "title": "Canadian Immigration Paralegal/Immigration Consultant",
+      "type": 2,
+      "uid": "2129942384176558208",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 8 minutes ago\nCanadian Immigration Paralegal/Immigration Consultant\nHourly\nIntermediate\nEst. time:\n1 to 3 months, Less than 30 hrs/week\nLooking for contract additional support for flat fee files for Canadian immigration matters.  I have a fee schedule we can review and agree on.\nLegal\nContract Law\nCorporate Law\nImmigration Law\nLegal Consulting\nLegal Translation\nImmigration Document Translation\nChinese\nEnglish to Chinese Translation",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/Canadian-Immigration-Paralegal-Immigration-Consultant_~022129942384176558208/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 8 minutes ago\nCanadian Immigration Paralegal/Immigration Consultant\nHourly\nIntermediate\nEst. time:\n1 to 3 months, Less than 30 hrs/week\nLooking for contract additional support for flat fee files for Canadian immigration matters.  I have a fee schedule we can review and agree on.\nLegal\nContract Law\nCorporate Law\nImmigration Law\nLegal Consulting\nLegal Translation\nImmigration Document Translation\nChinese\nEnglish to Chinese Translation",
+      "title": "Canadian Immigration Paralegal/Immigration Consultant",
+      "url": "https://www.upwork.com/jobs/~022129942384176558208"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "",
+    "hourly_max": null,
+    "hourly_min": null,
+    "job_id": "~022129942384176558208",
+    "published_at": "2026-12-07T14:13:43.342Z",
+    "title": "Canadian Immigration Paralegal/Immigration Consultant",
+    "url": "https://www.upwork.com/jobs/~022129942384176558208"
+   },
+   {
+    "budget": 55.0,
+    "contract_model": "fixed",
+    "data": {
+     "current_terms": {
+      "budget": 55.0,
+      "currency": null,
+      "display_symbol": "$",
+      "hourly_max": null,
+      "hourly_min": null,
+      "model": "fixed"
+     },
+     "detail_complete": false,
+     "normalized": {
+      "client": {
+       "historical_hourly_average": null,
+       "payment_verified": null,
+       "rating": null,
+       "total_hires": null,
+       "total_spent": null
+      },
+      "current_terms": {
+       "budget": 55.0,
+       "currency": null,
+       "hourly_max": null,
+       "hourly_min": null,
+       "model": "fixed",
+       "symbol": "$"
+      },
+      "description": null,
+      "job_id": "~022129896657676130110",
+      "job_uid": null,
+      "page": null,
+      "parser_version": "dom-1.1-restored",
+      "position": null,
+      "posted_relative_raw": "9 minutes ago",
+      "published_at": null,
+      "title": "In-person meeting attendee in Cologne — 2 hours, Dec 15, 2026 (no speaking required)",
+      "url": "https://www.upwork.com/jobs/~022129896657676130110"
+     },
+     "scope": "listing_card",
+     "server_source": {
+      "amount": {
+       "amount": 55
+      },
+      "attrs": [
+       {
+        "freeText": null,
+        "highlighted": false,
+        "parentSkillUid": null,
+        "prefLabel": "Communications",
+        "prettyName": "Communications",
+        "uid": "1031626726017843200"
+       }
+      ],
+      "ciphertext": "~022129896657676130110",
+      "client": {
+       "hasFinancialPrivacy": null,
+       "isPaymentVerified": false,
+       "location": {
+        "country": null
+       },
+       "totalFeedback": null,
+       "totalReviews": null,
+       "totalSpent": null
+      },
+      "clientRelation": null,
+      "createdOn": "2026-12-07T11:11:49.952Z",
+      "description": "We are looking for one local person in Cologne to attend a business meeting with us in person.\n\nDate & time: Tuesday, December 15, 2026, 14:00–16:00 (arrive 13:45)\nLocation: Cologne, Germany [exact meeting address to be confirmed]\nDuration: 2 hours\nPay: €50 fixed price, paid via Upwork\nDress code: Business attire\n\nWhat you will do:\n- Sit beside us during the meeting. No speaking, presenting or preparation is required.\n- Be punctual and presentable.\n\nRequirements:\n- Based in Cologne (or able to reach the meeting location by 13:45)\n- Reliable, punctual, business attire\n- German-speaking local preferred; no other language or skill required\n\nPlease reply with: (1) confirmation you can attend at the above time, (2) your location in Cologne, (3) a recent photo in business attire if available.",
+      "durationLabel": "Less than 1 month",
+      "engagement": null,
+      "enterpriseJob": null,
+      "freelancersToHire": null,
+      "hiringNow": null,
+      "hourlyBudget": {
+       "max": 0,
+       "min": 0
+      },
+      "isApplied": false,
+      "premium": false,
+      "proposalsTier": null,
+      "publishedOn": "2026-12-07T14:13:01.394Z",
+      "renewedOn": null,
+      "tierText": "jsn_EntryLevel_205",
+      "title": "In-person meeting attendee in Cologne — 2 hours, Dec 15, 2026 (no speaking required)",
+      "type": 1,
+      "uid": "2129896657676130110",
+      "upworkNowJob": null,
+      "upworkNowJobExpiresAt": null,
+      "weeklyBudget": {
+       "amount": 0
+      }
+     },
+     "source": {
+      "contract_text": "Posted 9 minutes ago\nIn-person meeting attendee in Cologne — 2 hours, Dec 15, 2026 (no speaking required)\nFixed price\nEntry Level\nEst. budget:\n$55.00\nWe are looking for one local person in Cologne to attend a business meeting with us in person.\n\nDate & time: Tuesday, December 15, 2026, 14:00–16:00 (arrive 13:45)\nLocation: Cologne, Germany [exact meeting address to be confirmed]\nDuration: 2 hours\nPay: €50 fixed price, paid via Upwork\nDress code: Business attire\n\nWhat you will do:\n- Sit beside us during the meeting. No speaking, presenting or preparation is required.\n- Be punctual and presentable.\n\nRequirements:\n- Based in Cologne (or able to reach the meeting location by 13:45)\n- Reliable, punctual, business attire\n- German-speaking local preferred; no other language or skill required\n\nPlease reply with: (1) confirmation you can attend at the above time, (2) your location in Cologne, (3) a recent photo in business attire if available.\nCommunications",
+      "description": null,
+      "native_url": "https://www.upwork.com/jobs/person-meeting-attendee-Cologne-hours-Dec-2026-speaking-required_~022129896657676130110/?referrer_url_path=/nx/search/jobs/",
+      "raw_text": "Posted 9 minutes ago\nIn-person meeting attendee in Cologne — 2 hours, Dec 15, 2026 (no speaking required)\nFixed price\nEntry Level\nEst. budget:\n$55.00\nWe are looking for one local person in Cologne to attend a business meeting with us in person.\n\nDate & time: Tuesday, December 15, 2026, 14:00–16:00 (arrive 13:45)\nLocation: Cologne, Germany [exact meeting address to be confirmed]\nDuration: 2 hours\nPay: €50 fixed price, paid via Upwork\nDress code: Business attire\n\nWhat you will do:\n- Sit beside us during the meeting. No speaking, presenting or preparation is required.\n- Be punctual and presentable.\n\nRequirements:\n- Based in Cologne (or able to reach the meeting location by 13:45)\n- Reliable, punctual, business attire\n- German-speaking local preferred; no other language or skill required\n\nPlease reply with: (1) confirmation you can attend at the above time, (2) your location in Cologne, (3) a recent photo in business attire if available.\nCommunications",
+      "title": "In-person meeting attendee in Cologne — 2 hours, Dec 15, 2026 (no speaking required)",
+      "url": "https://www.upwork.com/jobs/~022129896657676130110"
+     },
+     "source_format": "nuxt_search+html"
+    },
+    "description": "Date & time: Tuesday, December 15, 2026, 14:00–16:00 (arrive 13:45)\nLocation: Cologne, Germany [exact meeting address to be confirmed]\nDuration: 2 hours\nPay: €50 fixed price, paid via Upwork\nDress code: Business attire\n\nWhat you will do:\n- Sit beside us during the meeting. No speaking, presenting or preparation is required.\n- Be punctual and presentable.\n\nRequirements:\n- Based in Cologne (or able to reach the meeting location by 13:45)\n- Reliable, punctual, business attire\n- German-speaking local preferred; no other language or skill required\n\nPlease reply with: (1) confirmation you can attend at the above time, (2) your location in Cologne, (3) a recent photo in business attire if available.\nCommunications",
+    "hourly_max": null,
+    "hourly_min": null,
+    "job_id": "~022129896657676130110",
+    "published_at": "2026-12-07T14:13:01.394Z",
+    "title": "In-person meeting attendee in Cologne — 2 hours, Dec 15, 2026 (no speaking required)",
+    "url": "https://www.upwork.com/jobs/~022129896657676130110"
+   }
+  ],
+  "next_url": "https://www.upwork.com/nx/search/jobs/?sort=recency&page=2",
+  "page": 1,
+  "per_page": 10,
+  "search_url": "https://www.upwork.com/nx/search/jobs/?sort=recency",
+  "splits": [
+   "https://www.upwork.com/nx/search/jobs/?sort=recency&category2_uid=531770282584862721&page=1",
+   "https://www.upwork.com/nx/search/jobs/?sort=recency&category2_uid=531770282580668416&page=1",
+   "https://www.upwork.com/nx/search/jobs/?sort=recency&category2_uid=531770282580668417&page=1",
+   "https://www.upwork.com/nx/search/jobs/?sort=recency&category2_uid=531770282580668420&page=1",
+   "https://www.upwork.com/nx/search/jobs/?sort=recency&category2_uid=531770282580668421&page=1",
+   "https://www.upwork.com/nx/search/jobs/?sort=recency&category2_uid=531770282584862722&page=1",
+   "https://www.upwork.com/nx/search/jobs/?sort=recency&category2_uid=531770282580668419&page=1",
+   "https://www.upwork.com/nx/search/jobs/?sort=recency&category2_uid=531770282584862723&page=1",
+   "https://www.upwork.com/nx/search/jobs/?sort=recency&category2_uid=531770282580668422&page=1",
+   "https://www.upwork.com/nx/search/jobs/?sort=recency&category2_uid=531770282584862720&page=1",
+   "https://www.upwork.com/nx/search/jobs/?sort=recency&category2_uid=531770282580668418&page=1",
+   "https://www.upwork.com/nx/search/jobs/?sort=recency&category2_uid=531770282580668423&page=1"
+  ],
+  "total": 81694
+ },
+ "kind": "head",
+ "url": "https://www.upwork.com/nx/search/jobs/?sort=recency&page=1"
+}

@@ -77,8 +77,7 @@ CREATE TABLE IF NOT EXISTS seller_version (
     completed_orders INTEGER,
     portfolio_projects INTEGER,
     profile_image_url TEXT,
-    intro_video_url TEXT,
-    raw_tail TEXT                          -- JSON of profile fields not yet given a column
+    intro_video_url TEXT
 );
 
 CREATE INDEX IF NOT EXISTS seller_version_seller ON seller_version(username, observed_at);
@@ -173,8 +172,7 @@ CREATE TABLE IF NOT EXISTS gig_version (
     is_pro INTEGER,
     currency TEXT,                         -- 'USD'
     min_price_cents INTEGER,               -- cheapest package
-    ai_summary TEXT,                       -- Fiverr's own summary of the reviews
-    raw_tail TEXT
+    ai_summary TEXT                        -- Fiverr's own summary of the reviews
 );
 
 CREATE INDEX IF NOT EXISTS gig_version_gig ON gig_version(gig_id, observed_at);

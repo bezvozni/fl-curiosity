@@ -47,17 +47,17 @@ class VersionIndexes(unittest.TestCase):
                 core.prepare(database)
                 self.check(database)
 
-    def test_layout_5_database_is_upgraded_in_place(self):
+    def test_an_older_layout_is_refused(self):
+        # Layout 7 changed tables (issue #141): an older database starts again empty.
         core = importlib.import_module("fl_curiosity.freelancehunt.db.core")
         database = self.root / "freelancehunt.sqlite"
         core.prepare(database)
         db = sqlite3.connect(database)
-        db.execute('DROP INDEX "bid_version_key"')
-        db.execute("PRAGMA user_version=5")
+        db.execute("PRAGMA user_version=6")
         db.commit()
         db.close()
-        core.prepare(database)
-        self.check(database)
+        with self.assertRaisesRegex(ValueError, "not a layout 7 result database"):
+            core.prepare(database)
 
 
 if __name__ == "__main__":

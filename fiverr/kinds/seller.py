@@ -5,11 +5,10 @@ seller's reviews (kinds/reviews.py). Review and navigation links are never taken
 """
 
 from datetime import datetime, timezone
-import json
 from urllib.parse import urlsplit
 
 from ...model import ParseError
-from ...results import Ref, Seen
+from ...results import Ref, Seen, unmapped
 from ..db.core import saving
 from ..discovery import DiscoveryResult, Gig, native_id, unique_gigs
 from ..parsing.page import _decode
@@ -100,7 +99,8 @@ def moment(value):
     return datetime.fromtimestamp(value, timezone.utc).isoformat()
 
 
-# Profile fields that have a column or a list of their own; the rest goes to raw_tail.
+# Profile fields that have a column or a list of their own; the rest is named in unmapped_field
+# (results.unmapped) for a parser fix, never kept as JSON (issue #141).
 KNOWN = {
     "user",
     "description",
@@ -186,8 +186,8 @@ def columns(data):
         "portfolio_projects": (profile.get("portfolios") or {}).get("totalCount"),
         "profile_image_url": user.get("profileImageUrl"),
         "intro_video_url": (profile.get("introVideo") or {}).get("url"),
-        "raw_tail": json.dumps(tail, ensure_ascii=False, sort_keys=True) if tail else None,
     }
+    refs.extend(unmapped("seller", {"seller." + key: value for key, value in tail.items()}))
     lists = {
         "seller_language": [
             {"language_code": code, "level": level} for code, level in languages.items()
