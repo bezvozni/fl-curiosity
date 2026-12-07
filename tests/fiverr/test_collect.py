@@ -264,22 +264,27 @@ class CollectTest(Database):
         body = gzip.decompress(
             (FIXTURES / "fiverr" / "category-vertical-video-20261002.html.gz").read_bytes()
         )
-        nested = "https://www.fiverr.com/categories/video-animation/video-editing/ugc-videos"
-        self.assertEqual("category", BY_KIND["category"].kind)
-        self.assertTrue(BY_KIND["category"].matches(nested))
-        self.assertFalse(BY_KIND["category"].matches(nested + "?page=1"))
-        self.queue(*directory.filtered(url))
+        first = [lead for lead in directory.filtered(url) if "BY" in lead]
+        later_pages = [lead.replace("page=1", "page=" + n) for lead in first for n in ("2", "12")]
+        self.queue(*directory.filtered(url), *later_pages)
+        self.db.execute("UPDATE queue SET status='done' WHERE url=?", (later_pages[0],))
+        self.db.commit()
         self.queue(url)
         no_belarus = body.replace(b'"id": "BY", "count": 38', b'"id": "BY", "count": 0')
         self.assertNotEqual(body, no_belarus)
         self.run_site(Site({url: no_belarus}), max_requests=1)
         later = time.time() + collect.REFRESH["category"]
-        for listing in directory.filtered(url):
+        for listing in directory.filtered(url) + later_pages:
             ready_at = self.row(listing)[2]
             if "BY" in listing:
-                self.assertGreater(ready_at, later)
+                self.assertGreater(ready_at, later, listing)
             else:
-                self.assertLess(ready_at, later)
+                self.assertLess(ready_at, later, listing)
+        # The next count has Belarus gigs again: the filter is read before its rest is over.
+        self.db.execute("UPDATE queue SET ready_at=0 WHERE url=?", (url,))
+        self.db.commit()
+        self.run_site(Site({url: body}), max_requests=1)
+        self.assertTrue(all(self.row(lead)[2] < later for lead in first))
 
     def test_a_category_page_given_up_still_queues_its_filters(self):
         url = "https://www.fiverr.com/categories/video-animation/video-editing"

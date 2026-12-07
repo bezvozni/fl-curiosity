@@ -90,10 +90,15 @@ def follow(kind, data, created):
     list (issue #141). Other pages lead to every URL they name, queued once.
     """
     if kind.kind == "category":
-        # A filter that had gigs and now has none waits until the category is counted again
-        # (a little after its refresh), instead of being read every day for nothing.
-        rest = {url: REFRESH["category"] + HOUR for url in category.idle(data)}
-        return Follow(add=list(kind.leads_to(data)), rest=rest)
+        # A filter that had gigs and now has none waits, with all its pages, until the category
+        # is counted again (a little after its refresh) instead of being read every day for
+        # nothing; a filter with gigs again is read within its usual day.
+        leads = list(kind.leads_to(data))
+        rest = {
+            url.removesuffix("page=1"): REFRESH["category"] + HOUR for url in category.idle(data)
+        }
+        due = {url.removesuffix("page=1"): REFRESH["listing"] for url in leads}
+        return Follow(add=leads, rest=rest, due=due)
     if kind.kind != "reviews":
         return follow_leads(kind, data, created)
     new = {key for table, key in created if table == "review"}

@@ -40,6 +40,7 @@ from .results import (
     queue_done,
     queue_fail,
     queue_rest,
+    queue_due,
     queue_later,
     queue_next_ready,
     queue_take,
@@ -78,11 +79,14 @@ def no_media(kind, data):
 @dataclass(frozen=True)
 class Follow:
     """Pages a saved page leads to: add queues new URLs only; wake also makes known ones ready;
-    rest maps queued URLs not wanted now to the seconds they wait (they are not queued)."""
+    rest maps URL prefixes not wanted now to the seconds every queued URL that starts with one
+    waits (nothing new is queued); due maps URL prefixes to the seconds by which every queued
+    URL that starts with one is ready (a page wanted again after a rest)."""
 
     add: list = field(default_factory=list)
     wake: list = field(default_factory=list)
     rest: dict = field(default_factory=dict)
+    due: dict = field(default_factory=dict)
 
 
 def follow_leads(kind, data, created):
@@ -149,8 +153,10 @@ def save(site, database, task, body, now):
         following = site.follow(kind, data, saved.pop("created", []))
         saved["queued"] = add(site, db, following.add, now)
         add(site, db, following.wake, now, wake=True)
-        for url, seconds in following.rest.items():
-            queue_rest(db, url, now + seconds)
+        for prefix, seconds in following.rest.items():
+            queue_rest(db, prefix, now + seconds)
+        for prefix, seconds in following.due.items():
+            queue_due(db, prefix, now + seconds)
         saved["media_queued"] = add(site, db, site.media_wanted(kind.kind, data), now, kind=MEDIA)
         saved["complete"] = bool(kind.complete(data))
         queue_done(db, task["url"], now + site.refresh(kind.kind, data), observed_at)
@@ -437,16 +443,14 @@ class Collector:
         self.count("failed")
         now = time.time()
         instead = ()
-        if self.site.instead is not None:
-            try:
-                urls = list(self.site.instead(task["kind"], task["url"]))
-            except Exception:
-                log.exception("%s instead of %s failed", self.site.name, task["url"])
-                urls = []
-            if urls:
+        if self.site.instead is not None and given_up(task["attempts"] + 1):
 
-                def instead(db):
-                    add(self.site, db, urls, now)
+            def instead(db):
+                # The failure is recorded even if this goes wrong.
+                try:
+                    add(self.site, db, self.site.instead(task["kind"], task["url"]), now)
+                except Exception:
+                    log.exception("%s instead of %s failed", self.site.name, task["url"])
 
         attempts = queue_fail(self.database, task, message or "error", status, now, instead)
         gone = status in GONE_STATUSES

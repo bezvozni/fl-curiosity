@@ -117,7 +117,12 @@ QUEUE_WAKE = (
     "UPDATE queue SET ready_at=min(ready_at, ?) WHERE url=? AND status IN ('pending','done')"
 )
 QUEUE_REST = (
-    "UPDATE queue SET ready_at=max(ready_at, ?) WHERE url=? AND status IN ('pending','done')"
+    "UPDATE queue SET ready_at=max(ready_at, ?2)"
+    " WHERE url >= ?1 AND url < ?1 || char(1114111) AND status IN ('pending','done')"
+)
+QUEUE_DUE = (
+    "UPDATE queue SET ready_at=min(ready_at, ?2)"
+    " WHERE url >= ?1 AND url < ?1 || char(1114111) AND status IN ('pending','done')"
 )
 QUEUE_DONE = """
 UPDATE queue SET status='done',attempts=0,error=NULL,ready_at=?,done_at=? WHERE url=?
@@ -503,9 +508,16 @@ def queue_wake(db, url, kind, now):
     db.execute(QUEUE_WAKE, (now, url))
 
 
-def queue_rest(db, url, until):
-    """A queued page not wanted until then (a filter with no gigs): it waits, nothing else."""
-    db.execute(QUEUE_REST, (until, url))
+def queue_rest(db, prefix, until):
+    """Queued pages not wanted until then (a filter with no gigs, all its pages): every one
+    whose URL starts with prefix waits; nothing else changes."""
+    db.execute(QUEUE_REST, (prefix, until))
+
+
+def queue_due(db, prefix, until):
+    """Queued pages wanted again (a filter that has gigs again): every one whose URL starts
+    with prefix is ready no later than then."""
+    db.execute(QUEUE_DUE, (prefix, until))
 
 
 def queue_take(database, now, kinds):
