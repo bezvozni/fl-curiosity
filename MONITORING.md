@@ -164,38 +164,9 @@ Collector передаёт точные числовые счётчики БД: 
 События содержат публичные URL/ID, проверки и счётчики, без полных описаний/HTML/solver payload. Истина записи — транзакция в orders.sqlite; Catalogue является идемпотентной проекцией. Runtime PID/пути и реальный принятый пример сохраняются в существующей coordination и приватном fl-curiosity/data/details-probe. Новый этап не меняет полномочия монитора: отображение и история, без управления производителем/Hub.
 
 
-## Глобальный Upwork watch
+## Upwork: сборщик на одной базе
 
-fl_curiosity.upwork.watch публикует semantic_version=1, source_scope=all_categories,
-enrichment_role=global_watch. Это единый discovery/details/backfill controller,
-а не дополнительная независимая выборка к старому Video & Animation. Повторы
-producer/run и одни ID не складывать. Старые процессы перед включением завершаются.
-
-source/detailed/rich/pending/retrying/failed/not_found/unavailable имеют смысл
-предыдущего контракта; числовая выборка БД обновляется максимум раз в 15 секунд и
-обязательно при завершении. counts_sampled_at — её UTC Unix timestamp: это не
-время последнего HTTP/публикации. Сохранение каждой страницы имеет прежний реальный
-commit-контекст сразу после транзакции, независимо от частоты этой выборки.
-all_categories_started=false и head_cycles=0 означают, что глобальная выдача ещё
-не была успешно прочитана; source_scope обозначает запрошенный охват.
-
-poll_interval_seconds — настроенная текущая пауза после завершения запроса,
-head_age_seconds — давность последнего успешного head или null до него;
-oldest_detail_wait_seconds — возраст старейшего ещё не обогащённого ID, исключая
-явно снятые/404/410. new_jobs_last_head — число новых для БД ID последнего head,
-null до успеха. publication_lag_samples и max_publication_to_detection_seconds
-учитывают только новые ID с явной серверной датой публикации и неотрицательной
-задержкой; 0 выборок даёт null максимума, не нулевую задержку. Это выборка, не
-гарантия быстроты всех заказов. partitions_total — созданные разделы фона,
-capped_partitions — неразделённые выявленные ограничения; full_catalogue_complete
-всегда false. Факт активного процесса или heartbeat не заменяет эти доказательства.
-
-Очереди queue:N продолжают разделять контексты и ошибки. Первая линия — head,
-вторая может читать перекрытие; остальные детали/фон. Внутренние IP, rates.json,
-lease/proxy URL, тела и серверные client/applicant данные в монитор не передаются.
-Реальный пример — fl-curiosity/data/global-upwork-probe/bounded-start.log: blocked,
-77 найденных ранее ID, 21 detail, глобальных циклов 0. Это наблюдаемая остановка
-на прежнем unknown guard, не синтетическое событие успешного глобального сбора.
+С 07.12.2026 (ADR-0011) Upwork собирает общий сборщик (`collector.py`, `upwork/collect.py`), как Fiverr: команда `python fl-curiosity/run.py --module fl_curiosity.runs.upwork_collect`, производитель `upwork`, `command=fl_curiosity.upwork.collect`. Раз в 30 секунд в `collector.values` уходят `fetched`, `saved`, `failed`, `media` (у Upwork 0), `troubles` (сбои вокруг очереди) и `queue_pending`/`queue_done`/`queue_failed` из таблицы `queue` в `upwork.sqlite`; тот же снимок с `updated_at` пишется в `status.json` папки `data/upwork/collect`. Прежние поля глобального watch (`head_cycles`, `poll_interval_seconds`, `partitions_total`, `source_jobs`, `detailed_jobs` и др.) больше не публикуются: их не подменять нулями. Давность свежей выдачи и покрытие заказов считает утренний отчёт по базе (`report.py`: `head_age_seconds`, `new_jobs`, `with_job_page`).
 
 ## Fiverr: сборщик на одной базе
 

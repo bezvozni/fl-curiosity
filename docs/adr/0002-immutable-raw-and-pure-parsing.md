@@ -25,4 +25,4 @@
 - `tests/core/test_platforms.py` — чистый разбор реальных сохранённых фикстур Fiverr и Upwork без сети.
 - `tests/core/test_legacy_fields.py` — сохранение нулей, `None`, совпадение ID и нативных полей.
 - `tests/fiverr/test_database.py` — Fiverr: версии сущностей не теряют прежние наблюдения; новая версия только при изменении (общее устройство баз `results.py`, issue #123).
-- `tests/upwork/test_watch.py` — восстановление очереди Upwork после сбоя без потери сохранённых ответов (Node-проверки test_collect.mjs удалены 06.12.2026, ADR-0010).
+- `tests/upwork/test_database.py` — Upwork: заказы по id сайта, версии только при изменении (прежний сборщик Upwork с очередью Store удалён 07.12.2026, ADR-0011).

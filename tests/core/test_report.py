@@ -7,7 +7,7 @@ import time
 import unittest
 
 from fl_curiosity import report
-from fl_curiosity.tests.upwork.test_v2 import JOB, SEARCH, job_body, search_body
+from fl_curiosity.tests.upwork.test_database import JOB, SEARCH, job_body, search_body
 from fl_curiosity.upwork.db.core import prepare, transaction
 from fl_curiosity.upwork.kinds import kind_of
 
@@ -21,7 +21,7 @@ class ReportTests(unittest.TestCase):
         self.fiverr = self.folder / "fiverr-state"
         self.upwork.mkdir()
         self.fiverr.mkdir()
-        self.database = self.folder / "upwork-v2.sqlite"
+        self.database = self.folder / "upwork.sqlite"
         prepare(self.database)
         self.platforms = {
             "upwork": dict(report.PLATFORMS["upwork"], state=self.upwork, database=self.database),
@@ -43,14 +43,13 @@ class ReportTests(unittest.TestCase):
         self.save(SEARCH, body, "2025-12-05T10:02:00+00:00")
         page = job_body().replace(b"2026-12-05T10:00:00Z", published.encode())
         self.save(JOB, page, "2025-12-05T10:05:00+00:00", "detail")
-        (self.upwork / "result.json").write_text(
-            json.dumps({"fatal": False, "head_age_seconds": 20, "results_errors": 0})
-        )
+        (self.upwork / "status.json").write_text(json.dumps({"tasks": {"pending": 1}}))
         (self.fiverr / "status.json").write_text(json.dumps({"tasks": {"failed": 2}}))
         built = report.build(12, self.platforms, now=NOW)
         upwork = built["platforms"]["upwork"]
-        self.assertEqual(upwork["growth"]["jobs"], 2)
-        self.assertEqual(upwork["growth"]["job_snapshots"], 1)
+        self.assertEqual(upwork["growth"]["job new"], 2)
+        self.assertEqual(upwork["growth"]["job versions"], 1)
+        self.assertEqual(upwork["growth"]["job_card versions"], 2)
         self.assertEqual(upwork["coverage"]["new_jobs"], 2)
         self.assertEqual(upwork["coverage"]["with_job_page"], 1)
         self.assertEqual(upwork["coverage"]["minutes_publish_to_found_median"], 2.0)
@@ -61,7 +60,7 @@ class ReportTests(unittest.TestCase):
         )
         self.assertEqual(upwork["coverage"]["published_earlier"], 0)
         fiverr = built["platforms"]["fiverr"]
-        self.assertIn("2 страниц удалены на сайте (404/410)", fiverr["problems"])
+        self.assertIn("2 страниц не разобраны или удалены на сайте", fiverr["problems"])
         self.assertIn("базы результатов ещё нет", fiverr["problems"])
         text = report.text(built)
         self.assertIn("Upwork:", text)
@@ -79,7 +78,7 @@ class ReportTests(unittest.TestCase):
     def test_old_rows_are_not_counted_as_growth(self):
         self.save(SEARCH, search_body(["~01"]), "2025-12-01T10:00:00+00:00")
         built = report.build(12, self.platforms, now=NOW)
-        self.assertEqual(built["platforms"]["upwork"]["growth"]["jobs"], 0)
+        self.assertFalse(any(built["platforms"]["upwork"]["growth"].values()))
         self.assertIn("за период ничего не добавилось", built["platforms"]["upwork"]["problems"])
 
 

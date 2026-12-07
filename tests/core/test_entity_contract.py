@@ -39,6 +39,7 @@ MISSING_SAMPLES = {
     },
     "upwork": {
         "job": "job pages are not stored since 2026-12-05; take one from an incident",
+        "head": "the newest-jobs page parses as search (kinds/head.py reuses it); no own capture",
     },
     "freelancehunt": {
         "employer": "no saved employer capture in the repository",

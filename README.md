@@ -13,13 +13,13 @@ ename-to-fl-curiosity.ps1`, а не код репозитория.
 
 ## Команды
 
-Всё, что запускает пользователь, лежит в [`runs/`](runs/): по короткому файлу на команду с примером вызова. Freelancehunt: `runs/fh_collect.py` (сбор), `runs/fh_deploy.py` (выкладка и откат). Upwork: `runs/upwork_replay.py` (база v2 из архива страниц). Fiverr: `runs/fiverr_collect.py` (одна база `fiverr.sqlite` с очередью и списком медиа, общее устройство `results.py`). Утренний отчёт по Upwork и Fiverr: `runs/morning_report.py` (прирост за ночь, свежесть, причины остановки, решённые CAPTCHA и их оценочная цена; без запросов).
+Всё, что запускает пользователь, лежит в [`runs/`](runs/): по короткому файлу на команду с примером вызова. Freelancehunt: `runs/fh_collect.py` (сбор), `runs/fh_deploy.py` (выкладка и откат). Upwork: `runs/upwork_collect.py` (одна база `upwork.sqlite` с очередью). Fiverr: `runs/fiverr_collect.py` (одна база `fiverr.sqlite` с очередью и списком медиа, общее устройство `results.py`). Утренний отчёт по Upwork и Fiverr: `runs/morning_report.py` (прирост за ночь, свежесть, причины остановки, решённые CAPTCHA и их оценочная цена; без запросов).
 
 ## Тесты, CI и архитектурные решения (ADR)
 
 ## Остановка сборщика
 
-STOP-, DRAIN- и stop.requested-файлов нет (Ars, 06.12.2026, issue #85). Каждая страница сохраняется своей транзакцией, поэтому сборщик останавливают убийством: `python -X utf8 -B run.py --module fl_curiosity.stop upwork|freelancehunt|fiverr` читает PID из квитанции сборщика (`service.json`, `supervisor.json`, `status.json`) и убивает всё дерево процессов (на Windows `taskkill /T /F`: убитый родитель сам детей не забирает); `--pid N` убивает любое дерево. Страница, которую сборщик в этот момент получал, при следующем старте возвращается в очередь. Чтобы сборщик не поднялся сам, отключить его задачу автозапуска Windows.
+STOP-, DRAIN- и stop.requested-файлов нет (Ars, 06.12.2026, issue #85). Каждая страница сохраняется своей транзакцией, поэтому сборщик останавливают убийством: `python -X utf8 -B run.py --module fl_curiosity.stop upwork|freelancehunt|fiverr` читает PID из квитанции сборщика (`status.json` Upwork и Fiverr, `supervisor.json` Freelancehunt) и убивает всё дерево процессов (на Windows `taskkill /T /F`: убитый родитель сам детей не забирает); `--pid N` убивает любое дерево. Страница, которую сборщик в этот момент получал, при следующем старте возвращается в очередь. Чтобы сборщик не поднялся сам, отключить его задачу автозапуска Windows.
 
 Все тесты, проверки Freelancehunt и фикстуры находятся в [`tests/`](tests/) (`core/`, `fiverr/`, `freelancehunt/`, `upwork/`, `fixtures/`).
 

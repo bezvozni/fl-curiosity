@@ -7,7 +7,10 @@ import tempfile
 import time
 import unittest
 
+from fl_curiosity import collector as shared
 from fl_curiosity.fiverr import collect, fetch
+from fl_curiosity.fiverr.kinds import BY_KIND
+from fl_curiosity.results import queue_take, transaction
 from fl_curiosity.fiverr.kinds import directory
 from fl_curiosity.results import IN_WORK, RETRY_PAUSES
 from fl_curiosity.tests.paths import REPO_ROOT
@@ -53,7 +56,7 @@ class Database(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory()
         self.root = Path(self.folder.name)
         self.database = self.root / "fiverr.sqlite"
-        collect.start(self.database)
+        shared.start(collect.site(), self.database)
         self.db = sqlite3.connect(self.database)
         # The directory is not part of these runs: the listing below stands for it.
         self.db.execute("UPDATE queue SET status='done',ready_at=? ", (time.time() + 1e6,))
@@ -64,12 +67,12 @@ class Database(unittest.TestCase):
         self.folder.cleanup()
 
     def queue(self, *urls):
-        with collect.transaction(self.database) as db:
-            collect.add(db, urls, time.time())
+        with transaction(self.database) as db:
+            shared.add(collect.site(), db, urls, time.time())
 
     def run_site(self, site, workers=1, **options):
-        collector = collect.Collector(
-            self.database, self.root / "state", workers=workers, page=site.get
+        collector = shared.Collector(
+            collect.site(page=site.get), self.database, self.root / "state", workers=workers
         )
         return collector.run(until_idle=True, **options)
 
@@ -194,10 +197,10 @@ class CollectTest(Database):
     def test_a_taken_page_returns_by_itself_when_its_worker_never_finished(self):
         self.queue(GIG)
         now = time.time()
-        task = collect.claim(self.database, now)
+        task = queue_take(self.database, now, collect.ORDER)
         self.assertEqual(GIG, task["url"])
-        self.assertIsNone(collect.claim(self.database, now + 1))
-        self.assertEqual(GIG, collect.claim(self.database, now + IN_WORK + 1)["url"])
+        self.assertIsNone(queue_take(self.database, now + 1, collect.ORDER))
+        self.assertEqual(GIG, queue_take(self.database, now + IN_WORK + 1, collect.ORDER)["url"])
 
     def test_gig_links_are_queued_without_their_query(self):
         self.queue(GIG + "?context_referrer=listing&pos=3")
@@ -229,7 +232,7 @@ class CDN:
 
 class MediaTest(Database):
     def test_one_variant_per_item_and_no_avatars(self):
-        data = collect.BY_KIND["gig"].parse(PAGES[GIG], GIG)
+        data = BY_KIND["gig"].parse(PAGES[GIG], GIG)
         urls = collect.media_wanted("gig", data)
         slides = {
             ref["source_path"].split(".slide.")[0]
@@ -268,16 +271,15 @@ class MediaTest(Database):
     def test_file_is_downloaded_in_ranges_once(self):
         url = "https://fiverr-res.cloudinary.com/video/upload/v1/a.mp4"
         data = bytes(range(256)) * 50000  # 12.8 MB: two ranges
-        with collect.transaction(self.database) as db:
-            collect.add(db, [url], time.time(), "media")
+        with transaction(self.database) as db:
+            shared.add(collect.site(), db, [url], time.time(), kind="media")
         cdn = CDN({url: data})
-        collector = collect.Collector(
+        collector = shared.Collector(
+            collect.site(page=Site({}).get, media=cdn.media),
             self.database,
             self.root / "state",
             workers=1,
             media_workers=1,
-            page=Site({}).get,
-            media=cdn.media,
         )
         result = collector.run(until_idle=True)
         self.assertEqual(1, result["media"])
@@ -290,16 +292,15 @@ class MediaTest(Database):
 
     def test_html_instead_of_media_is_a_failure(self):
         url = "https://fiverr-res.cloudinary.com/images/a.jpg"
-        with collect.transaction(self.database) as db:
-            collect.add(db, [url], time.time(), "media")
+        with transaction(self.database) as db:
+            shared.add(collect.site(), db, [url], time.time(), kind="media")
         cdn = CDN({url: b"<html>denied</html>"}, content_type="text/html")
-        collector = collect.Collector(
+        collector = shared.Collector(
+            collect.site(page=Site({}).get, media=cdn.media),
             self.database,
             self.root / "state",
             workers=1,
             media_workers=1,
-            page=Site({}).get,
-            media=cdn.media,
         )
         collector.run(until_idle=True)
         status, attempts, _, error = self.row(url)

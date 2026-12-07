@@ -3,6 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from fl_curiosity import results
 from fl_curiosity.upwork.db import core
 from fl_curiosity.upwork.discrepancies import discrepancies, render_html
 
@@ -10,26 +11,26 @@ from fl_curiosity.upwork.discrepancies import discrepancies, render_html
 class DiscrepancyTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.database = Path(self.tmp.name) / "upwork-v2.sqlite"
+        self.database = Path(self.tmp.name) / "upwork.sqlite"
         core.prepare(self.database)
         with core.transaction(self.database) as db:
-            core.snapshot(db, "job_card", "~1", {"contract_model": "fixed", "budget": 50}, "t1")
-            core.snapshot(db, "job", "~1", {"contract_model": "fixed", "budget": 150}, "t2")
-            core.snapshot(
+            results.seen(db, "job_card", "~1", {"contract_model": "fixed", "budget": 50}, "t1")
+            results.seen(db, "job", "~1", {"contract_model": "fixed", "budget": 150}, "t2")
+            results.seen(
                 db,
                 "job_card",
                 "~2",
                 {"contract_model": "hourly", "hourly_min": 10, "hourly_max": 20},
                 "t3",
             )
-            core.snapshot(
+            results.seen(
                 db,
                 "job",
                 "~2",
                 {"contract_model": "hourly", "hourly_min": 10, "hourly_max": 20},
                 "t4",
             )
-            core.snapshot(db, "job_card", "~3", {"contract_model": "fixed", "budget": 1}, "t5")
+            results.seen(db, "job_card", "~3", {"contract_model": "fixed", "budget": 1}, "t5")
         self.addCleanup(self.tmp.cleanup)
 
     def open_readonly(self):
@@ -46,7 +47,7 @@ class DiscrepancyTests(unittest.TestCase):
 
     def test_latest_snapshot_wins(self):
         with core.transaction(self.database) as db:
-            core.snapshot(db, "job_card", "~1", {"contract_model": "fixed", "budget": 150}, "t6")
+            results.seen(db, "job_card", "~1", {"contract_model": "fixed", "budget": 150}, "t6")
         db = self.open_readonly()
         try:
             rows = discrepancies(db)

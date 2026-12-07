@@ -149,8 +149,7 @@ erDiagram
         pathlib.Path FREELANCEHUNT_DB "RESULTS_DIR/freelancehunt.sqlite (v1, append-only)"
         pathlib.Path FREELANCEHUNT_V2_DB "RESULTS_DIR/freelancehunt-v2.sqlite (v2, по id площадки)"
         pathlib.Path FREELANCEHUNT_V2_WATCH "FREELANCEHUNT_DATA/v2"
-        pathlib.Path UPWORK_ORDERS_DB "RESULTS_DIR/upwork-orders.sqlite"
-        pathlib.Path UPWORK_DETAILS_DB "RESULTS_DIR/upwork-project-details.sqlite"
+        pathlib.Path UPWORK_DB "RESULTS_DIR/upwork.sqlite"
         pathlib.Path UPWORK_CATALOGUE_DB "RESULTS_DIR/upwork-catalogue.sqlite"
         pathlib.Path UPWORK_API_DB "RESULTS_DIR/upwork-api.sqlite"
         pathlib.Path FIVERR_DB "RESULTS_DIR/fiverr.sqlite"
@@ -491,8 +490,7 @@ erDiagram
 | FREELANCEHUNT_DB | `pathlib.Path` |  | RESULTS_DIR/freelancehunt.sqlite (v1, append-only) |
 | FREELANCEHUNT_V2_DB | `pathlib.Path` |  | RESULTS_DIR/freelancehunt-v2.sqlite (v2, по id площадки) |
 | FREELANCEHUNT_V2_WATCH | `pathlib.Path` |  | FREELANCEHUNT_DATA/v2 |
-| UPWORK_ORDERS_DB | `pathlib.Path` |  | RESULTS_DIR/upwork-orders.sqlite |
-| UPWORK_DETAILS_DB | `pathlib.Path` |  | RESULTS_DIR/upwork-project-details.sqlite |
+| UPWORK_DB | `pathlib.Path` |  | RESULTS_DIR/upwork.sqlite (results.py, ADR-0011) |
 | UPWORK_CATALOGUE_DB | `pathlib.Path` |  | RESULTS_DIR/upwork-catalogue.sqlite |
 | UPWORK_API_DB | `pathlib.Path` |  | RESULTS_DIR/upwork-api.sqlite |
 | FIVERR_DB | `pathlib.Path` |  | RESULTS_DIR/fiverr.sqlite |

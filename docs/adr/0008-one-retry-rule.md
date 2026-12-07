@@ -28,6 +28,5 @@
 ## Verification
 
 - `tests/core/test_core.py`
-- `tests/upwork/test_watch.py`
-- `tests/upwork/test_details.py`
+- `tests/fiverr/test_collect.py`
 - `tests/freelancehunt/test_watch.py`

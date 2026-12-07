@@ -27,4 +27,4 @@
 - `check.py` — статические guard-правила `direct_vpn_hub` (запрет `18889`) и `session_provider_forbidden` (запрет `session_provider`) в рабочем коде.
 - `tests/core/test_gateway.py` — контракт `gateway.fetch` (`/v1/fetch`), заглушки сессий `/v1/sessions` и loopback-перезаписи контейнерного прокси.
 - `tests/core/test_check_guards.py` — регрессия самих guard-правил на синтетических нарушениях.
-- `tests/upwork/test_service.py` — проверка готовности строго через `18890/v1/health`.
+- `tests/core/test_gateway.py` — проверка готовности строго через `/v1/health` (супервизор Upwork удалён 07.12.2026, ADR-0011).

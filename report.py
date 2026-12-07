@@ -19,13 +19,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .artifacts import read_json
-from .paths import FIVERR_DATA, FIVERR_DB, UPWORK_DATA, UPWORK_V2_DB
+from .paths import FIVERR_DATA, FIVERR_DB, UPWORK_DATA, UPWORK_DB
 
 PLATFORMS = {
     "upwork": {
-        "state": UPWORK_DATA / "all-orders",
-        "database": UPWORK_V2_DB,
-        "heartbeat": "result.json",
+        "state": UPWORK_DATA / "collect",
+        "database": UPWORK_DB,
+        "heartbeat": "status.json",
     },
     "fiverr": {
         "state": FIVERR_DATA / "collect",
@@ -100,16 +100,27 @@ def layout_growth(db, since):
     return added
 
 
+JOBS = """
+SELECT e.first_seen_at,
+    coalesce(json_extract(j.data_json,'$.published_at'),
+        json_extract(c.data_json,'$.published_at')),
+    (SELECT min(observed_at) FROM versions v WHERE v.kind='job' AND v.key=e.key),
+    json_extract(j.data_json,'$.availability')
+FROM entities e
+LEFT JOIN latest j ON j.kind='job' AND j.key=e.key
+LEFT JOIN latest c ON c.kind='job_card' AND c.key=e.key
+WHERE e.kind='job' AND julianday(e.first_seen_at) >= julianday(?)
+"""
+
+
 def upwork_coverage(db, since, now):
-    rows = db.execute(
-        "SELECT published_at,first_seen_at,detail_observed_at,availability FROM jobs "
-        "WHERE julianday(first_seen_at) >= julianday(?)",
-        (iso(since),),
-    ).fetchall()
+    rows = db.execute(JOBS, (iso(since),)).fetchall()
+    head = db.execute("SELECT max(done_at) FROM queue WHERE kind='head'").fetchone()[0]
+    head_at = seconds(head)
     # Speed counts only jobs published inside the period: older ones come from the slow
     # backfill of the catalogue and say nothing about how fast new jobs are found.
     found, detail, gone, backfilled, waiting = [], [], 0, 0, 0
-    for published, first, observed, availability in rows:
+    for first, published, observed, availability in rows:
         first_at, published_at, observed_at = seconds(first), seconds(published), seconds(observed)
         if published_at is not None and published_at < since:
             backfilled += 1
@@ -126,6 +137,7 @@ def upwork_coverage(db, since, now):
         return round(pick(values) / 60, 1) if values else None
 
     return {
+        "head_age_seconds": None if head_at is None else round(now - head_at),
         "new_jobs": len(rows),
         "published_earlier": backfilled,
         "with_job_page": len(detail),
@@ -144,26 +156,14 @@ def collector(name, config, now):
     status = {
         "heartbeat_seconds_ago": round(now - beat.stat().st_mtime) if beat.exists() else None,
     }
-    if name == "upwork":
-        result, worker = load(state / "result.json"), load(state / "worker.json")
-        status.update(
-            ended=worker.get("ended_at") is not None,
-            outcome=worker.get("outcome"),
-            fatal=result.get("fatal"),
-            head_age_seconds=result.get("head_age_seconds"),
-            poll_interval_seconds=result.get("poll_interval_seconds"),
-            oldest_detail_wait_seconds=result.get("oldest_detail_wait_seconds"),
-            results_errors=result.get("results_errors"),
-            last_results_error=result.get("last_results_error"),
-        )
-    else:
-        result = load(state / "status.json")
-        status.update(
-            tasks=result.get("tasks"),
-            saved=result.get("saved"),
-            failed=result.get("failed"),
-            media=result.get("media"),
-        )
+    result = load(state / "status.json")
+    status.update(
+        tasks=result.get("tasks"),
+        saved=result.get("saved"),
+        failed=result.get("failed"),
+        media=result.get("media"),
+        troubles=result.get("troubles"),
+    )
     return status
 
 
@@ -174,22 +174,18 @@ def problems(name, section):
         found.append("сборщик ещё не запускался в этой папке")
     elif run["heartbeat_seconds_ago"] > HEARTBEAT_STALE:
         found.append(f"нет пульса {round(run['heartbeat_seconds_ago'] / 60)} мин")
+    if (run.get("tasks") or {}).get("failed"):
+        found.append(f"{run['tasks']['failed']} страниц не разобраны или удалены на сайте")
+    if run.get("troubles"):
+        found.append(f"{run['troubles']} сбоев вокруг очереди (файлы в incidents/)")
     if name == "upwork":
-        if run.get("fatal"):
-            found.append("сборщик остановлен ошибкой (fatal)")
-        if run.get("head_age_seconds") and run["head_age_seconds"] > HEAD_STALE:
-            found.append("свежая выдача не читалась больше 15 мин")
-        if run.get("results_errors"):
-            found.append(
-                f"{run['results_errors']} страниц не записались в v2 (страница в файле сбоя)"
-            )
         cover = section.get("coverage") or {}
+        if cover.get("head_age_seconds") and cover["head_age_seconds"] > HEAD_STALE:
+            found.append("свежая выдача не читалась больше 15 мин")
         if cover.get("without_job_page"):
             found.append(
                 f"{cover['without_job_page']} новых заказов пока без страницы заказа (без закрытых и приватных)"
             )
-    elif (run.get("tasks") or {}).get("failed"):
-        found.append(f"{run['tasks']['failed']} страниц удалены на сайте (404/410)")
     if section.get("database_missing"):
         found.append("базы результатов ещё нет")
     elif not any(section["growth"].values()):
