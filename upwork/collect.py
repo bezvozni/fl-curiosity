@@ -8,14 +8,14 @@ One database (upwork.sqlite, layout of results.py) holds the jobs and the queue.
   is known on a newest-first list;
 - a search the site pages short of its own total queues finer searches (kinds/search.py:
   splits), and each walks its pages the same way; first pages are read again daily;
-- a job page is read again at a quarter of the job's age (15 min at least, a day at most)
-  for its first JOB_DAYS days, then no more; a gone or private job is not read again.
+- a job page is read once (Ars, 2026-12-07: only jobs new to the database are collected; issue
+  #141 removed the re-reads by age, which took most requests); a new page of a kind goes before
+  the refreshes of that kind (results.queue_take).
 
     python -X utf8 -B run.py --module fl_curiosity.runs.upwork_collect --workers 8
 """
 
 import argparse
-from datetime import datetime
 import json
 from pathlib import Path
 import time
@@ -28,17 +28,8 @@ from .kinds.head import SOURCE
 
 DAY = 86400
 HEAD_POLL = 30
-JOB_DAYS = 7
-JOB_REFRESH_MIN = 900
 # The newest jobs first, then job pages, then the rest of the searches.
 ORDER = ("head", "job", "search")
-
-
-def age(published_at, now):
-    try:
-        return now - datetime.fromisoformat(published_at.replace("Z", "+00:00")).timestamp()
-    except (AttributeError, TypeError, ValueError):
-        return None
 
 
 def refresh(kind, data):
@@ -46,21 +37,12 @@ def refresh(kind, data):
         return HEAD_POLL
     if kind == "search":
         return DAY if data["page"] == 1 else NEVER
-    if kind in ("category", "directory"):
-        return DAY
-    if data["availability"] != "available":
-        return NEVER
-    seconds = age(data.get("published_at"), time.time())
-    if seconds is None or seconds > JOB_DAYS * DAY:
-        return NEVER
-    return max(JOB_REFRESH_MIN, min(seconds / 4, DAY))
+    return NEVER
 
 
 def follow(kind, data, created):
     if kind.kind == "job":
         return Follow()
-    if kind.kind == "directory":
-        return Follow(add=kind.leads_to(data))
     new = {key for name, key in created if name == "job"}
     jobs = [card["url"] for card in data["cards"] if card["job_id"] in new]
     following = Follow(add=jobs + list(data.get("splits", [])))

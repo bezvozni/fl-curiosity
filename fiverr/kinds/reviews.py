@@ -57,6 +57,8 @@ def parse(body, url):
     data = parse_reviews_api(body, url)
     data["user_id"] = reviews_user(url)
     data["url"] = url
+    # A later page names the review it follows (last_review_id); the first page does not.
+    data["cursor"] = "last_review_id=" in url
     data["next"] = None
     if data["has_next"]:
         last = data["reviews"][-1]["source"]

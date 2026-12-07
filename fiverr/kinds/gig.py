@@ -202,7 +202,6 @@ def records(data):
         "currency": page["currency"],
         "min_price_cents": min(prices) if prices else None,
         "ai_summary": page["ai_summary"],
-        "raw_tail": None,
     }
     lists = {
         "gig_package": packages,

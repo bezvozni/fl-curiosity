@@ -38,10 +38,9 @@ import time
 
 from . import instance
 
-LAYOUT = 6  # PRAGMA user_version of this layout
-# Older layouts that opening upgrades in place: they differ only in indexes (5 -> 6: the
-# (key, observed_at) index of every X_version).
-UPGRADES = (5,)
+LAYOUT = 7  # PRAGMA user_version of this layout
+# Older layouts that opening upgrades in place (none: layout 7 changed tables, issue #141).
+UPGRADES = ()
 # A taken page returns to the queue after this long if its worker never finished it.
 IN_WORK = 600
 # One retry rule for every page (Ars, 2026-12-06; ADR-0008): a failure waits 1 min, 5 min,
@@ -80,6 +79,17 @@ CREATE TABLE IF NOT EXISTS queue (
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS queue_ready ON queue(kind, ready_at) WHERE status IN ('pending','done');
+-- Pages never collected yet: the queue takes them before refreshes of the same kind.
+CREATE INDEX IF NOT EXISTS queue_new ON queue(kind, ready_at)
+    WHERE status='pending' AND done_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS unmapped_field (
+    entity TEXT NOT NULL,            -- the table whose page had the field, e.g. 'seller'
+    field TEXT NOT NULL,             -- the field's path in the page's data, e.g. 'buyer.cssTier'
+    value_type TEXT NOT NULL,        -- 'text', 'integer', 'real', 'boolean', 'list', 'object'
+    example TEXT,                    -- one value as text (scalars only, up to 200 characters)
+    PRIMARY KEY(entity, field)
+) WITHOUT ROWID;
 """
 
 ADD_FILE = """
@@ -91,6 +101,11 @@ ON CONFLICT(url) DO UPDATE SET sha256=excluded.sha256, path=excluded.path,
 QUEUE_ADD = """
 INSERT INTO queue(url,kind,status,attempts,ready_at,added_at) VALUES(?,?,'pending',0,?,?)
 ON CONFLICT(url) DO NOTHING
+"""
+QUEUE_NEW = """
+SELECT url,kind,attempts FROM queue
+WHERE kind=? AND status='pending' AND done_at IS NULL AND ready_at<=?
+ORDER BY ready_at LIMIT 1
 """
 QUEUE_NEXT = """
 SELECT url,kind,attempts FROM queue
@@ -425,6 +440,39 @@ def write(db, items, observed_at):
     return counts
 
 
+def value_type(value):
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, int):
+        return "integer"
+    if isinstance(value, float):
+        return "real"
+    if isinstance(value, str):
+        return "text"
+    return "list" if isinstance(value, list) else "object"
+
+
+def unmapped(entity, fields):
+    """Ref rows of unmapped_field for {path: value} that a page had and no column takes.
+
+    The database keeps facts in typed columns only (ADR-0012): a field without a column is
+    named here for a parser fix, never stored as JSON. Empty values are left out.
+    """
+    refs = []
+    for path, value in sorted(fields.items()):
+        if value in (None, "", [], {}):
+            continue
+        kind = value_type(value)
+        example = str(value)[:200] if kind not in ("list", "object") else None
+        refs.append(
+            Ref(
+                "unmapped_field",
+                {"entity": entity, "field": path, "value_type": kind, "example": example},
+            )
+        )
+    return refs
+
+
 def saving(records):
     """save(db, data, observed_at) for a kind whose records(data) lists what its page saw."""
 
@@ -453,10 +501,16 @@ def queue_wake(db, url, kind, now):
 
 
 def queue_take(database, now, kinds):
-    """The next ready page of these kinds, in this order; its ready_at moves on by IN_WORK."""
+    """The next ready page of these kinds, in this order; its ready_at moves on by IN_WORK.
+
+    Within a kind, a page never collected yet goes before refreshes and retries of collected
+    ones (issue #141: a new job must not wait behind re-reads).
+    """
     with transaction(database) as db:
         for kind in kinds:
-            row = db.execute(QUEUE_NEXT, (kind, now)).fetchone()
+            row = db.execute(QUEUE_NEW, (kind, now)).fetchone()
+            if row is None:
+                row = db.execute(QUEUE_NEXT, (kind, now)).fetchone()
             if row is not None:
                 db.execute(QUEUE_TAKE, (now + IN_WORK, row[0]))
                 return {"url": row[0], "kind": row[1], "attempts": row[2]}
@@ -494,9 +548,19 @@ def queue_fail(database, task, error, status, now):
     return attempts
 
 
+@contextmanager
+def reading(database):
+    """A connection for queries only: no write lock is taken."""
+    db = connect(database)
+    try:
+        yield db
+    finally:
+        db.close()
+
+
 def queue_next_ready(database, kinds):
     marks = ",".join("?" * len(kinds))
-    with transaction(database) as db:
+    with reading(database) as db:
         return db.execute(
             f"SELECT min(ready_at) FROM queue WHERE status IN ('pending','done') AND kind IN ({marks})",
             tuple(kinds),
@@ -504,5 +568,5 @@ def queue_next_ready(database, kinds):
 
 
 def queue_counts(database):
-    with transaction(database) as db:
+    with reading(database) as db:
         return dict(db.execute("SELECT status,count(*) FROM queue GROUP BY status").fetchall())

@@ -9,6 +9,8 @@ Order and refresh:
   the seller filters and sorts (kinds/directory.py), listings to their next pages and gigs,
   a gig to its seller and portfolio, a seller to its gigs and reviews;
 - detail pages go before listings, so what a listing found is saved before the next listing;
+- reviews are a newest-first feed (follow): the next page is queued only while every review
+  of a page was new, and only the first page is read again (weekly);
 - a done page is fetched again once its refresh time (REFRESH) has passed; a URL that is
   already queued is not reset by being found again, so a known gig waits for its refresh;
 - media files: the best variant of every gallery and portfolio item goes to the queue as
@@ -24,7 +26,7 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
-from ..collector import Collector, Site, run_forever
+from ..collector import NEVER, Collector, Follow, Site, follow_leads, run_forever
 from ..paths import FIVERR_DATA, FIVERR_DB, FIVERR_FILES
 from . import fetch, kinds
 from .db.core import prepare
@@ -69,7 +71,26 @@ def queue_url(url):
 
 
 def refresh(kind, data):
+    if kind == "reviews" and data.get("cursor"):
+        # A later reviews page is read once: its URL names the review it follows, so a re-read
+        # finds nothing new; new reviews come on the first page (issue #141).
+        return NEVER
     return REFRESH[kind]
+
+
+def follow(kind, data, created):
+    """Reviews are a newest-first feed: the next page only while every review was new.
+
+    A known review means the rest of the seller's reviews are known too, as on Upwork's job
+    list (issue #141). Other pages lead to every URL they name, queued once.
+    """
+    if kind.kind != "reviews":
+        return follow_leads(kind, data, created)
+    new = {key for table, key in created if table == "review"}
+    saved = [str(review["id"]) for review in data["reviews"] if review["id"] and review["gig_id"]]
+    if data["next"] and all(identity in new for identity in saved):
+        return Follow(add=[data["next"]])
+    return Follow()
 
 
 def media_wanted(kind, data):
@@ -109,6 +130,7 @@ def site(page=fetch.get, media=fetch.media):
         refresh=refresh,
         page=page,
         queue_url=queue_url,
+        follow=follow,
         media_wanted=media_wanted,
         media=media,
     )

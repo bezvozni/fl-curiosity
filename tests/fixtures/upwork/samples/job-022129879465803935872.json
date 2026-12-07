@@ -1,0 +1,783 @@
+{
+ "body": "upwork/samples/job-022129879465803935872.body.gz",
+ "expected": {
+  "availability": "available",
+  "budget": 30.0,
+  "contract_model": "fixed",
+  "data": {
+   "attachments_downloaded": false,
+   "client_history_expanded": false,
+   "current_terms": {
+    "budget": 30.0,
+    "currency": null,
+    "display_symbol": "$",
+    "hourly_max": null,
+    "hourly_min": null,
+    "model": "fixed"
+   },
+   "detail_complete": true,
+   "main_text": "Arabic_OCR_Transcription_Project\nPosted\n4 hours ago\nWorldwide\nNeeds to hire 20 Freelancers\nSummary\nThese guidelines describe how annotators transcribe highlighted text from printed and handwritten document images. Annotators review the highlighted words and enter the text accurately into the annotation platform, with accuracy taking priority over speed. The guidelines cover transcription rules for spelling, capitalization, punctuation, numbers, special characters, signatures, vertical and rotated text, superscripts, subscripts, and checkboxes. They also explain how to handle blurry, partially covered, crossed-out, and unreadable words, including when to transcribe the text or select an appropriate skip reason. Annotators must preserve language-specific characters, avoid unnecessary spaces, and follow the approved character and formatting rules. The guidelines conclude with a mandatory quality checklist to ensure transcription accuracy and consistency. Before submission, annotators must compare the transcribed text with the original document image and correct any errors to meet the project's quality standards.\n$30.00\nFixed-price\nEntry level\nExperience Level\nRemote Job\nOne-time project\nProject Type\nSkills and Expertise\nArabic to English Translation\nActivity on this job\nProposals:\n20 to 50\nInterviewing:\n0\nInvites sent:\n0\nUnanswered invites:\n0\nAbout the client\nMember since Nov 1, 2011\nUnited States\nScottsdale\n7:21 AM\n$615K\ntotal spent\n5,039 hires, 513 active\n32,103 hours\nTech & IT\nLarge company (100-1,000 people)\nExplore similar jobs on Upwork\nLatin checker: verify transcription of 20 pages of a 1470s chroni…\nFixed-price\n‐ Posted 2 weeks ago\nLatin\nProofreading\nLatin to English Translation\nTranscription from Romanian to Hebrew\nHourly\n‐ Posted 2 weeks ago\nGeneral Transcription\nHebrew\nRomanian\nHow it works\nCreate your free profile\nHighlight your skills and experience, show your portfolio, and set your ideal pay rate.\nWork the way you want\nApply for jobs, create easy-to-by projects, or access exclusive opportunities that come to you.\nGet paid securely\nFrom contract to payment, we help you work safely and get paid securely.\nWant to get started?\nCreate a profile\nAbout Upwork\nRating is 4.9 out of 5.\n4.9\n4.9/5\n(Average rating of clients by professionals)\nG2 2021\n#1 freelance platform\n49,000+\nSigned contract every week\n$2.3B\nFreelancers earned on Upwork in 2020\nFind the best freelance jobs\nGrowing your career is as easy as creating a free profile and finding work like this that fits your skills.\nFind Work\nWatch a demo\nTrusted by\nExplore Upwork opportunities for free\nLog in\nSign up\nExplore Upwork opportunities for free\nSign up\nAlready have an account?\nLog in",
+   "normalized": {
+    "activity": {
+     "interviewing": 0,
+     "invites_sent": 0,
+     "job_hires": null,
+     "last_viewed_raw": null,
+     "proposals": "20 to 50",
+     "unanswered_invites": 0
+    },
+    "capture_completeness": {
+     "expansion_finished": false,
+     "unresolved": [
+      "http_no_dynamic_expansion"
+     ]
+    },
+    "client": {
+     "historical_hourly_average": null,
+     "payment_verified": null,
+     "rating": null,
+     "total_hires": 39,
+     "total_spent": {
+      "approximate": true,
+      "currency": null,
+      "lower_bound": false,
+      "raw": "$615K",
+      "symbol": "$",
+      "value": 615000.0
+     }
+    },
+    "client_attributes": {
+     "active_hires": 513,
+     "hire_rate_percent": null,
+     "jobs_posted": null,
+     "member_since_raw": "Nov 1, 2011",
+     "phone_verified": null
+    },
+    "client_history_raw": null,
+    "contract_attributes": {
+     "duration_raw": null,
+     "experience_level": "Entry level",
+     "project_type": null
+    },
+    "current_terms": {
+     "budget": 30.0,
+     "currency": null,
+     "hourly_max": null,
+     "hourly_min": null,
+     "model": "fixed",
+     "symbol": "$"
+    },
+    "description": "These guidelines describe how annotators transcribe highlighted text from printed and handwritten document images. Annotators review the highlighted words and enter the text accurately into the annotation platform, with accuracy taking priority over speed. The guidelines cover transcription rules for spelling, capitalization, punctuation, numbers, special characters, signatures, vertical and rotated text, superscripts, subscripts, and checkboxes. They also explain how to handle blurry, partially covered, crossed-out, and unreadable words, including when to transcribe the text or select an appropriate skip reason. Annotators must preserve language-specific characters, avoid unnecessary spaces, and follow the approved character and formatting rules. The guidelines conclude with a mandatory quality checklist to ensure transcription accuracy and consistency. Before submission, annotators must compare the transcribed text with the original document image and correct any errors to meet the project's quality standards.",
+    "description_money_evidence": [],
+    "description_unit_prices": [],
+    "evidence": {
+     "activity": "\nProposals:\n20 to 50\nInterviewing:\n0\nInvites sent:\n0\nUnanswered invites:\n0\n",
+     "client_profile": "\nMember since Nov 1, 2011\nUnited States\nScottsdale\n7:21 AM\n$615K\ntotal spent\n5,039 hires, 513 active\n32,103 hours\nTech & IT\nLarge company (100-1,000 people)\nExplore similar jobs on Upwork\nLatin checker: verify transcription of 20 pages of a 1470s chroni…\nFixed-price\n‐ Posted 2 weeks ago\nLatin\nProofreading\nLatin to English Translation\nTranscription from Romanian to Hebrew\nHourly\n‐ Posted 2 weeks ago\nGeneral Transcription\nHebrew\nRomanian\nHow it works\nCreate your free profile\nHighlight your skills and experience, show your portfolio, and set your ideal pay rate.\nWork the way you want\nApply for jobs, create easy-to-by projects, or access exclusive opportunities that come to you.\nGet paid securely\nFrom contract to payment, we help you work safely and get paid securely.\nWant to get started?\nCreate a profile\nAbout Upwork\nRating is 4.9 out of 5.\n4.9\n4.9/5\n(Average rating of clients by professionals)\nG2 2021\n#1 freelance platform\n49,000+\nSigned contract every week\n$2.3B\nFreelancers earned on Upwork in 2020\nFind the best freelance jobs\nGrowing your career is as easy as creating a free profile and finding work like this that fits your skills.\nFind Work\nWatch a demo\nTrusted by\nExplore Upwork opportunities for free\nLog in\nSign up\nExplore Upwork opportunities for free\nSign up\nAlready have an account?\nLog in",
+     "contract": "$30.00\nFixed-price\nEntry level\nExperience Level\nRemote Job\nOne-time project\nProject Type\n"
+    },
+    "history_complete": false,
+    "job_id": "~022129879465803935872",
+    "job_payment_amount": null,
+    "job_uid": null,
+    "page_links": [
+     {
+      "href": "/freelance-jobs/apply/Latin-checker-verify-transcription-pages-1470s-chronicle_~022125608174742262992/",
+      "text": "Latin checker: verify transcription of 20 pages of a 1470s chroni…"
+     },
+     {
+      "href": "/freelance-jobs/apply/Transcription-from-Romanian-Hebrew_~022125159878267873416/",
+      "text": "Transcription from Romanian to Hebrew"
+     },
+     {
+      "href": "/nx/signup/",
+      "text": "Create a profile"
+     },
+     {
+      "href": "/nx/signup/",
+      "text": "Find Work"
+     },
+     {
+      "href": "javascript:",
+      "text": "Watch a demo"
+     },
+     {
+      "href": "/ab/account-security/login?redir=%2Fjobs%2F~022129879465803935872",
+      "text": "Log in"
+     },
+     {
+      "href": "/nx/signup/?signupType=work&ciphertext=~022129879465803935872",
+      "text": "Sign up"
+     },
+     {
+      "href": "/nx/signup/?signupType=work&ciphertext=~022129879465803935872",
+      "text": "Sign up"
+     },
+     {
+      "href": "/ab/account-security/login?redir=%2Fjobs%2F~022129879465803935872",
+      "text": "Log in"
+     }
+    ],
+    "parser_version": "dom-1.1-restored",
+    "posted_relative_raw": null,
+    "preferred_qualifications_raw": null,
+    "published_at": null,
+    "screening_questions_raw": null,
+    "skills_raw": "Arabic to English Translation",
+    "title": "Arabic_OCR_Transcription_Project",
+    "url": "https://www.upwork.com/jobs/~022129879465803935872"
+   },
+   "scope": "project_detail",
+   "server_detail": {
+    "applicants": null,
+    "availability": {
+     "applicant_identities_complete": false,
+     "attachments_downloaded": false,
+     "history_complete": false,
+     "unresolved": [
+      "server_snapshot_only",
+      "no_authenticated_expansion"
+     ]
+    },
+    "buyer": {
+     "avgHourlyJobsRate": null,
+     "company": {
+      "contractDate": "2011-11-01T00:00:00.000Z",
+      "isEDCReplicated": null,
+      "profile": {
+       "industry": "Tech & IT",
+       "size": 100
+      }
+     },
+     "isEnterprise": false,
+     "isPaymentMethodVerified": true,
+     "isTopClient": false,
+     "jobs": {
+      "openCount": null,
+      "postedCount": null
+     },
+     "location": {
+      "city": "SCOTTSDALE",
+      "country": "United States",
+      "countryTimezone": "America/Phoenix (UTC-07:00)",
+      "offsetFromUtcMillis": -25200000
+     },
+     "stats": {
+      "activeAssignmentsCount": 513,
+      "feedbackCount": 2230,
+      "hoursCount": 32102.67,
+      "score": 4.75,
+      "totalAssignments": 5039,
+      "totalCharges": {
+       "amount": 614763.63
+      },
+      "totalJobsWithHires": 756
+     }
+    },
+    "clientSignals": [],
+    "enterpriseJobAdditionalInfo": {},
+    "isPhoneVerified": false,
+    "job": {
+     "access": 4,
+     "annotations": {
+      "customFields": {
+       "browser": "Chrome",
+       "device": "Windows",
+       "experiments": "clrt2753_defaultainonai-Treatment,umr_inferred_category_title_desc-Treatment2,upwork_now_v1_fast_follows_client-Treatment",
+       "flowType": "RJP",
+       "optInDescriptionAIv2": "no",
+       "publishTime": "2026-12-07T13:03:35.401Z",
+       "siteSource": "desktop_rjp",
+       "sourcingUpdateCount": "0",
+       "sourcingUpdateForbidden": "false",
+       "type": "RJP"
+      },
+      "tags": [
+       "contractToHireSet",
+       "searchable",
+       "C2HJobsOptInEducation"
+      ]
+     },
+     "budget": {
+      "amount": 30,
+      "currencyCode": "USD"
+     },
+     "category": {
+      "name": "Data Entry & Transcription Services",
+      "urlSlug": "data-entry-transcription-services"
+     },
+     "categoryGroup": {
+      "name": "Admin Support",
+      "urlSlug": "admin-support"
+     },
+     "ciphertext": "~022129879465803935872",
+     "clientActivity": {
+      "invitationsSent": 0,
+      "lastBuyerActivity": "2026-12-07T10:03:30.814Z",
+      "numberOfPositionsToHire": 20,
+      "totalApplicants": 29,
+      "totalHired": 0,
+      "totalInvitedToInterview": 0,
+      "unansweredInvites": 0
+     },
+     "contractorTier": 1,
+     "createdOn": "2026-12-07T10:03:30.851Z",
+     "deadline": null,
+     "deliverables": null,
+     "deliveryDate": null,
+     "description": "These guidelines describe how annotators transcribe highlighted text from printed and handwritten document images. Annotators review the highlighted words and enter the text accurately into the annotation platform, with accuracy taking priority over speed. The guidelines cover transcription rules for spelling, capitalization, punctuation, numbers, special characters, signatures, vertical and rotated text, superscripts, subscripts, and checkboxes. They also explain how to handle blurry, partially covered, crossed-out, and unreadable words, including when to transcribe the text or select an appropriate skip reason. Annotators must preserve language-specific characters, avoid unnecessary spaces, and follow the approved character and formatting rules. The guidelines conclude with a mandatory quality checklist to ensure transcription accuracy and consistency. Before submission, annotators must compare the transcribed text with the original document image and correct any errors to meet the project's quality standards.",
+     "durationIdV3": 3,
+     "durationLabel": "3 to 6 months",
+     "engagementDuration": {
+      "label": "3 to 6 months",
+      "weeks": 18
+     },
+     "extendedBudgetInfo": {
+      "hourlyBudgetMax": null,
+      "hourlyBudgetMin": null,
+      "hourlyBudgetType": null
+     },
+     "hideBudget": false,
+     "hiringNow": false,
+     "isContractToHire": false,
+     "notSureExperienceLevel": false,
+     "notSureFreelancersToHire": false,
+     "notSureProjectDuration": false,
+     "numberOfPositionsToHire": 20,
+     "postedOn": "2026-12-07T10:03:30.851Z",
+     "publishTime": "2026-12-07T13:03:35.401Z",
+     "qualifications": {
+      "countries": null,
+      "earnings": null,
+      "group": null,
+      "groupRecno": null,
+      "languages": null,
+      "localDescription": null,
+      "localFlexibilityDescription": null,
+      "localMarket": false,
+      "location": null,
+      "locationCheckRequired": false,
+      "locations": null,
+      "minHoursWeek": null,
+      "minJobSuccessScore": 0,
+      "minOdeskHours": 0,
+      "onSiteType": null,
+      "prefEnglishSkill": 0,
+      "readyToStartToday": null,
+      "regions": null,
+      "risingTalent": false,
+      "shouldHavePortfolio": false,
+      "states": null,
+      "tests": null,
+      "timezones": null,
+      "type": 0
+     },
+     "segmentationData": [
+      {
+       "customValue": null,
+       "label": "One-time project",
+       "name": "Employment",
+       "skill": null,
+       "sortOrder": 0,
+       "type": "EMPLOYMENT",
+       "value": "EMPLOYMENT_PROJECT"
+      }
+     ],
+     "startDate": null,
+     "status": 1,
+     "title": "Arabic_OCR_Transcription_Project",
+     "tools": [],
+     "type": 1,
+     "uid": "2129879465803935872",
+     "wasRenewed": false,
+     "weeklyRetainerBudget": null,
+     "workload": null
+    },
+    "openJobs": [],
+    "sands": {
+     "additionalSkills": [
+      {
+       "isFreeText": false,
+       "name": "Arabic to English Translation",
+       "relevance": "MANDATORY",
+       "uid": "1031626787472785408"
+      },
+      {
+       "isFreeText": false,
+       "name": "English to Arabic Translation",
+       "relevance": "MANDATORY",
+       "uid": "1031626787892215808"
+      },
+      {
+       "isFreeText": true,
+       "name": "OCR Transcription",
+       "relevance": "MANDATORY",
+       "uid": null
+      },
+      {
+       "isFreeText": false,
+       "name": "Data Annotation",
+       "relevance": "MANDATORY",
+       "uid": "1253342872716587008"
+      },
+      {
+       "isFreeText": true,
+       "name": "Text Annotation",
+       "relevance": "MANDATORY",
+       "uid": null
+      },
+      {
+       "isFreeText": true,
+       "name": "Document Transcription",
+       "relevance": "MANDATORY",
+       "uid": null
+      },
+      {
+       "isFreeText": true,
+       "name": "Data Accuracy",
+       "relevance": "MANDATORY",
+       "uid": null
+      },
+      {
+       "isFreeText": true,
+       "name": "Multilingual Transcription",
+       "relevance": "MANDATORY",
+       "uid": null
+      },
+      {
+       "isFreeText": false,
+       "name": "Quality Assurance",
+       "relevance": "MANDATORY",
+       "uid": "1110580671121182720"
+      },
+      {
+       "isFreeText": true,
+       "name": "Arabic Transcription",
+       "relevance": "MANDATORY",
+       "uid": null
+      }
+     ],
+     "occupation": {
+      "freeText": null,
+      "id": "1110580767091052544",
+      "ontologyId": "upworkOccupation:transcriptionservice",
+      "prefLabel": "Manual Transcription",
+      "uid": "1110580767091052544"
+     },
+     "ontologySkills": []
+    },
+    "similarJobs": [
+     {
+      "amount": {
+       "amount": 100
+      },
+      "ciphertext": "~022125608174742262992",
+      "contractorTier": 2,
+      "createdOn": "2026-11-25T15:10:55+0000",
+      "description": "RATE AND TEST (read first): USD 5 per page of Latin text (about 250 to 350 words), fixed price. Paid test first: 3 pages for USD 15, paid whatever the result. Total cap for this job: USD 100 (20 pages). Timing: 2 weeks from the start of the test. Europe and Latin America are welcome.\n\nWHAT THIS IS: We publish an open research edition of a Latin chronicle printed or written in the 1470s (Palencia, Gesta Hispaniensia, humanist script). Our transcription is a preliminary AI-assisted machine reading with an estimated error rate of about 5 percent of words. We want a human Latinist to check all 20 sample pages against the images, so that we can state honestly that this sample was human-checked. This is checking, not transcribing from scratch.\n\nDELIVERABLE: For each page, the machine reading with your corrections marked in the template we send, abbreviation expansions marked, a flag per line (ok / corrected / uncertain), and one short reasoning line. Mark a question mark where a word cannot be read; do not guess. Proper names, numbers and abbreviations are the priority.\n\nYOU NEED: Reading knowledge of medieval and humanist Latin and its abbreviations, and ability to read humanist and Gothic hands. Spanish a plus; English required.\n\nSuitable applicants: university training in history, palaeography, archival science, classics or philology (MA or PhD candidate or higher), or at least 3 years of professional archive or manuscript transcription with a portfolio; the paid test decides.\n\nRULES: Do NOT use AI tools of any kind (chatbots, OCR or vision models, AI transcription or translation) for the check; if any tool was used, say so in your delivery message (none is a normal answer). Some control pages with known answers are included. Do not paste the material into online tools and do not share it before publication. Our readings stay labelled preliminary until a named human has checked them.\n\nCREDIT: If you agree, you are named in the acknowledgements and on the project page (your wording, your consent), and we give a written recommendation for good work.\n\nPlease start your proposal with the word LATIN and tell us which scripts and periods you read. We will not hire without the paid test.",
+      "durationLabel": "1 to 3 months",
+      "engagement": null,
+      "hourlyBudgetMax": 0,
+      "hourlyBudgetMin": 0,
+      "id": null,
+      "maxAmount": null,
+      "ontologySkills": [
+       {
+        "id": null,
+        "prefLabel": "Latin"
+       },
+       {
+        "id": null,
+        "prefLabel": "Proofreading"
+       },
+       {
+        "id": null,
+        "prefLabel": "Latin to English Translation"
+       }
+      ],
+      "renewedOn": null,
+      "title": "Latin checker: verify transcription of 20 pages of a 1470s chronicle",
+      "type": 1
+     },
+     {
+      "amount": {
+       "amount": 0
+      },
+      "ciphertext": "~022125159878267873416",
+      "contractorTier": 3,
+      "createdOn": "2026-11-24T09:29:33+0000",
+      "description": "Transcription from Romanian to Hebrew. 280 min. please send a fix price",
+      "durationLabel": "1 to 3 months",
+      "engagement": "30+ hrs/week",
+      "hourlyBudgetMax": 20,
+      "hourlyBudgetMin": 10,
+      "id": null,
+      "maxAmount": null,
+      "ontologySkills": [
+       {
+        "id": null,
+        "prefLabel": "General Transcription"
+       },
+       {
+        "id": null,
+        "prefLabel": "Hebrew"
+       },
+       {
+        "id": null,
+        "prefLabel": "Romanian"
+       }
+      ],
+      "renewedOn": null,
+      "title": "Transcription from Romanian to Hebrew",
+      "type": 2
+     },
+     {
+      "amount": {
+       "amount": 0
+      },
+      "ciphertext": "~022124604087932246571",
+      "contractorTier": 3,
+      "createdOn": "2026-11-22T20:41:02+0000",
+      "description": "Huri Translations (Moʻorea, French Polynesia) seeks 6 native Hawaiian translators for machine translation post-editing (MTPE) and annotation work in education, cultural preservation and government.\n\nDIACRITICS ARE NON-NEGOTIABLE\nFull command of the ʻokina (ʻ) and the kahakō (ā, ē, ī, ō, ū) is mandatory.\nMachine translation drops and misplaces these marks all the time. Your job is to restore every one of them. Writing without them, typing a straight apostrophe (') or a backtick instead of the proper character, or borrowing accents from French or Spanish is not acceptable. Proposals or screening answers that drop or misplace diacritics will be declined without review.\n\nRequirements\n- Native or near-native Hawaiian, with strong English\n- Formal MTPE experience with machine-translated texts\n- Professional translation experience (education / cultural preservation / government)\n- Traditional and contemporary terminology expertise\n- A complete Upwork profile: photo, overview, language pairs, and work history or portfolio\n\nResponsibilities\n- Post-edit machine translations (English ↔ Hawaiian)\n- Annotate educational and cultural content for quality\n- Ensure authenticity in cultural preservation and government materials\n- Develop education terminology\n\nContract | Remote | Full-time | Flexible schedule\n\nHow to apply\nSubmit your proposal on Upwork and answer every screening question. Answers written in Hawaiian must use correct diacritics. Proposals from incomplete Upwork profiles will be declined without review.",
+      "durationLabel": "3 to 6 months",
+      "engagement": "30+ hrs/week",
+      "hourlyBudgetMax": 34,
+      "hourlyBudgetMin": 28,
+      "id": null,
+      "maxAmount": null,
+      "ontologySkills": [
+       {
+        "id": null,
+        "prefLabel": "Translation"
+       },
+       {
+        "id": null,
+        "prefLabel": "Machine Translation"
+       },
+       {
+        "id": null,
+        "prefLabel": "Data Annotation"
+       },
+       {
+        "id": null,
+        "prefLabel": "Localization"
+       }
+      ],
+      "renewedOn": null,
+      "title": "Hawaiian MTPE Translator – Full Command of Diacritics Required",
+      "type": 2
+     },
+     {
+      "amount": {
+       "amount": 50
+      },
+      "ciphertext": "~022123754781557006549",
+      "contractorTier": 1,
+      "createdOn": "2026-11-20T12:26:12+0000",
+      "description": "We are looking for 10 French or English speaking participants based in Belgium to take part in a paid market research study involving a 60-minute online interview via Zoom.\n\nIf you currently use vaping products, we would love to hear from you!\n\n💰 Compensation: $50 for completing the interview\n\n📅 Interview Details\n\n-Date: 23 November\n-Time: Between 2:00 PM and 5:00 PM CET\n-Duration: 60 minutes\n-Format: Online in-depth interview (IDI) via Zoom\n-Language: French or English\n-Number of participants: 10\n\nPlease note that interview slots may be extended beyond the scheduled timeframe, depending on participant availability.\n\n👥 Who Can Participate? \n\nWe are looking for individuals who meet the following requirements:\n\n📍 Location: Currently based in Belgium.\n\nAge: 18-65 years old. We are looking for a good mix of age groups and generations.\n\nBackground: Must have either been born in Belgium or lived there for at least 10 years.\n\nLanguage: Comfortable speaking French or English during a 60-minute online interview.\n\nProduct usage: Must currently use vaping products.\n\nExclusion criteria: Pregnant women and individuals with a child under the age of 2 are not eligible.\n\nWe welcome participants from across Belgium. There are no specific regional quotas.\n\n📝 How to Apply\n\nIf you meet the criteria and are interested in participating, please submit your application.\n\nPlease include the following information:\n\n-Your age\n-Your current location in Belgium\n- Whether you were born in Belgium or how long you have lived there\n-Confirmation that you currently use vaping products\n- Your availability on 23 November between 2:00 PM and 5:00 PM CET\n\n🎁 Selected participants will receive $50 for completing the 60-minute online interview",
+      "durationLabel": "Less than 1 month",
+      "engagement": null,
+      "hourlyBudgetMax": 0,
+      "hourlyBudgetMin": 0,
+      "id": null,
+      "maxAmount": null,
+      "ontologySkills": [
+       {
+        "id": null,
+        "prefLabel": "English"
+       },
+       {
+        "id": null,
+        "prefLabel": "French"
+       },
+       {
+        "id": null,
+        "prefLabel": "Communications"
+       }
+      ],
+      "renewedOn": null,
+      "title": "🇧🇪 French and English Speaking Smokers in Belgium Wanted – 1-Hour Online Interview | Earn $50",
+      "type": 1
+     }
+    ],
+    "teamUid": null,
+    "workHistory": []
+   },
+   "source": {
+    "@context": "http://schema.org",
+    "@type": "JobPosting",
+    "applicantLocationRequirements": {
+     "@type": "Country",
+     "name": [
+      "Albania",
+      "Algeria",
+      "American Samoa",
+      "Andorra",
+      "Angola",
+      "Anguilla",
+      "Antarctica",
+      "Antigua and Barbuda",
+      "Argentina",
+      "Armenia",
+      "Aruba",
+      "Australia",
+      "Austria",
+      "Azerbaijan",
+      "Bahamas",
+      "Bahrain",
+      "Bangladesh",
+      "Barbados",
+      "Belgium",
+      "Belize",
+      "Benin",
+      "Bermuda",
+      "Bhutan",
+      "Bolivia",
+      "Bonaire, Sint Eustatius and Saba",
+      "Bosnia and Herzegovina",
+      "Botswana",
+      "Bouvet Island",
+      "Brazil",
+      "British Indian Ocean Territory",
+      "British Virgin Islands",
+      "Brunei Darussalam",
+      "Bulgaria",
+      "Burkina Faso",
+      "Burundi",
+      "Cambodia",
+      "Cameroon",
+      "Canada",
+      "Cape Verde",
+      "Cayman Islands",
+      "Central African Republic",
+      "Chad",
+      "Chile",
+      "China",
+      "Christmas Island",
+      "Cocos (Keeling) Islands",
+      "Colombia",
+      "Comoros",
+      "Congo",
+      "Cook Islands",
+      "Costa Rica",
+      "Cote d'Ivoire",
+      "Croatia",
+      "Curacao",
+      "Cyprus",
+      "Czech Republic",
+      "Denmark",
+      "Djibouti",
+      "Dominica",
+      "Dominican Republic",
+      "Ecuador",
+      "Egypt",
+      "El Salvador",
+      "Equatorial Guinea",
+      "Eritrea",
+      "Estonia",
+      "Ethiopia",
+      "Falkland Islands",
+      "Faroe Islands",
+      "Fiji",
+      "Finland",
+      "France",
+      "French Guiana",
+      "French Polynesia",
+      "French Southern and Antarctic Lands",
+      "Gabon",
+      "Gambia",
+      "Georgia",
+      "Germany",
+      "Ghana",
+      "Gibraltar",
+      "Greece",
+      "Greenland",
+      "Grenada",
+      "Guadeloupe",
+      "Guam",
+      "Guatemala",
+      "Guernsey",
+      "Guinea",
+      "Guinea-Bissau",
+      "Guyana",
+      "Haiti",
+      "Heard Island and McDonald Islands",
+      "Holy See",
+      "Honduras",
+      "Hong Kong",
+      "Hungary",
+      "Iceland",
+      "India",
+      "Indonesia",
+      "Ireland",
+      "Isle of Man",
+      "Israel",
+      "Italy",
+      "Jamaica",
+      "Japan",
+      "Jersey",
+      "Jordan",
+      "Kazakhstan",
+      "Kenya",
+      "Kiribati",
+      "Kuwait",
+      "Kyrgyzstan",
+      "Laos",
+      "Latvia",
+      "Lebanon",
+      "Lesotho",
+      "Liechtenstein",
+      "Lithuania",
+      "Luxembourg",
+      "Macao",
+      "Macedonia",
+      "Madagascar",
+      "Malawi",
+      "Malaysia",
+      "Maldives",
+      "Mali",
+      "Malta",
+      "Marshall Islands",
+      "Martinique",
+      "Mauritania",
+      "Mauritius",
+      "Mayotte",
+      "Mexico",
+      "Micronesia, Federated States of",
+      "Moldova",
+      "Monaco",
+      "Mongolia",
+      "Montenegro",
+      "Montserrat",
+      "Morocco",
+      "Mozambique",
+      "Namibia",
+      "Nauru",
+      "Nepal",
+      "Netherlands",
+      "Netherlands Antilles",
+      "New Caledonia",
+      "New Zealand",
+      "Nicaragua",
+      "Niger",
+      "Nigeria",
+      "Niue",
+      "Norfolk Island",
+      "Northern Mariana Islands",
+      "Norway",
+      "Oman",
+      "Pakistan",
+      "Palau",
+      "Palestinian Territories",
+      "Panama",
+      "Papua New Guinea",
+      "Paraguay",
+      "Peru",
+      "Philippines",
+      "Pitcairn",
+      "Poland",
+      "Portugal",
+      "Puerto Rico",
+      "Qatar",
+      "Reunion",
+      "Romania",
+      "Rwanda",
+      "Saint Barthelemy",
+      "Saint Helena",
+      "Saint Kitts and Nevis",
+      "Saint Lucia",
+      "Saint Martin (French part)",
+      "Saint Pierre and Miquelon",
+      "Saint Vincent and the Grenadines",
+      "Samoa",
+      "San Marino",
+      "Sao Tome and Principe",
+      "Saudi Arabia",
+      "Senegal",
+      "Serbia",
+      "Seychelles",
+      "Sierra Leone",
+      "Singapore",
+      "Sint Maarten (Dutch part)",
+      "Slovakia",
+      "Slovenia",
+      "Solomon Islands",
+      "Somalia",
+      "South Africa",
+      "South Korea",
+      "Spain",
+      "Sri Lanka",
+      "Suriname",
+      "Svalbard and Jan Mayen",
+      "Swaziland",
+      "Sweden",
+      "Switzerland",
+      "Taiwan",
+      "Tajikistan",
+      "Tanzania",
+      "Thailand",
+      "Timor-Leste",
+      "Togo",
+      "Tokelau",
+      "Tonga",
+      "Trinidad and Tobago",
+      "Tunisia",
+      "Turkey",
+      "Turkmenistan",
+      "Turks and Caicos Islands",
+      "Tuvalu",
+      "Uganda",
+      "Ukraine",
+      "United Arab Emirates",
+      "United Kingdom",
+      "United States",
+      "United States Minor Outlying Islands",
+      "United States Virgin Islands",
+      "Uruguay",
+      "Uzbekistan",
+      "Vanuatu",
+      "Venezuela",
+      "Vietnam",
+      "Wallis and Futuna",
+      "Western Sahara",
+      "Yemen",
+      "Zambia"
+     ]
+    },
+    "datePosted": "2026-12-07T10:03:30.851Z",
+    "description": "<p>These guidelines describe how annotators transcribe highlighted text from printed and handwritten document images. Annotators review the highlighted words and enter the text accurately into the annotation platform, with accuracy taking priority over speed. The guidelines cover transcription rules for spelling, capitalization, punctuation, numbers, special characters, signatures, vertical and rotated text, superscripts, subscripts, and checkboxes. They also explain how to handle blurry, partially covered, crossed-out, and unreadable words, including when to transcribe the text or select an appropriate skip reason. Annotators must preserve language-specific characters, avoid unnecessary spaces, and follow the approved character and formatting rules. The guidelines conclude with a mandatory quality checklist to ensure transcription accuracy and consistency. Before submission, annotators must compare the transcribed text with the original document image and correct any errors to meet the project&apos;s quality standards.</p>",
+    "directApply": true,
+    "employmentType": [
+     "CONTRACTOR",
+     "TEMPORARY"
+    ],
+    "hiringOrganization": {
+     "@type": "Organization",
+     "logo": "https://www.upwork.com/images/upwork-logo-120.png",
+     "name": "Upwork",
+     "sameAs": "https://www.upwork.com/"
+    },
+    "jobLocation": {
+     "@type": "Place",
+     "address": {
+      "@type": "PostalAddress",
+      "addressCountry": "US"
+     }
+    },
+    "jobLocationType": "TELECOMMUTE",
+    "skills": "",
+    "title": "Arabic_OCR_Transcription_Project",
+    "url": "https://www.upwork.com/freelance-jobs/apply/Arabic_OCR_Transcription_Project_~022129879465803935872/"
+   },
+   "source_format": "json_ld+html"
+  },
+  "description": "These guidelines describe how annotators transcribe highlighted text from printed and handwritten document images. Annotators review the highlighted words and enter the text accurately into the annotation platform, with accuracy taking priority over speed. The guidelines cover transcription rules for spelling, capitalization, punctuation, numbers, special characters, signatures, vertical and rotated text, superscripts, subscripts, and checkboxes. They also explain how to handle blurry, partially covered, crossed-out, and unreadable words, including when to transcribe the text or select an appropriate skip reason. Annotators must preserve language-specific characters, avoid unnecessary spaces, and follow the approved character and formatting rules. The guidelines conclude with a mandatory quality checklist to ensure transcription accuracy and consistency. Before submission, annotators must compare the transcribed text with the original document image and correct any errors to meet the project's quality standards.",
+  "hourly_max": null,
+  "hourly_min": null,
+  "job_id": "~022129879465803935872",
+  "published_at": "2026-12-07T10:03:30.851Z",
+  "title": "Arabic_OCR_Transcription_Project",
+  "url": "https://www.upwork.com/jobs/~022129879465803935872"
+ },
+ "kind": "job",
+ "url": "https://www.upwork.com/jobs/~022129879465803935872"
+}

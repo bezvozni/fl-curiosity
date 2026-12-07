@@ -12,7 +12,7 @@ from bs4 import BeautifulSoup
 
 from ...kind import Kind
 from ...model import ParseError, Record
-from ...results import Ref, Seen
+from ...results import Ref, Seen, unmapped
 from ..db.core import saving
 from ..fields import FIELD_VERSION, contract_terms, parse_dom_detail
 from ..nuxt import state, timestamp
@@ -253,6 +253,11 @@ def cents(value):
     return round(float(value) * 100)
 
 
+def known(*values):
+    """The first value that is not None: a real 0 is kept, unlike ``a or b``."""
+    return next((value for value in values if value is not None), None)
+
+
 def flag(value):
     return None if value is None else int(bool(value))
 
@@ -265,6 +270,95 @@ def experience(value):
     if isinstance(value, str) and value.lower() in ("intermediate", "expert"):
         return value.lower()
     return None
+
+
+def tool_name(item):
+    if isinstance(item, str):
+        return item or None
+    if isinstance(item, dict):
+        return item.get("name") or item.get("prefLabel") or item.get("label")
+    return None
+
+
+# Fields of the job page's server state that columns above take or that only drive the
+# page (ids, UI flags); any other non-empty field is named in unmapped_field for a parser
+# fix (issue #141). questions, deliverables and deadline come empty to a visitor so far.
+MAPPED = {
+    "job": {
+        "budget",
+        "category",
+        "categoryGroup",
+        "ciphertext",
+        "clientActivity",
+        "contractorTier",
+        "deadline",
+        "description",
+        "durationLabel",
+        "engagementDuration",
+        "extendedBudgetInfo",
+        "isContractToHire",
+        "numberOfPositionsToHire",
+        "postedOn",
+        "publishTime",
+        "qualifications",
+        "segmentationData",
+        "title",
+        "tools",
+        "type",
+        "uid",
+        "wasRenewed",
+        "workload",
+        "hiringNow",
+        "status",
+        "createdOn",
+        "access",
+        "annotations",
+        "durationIdV3",
+        "hideBudget",
+        "notSureExperienceLevel",
+        "notSureFreelancersToHire",
+        "notSureProjectDuration",
+    },
+    "buyer": {
+        "isEnterprise",
+        "isPaymentMethodVerified",
+        "isTopClient",
+        "stats",
+        "location",
+        "company",
+    },
+    "qualifications": {
+        "minJobSuccessScore",
+        "minOdeskHours",
+        "prefEnglishSkill",
+        "risingTalent",
+        "shouldHavePortfolio",
+        "localMarket",
+        "locationCheckRequired",
+        "type",
+    },
+}
+
+
+def unmapped_fields(server):
+    """unmapped_field rows for what the job page had and no column takes."""
+    job = server.get("job") or {}
+    buyer = server.get("buyer") or {}
+    fields = {}
+    for name, block in (
+        ("job", job),
+        ("buyer", buyer),
+        ("qualifications", job.get("qualifications") or {}),
+    ):
+        for key, value in block.items():
+            if key not in MAPPED[name]:
+                fields[f"{name}.{key}"] = value
+    for key in ("workHistory", "openJobs", "clientSignals", "teamUid"):
+        fields[key] = server.get(key)
+    company = buyer.get("company") or {}
+    for key in ("companyId", "name"):
+        fields["buyer.company." + key] = company.get(key)
+    return unmapped("job", fields)
 
 
 def columns(data):
@@ -317,18 +411,25 @@ def columns(data):
     if len(countries) > WORLDWIDE:
         countries = []
     spent = client.get("total_spent") or {}
-    extra = {
-        key: value
-        for key, value in {
-            "segmentation": [item.get("label") for item in job.get("segmentationData") or []],
-            "tools": job.get("tools"),
-            "deliverables": job.get("deliverables"),
-            "deadline": job.get("deadline"),
-            "screening_questions": seen.get("screening_questions_raw"),
-            "preferred_qualifications": seen.get("preferred_qualifications_raw"),
-        }.items()
-        if value
-    }
+    segments = [
+        {
+            "position": n,
+            "name": item.get("name"),
+            "label": item.get("label"),
+            "type": item.get("type"),
+            "value": item.get("value"),
+        }
+        for n, item in enumerate(
+            (item for item in job.get("segmentationData") or [] if isinstance(item, dict)), 1
+        )
+    ]
+    tools = [
+        {"position": n, "name": name}
+        for n, name in enumerate(
+            (tool_name(item) for item in job.get("tools") or [] if tool_name(item)), 1
+        )
+    ]
+    offset = location.get("offsetFromUtcMillis")
     row = {
         "availability": "available",
         "url": data["url"],
@@ -340,11 +441,10 @@ def columns(data):
         "renewed": flag(job.get("wasRenewed")),
         "contract_type": contract,
         "budget_cents": (
-            cents(job.get("budget")) if contract == "fixed" and job.get("budget") else None
-        )
-        or (cents(data["budget"]) if contract == "fixed" else None),
-        "hourly_min_cents": cents(budget.get("hourlyBudgetMin")) or cents(data["hourly_min"]),
-        "hourly_max_cents": cents(budget.get("hourlyBudgetMax")) or cents(data["hourly_max"]),
+            known(cents(job.get("budget")), cents(data["budget"])) if contract == "fixed" else None
+        ),
+        "hourly_min_cents": known(cents(budget.get("hourlyBudgetMin")), cents(data["hourly_min"])),
+        "hourly_max_cents": known(cents(budget.get("hourlyBudgetMax")), cents(data["hourly_max"])),
         "currency": (job.get("budget") or {}).get("currencyCode") or "USD",
         "duration_label": job.get("durationLabel")
         or (job.get("engagementDuration") or {}).get("label"),
@@ -370,7 +470,7 @@ def columns(data):
             buyer.get("isPaymentMethodVerified", client.get("payment_verified"))
         ),
         "client_phone_verified": flag(server.get("isPhoneVerified")),
-        "client_spent_cents": cents(stats.get("totalCharges")) or cents(spent.get("value")),
+        "client_spent_cents": known(cents(stats.get("totalCharges")), cents(spent.get("value"))),
         "client_rating": stats.get("score", client.get("rating")),
         "client_reviews": stats.get("feedbackCount"),
         "client_hires": stats.get("totalJobsWithHires", client.get("total_hires")),
@@ -385,10 +485,20 @@ def columns(data):
         "english_level": rules.get("prefEnglishSkill"),
         "rising_talent": flag(rules.get("risingTalent")),
         "portfolio_required": flag(rules.get("shouldHavePortfolio")),
-        "raw_tail": json.dumps(extra, ensure_ascii=False, sort_keys=True) if extra else None,
+        "local_market": flag(rules.get("localMarket")),
+        "location_check_required": flag(rules.get("locationCheckRequired")),
+        "deadline": job.get("deadline") if isinstance(job.get("deadline"), str) else None,
+        "hiring_now": flag(job.get("hiringNow")),
+        "job_status": job.get("status") if type(job.get("status")) is int else None,
+        "client_hours": stats.get("hoursCount"),
+        "client_assignments": stats.get("totalAssignments"),
+        "client_utc_offset_minutes": offset // 60000 if type(offset) is int else None,
     }
+    refs.extend(unmapped_fields(server))
     lists = {
         "job_skill": skills,
+        "job_segment": segments,
+        "job_tool": tools,
         "job_allowed_country": [{"country": name} for name in dict.fromkeys(countries)],
     }
     return refs, row, lists

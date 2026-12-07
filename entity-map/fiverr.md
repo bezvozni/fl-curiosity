@@ -14,8 +14,8 @@
 |---|---|---|---|---|---|---|---|---|
 | `directory` | [fiverr/kinds/directory.py](../fiverr/kinds/directory.py) | `listing` | — | — | — | — | `listing` | 1 |
 | `sitemap` | [fiverr/kinds/sitemap.py](../fiverr/kinds/sitemap.py) | `listing` | — | — | — | — | `seller` | 1 |
-| `portfolio` | [fiverr/kinds/portfolio.py](../fiverr/kinds/portfolio.py) | `detail` | — | — | — | — | — | **нет** |
-| `reviews` | [fiverr/kinds/reviews.py](../fiverr/kinds/reviews.py) | `detail` | — | — | — | — | — | **нет** |
+| `portfolio` | [fiverr/kinds/portfolio.py](../fiverr/kinds/portfolio.py) | `detail` | `portfolio_project` | — | `portfolio_industry`, `portfolio_item` | `industry` | `portfolio` | 1 |
+| `reviews` | [fiverr/kinds/reviews.py](../fiverr/kinds/reviews.py) | `detail` | `review` | — | — | — | `reviews` | 1 |
 | `listing` | [fiverr/kinds/listing.py](../fiverr/kinds/listing.py) | `listing` | `listing_page` | — | `listing_page_gig` | `category`, `nested_subcategory`, `subcategory` | `gig`, `listing` | 1 |
 | `gig` | [fiverr/kinds/gig.py](../fiverr/kinds/gig.py) | `detail` | `gig` | — | `gig_attribute`, `gig_faq`, `gig_media`, `gig_package`, `gig_package_feature`, `gig_tag` | `category`, `subcategory`, `tag` | `seller` | 1 |
 | `seller` | [fiverr/kinds/seller.py](../fiverr/kinds/seller.py) | `detail` | `seller` | — | `seller_certification`, `seller_education`, `seller_gig`, `seller_language`, `seller_skill`, `seller_work_experience` | — | `gig`, `reviews` | 1 |
@@ -39,7 +39,7 @@
 | `tag` | tag_slug, name |
 | `industry` | industry_id, name |
 | `seller` | username, first_seen_at, last_seen_at, current_version_id |
-| `seller_version` | version_id, username, observed_at, last_seen_at, content_hash, seller_id, display_name, one_liner, description, country_code, country, timezone, joined_at, level, is_pro, is_verified, is_active, is_highly_responsive, is_on_vacation, is_agency, response_time_hours, rating, ratings_count, hourly_rate_cents, approved_gigs, completed_orders, portfolio_projects, profile_image_url, intro_video_url, raw_tail |
+| `seller_version` | version_id, username, observed_at, last_seen_at, content_hash, seller_id, display_name, one_liner, description, country_code, country, timezone, joined_at, level, is_pro, is_verified, is_active, is_highly_responsive, is_on_vacation, is_agency, response_time_hours, rating, ratings_count, hourly_rate_cents, approved_gigs, completed_orders, portfolio_projects, profile_image_url, intro_video_url |
 | `seller_language` | version_id, language_code, level |
 | `seller_skill` | version_id, position, skill_id, level, verified |
 | `seller_certification` | version_id, position, name, issuer, year |
@@ -47,7 +47,7 @@
 | `seller_work_experience` | version_id, position, company, title, employment_type, started_at, ended_at, is_current, description |
 | `seller_gig` | version_id, position, gig_id |
 | `gig` | gig_id, first_seen_at, last_seen_at, current_version_id |
-| `gig_version` | version_id, gig_id, observed_at, last_seen_at, content_hash, seller_username, url, status, title, description, category_id, subcategory_id, nested_subcategory_id, rating, ratings_count, rating_communication, rating_quality, rating_value, reviews_count, favorites, orders_in_queue, is_pro, currency, min_price_cents, ai_summary, raw_tail |
+| `gig_version` | version_id, gig_id, observed_at, last_seen_at, content_hash, seller_username, url, status, title, description, category_id, subcategory_id, nested_subcategory_id, rating, ratings_count, rating_communication, rating_quality, rating_value, reviews_count, favorites, orders_in_queue, is_pro, currency, min_price_cents, ai_summary |
 | `gig_package` | version_id, package_no, title, description, price_cents, delivery_hours, revisions, extra_fast_price_cents, extra_fast_hours |
 | `gig_package_feature` | version_id, package_no, position, name, label, type, included, value, extra_price_cents, extra_hours |
 | `gig_tag` | version_id, position, tag_slug |

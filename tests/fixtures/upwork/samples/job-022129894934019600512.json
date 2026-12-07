@@ -1,0 +1,725 @@
+{
+ "body": "upwork/samples/job-022129894934019600512.body.gz",
+ "expected": {
+  "availability": "available",
+  "budget": 250.0,
+  "contract_model": "fixed",
+  "data": {
+   "attachments_downloaded": false,
+   "client_history_expanded": false,
+   "current_terms": {
+    "budget": 250.0,
+    "currency": null,
+    "display_symbol": "$",
+    "hourly_max": null,
+    "hourly_min": null,
+    "model": "fixed"
+   },
+   "detail_complete": true,
+   "main_text": "US Trucking Dispatch & Business Development Specialist – Carrier Sales (Philippines)\nPosted\n3 hours ago\nWorldwide\nSummary\nHello!\n\nWe are looking for an experienced and motivated professional based in the Philippines to join our US trucking operations team.\n\nThis role combines daily trucking dispatch operations with outbound sales, cold calling, and business development. We are looking for someone who understands the US trucking industry, can communicate confidently with American clients, and has the ability to generate new business opportunities.\n\nThis is a long-term opportunity for a reliable professional who can contribute to both our daily operations and the growth of our business.\n\nKey Responsibilities\n\n1. Assist with daily dispatch operations for the US trucking market.\n2. Make outbound cold calls to potential carriers and business clients.\n3. Identify, contact, and develop new business opportunities.\n4. Help onboard new carriers and build long-term business relationships.\n5. Communicate professionally with brokers, carriers, drivers, and potential customers.\n6. Follow up with leads, maintain client relationships, and convert prospects into business.\n7. Support the expansion of our trucking operations by bringing in new business.\n8. Handle additional operational and administrative responsibilities as required.\n\nRequired Qualifications\n\n1. Must be currently based in the Philippines.\n2. Previous hands-on experience in US trucking dispatch operations is strongly preferred.\n3. Experience in cold calling, carrier sales, lead generation, or business development.\n4. Excellent spoken English with clear pronunciation and confidence when communicating with Americans.\n5. Good understanding of the US trucking industry and its operations.\n6. Strong communication, negotiation, and follow-up skills.\n7. Reliable internet connection and a professional working environment.\n8. Ability to work independently, manage responsibilities, and meet daily targets.\n\nWorking Schedule\n\n1. 8 hours per day.\n2. Monday to Friday.\n3. Saturday and Sunday off.\n4. Working hours will be coordinated with US business operating hours.\n\nCompensation & Commission\n\n1. Fixed Monthly Compensation: $250.\n2. Additional Commission: You will earn a performance-based commission for new business successfully generated through your sales and business development efforts.\n3. Commission Eligibility: Commission will be based on the business and revenue generated from the carriers or clients you personally bring into the operation.\n4. Commission Structure: The applicable commission rates, calculation method, and payment terms will be discussed and mutually agreed upon with the selected candidate before the arrangement begins.\n5. Both the fixed compensation and agreed commission payments will be handled through Upwork.\n\nWe offer both a stable monthly payment and an opportunity to earn additional income based on your business development performance.\n\nHow to Apply\n\nPlease include answers to the following questions in your proposal:\n\n1. How much experience do you have in US trucking dispatch operations?\n2. Have you previously worked with US trucking companies or dispatch agencies?\n3. What types of trucks have you worked with (Dry Van, Reefer, Flatbed, Step Deck, etc.)?\n4. Do you have experience with cold calling, carrier sales, or business development?\n5. Which dispatching software, load boards, and other trucking tools have you used?\n6. How comfortable are you with making outbound calls to American businesses?\n7. What is your spoken English proficiency?\n8. Are you available to work 8 hours per day, Monday through Friday, during US business hours?\n\nWho We Are Looking For\n\nWe are particularly interested in someone who can handle both sides of the operation: supporting existing dispatch activities and actively generating new business.\n\nThe ideal candidate should be confident on the phone, familiar with the US trucking market, and motivated to grow alongside our team.\n\nWe are looking to establish a long-term working relationship with the right candidate.\n$250.00\nFixed-price\nIntermediate\nExperience Level\nRemote Job\nOne-time project\nProject Type\nContract-to-hire opportunity\nThis lets talent know that this job could become full time.\nLearn more\nSkills and Expertise\nCold Calling\nSales\nLead Generation\nActivity on this job\nProposals:\nLess than 5\nLast viewed by client:\n1 hour ago\nInterviewing:\n3\nInvites sent:\n58\nUnanswered invites:\n50\nAbout the client\nMember since Jul 15, 2025\nPAK\nFaisalabad\n7:21 PM\n$31K\ntotal spent\n1,816 hires, 568 active\n2,434 hours\nTech & IT\nSmall company (2-9 people)\nExplore similar jobs on Upwork\nSales Representative – Executive Master in Space Economy\nHourly\n‐ Posted 3 months ago\nSales\nSales Call\nHigh-Ticket Closing\nSales Management\nBusiness Donation Outreach Specialist\nHourly\n‐ Posted 4 weeks ago\nPublic Relations\nHow it works\nCreate your free profile\nHighlight your skills and experience, show your portfolio, and set your ideal pay rate.\nWork the way you want\nApply for jobs, create easy-to-by projects, or access exclusive opportunities that come to you.\nGet paid securely\nFrom contract to payment, we help you work safely and get paid securely.\nWant to get started?\nCreate a profile\nAbout Upwork\nRating is 4.9 out of 5.\n4.9\n4.9/5\n(Average rating of clients by professionals)\nG2 2021\n#1 freelance platform\n49,000+\nSigned contract every week\n$2.3B\nFreelancers earned on Upwork in 2020\nFind the best freelance jobs\nGrowing your career is as easy as creating a free profile and finding work like this that fits your skills.\nFind Work\nWatch a demo\nTrusted by\nExplore Upwork opportunities for free\nLog in\nSign up\nExplore Upwork opportunities for free\nSign up\nAlready have an account?\nLog in",
+   "normalized": {
+    "activity": {
+     "interviewing": 3,
+     "invites_sent": 58,
+     "job_hires": null,
+     "last_viewed_raw": "1 hour ago",
+     "proposals": "Less than 5",
+     "unanswered_invites": 50
+    },
+    "capture_completeness": {
+     "expansion_finished": false,
+     "unresolved": [
+      "http_no_dynamic_expansion"
+     ]
+    },
+    "client": {
+     "historical_hourly_average": null,
+     "payment_verified": null,
+     "rating": null,
+     "total_hires": 816,
+     "total_spent": {
+      "approximate": true,
+      "currency": null,
+      "lower_bound": false,
+      "raw": "$31K",
+      "symbol": "$",
+      "value": 31000.0
+     }
+    },
+    "client_attributes": {
+     "active_hires": 568,
+     "hire_rate_percent": null,
+     "jobs_posted": null,
+     "member_since_raw": "Jul 15, 2025",
+     "phone_verified": null
+    },
+    "client_history_raw": null,
+    "contract_attributes": {
+     "duration_raw": null,
+     "experience_level": "Intermediate",
+     "project_type": null
+    },
+    "current_terms": {
+     "budget": 250.0,
+     "currency": null,
+     "hourly_max": null,
+     "hourly_min": null,
+     "model": "fixed",
+     "symbol": "$"
+    },
+    "description": "Hello!\n\nWe are looking for an experienced and motivated professional based in the Philippines to join our US trucking operations team.\n\nThis role combines daily trucking dispatch operations with outbound sales, cold calling, and business development. We are looking for someone who understands the US trucking industry, can communicate confidently with American clients, and has the ability to generate new business opportunities.\n\nThis is a long-term opportunity for a reliable professional who can contribute to both our daily operations and the growth of our business.\n\nKey Responsibilities\n\n1. Assist with daily dispatch operations for the US trucking market.\n2. Make outbound cold calls to potential carriers and business clients.\n3. Identify, contact, and develop new business opportunities.\n4. Help onboard new carriers and build long-term business relationships.\n5. Communicate professionally with brokers, carriers, drivers, and potential customers.\n6. Follow up with leads, maintain client relationships, and convert prospects into business.\n7. Support the expansion of our trucking operations by bringing in new business.\n8. Handle additional operational and administrative responsibilities as required.\n\nRequired Qualifications\n\n1. Must be currently based in the Philippines.\n2. Previous hands-on experience in US trucking dispatch operations is strongly preferred.\n3. Experience in cold calling, carrier sales, lead generation, or business development.\n4. Excellent spoken English with clear pronunciation and confidence when communicating with Americans.\n5. Good understanding of the US trucking industry and its operations.\n6. Strong communication, negotiation, and follow-up skills.\n7. Reliable internet connection and a professional working environment.\n8. Ability to work independently, manage responsibilities, and meet daily targets.\n\nWorking Schedule\n\n1. 8 hours per day.\n2. Monday to Friday.\n3. Saturday and Sunday off.\n4. Working hours will be coordinated with US business operating hours.\n\nCompensation & Commission\n\n1. Fixed Monthly Compensation: $250.\n2. Additional Commission: You will earn a performance-based commission for new business successfully generated through your sales and business development efforts.\n3. Commission Eligibility: Commission will be based on the business and revenue generated from the carriers or clients you personally bring into the operation.\n4. Commission Structure: The applicable commission rates, calculation method, and payment terms will be discussed and mutually agreed upon with the selected candidate before the arrangement begins.\n5. Both the fixed compensation and agreed commission payments will be handled through Upwork.\n\nWe offer both a stable monthly payment and an opportunity to earn additional income based on your business development performance.\n\nHow to Apply\n\nPlease include answers to the following questions in your proposal:\n\n1. How much experience do you have in US trucking dispatch operations?\n2. Have you previously worked with US trucking companies or dispatch agencies?\n3. What types of trucks have you worked with (Dry Van, Reefer, Flatbed, Step Deck, etc.)?\n4. Do you have experience with cold calling, carrier sales, or business development?\n5. Which dispatching software, load boards, and other trucking tools have you used?\n6. How comfortable are you with making outbound calls to American businesses?\n7. What is your spoken English proficiency?\n8. Are you available to work 8 hours per day, Monday through Friday, during US business hours?\n\nWho We Are Looking For\n\nWe are particularly interested in someone who can handle both sides of the operation: supporting existing dispatch activities and actively generating new business.\n\nThe ideal candidate should be confident on the phone, familiar with the US trucking market, and motivated to grow alongside our team.\n\nWe are looking to establish a long-term working relationship with the right candidate.",
+    "description_money_evidence": [
+     "ours.\n\nCompensation & Commission\n\n1. Fixed Monthly Compensation: $250.\n2. Additional Commission: You will earn a performance-based commission for new business successful"
+    ],
+    "description_unit_prices": [],
+    "evidence": {
+     "activity": "\nProposals:\nLess than 5\nLast viewed by client:\n1 hour ago\nInterviewing:\n3\nInvites sent:\n58\nUnanswered invites:\n50\n",
+     "client_profile": "\nMember since Jul 15, 2025\nPAK\nFaisalabad\n7:21 PM\n$31K\ntotal spent\n1,816 hires, 568 active\n2,434 hours\nTech & IT\nSmall company (2-9 people)\nExplore similar jobs on Upwork\nSales Representative – Executive Master in Space Economy\nHourly\n‐ Posted 3 months ago\nSales\nSales Call\nHigh-Ticket Closing\nSales Management\nBusiness Donation Outreach Specialist\nHourly\n‐ Posted 4 weeks ago\nPublic Relations\nHow it works\nCreate your free profile\nHighlight your skills and experience, show your portfolio, and set your ideal pay rate.\nWork the way you want\nApply for jobs, create easy-to-by projects, or access exclusive opportunities that come to you.\nGet paid securely\nFrom contract to payment, we help you work safely and get paid securely.\nWant to get started?\nCreate a profile\nAbout Upwork\nRating is 4.9 out of 5.\n4.9\n4.9/5\n(Average rating of clients by professionals)\nG2 2021\n#1 freelance platform\n49,000+\nSigned contract every week\n$2.3B\nFreelancers earned on Upwork in 2020\nFind the best freelance jobs\nGrowing your career is as easy as creating a free profile and finding work like this that fits your skills.\nFind Work\nWatch a demo\nTrusted by\nExplore Upwork opportunities for free\nLog in\nSign up\nExplore Upwork opportunities for free\nSign up\nAlready have an account?\nLog in",
+     "contract": "$250.00\nFixed-price\nIntermediate\nExperience Level\nRemote Job\nOne-time project\nProject Type\nContract-to-hire opportunity\nThis lets talent know that this job could become full time.\nLearn more\n"
+    },
+    "history_complete": false,
+    "job_id": "~022129894934019600512",
+    "job_payment_amount": null,
+    "job_uid": null,
+    "page_links": [
+     {
+      "href": "https://support.upwork.com/hc/en-us/articles/11064001198099-Contract-to-hire-hiring-a-freelancer-as-a-full-time-employee",
+      "text": "Learn more"
+     },
+     {
+      "href": "/freelance-jobs/apply/Sales-Representative-Executive-Master-Space-Economy_~022098375169347598949/",
+      "text": "Sales Representative – Executive Master in Space Economy"
+     },
+     {
+      "href": "/freelance-jobs/apply/Business-Donation-Outreach-Specialist_~022119163644105997078/",
+      "text": "Business Donation Outreach Specialist"
+     },
+     {
+      "href": "/nx/signup/",
+      "text": "Create a profile"
+     },
+     {
+      "href": "/nx/signup/",
+      "text": "Find Work"
+     },
+     {
+      "href": "javascript:",
+      "text": "Watch a demo"
+     },
+     {
+      "href": "/ab/account-security/login?redir=%2Fjobs%2F~022129894934019600512",
+      "text": "Log in"
+     },
+     {
+      "href": "/nx/signup/?signupType=work&ciphertext=~022129894934019600512",
+      "text": "Sign up"
+     },
+     {
+      "href": "/nx/signup/?signupType=work&ciphertext=~022129894934019600512",
+      "text": "Sign up"
+     },
+     {
+      "href": "/ab/account-security/login?redir=%2Fjobs%2F~022129894934019600512",
+      "text": "Log in"
+     }
+    ],
+    "parser_version": "dom-1.1-restored",
+    "posted_relative_raw": null,
+    "preferred_qualifications_raw": null,
+    "published_at": null,
+    "screening_questions_raw": null,
+    "skills_raw": "Cold Calling\nSales\nLead Generation",
+    "title": "US Trucking Dispatch & Business Development Specialist – Carrier Sales (Philippines)",
+    "url": "https://www.upwork.com/jobs/~022129894934019600512"
+   },
+   "scope": "project_detail",
+   "server_detail": {
+    "applicants": null,
+    "availability": {
+     "applicant_identities_complete": false,
+     "attachments_downloaded": false,
+     "history_complete": false,
+     "unresolved": [
+      "server_snapshot_only",
+      "no_authenticated_expansion"
+     ]
+    },
+    "buyer": {
+     "avgHourlyJobsRate": null,
+     "company": {
+      "contractDate": "2025-07-15T00:00:00.000Z",
+      "isEDCReplicated": null,
+      "profile": {
+       "industry": "Tech & IT",
+       "size": 2
+      }
+     },
+     "isEnterprise": false,
+     "isPaymentMethodVerified": true,
+     "isTopClient": false,
+     "jobs": {
+      "openCount": null,
+      "postedCount": null
+     },
+     "location": {
+      "city": "Faisalabad",
+      "country": "PAK",
+      "countryTimezone": "Asia/Karachi (UTC+05:00)",
+      "offsetFromUtcMillis": 18000000
+     },
+     "stats": {
+      "activeAssignmentsCount": 568,
+      "feedbackCount": 506,
+      "hoursCount": 2434.33,
+      "score": 4.9,
+      "totalAssignments": 1816,
+      "totalCharges": {
+       "amount": 30511.09
+      },
+      "totalJobsWithHires": 427
+     }
+    },
+    "clientSignals": [],
+    "enterpriseJobAdditionalInfo": {},
+    "isPhoneVerified": false,
+    "job": {
+     "access": 4,
+     "annotations": {
+      "customFields": {
+       "browser": "Chrome",
+       "device": "Windows",
+       "experiments": "clrt2753_defaultainonai-Treatment,upwork_now_v1_fast_follows_client-Treatment",
+       "flowType": "RJP",
+       "optInDescriptionAIv2": "no",
+       "publishTime": "2026-12-07T11:05:05.015Z",
+       "siteSource": "desktop_rjp",
+       "sourcingUpdateCount": "0",
+       "sourcingUpdateForbidden": "false",
+       "type": "RJP"
+      },
+      "tags": [
+       "jsi_contractToHire",
+       "contractToHireSet",
+       "isPSMShortlistingSetInDraft",
+       "searchable",
+       "C2HJobsOptInEducation"
+      ]
+     },
+     "budget": {
+      "amount": 250,
+      "currencyCode": "USD"
+     },
+     "category": {
+      "name": "Lead Generation & Telemarketing",
+      "urlSlug": "lead-generation-telemarketing"
+     },
+     "categoryGroup": {
+      "name": "Sales & Marketing",
+      "urlSlug": "sales-marketing"
+     },
+     "ciphertext": "~022129894934019600512",
+     "clientActivity": {
+      "invitationsSent": 58,
+      "lastBuyerActivity": "2026-12-07T13:08:20.700Z",
+      "numberOfPositionsToHire": 1,
+      "totalApplicants": 3,
+      "totalHired": 0,
+      "totalInvitedToInterview": 3,
+      "unansweredInvites": 50
+     },
+     "contractorTier": 2,
+     "createdOn": "2026-12-07T11:04:58.767Z",
+     "deadline": null,
+     "deliverables": null,
+     "deliveryDate": null,
+     "description": "Hello!\n\nWe are looking for an experienced and motivated professional based in the Philippines to join our US trucking operations team.\n\nThis role combines daily trucking dispatch operations with outbound sales, cold calling, and business development. We are looking for someone who understands the US trucking industry, can communicate confidently with American clients, and has the ability to generate new business opportunities.\n\nThis is a long-term opportunity for a reliable professional who can contribute to both our daily operations and the growth of our business.\n\nKey Responsibilities\n\n1. Assist with daily dispatch operations for the US trucking market.\n2. Make outbound cold calls to potential carriers and business clients.\n3. Identify, contact, and develop new business opportunities.\n4. Help onboard new carriers and build long-term business relationships.\n5. Communicate professionally with brokers, carriers, drivers, and potential customers.\n6. Follow up with leads, maintain client relationships, and convert prospects into business.\n7. Support the expansion of our trucking operations by bringing in new business.\n8. Handle additional operational and administrative responsibilities as required.\n\nRequired Qualifications\n\n1. Must be currently based in the Philippines.\n2. Previous hands-on experience in US trucking dispatch operations is strongly preferred.\n3. Experience in cold calling, carrier sales, lead generation, or business development.\n4. Excellent spoken English with clear pronunciation and confidence when communicating with Americans.\n5. Good understanding of the US trucking industry and its operations.\n6. Strong communication, negotiation, and follow-up skills.\n7. Reliable internet connection and a professional working environment.\n8. Ability to work independently, manage responsibilities, and meet daily targets.\n\nWorking Schedule\n\n1. 8 hours per day.\n2. Monday to Friday.\n3. Saturday and Sunday off.\n4. Working hours will be coordinated with US business operating hours.\n\nCompensation & Commission\n\n1. Fixed Monthly Compensation: $250.\n2. Additional Commission: You will earn a performance-based commission for new business successfully generated through your sales and business development efforts.\n3. Commission Eligibility: Commission will be based on the business and revenue generated from the carriers or clients you personally bring into the operation.\n4. Commission Structure: The applicable commission rates, calculation method, and payment terms will be discussed and mutually agreed upon with the selected candidate before the arrangement begins.\n5. Both the fixed compensation and agreed commission payments will be handled through Upwork.\n\nWe offer both a stable monthly payment and an opportunity to earn additional income based on your business development performance.\n\nHow to Apply\n\nPlease include answers to the following questions in your proposal:\n\n1. How much experience do you have in US trucking dispatch operations?\n2. Have you previously worked with US trucking companies or dispatch agencies?\n3. What types of trucks have you worked with (Dry Van, Reefer, Flatbed, Step Deck, etc.)?\n4. Do you have experience with cold calling, carrier sales, or business development?\n5. Which dispatching software, load boards, and other trucking tools have you used?\n6. How comfortable are you with making outbound calls to American businesses?\n7. What is your spoken English proficiency?\n8. Are you available to work 8 hours per day, Monday through Friday, during US business hours?\n\nWho We Are Looking For\n\nWe are particularly interested in someone who can handle both sides of the operation: supporting existing dispatch activities and actively generating new business.\n\nThe ideal candidate should be confident on the phone, familiar with the US trucking market, and motivated to grow alongside our team.\n\nWe are looking to establish a long-term working relationship with the right candidate.",
+     "durationIdV3": 1,
+     "durationLabel": "Less than 1 month",
+     "engagementDuration": {
+      "label": "Less than 1 month",
+      "weeks": 3
+     },
+     "extendedBudgetInfo": {
+      "hourlyBudgetMax": null,
+      "hourlyBudgetMin": null,
+      "hourlyBudgetType": null
+     },
+     "hideBudget": false,
+     "hiringNow": false,
+     "isContractToHire": true,
+     "notSureExperienceLevel": false,
+     "notSureFreelancersToHire": false,
+     "notSureProjectDuration": false,
+     "numberOfPositionsToHire": 1,
+     "postedOn": "2026-12-07T11:04:58.767Z",
+     "publishTime": "2026-12-07T11:05:05.015Z",
+     "qualifications": {
+      "countries": null,
+      "earnings": null,
+      "group": null,
+      "groupRecno": null,
+      "languages": null,
+      "localDescription": null,
+      "localFlexibilityDescription": null,
+      "localMarket": false,
+      "location": null,
+      "locationCheckRequired": false,
+      "locations": null,
+      "minHoursWeek": null,
+      "minJobSuccessScore": 0,
+      "minOdeskHours": 0,
+      "onSiteType": null,
+      "prefEnglishSkill": 0,
+      "readyToStartToday": null,
+      "regions": null,
+      "risingTalent": false,
+      "shouldHavePortfolio": false,
+      "states": null,
+      "tests": null,
+      "timezones": null,
+      "type": 0
+     },
+     "segmentationData": [
+      {
+       "customValue": null,
+       "label": "One-time project",
+       "name": "Employment",
+       "skill": null,
+       "sortOrder": 0,
+       "type": "EMPLOYMENT",
+       "value": "EMPLOYMENT_PROJECT"
+      }
+     ],
+     "startDate": null,
+     "status": 1,
+     "title": "US Trucking Dispatch & Business Development Specialist – Carrier Sales (Philippines)",
+     "tools": [],
+     "type": 1,
+     "uid": "2129894934019600512",
+     "wasRenewed": false,
+     "weeklyRetainerBudget": null,
+     "workload": null
+    },
+    "openJobs": [],
+    "sands": {
+     "additionalSkills": [
+      {
+       "isFreeText": false,
+       "name": "Cold Calling",
+       "relevance": "MANDATORY",
+       "uid": "1031626725552275456"
+      },
+      {
+       "isFreeText": false,
+       "name": "Sales",
+       "relevance": "MANDATORY",
+       "uid": "1031626776445960192"
+      },
+      {
+       "isFreeText": false,
+       "name": "Lead Generation",
+       "relevance": "MANDATORY",
+       "uid": "1031626753582809088"
+      }
+     ],
+     "occupation": {
+      "freeText": null,
+      "id": "1110580749500141568",
+      "ontologyId": "upworkOccupation:businessdevelopment",
+      "prefLabel": "Sales & Business Development",
+      "uid": "1110580749500141568"
+     },
+     "ontologySkills": []
+    },
+    "similarJobs": [
+     {
+      "amount": {
+       "amount": 0
+      },
+      "ciphertext": "~022098375169347598949",
+      "contractorTier": 2,
+      "createdOn": "2026-09-11T11:36:41+0000",
+      "description": "The Space Economy Institute (SEI) is looking for an experienced Sales Representative to convert qualified prospective students into enrolled participants for our Master in Space Economy.\n\nThis is not a customer service or administrative admissions position.\n\nWe are looking for someone who knows how to sell high-value education, conduct persuasive admissions conversations, follow up consistently, handle objections and confidently ask qualified prospects to enroll.\n\nOur typical candidates are mid-career professionals, executives and ambitious professionals aged approximately 35–50, primarily from the United States, Italy, United Kingdom, France, Switzerland and the Netherlands.\n\nThe ideal person understands how to sell to educated, experienced professionals who will ask detailed questions and need to see a clear career and financial rationale before investing in a postgraduate programme.\n\nThe Master is delivered entirely in English, and our admissions process is conducted in English. Therefore, perfect or near-native spoken and written English is an essential requirement for this role. The successful candidate must be able to communicate confidently, naturally and professionally with international prospects during both sales calls and written follow-ups.\n\n#Your Responsibilities\n\nYou will manage qualified leads from initial contact through enrollment.\n\nYour work will include:\n\n* Contacting new and existing leads quickly and professionally\n* Conducting one-to-one admissions and orientation calls via Google Meet or phone\n* Understanding each prospect's professional background, motivations and career objectives\n* Presenting the Master in Space Economy in a consultative and persuasive way\n* Connecting programme benefits to the candidate's individual career goals\n* Explaining curriculum, faculty, networking opportunities and career value\n* Following up systematically via email, phone and/or WhatsApp\n* Re-engaging leads who have stopped responding\n* Handling objections related to tuition, timing, ROI, career outcomes and programme commitment\n* Creating appropriate urgency around application and enrollment deadlines\n* Asking qualified candidates for the enrollment/application decision\n* Keeping the lead pipeline and CRM accurately updated\n* Reporting conversations, pipeline status, objections and conversions to SEI management\n\nYour primary KPI will be enrollments.\n\n## Who We Are Looking For\n\nWe are particularly interested in candidates with previous experience in one or more of the following:\n\n* Executive education sales\n* University or business-school admissions\n* Master's/MBA/EMBA enrollment\n* EdTech enrollment sales\n* Professional training or certification sales\n* High-ticket consultative B2C sales\n\nYou should be comfortable selling programmes to experienced professionals rather than undergraduate students or very young consumers.\n\n## Essential Requirements\n\n* Proven experience closing leads, not only qualifying or nurturing them\n* Strong consultative sales skills\n* Perfect or near-native spoken and written English\n* Ability to conduct the entire admissions and sales process professionally in English\n* Confidence conducting video calls with senior and mid-career professionals\n* Strong objection-handling and negotiation skills\n* Excellent follow-up discipline\n* Ability to build credibility without using aggressive or excessively scripted sales techniques\n* Comfortable asking directly for a decision and moving prospects toward enrollment\n* Experience working with CRM systems and structured sales pipelines\n* Availability to work with prospects across European and US time zones\n\nKnowledge of the space, aerospace, technology, consulting or executive education sectors is an advantage but is not mandatory. Strong enrollment-sales ability is more important.\n\n## Compensation\n\nThis is a **performance-driven freelance position** combining a fixed monthly retainer with uncapped commissions based on successful enrollments.\n\n* Fixed retainer: €500 per month\n* €400 commission for each of the first 4 enrolled students closed during the calendar month\n* €500 commission for each enrolled student from the 5th enrollment onward during the same calendar month\n* No cap on commissions\n\nCommission is earned **only on tuition actually collected by the Space Economy Institute**, not simply when a student applies, is admitted or signs an enrollment agreement.\n\nFor students paying tuition in installments, the commission becomes payable once **at least 50% of the student's agreed tuition has been collected by SEI**.\n\nNo commission is payable on enrollments that are subsequently **cancelled, refunded or otherwise reversed** before the applicable payment threshold is reached.\n\nThe role will begin with a **90-day trial period**.\n\nAt the end of the trial, the collaboration will be reviewed based on:\n\n* Enrollment conversion rate\n* Number of students enrolled\n* Quality and consistency of follow-up\n* Pipeline management and CRM accuracy\n* Quality of communication with prospective students\n\nStrong performance may lead to an ongoing collaboration and revised compensation structure.\n\n## What Success Looks Like\n\nWe are not looking for somebody whose main strength is being friendly on admissions calls.\n\nWe need someone who can:\n\nbuild trust → diagnose the candidate's needs → establish programme value → resolve objections → follow up → close the enrollment.\n\nThe right candidate will be comfortable being measured on:\n\n* Lead-to-call conversion\n* Call-to-application conversion\n* Application-to-enrollment conversion\n* Follow-up effectiveness\n* Number and value of enrollments generated\n\n## To Apply\n\nPlease begin your proposal with the words “SEI Admissions” so we know you have read the full description.\n\nThen answer the following questions:\n\n1. What education programmes, courses or high-ticket services have you personally sold?\nPlease specify the approximate price of the product/programme and the type of customer.\n\n2. What were your actual sales results?\n\nWhere possible, provide concrete numbers such as:\n\n* leads managed per month\n* calls conducted\n* conversion rate\n* enrollments/sales generated\n* revenue generated\n\n3. Have you sold to mid-career professionals, executives or customers aged 35+?\n\nTell us about that experience.\n\n4. Describe a situation in which a prospect was interested in a programme but said it was too expensive. How did you handle the objection and move the sale forward?\n\n5. Imagine a prospect attended an admissions call, appeared very interested and then stopped responding for seven days. Write the short follow-up message you would send them.\n\n6. Which countries or markets have you sold into?\n\n7. Which CRM and sales tools have you used?\n\n8. Please describe your level of spoken and written English. Have you previously conducted sales or admissions calls entirely in English with international prospects?\n\nPlease also tell us your current availability.\n\n## Important\n\nPlease do **not** apply if your experience is primarily:\n\n* customer support\n* appointment setting without closing responsibility\n* administrative university admissions\n* lead generation without sales responsibility\n* low-ticket e-commerce sales\n\nWe are specifically looking for someone who has been personally responsible for **turning qualified prospects into paying customers or enrolled students**.\n\nThere is potential for an ongoing collaboration for the right person, with performance evaluated primarily on **enrollment results and quality of pipeline management**.",
+      "durationLabel": "More than 6 months",
+      "engagement": "Less than 30 hrs/week",
+      "hourlyBudgetMax": 0,
+      "hourlyBudgetMin": 0,
+      "id": null,
+      "maxAmount": null,
+      "ontologySkills": [
+       {
+        "id": null,
+        "prefLabel": "Sales"
+       },
+       {
+        "id": null,
+        "prefLabel": "Sales Call"
+       },
+       {
+        "id": null,
+        "prefLabel": "High-Ticket Closing"
+       },
+       {
+        "id": null,
+        "prefLabel": "Sales Management"
+       }
+      ],
+      "renewedOn": null,
+      "title": "Sales Representative – Executive Master in Space Economy",
+      "type": 2
+     },
+     {
+      "amount": {
+       "amount": 0
+      },
+      "ciphertext": "~022119163644105997078",
+      "contractorTier": 2,
+      "createdOn": "2026-11-07T20:22:40+0000",
+      "description": "We are seeking a business development freelancer to support donation outreach for our charitable thrift store, which operates as a retail arm of Solano Napa Habitat for Humanity. In this contract role, you will build relationships with local businesses and organizations to secure donations of new or gently used items. You will promote the benefits of donating, including free pickup or drop off and a tax receipt, and help strengthen community engagement. This is a part-time opportunity focused on outreach, relationship-building, and supporting a positive impact for the community and environment.",
+      "durationLabel": "More than 6 months",
+      "engagement": "Less than 30 hrs/week",
+      "hourlyBudgetMax": 30,
+      "hourlyBudgetMin": 20,
+      "id": null,
+      "maxAmount": null,
+      "ontologySkills": [
+       {
+        "id": null,
+        "prefLabel": "Public Relations"
+       }
+      ],
+      "renewedOn": null,
+      "title": "Business Donation Outreach Specialist",
+      "type": 2
+     },
+     {
+      "amount": {
+       "amount": 100
+      },
+      "ciphertext": "~022119136366992801133",
+      "contractorTier": 2,
+      "createdOn": "2026-11-07T18:34:16+0000",
+      "description": "Looking for a Hebrew-speaking SDR / Cold Caller to find and close B2B clients for a Google Ads (PPC) agency. You will target service businesses in Israel, specifically cleaning companies. Pay is commission-only: 350-400 ILS per successful closed deal.",
+      "durationLabel": "More than 6 months",
+      "engagement": null,
+      "hourlyBudgetMax": 0,
+      "hourlyBudgetMin": 0,
+      "id": null,
+      "maxAmount": null,
+      "ontologySkills": [
+       {
+        "id": null,
+        "prefLabel": "B2B Marketing"
+       }
+      ],
+      "renewedOn": null,
+      "title": "Hebrew-Speaking SDR for B2B",
+      "type": 1
+     },
+     {
+      "amount": {
+       "amount": 0
+      },
+      "ciphertext": "~022118785754278549177",
+      "contractorTier": 2,
+      "createdOn": "2026-11-06T19:21:04+0000",
+      "description": "Type: Commission-Only Business Development Partner for Education & Training Services\n\nCompany: 56 Company LLC\n Location: Remote (U.S. Preferred)\n Type: Independent Contractor / Freelance\n Compensation: 5%–15% Commission on Closed Business (No Cap)\n\nAbout Us\n\n56 Company LLC is an instructional design and educational technology company.\n\nWe help colleges, universities, workforce-development organizations, schools, nonprofits, and mission-driven organizations develop:\n\nAcademic programs and courses\nOnline learning experiences\nCurriculum and instructional materials\nProfessional development programs\nEducational technology solutions\nAccessibility-focused training resources\n\nOur team handles project delivery. We are seeking a business-development partner who can help us identify opportunities, open doors, and create new client relationships.\n\nWhat You'll Do\n\nYour primary responsibility is generating new business opportunities.\n\nYou will:\n\nIdentify potential clients\nConduct outreach\nBuild relationships with decision-makers\nSchedule discovery meetings\nParticipate in sales conversations\nHelp move opportunities toward signed agreements\n\nPotential clients include:\n\nColleges and universities\nContinuing education departments\nWorkforce-development organizations\nSchool districts\nTraining companies\nCorporate learning and development teams\nNonprofit organizations\nFaith-based organizations\n\nYou will not be responsible for:\n\nCreating curriculum\nWriting proposals\nDetermining pricing\nNegotiating contracts\nDelivering projects\n\n56 Company handles all delivery, scoping, pricing, proposals, and contract execution.\n\nIdeal Background\n\nWe are especially interested in individuals who already have relationships with:\n\nHigher education leaders\nWorkforce development professionals\nLearning and development teams\nAcademic administrators\nSchool district leaders\nCorporate training decision-makers\n\nExperience in education, training, consulting, business development, or sales is welcome.\n\nCompensation\n\nThis is a commission-only opportunity.\n\nThere is no base salary or retainer.\n\nCompensation is earned only when business closes and payment is received.\n\nTypical structure:\n\n5% commission for qualified referral opportunities\n10%–15% commission for opportunities where you actively manage prospecting, relationship development, and the sales process\n\nNo cap on earnings.\n\nWhat Success Looks Like\n\nWithin the first 90 days, we'd like to see:\nActive prospect outreach\nDiscovery meetings booked\nNew opportunities added to our pipeline\nAt least one qualified proposal opportunity created\n\nTo Apply\n\nPlease include:\n\nYour business-development or sales background.\nThe types of organizations you currently have relationships with.\nThe types of decision-makers you know personally.\nOne example of a client, partnership, or project you helped bring in.\nThe industries where you believe you could generate opportunities most quickly.",
+      "durationLabel": "More than 6 months",
+      "engagement": "30+ hrs/week",
+      "hourlyBudgetMax": 0,
+      "hourlyBudgetMin": 0,
+      "id": null,
+      "maxAmount": null,
+      "ontologySkills": [
+       {
+        "id": null,
+        "prefLabel": "Sales"
+       }
+      ],
+      "renewedOn": null,
+      "title": "Independent Education Sales Partner (Commission-Based)",
+      "type": 2
+     }
+    ],
+    "teamUid": null,
+    "workHistory": []
+   },
+   "source": {
+    "@context": "http://schema.org",
+    "@type": "JobPosting",
+    "applicantLocationRequirements": {
+     "@type": "Country",
+     "name": [
+      "Albania",
+      "Algeria",
+      "American Samoa",
+      "Andorra",
+      "Angola",
+      "Anguilla",
+      "Antarctica",
+      "Antigua and Barbuda",
+      "Argentina",
+      "Armenia",
+      "Aruba",
+      "Australia",
+      "Austria",
+      "Azerbaijan",
+      "Bahamas",
+      "Bahrain",
+      "Bangladesh",
+      "Barbados",
+      "Belgium",
+      "Belize",
+      "Benin",
+      "Bermuda",
+      "Bhutan",
+      "Bolivia",
+      "Bonaire, Sint Eustatius and Saba",
+      "Bosnia and Herzegovina",
+      "Botswana",
+      "Bouvet Island",
+      "Brazil",
+      "British Indian Ocean Territory",
+      "British Virgin Islands",
+      "Brunei Darussalam",
+      "Bulgaria",
+      "Burkina Faso",
+      "Burundi",
+      "Cambodia",
+      "Cameroon",
+      "Canada",
+      "Cape Verde",
+      "Cayman Islands",
+      "Central African Republic",
+      "Chad",
+      "Chile",
+      "China",
+      "Christmas Island",
+      "Cocos (Keeling) Islands",
+      "Colombia",
+      "Comoros",
+      "Congo",
+      "Cook Islands",
+      "Costa Rica",
+      "Cote d'Ivoire",
+      "Croatia",
+      "Curacao",
+      "Cyprus",
+      "Czech Republic",
+      "Denmark",
+      "Djibouti",
+      "Dominica",
+      "Dominican Republic",
+      "Ecuador",
+      "Egypt",
+      "El Salvador",
+      "Equatorial Guinea",
+      "Eritrea",
+      "Estonia",
+      "Ethiopia",
+      "Falkland Islands",
+      "Faroe Islands",
+      "Fiji",
+      "Finland",
+      "France",
+      "French Guiana",
+      "French Polynesia",
+      "French Southern and Antarctic Lands",
+      "Gabon",
+      "Gambia",
+      "Georgia",
+      "Germany",
+      "Ghana",
+      "Gibraltar",
+      "Greece",
+      "Greenland",
+      "Grenada",
+      "Guadeloupe",
+      "Guam",
+      "Guatemala",
+      "Guernsey",
+      "Guinea",
+      "Guinea-Bissau",
+      "Guyana",
+      "Haiti",
+      "Heard Island and McDonald Islands",
+      "Holy See",
+      "Honduras",
+      "Hong Kong",
+      "Hungary",
+      "Iceland",
+      "India",
+      "Indonesia",
+      "Ireland",
+      "Isle of Man",
+      "Israel",
+      "Italy",
+      "Jamaica",
+      "Japan",
+      "Jersey",
+      "Jordan",
+      "Kazakhstan",
+      "Kenya",
+      "Kiribati",
+      "Kuwait",
+      "Kyrgyzstan",
+      "Laos",
+      "Latvia",
+      "Lebanon",
+      "Lesotho",
+      "Liechtenstein",
+      "Lithuania",
+      "Luxembourg",
+      "Macao",
+      "Macedonia",
+      "Madagascar",
+      "Malawi",
+      "Malaysia",
+      "Maldives",
+      "Mali",
+      "Malta",
+      "Marshall Islands",
+      "Martinique",
+      "Mauritania",
+      "Mauritius",
+      "Mayotte",
+      "Mexico",
+      "Micronesia, Federated States of",
+      "Moldova",
+      "Monaco",
+      "Mongolia",
+      "Montenegro",
+      "Montserrat",
+      "Morocco",
+      "Mozambique",
+      "Namibia",
+      "Nauru",
+      "Nepal",
+      "Netherlands",
+      "Netherlands Antilles",
+      "New Caledonia",
+      "New Zealand",
+      "Nicaragua",
+      "Niger",
+      "Nigeria",
+      "Niue",
+      "Norfolk Island",
+      "Northern Mariana Islands",
+      "Norway",
+      "Oman",
+      "Pakistan",
+      "Palau",
+      "Palestinian Territories",
+      "Panama",
+      "Papua New Guinea",
+      "Paraguay",
+      "Peru",
+      "Philippines",
+      "Pitcairn",
+      "Poland",
+      "Portugal",
+      "Puerto Rico",
+      "Qatar",
+      "Reunion",
+      "Romania",
+      "Rwanda",
+      "Saint Barthelemy",
+      "Saint Helena",
+      "Saint Kitts and Nevis",
+      "Saint Lucia",
+      "Saint Martin (French part)",
+      "Saint Pierre and Miquelon",
+      "Saint Vincent and the Grenadines",
+      "Samoa",
+      "San Marino",
+      "Sao Tome and Principe",
+      "Saudi Arabia",
+      "Senegal",
+      "Serbia",
+      "Seychelles",
+      "Sierra Leone",
+      "Singapore",
+      "Sint Maarten (Dutch part)",
+      "Slovakia",
+      "Slovenia",
+      "Solomon Islands",
+      "Somalia",
+      "South Africa",
+      "South Korea",
+      "Spain",
+      "Sri Lanka",
+      "Suriname",
+      "Svalbard and Jan Mayen",
+      "Swaziland",
+      "Sweden",
+      "Switzerland",
+      "Taiwan",
+      "Tajikistan",
+      "Tanzania",
+      "Thailand",
+      "Timor-Leste",
+      "Togo",
+      "Tokelau",
+      "Tonga",
+      "Trinidad and Tobago",
+      "Tunisia",
+      "Turkey",
+      "Turkmenistan",
+      "Turks and Caicos Islands",
+      "Tuvalu",
+      "Uganda",
+      "Ukraine",
+      "United Arab Emirates",
+      "United Kingdom",
+      "United States",
+      "United States Minor Outlying Islands",
+      "United States Virgin Islands",
+      "Uruguay",
+      "Uzbekistan",
+      "Vanuatu",
+      "Venezuela",
+      "Vietnam",
+      "Wallis and Futuna",
+      "Western Sahara",
+      "Yemen",
+      "Zambia"
+     ]
+    },
+    "datePosted": "2026-12-07T11:04:58.767Z",
+    "description": "<p>Hello!</p><p>We are looking for an experienced and motivated professional based in the Philippines to join our US trucking operations team.</p><p>This role combines daily trucking dispatch operations with outbound sales, cold calling, and business development. We are looking for someone who understands the US trucking industry, can communicate confidently with American clients, and has the ability to generate new business opportunities.</p><p>This is a long-term opportunity for a reliable professional who can contribute to both our daily operations and the growth of our business.</p><p>Key Responsibilities</p><p>1. Assist with daily dispatch operations for the US trucking market.</p><p>2. Make outbound cold calls to potential carriers and business clients.</p><p>3. Identify, contact, and develop new business opportunities.</p><p>4. Help onboard new carriers and build long-term business relationships.</p><p>5. Communicate professionally with brokers, carriers, drivers, and potential customers.</p><p>6. Follow up with leads, maintain client relationships, and convert prospects into business.</p><p>7. Support the expansion of our trucking operations by bringing in new business.</p><p>8. Handle additional operational and administrative responsibilities as required.</p><p>Required Qualifications</p><p>1. Must be currently based in the Philippines.</p><p>2. Previous hands-on experience in US trucking dispatch operations is strongly preferred.</p><p>3. Experience in cold calling, carrier sales, lead generation, or business development.</p><p>4. Excellent spoken English with clear pronunciation and confidence when communicating with Americans.</p><p>5. Good understanding of the US trucking industry and its operations.</p><p>6. Strong communication, negotiation, and follow-up skills.</p><p>7. Reliable internet connection and a professional working environment.</p><p>8. Ability to work independently, manage responsibilities, and meet daily targets.</p><p>Working Schedule</p><p>1. 8 hours per day.</p><p>2. Monday to Friday.</p><p>3. Saturday and Sunday off.</p><p>4. Working hours will be coordinated with US business operating hours.</p><p>Compensation &amp; Commission</p><p>1. Fixed Monthly Compensation: $250.</p><p>2. Additional Commission: You will earn a performance-based commission for new business successfully generated through your sales and business development efforts.</p><p>3. Commission Eligibility: Commission will be based on the business and revenue generated from the carriers or clients you personally bring into the operation.</p><p>4. Commission Structure: The applicable commission rates, calculation method, and payment terms will be discussed and mutually agreed upon with the selected candidate before the arrangement begins.</p><p>5. Both the fixed compensation and agreed commission payments will be handled through Upwork.</p><p>We offer both a stable monthly payment and an opportunity to earn additional income based on your business development performance.</p><p>How to Apply</p><p>Please include answers to the following questions in your proposal:</p><p>1. How much experience do you have in US trucking dispatch operations?</p><p>2. Have you previously worked with US trucking companies or dispatch agencies?</p><p>3. What types of trucks have you worked with (Dry Van, Reefer, Flatbed, Step Deck, etc.)?</p><p>4. Do you have experience with cold calling, carrier sales, or business development?</p><p>5. Which dispatching software, load boards, and other trucking tools have you used?</p><p>6. How comfortable are you with making outbound calls to American businesses?</p><p>7. What is your spoken English proficiency?</p><p>8. Are you available to work 8 hours per day, Monday through Friday, during US business hours?</p><p>Who We Are Looking For</p><p>We are particularly interested in someone who can handle both sides of the operation: supporting existing dispatch activities and actively generating new business.</p><p>The ideal candidate should be confident on the phone, familiar with the US trucking market, and motivated to grow alongside our team.</p><p>We are looking to establish a long-term working relationship with the right candidate.</p>",
+    "directApply": true,
+    "employmentType": [
+     "CONTRACTOR",
+     "TEMPORARY"
+    ],
+    "hiringOrganization": {
+     "@type": "Organization",
+     "logo": "https://www.upwork.com/images/upwork-logo-120.png",
+     "name": "Upwork",
+     "sameAs": "https://www.upwork.com/"
+    },
+    "jobLocation": {
+     "@type": "Place",
+     "address": {
+      "@type": "PostalAddress",
+      "addressCountry": "US"
+     }
+    },
+    "jobLocationType": "TELECOMMUTE",
+    "skills": "",
+    "title": "US Trucking Dispatch & Business Development Specialist – Carrier Sales (Philippines) - Contract to Hire",
+    "url": "https://www.upwork.com/freelance-jobs/apply/Trucking-Dispatch-Business-Development-Specialist-Carrier-Sales-Philippines_~022129894934019600512/"
+   },
+   "source_format": "json_ld+html"
+  },
+  "description": "Hello!\nWe are looking for an experienced and motivated professional based in the Philippines to join our US trucking operations team.\nThis role combines daily trucking dispatch operations with outbound sales, cold calling, and business development. We are looking for someone who understands the US trucking industry, can communicate confidently with American clients, and has the ability to generate new business opportunities.\nThis is a long-term opportunity for a reliable professional who can contribute to both our daily operations and the growth of our business.\nKey Responsibilities\n1. Assist with daily dispatch operations for the US trucking market.\n2. Make outbound cold calls to potential carriers and business clients.\n3. Identify, contact, and develop new business opportunities.\n4. Help onboard new carriers and build long-term business relationships.\n5. Communicate professionally with brokers, carriers, drivers, and potential customers.\n6. Follow up with leads, maintain client relationships, and convert prospects into business.\n7. Support the expansion of our trucking operations by bringing in new business.\n8. Handle additional operational and administrative responsibilities as required.\nRequired Qualifications\n1. Must be currently based in the Philippines.\n2. Previous hands-on experience in US trucking dispatch operations is strongly preferred.\n3. Experience in cold calling, carrier sales, lead generation, or business development.\n4. Excellent spoken English with clear pronunciation and confidence when communicating with Americans.\n5. Good understanding of the US trucking industry and its operations.\n6. Strong communication, negotiation, and follow-up skills.\n7. Reliable internet connection and a professional working environment.\n8. Ability to work independently, manage responsibilities, and meet daily targets.\nWorking Schedule\n1. 8 hours per day.\n2. Monday to Friday.\n3. Saturday and Sunday off.\n4. Working hours will be coordinated with US business operating hours.\nCompensation & Commission\n1. Fixed Monthly Compensation: $250.\n2. Additional Commission: You will earn a performance-based commission for new business successfully generated through your sales and business development efforts.\n3. Commission Eligibility: Commission will be based on the business and revenue generated from the carriers or clients you personally bring into the operation.\n4. Commission Structure: The applicable commission rates, calculation method, and payment terms will be discussed and mutually agreed upon with the selected candidate before the arrangement begins.\n5. Both the fixed compensation and agreed commission payments will be handled through Upwork.\nWe offer both a stable monthly payment and an opportunity to earn additional income based on your business development performance.\nHow to Apply\nPlease include answers to the following questions in your proposal:\n1. How much experience do you have in US trucking dispatch operations?\n2. Have you previously worked with US trucking companies or dispatch agencies?\n3. What types of trucks have you worked with (Dry Van, Reefer, Flatbed, Step Deck, etc.)?\n4. Do you have experience with cold calling, carrier sales, or business development?\n5. Which dispatching software, load boards, and other trucking tools have you used?\n6. How comfortable are you with making outbound calls to American businesses?\n7. What is your spoken English proficiency?\n8. Are you available to work 8 hours per day, Monday through Friday, during US business hours?\nWho We Are Looking For\nWe are particularly interested in someone who can handle both sides of the operation: supporting existing dispatch activities and actively generating new business.\nThe ideal candidate should be confident on the phone, familiar with the US trucking market, and motivated to grow alongside our team.\nWe are looking to establish a long-term working relationship with the right candidate.",
+  "hourly_max": null,
+  "hourly_min": null,
+  "job_id": "~022129894934019600512",
+  "published_at": "2026-12-07T11:04:58.767Z",
+  "title": "US Trucking Dispatch & Business Development Specialist – Carrier Sales (Philippines) - Contract to Hire",
+  "url": "https://www.upwork.com/jobs/~022129894934019600512"
+ },
+ "kind": "job",
+ "url": "https://www.upwork.com/jobs/~022129894934019600512"
+}

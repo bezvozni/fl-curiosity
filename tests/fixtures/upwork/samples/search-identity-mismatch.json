@@ -1,0 +1,8 @@
+{
+ "body": "upwork/samples/search-identity-mismatch.body.gz",
+ "expected": {
+  "parse_error": "ParseError: upwork_server_search_identity_mismatch"
+ },
+ "kind": "search",
+ "url": "https://www.upwork.com/nx/search/jobs/?sort=recency&page=2"
+}

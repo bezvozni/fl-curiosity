@@ -179,6 +179,21 @@ class FetchTests(unittest.TestCase):
             self.fetch(busy())
         self.assertEqual(30, caught.exception.retry_after_seconds)
 
+    def test_workers_in_flight_during_one_outage_grow_the_pause_once(self):
+        # Eight workers wait on the gateway when it goes down: their eight answers are one
+        # outage, so the pause is 30 s, not 30 * 2**7 (issue #141).
+        gateway.paused_until = 0.0
+        gateway.busy_in_row = 0
+        waits = []
+        with patch.object(gateway.time, "time", return_value=1000.0):
+            for _ in range(8):
+                error = GatewayBusy("gateway_unavailable")
+                gateway.pause(error)
+                waits.append(error.retry_after_seconds)
+            self.assertEqual(30, gateway.pause_left())
+        self.assertEqual([30] * 8, waits)
+        self.assertEqual(1, gateway.busy_in_row)
+
     def test_unavailable_pauses_every_worker_and_is_logged_without_url(self):
         busy = {"error": "managed_lease_too_short", "outcome": "unavailable", "retry_after": 42}
         with patch.object(gateway.time, "time", return_value=1000.0):

@@ -76,8 +76,18 @@ CREATE TABLE IF NOT EXISTS job_version (
     english_level INTEGER,                 -- required English level, 0 = any
     rising_talent INTEGER,
     portfolio_required INTEGER,
-    raw_tail TEXT                          -- JSON of fields not yet given a column
+    local_market INTEGER,                  -- 1: the client prefers freelancers near them
+    location_check_required INTEGER,
+    deadline TEXT,                         -- job.deadline when the client set one
+    hiring_now INTEGER,                    -- job.hiringNow
+    job_status INTEGER,                    -- job.status as the site numbers it (1 seen: open)
+    client_hours REAL,                     -- hours billed by the client's freelancers
+    client_assignments INTEGER,            -- contracts the client ever made
+    client_utc_offset_minutes INTEGER      -- the client's time zone offset, e.g. -180
 );
+-- No client id: the job page a visitor gets (auth.isVisitor) leaves buyer.company.companyId,
+-- teamUid, workHistory and openJobs empty (real pages, 07.12.2026, issue #141); the client
+-- columns above are what that page shows about the client when the job is read.
 
 CREATE INDEX IF NOT EXISTS job_version_job ON job_version(job_id, observed_at);
 CREATE INDEX IF NOT EXISTS job_version_published ON job_version(published_at);
@@ -92,6 +102,23 @@ CREATE TABLE IF NOT EXISTS job_skill (
 );
 
 CREATE INDEX IF NOT EXISTS job_skill_skill ON job_skill(skill_uid);
+
+CREATE TABLE IF NOT EXISTS job_segment (
+    version_id INTEGER NOT NULL REFERENCES job_version(version_id),
+    position INTEGER NOT NULL,             -- order on the page, from 1
+    name TEXT,                             -- 'Employment'
+    label TEXT,                            -- 'One-time project'
+    type TEXT,                             -- 'EMPLOYMENT'
+    value TEXT,                            -- 'EMPLOYMENT_PROJECT'
+    PRIMARY KEY(version_id, position)
+);
+
+CREATE TABLE IF NOT EXISTS job_tool (
+    version_id INTEGER NOT NULL REFERENCES job_version(version_id),
+    position INTEGER NOT NULL,
+    name TEXT NOT NULL,                    -- a tool the job names (job.tools)
+    PRIMARY KEY(version_id, position)
+);
 
 CREATE TABLE IF NOT EXISTS job_allowed_country (
     version_id INTEGER NOT NULL REFERENCES job_version(version_id),

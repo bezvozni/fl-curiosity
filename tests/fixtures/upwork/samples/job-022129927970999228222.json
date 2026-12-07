@@ -1,0 +1,832 @@
+{
+ "body": "upwork/samples/job-022129927970999228222.body.gz",
+ "expected": {
+  "availability": "available",
+  "budget": 85.0,
+  "contract_model": "fixed",
+  "data": {
+   "attachments_downloaded": false,
+   "client_history_expanded": false,
+   "current_terms": {
+    "budget": 85.0,
+    "currency": null,
+    "display_symbol": "$",
+    "hourly_max": null,
+    "hourly_min": null,
+    "model": "fixed"
+   },
+   "detail_complete": true,
+   "main_text": "Shopify Product Upload Specialist – 800 Bulk Products\nPosted\n1 hour ago\nWorldwide\nSummary\nExperienced Shopify Product Listing & Bulk Upload Specialist\n\nWe are looking for a highly experienced Shopify product listing specialist to upload approximately 800 products to our Shopify store.\n\nThe ideal candidate must have strong hands-on experience with Shopify product management, bulk product uploads, CSV imports, and accurate product data entry.\n\nResponsibilities:\n\nUpload approximately 800 products to our Shopify store.\n\nManage bulk product uploads using Shopify CSV files or suitable apps.\n\nAdd accurate product titles, descriptions, prices, SKUs, and variants.\n\nUpload and organize high-quality product images.\n\nAssign the correct product categories, collections, and tags.\n\nConfigure product options, variants, and inventory details.\n\nEnsure all product listings are properly formatted and SEO-friendly.\n\nDouble-check all uploaded products for accuracy and consistency.\n\nFix any import errors or formatting issues.\n\nRequirements:\n\nProven experience uploading large product inventories to Shopify.\n\nStrong knowledge of Shopify CSV import/export.\n\nExcellent attention to detail and data accuracy.\n\nAbility to work efficiently and meet deadlines.\n\nExperience with product variations, images, collections, and tags.\n\nTo Apply:\n\nPlease provide:\n\nExamples of Shopify stores where you have uploaded products.\n\nDetails of your previous bulk product upload experience.\n\nHow you would manage the upload of 800 products.\n\nYour estimated completion time and total project cost.\n$85.00\nFixed-price\nExpert\nExperience Level\nRemote Job\nOne-time project\nProject Type\nContract-to-hire opportunity\nThis lets talent know that this job could become full time.\nLearn more\nSkills and Expertise\nShopify\nProduct Listings\nActivity on this job\nProposals:\n10 to 15\nLast viewed by client:\n1 hour ago\nInterviewing:\n1\nInvites sent:\n1\nUnanswered invites:\n0\nAbout the client\nMember since Nov 12, 2026\nIND\nDelhi\n7:52 PM\n$297\ntotal spent\n4 hires, 0 active\n20 hours\nExplore similar jobs on Upwork\nBuild responsive WordPress booking payment functionality\nFixed-price\n‐ Posted 4 weeks ago\nWordPress\nWeb Development\nWordPress Plugin\nQuestion & Answer Website\nPHP\nWeb Development Plugin\nHTML5\nShopify Website for Office Furniture\nHourly\n‐ Posted 4 weeks ago\nWeb Design\nShopify\nHTML\nWeb Development\nHow it works\nCreate your free profile\nHighlight your skills and experience, show your portfolio, and set your ideal pay rate.\nWork the way you want\nApply for jobs, create easy-to-by projects, or access exclusive opportunities that come to you.\nGet paid securely\nFrom contract to payment, we help you work safely and get paid securely.\nWant to get started?\nCreate a profile\nAbout Upwork\nRating is 4.9 out of 5.\n4.9\n4.9/5\n(Average rating of clients by professionals)\nG2 2021\n#1 freelance platform\n49,000+\nSigned contract every week\n$2.3B\nFreelancers earned on Upwork in 2020\nFind the best freelance jobs\nGrowing your career is as easy as creating a free profile and finding work like this that fits your skills.\nFind Work\nWatch a demo\nTrusted by\nExplore Upwork opportunities for free\nLog in\nSign up\nExplore Upwork opportunities for free\nSign up\nAlready have an account?\nLog in",
+   "normalized": {
+    "activity": {
+     "interviewing": 1,
+     "invites_sent": 1,
+     "job_hires": null,
+     "last_viewed_raw": "1 hour ago",
+     "proposals": "10 to 15",
+     "unanswered_invites": 0
+    },
+    "capture_completeness": {
+     "expansion_finished": false,
+     "unresolved": [
+      "http_no_dynamic_expansion"
+     ]
+    },
+    "client": {
+     "historical_hourly_average": null,
+     "payment_verified": null,
+     "rating": null,
+     "total_hires": 4,
+     "total_spent": {
+      "approximate": false,
+      "currency": null,
+      "lower_bound": false,
+      "raw": "$297",
+      "symbol": "$",
+      "value": 297.0
+     }
+    },
+    "client_attributes": {
+     "active_hires": 0,
+     "hire_rate_percent": null,
+     "jobs_posted": null,
+     "member_since_raw": "Nov 12, 2026",
+     "phone_verified": null
+    },
+    "client_history_raw": null,
+    "contract_attributes": {
+     "duration_raw": null,
+     "experience_level": "Expert",
+     "project_type": null
+    },
+    "current_terms": {
+     "budget": 85.0,
+     "currency": null,
+     "hourly_max": null,
+     "hourly_min": null,
+     "model": "fixed",
+     "symbol": "$"
+    },
+    "description": "Experienced Shopify Product Listing & Bulk Upload Specialist\n\nWe are looking for a highly experienced Shopify product listing specialist to upload approximately 800 products to our Shopify store.\n\nThe ideal candidate must have strong hands-on experience with Shopify product management, bulk product uploads, CSV imports, and accurate product data entry.\n\nResponsibilities:\n\nUpload approximately 800 products to our Shopify store.\n\nManage bulk product uploads using Shopify CSV files or suitable apps.\n\nAdd accurate product titles, descriptions, prices, SKUs, and variants.\n\nUpload and organize high-quality product images.\n\nAssign the correct product categories, collections, and tags.\n\nConfigure product options, variants, and inventory details.\n\nEnsure all product listings are properly formatted and SEO-friendly.\n\nDouble-check all uploaded products for accuracy and consistency.\n\nFix any import errors or formatting issues.\n\nRequirements:\n\nProven experience uploading large product inventories to Shopify.\n\nStrong knowledge of Shopify CSV import/export.\n\nExcellent attention to detail and data accuracy.\n\nAbility to work efficiently and meet deadlines.\n\nExperience with product variations, images, collections, and tags.\n\nTo Apply:\n\nPlease provide:\n\nExamples of Shopify stores where you have uploaded products.\n\nDetails of your previous bulk product upload experience.\n\nHow you would manage the upload of 800 products.\n\nYour estimated completion time and total project cost.",
+    "description_money_evidence": [],
+    "description_unit_prices": [],
+    "evidence": {
+     "activity": "\nProposals:\n10 to 15\nLast viewed by client:\n1 hour ago\nInterviewing:\n1\nInvites sent:\n1\nUnanswered invites:\n0\n",
+     "client_profile": "\nMember since Nov 12, 2026\nIND\nDelhi\n7:52 PM\n$297\ntotal spent\n4 hires, 0 active\n20 hours\nExplore similar jobs on Upwork\nBuild responsive WordPress booking payment functionality\nFixed-price\n‐ Posted 4 weeks ago\nWordPress\nWeb Development\nWordPress Plugin\nQuestion & Answer Website\nPHP\nWeb Development Plugin\nHTML5\nShopify Website for Office Furniture\nHourly\n‐ Posted 4 weeks ago\nWeb Design\nShopify\nHTML\nWeb Development\nHow it works\nCreate your free profile\nHighlight your skills and experience, show your portfolio, and set your ideal pay rate.\nWork the way you want\nApply for jobs, create easy-to-by projects, or access exclusive opportunities that come to you.\nGet paid securely\nFrom contract to payment, we help you work safely and get paid securely.\nWant to get started?\nCreate a profile\nAbout Upwork\nRating is 4.9 out of 5.\n4.9\n4.9/5\n(Average rating of clients by professionals)\nG2 2021\n#1 freelance platform\n49,000+\nSigned contract every week\n$2.3B\nFreelancers earned on Upwork in 2020\nFind the best freelance jobs\nGrowing your career is as easy as creating a free profile and finding work like this that fits your skills.\nFind Work\nWatch a demo\nTrusted by\nExplore Upwork opportunities for free\nLog in\nSign up\nExplore Upwork opportunities for free\nSign up\nAlready have an account?\nLog in",
+     "contract": "$85.00\nFixed-price\nExpert\nExperience Level\nRemote Job\nOne-time project\nProject Type\nContract-to-hire opportunity\nThis lets talent know that this job could become full time.\nLearn more\n"
+    },
+    "history_complete": false,
+    "job_id": "~022129927970999228222",
+    "job_payment_amount": null,
+    "job_uid": null,
+    "page_links": [
+     {
+      "href": "https://support.upwork.com/hc/en-us/articles/11064001198099-Contract-to-hire-hiring-a-freelancer-as-a-full-time-employee",
+      "text": "Learn more"
+     },
+     {
+      "href": "/freelance-jobs/apply/Build-responsive-WordPress-booking-payment-functionality_~022119141500221329231/",
+      "text": "Build responsive WordPress booking payment functionality"
+     },
+     {
+      "href": "/freelance-jobs/apply/Shopify-Website-for-Office-Furniture_~022119685708612594821/",
+      "text": "Shopify Website for Office Furniture"
+     },
+     {
+      "href": "/nx/signup/",
+      "text": "Create a profile"
+     },
+     {
+      "href": "/nx/signup/",
+      "text": "Find Work"
+     },
+     {
+      "href": "javascript:",
+      "text": "Watch a demo"
+     },
+     {
+      "href": "/ab/account-security/login?redir=%2Fjobs%2F~022129927970999228222",
+      "text": "Log in"
+     },
+     {
+      "href": "/nx/signup/?signupType=work&ciphertext=~022129927970999228222",
+      "text": "Sign up"
+     },
+     {
+      "href": "/nx/signup/?signupType=work&ciphertext=~022129927970999228222",
+      "text": "Sign up"
+     },
+     {
+      "href": "/ab/account-security/login?redir=%2Fjobs%2F~022129927970999228222",
+      "text": "Log in"
+     }
+    ],
+    "parser_version": "dom-1.1-restored",
+    "posted_relative_raw": null,
+    "preferred_qualifications_raw": null,
+    "published_at": null,
+    "screening_questions_raw": null,
+    "skills_raw": "Shopify\nProduct Listings",
+    "title": "Shopify Product Upload Specialist – 800 Bulk Products",
+    "url": "https://www.upwork.com/jobs/~022129927970999228222"
+   },
+   "scope": "project_detail",
+   "server_detail": {
+    "applicants": null,
+    "availability": {
+     "applicant_identities_complete": false,
+     "attachments_downloaded": false,
+     "history_complete": false,
+     "unresolved": [
+      "server_snapshot_only",
+      "no_authenticated_expansion"
+     ]
+    },
+    "buyer": {
+     "avgHourlyJobsRate": null,
+     "company": {
+      "contractDate": "2026-11-12T00:00:00.000Z",
+      "isEDCReplicated": null,
+      "profile": {
+       "industry": null,
+       "size": null
+      }
+     },
+     "isEnterprise": false,
+     "isPaymentMethodVerified": true,
+     "isTopClient": false,
+     "jobs": {
+      "openCount": null,
+      "postedCount": null
+     },
+     "location": {
+      "city": "Delhi",
+      "country": "IND",
+      "countryTimezone": "Asia/Calcutta (UTC+05:30)",
+      "offsetFromUtcMillis": 19800000
+     },
+     "stats": {
+      "activeAssignmentsCount": 0,
+      "feedbackCount": 4,
+      "hoursCount": 20,
+      "score": 5,
+      "totalAssignments": 4,
+      "totalCharges": {
+       "amount": 296.51
+      },
+      "totalJobsWithHires": 4
+     }
+    },
+    "clientSignals": [],
+    "enterpriseJobAdditionalInfo": {},
+    "isPhoneVerified": false,
+    "job": {
+     "access": 4,
+     "annotations": {
+      "customFields": {
+       "browser": "Chrome",
+       "device": "Windows",
+       "experiments": "clrt2753_defaultainonai-Treatment,upwork_now_v1_fast_follows_client-Treatment",
+       "flowType": "RJP",
+       "optInDescriptionAIv2": "no",
+       "publishTime": "2026-12-07T13:16:17.852Z",
+       "siteSource": "desktop_rjp",
+       "sourcingUpdateCount": "0",
+       "sourcingUpdateForbidden": "false",
+       "type": "RJP"
+      },
+      "tags": [
+       "jsi_contractToHire",
+       "contractToHireSet",
+       "searchable",
+       "C2HJobsOptInEducation"
+      ]
+     },
+     "budget": {
+      "amount": 85,
+      "currencyCode": "USD"
+     },
+     "category": {
+      "name": "Ecommerce Development",
+      "urlSlug": "ecommerce-development"
+     },
+     "categoryGroup": {
+      "name": "Web, Mobile & Software Dev",
+      "urlSlug": "web-mobile-software-dev"
+     },
+     "ciphertext": "~022129927970999228222",
+     "clientActivity": {
+      "invitationsSent": 1,
+      "lastBuyerActivity": "2026-12-07T13:16:43.571Z",
+      "numberOfPositionsToHire": 1,
+      "totalApplicants": 14,
+      "totalHired": 0,
+      "totalInvitedToInterview": 1,
+      "unansweredInvites": 0
+     },
+     "contractorTier": 3,
+     "createdOn": "2026-12-07T13:16:15.611Z",
+     "deadline": null,
+     "deliverables": null,
+     "deliveryDate": null,
+     "description": "Experienced Shopify Product Listing & Bulk Upload Specialist\n\nWe are looking for a highly experienced Shopify product listing specialist to upload approximately 800 products to our Shopify store.\n\nThe ideal candidate must have strong hands-on experience with Shopify product management, bulk product uploads, CSV imports, and accurate product data entry.\n\nResponsibilities:\n\nUpload approximately 800 products to our Shopify store.\n\nManage bulk product uploads using Shopify CSV files or suitable apps.\n\nAdd accurate product titles, descriptions, prices, SKUs, and variants.\n\nUpload and organize high-quality product images.\n\nAssign the correct product categories, collections, and tags.\n\nConfigure product options, variants, and inventory details.\n\nEnsure all product listings are properly formatted and SEO-friendly.\n\nDouble-check all uploaded products for accuracy and consistency.\n\nFix any import errors or formatting issues.\n\nRequirements:\n\nProven experience uploading large product inventories to Shopify.\n\nStrong knowledge of Shopify CSV import/export.\n\nExcellent attention to detail and data accuracy.\n\nAbility to work efficiently and meet deadlines.\n\nExperience with product variations, images, collections, and tags.\n\nTo Apply:\n\nPlease provide:\n\nExamples of Shopify stores where you have uploaded products.\n\nDetails of your previous bulk product upload experience.\n\nHow you would manage the upload of 800 products.\n\nYour estimated completion time and total project cost.",
+     "durationIdV3": 1,
+     "durationLabel": "Less than 1 month",
+     "engagementDuration": {
+      "label": "Less than 1 month",
+      "weeks": 3
+     },
+     "extendedBudgetInfo": {
+      "hourlyBudgetMax": null,
+      "hourlyBudgetMin": null,
+      "hourlyBudgetType": null
+     },
+     "hideBudget": false,
+     "hiringNow": false,
+     "isContractToHire": true,
+     "notSureExperienceLevel": false,
+     "notSureFreelancersToHire": false,
+     "notSureProjectDuration": false,
+     "numberOfPositionsToHire": 1,
+     "postedOn": "2026-12-07T13:16:15.611Z",
+     "publishTime": "2026-12-07T13:16:17.852Z",
+     "qualifications": {
+      "countries": null,
+      "earnings": null,
+      "group": null,
+      "groupRecno": null,
+      "languages": null,
+      "localDescription": null,
+      "localFlexibilityDescription": null,
+      "localMarket": false,
+      "location": null,
+      "locationCheckRequired": false,
+      "locations": null,
+      "minHoursWeek": null,
+      "minJobSuccessScore": 0,
+      "minOdeskHours": 0,
+      "onSiteType": null,
+      "prefEnglishSkill": 0,
+      "readyToStartToday": null,
+      "regions": null,
+      "risingTalent": false,
+      "shouldHavePortfolio": false,
+      "states": null,
+      "tests": null,
+      "timezones": null,
+      "type": 0
+     },
+     "segmentationData": [
+      {
+       "customValue": null,
+       "label": "One-time project",
+       "name": "Employment",
+       "skill": null,
+       "sortOrder": 0,
+       "type": "EMPLOYMENT",
+       "value": "EMPLOYMENT_PROJECT"
+      }
+     ],
+     "startDate": null,
+     "status": 1,
+     "title": "Shopify Product Upload Specialist – 800 Bulk Products",
+     "tools": [],
+     "type": 1,
+     "uid": "2129927970999228222",
+     "wasRenewed": false,
+     "weeklyRetainerBudget": null,
+     "workload": null
+    },
+    "openJobs": [],
+    "sands": {
+     "additionalSkills": [
+      {
+       "isFreeText": false,
+       "name": "Shopify",
+       "relevance": "MANDATORY",
+       "uid": "1031626779570716672"
+      },
+      {
+       "isFreeText": false,
+       "name": "Product Listings",
+       "relevance": "MANDATORY",
+       "uid": "1110580666108989440"
+      },
+      {
+       "isFreeText": false,
+       "name": "Data Entry",
+       "relevance": "MANDATORY",
+       "uid": "1031626730136649728"
+      },
+      {
+       "isFreeText": false,
+       "name": "Dropshipping",
+       "relevance": "MANDATORY",
+       "uid": "1031626733127188480"
+      },
+      {
+       "isFreeText": false,
+       "name": "Product Management",
+       "relevance": "MANDATORY",
+       "uid": "1031626770926256128"
+      },
+      {
+       "isFreeText": false,
+       "name": "Shopify Templates",
+       "relevance": "MANDATORY",
+       "uid": "1031626779600076800"
+      }
+     ],
+     "occupation": {
+      "freeText": null,
+      "id": "1017484851352698949",
+      "ontologyId": "upworkOccupation:ecommercedevelopment",
+      "prefLabel": "Ecommerce Website Development",
+      "uid": "1017484851352698949"
+     },
+     "ontologySkills": []
+    },
+    "similarJobs": [
+     {
+      "amount": {
+       "amount": 10
+      },
+      "ciphertext": "~022119141500221329231",
+      "contractorTier": 2,
+      "createdOn": "2026-11-07T18:54:40+0000",
+      "description": "I like to do this work my futures helping parents brothers etc",
+      "durationLabel": "Less than 1 month",
+      "engagement": null,
+      "hourlyBudgetMax": 0,
+      "hourlyBudgetMin": 0,
+      "id": null,
+      "maxAmount": null,
+      "ontologySkills": [
+       {
+        "id": null,
+        "prefLabel": "WordPress"
+       },
+       {
+        "id": null,
+        "prefLabel": "Web Development"
+       },
+       {
+        "id": null,
+        "prefLabel": "WordPress Plugin"
+       },
+       {
+        "id": null,
+        "prefLabel": "Question & Answer Website"
+       },
+       {
+        "id": null,
+        "prefLabel": "PHP"
+       },
+       {
+        "id": null,
+        "prefLabel": "Web Development Plugin"
+       },
+       {
+        "id": null,
+        "prefLabel": "HTML5"
+       }
+      ],
+      "renewedOn": null,
+      "title": "Build responsive WordPress booking payment functionality",
+      "type": 1
+     },
+     {
+      "amount": {
+       "amount": 0
+      },
+      "ciphertext": "~022119685708612594821",
+      "contractorTier": 2,
+      "createdOn": "2026-11-09T06:57:09+0000",
+      "description": "I need a Shopify expert to build a website for my office furniture business. The site should be clean, professional, and easy to navigate, with clear product pages and a smooth checkout experience. I’m looking for someone who can create a polished online presence that reflects my brand and supports customer purchases. Please share relevant examples of similar Shopify projects and your approach to building a reliable, user-friendly store.",
+      "durationLabel": "1 to 3 months",
+      "engagement": "Less than 30 hrs/week",
+      "hourlyBudgetMax": 22,
+      "hourlyBudgetMin": 10,
+      "id": null,
+      "maxAmount": null,
+      "ontologySkills": [
+       {
+        "id": null,
+        "prefLabel": "Web Design"
+       },
+       {
+        "id": null,
+        "prefLabel": "Shopify"
+       },
+       {
+        "id": null,
+        "prefLabel": "HTML"
+       },
+       {
+        "id": null,
+        "prefLabel": "Web Development"
+       }
+      ],
+      "renewedOn": null,
+      "title": "Shopify Website for Office Furniture",
+      "type": 2
+     },
+     {
+      "amount": {
+       "amount": 0
+      },
+      "ciphertext": "~022120045130268970792",
+      "contractorTier": 3,
+      "createdOn": "2026-11-10T06:45:22+0000",
+      "description": "We are looking for an expert to support our e-commerce operations on Jumia and Kilimall. The ideal candidate should have hands-on experience managing listings, optimizing product performance, and improving store visibility on these platforms. You will help ensure smooth day-to-day operations, monitor key metrics, and provide actionable recommendations to grow sales and improve customer experience. This is a part-time role for someone who can work independently and deliver results in a fast-paced environment.",
+      "durationLabel": "More than 6 months",
+      "engagement": "Less than 30 hrs/week",
+      "hourlyBudgetMax": 0,
+      "hourlyBudgetMin": 0,
+      "id": null,
+      "maxAmount": null,
+      "ontologySkills": [
+       {
+        "id": null,
+        "prefLabel": "PHP"
+       },
+       {
+        "id": null,
+        "prefLabel": "JavaScript"
+       },
+       {
+        "id": null,
+        "prefLabel": "Internet Marketing"
+       },
+       {
+        "id": null,
+        "prefLabel": "Social Media Marketing"
+       },
+       {
+        "id": null,
+        "prefLabel": "Administrative Support"
+       }
+      ],
+      "renewedOn": null,
+      "title": "Expert in Jumia and Kilimall",
+      "type": 2
+     },
+     {
+      "amount": {
+       "amount": 0
+      },
+      "ciphertext": "~022120435998682953800",
+      "contractorTier": 2,
+      "createdOn": "2026-11-11T08:38:32+0000",
+      "description": "I need a professional and honest man who would manage my ebay account from A to Z.\nThis management includes each and everything and all strategies to boost sales and make a great profit.",
+      "durationLabel": "Less than 1 month",
+      "engagement": "Less than 30 hrs/week",
+      "hourlyBudgetMax": 0,
+      "hourlyBudgetMin": 0,
+      "id": null,
+      "maxAmount": null,
+      "ontologySkills": [
+       {
+        "id": null,
+        "prefLabel": "eBay Listing"
+       },
+       {
+        "id": null,
+        "prefLabel": "Dropshipping"
+       },
+       {
+        "id": null,
+        "prefLabel": "Product Listings"
+       },
+       {
+        "id": null,
+        "prefLabel": "Walmart.com"
+       },
+       {
+        "id": null,
+        "prefLabel": "eBay"
+       },
+       {
+        "id": null,
+        "prefLabel": "Store Management"
+       },
+       {
+        "id": null,
+        "prefLabel": "eBay Marketing"
+       },
+       {
+        "id": null,
+        "prefLabel": "eBay Web Services"
+       },
+       {
+        "id": null,
+        "prefLabel": "eBay API"
+       },
+       {
+        "id": null,
+        "prefLabel": "SEO Keyword Research"
+       },
+       {
+        "id": null,
+        "prefLabel": "eBay PPC"
+       },
+       {
+        "id": null,
+        "prefLabel": "Ebay Dropshipping"
+       },
+       {
+        "id": null,
+        "prefLabel": "Ecommerce"
+       },
+       {
+        "id": null,
+        "prefLabel": "Market Research"
+       }
+      ],
+      "renewedOn": null,
+      "title": "A professional Ebay manager",
+      "type": 2
+     }
+    ],
+    "teamUid": null,
+    "workHistory": []
+   },
+   "source": {
+    "@context": "http://schema.org",
+    "@type": "JobPosting",
+    "applicantLocationRequirements": {
+     "@type": "Country",
+     "name": [
+      "Albania",
+      "Algeria",
+      "American Samoa",
+      "Andorra",
+      "Angola",
+      "Anguilla",
+      "Antarctica",
+      "Antigua and Barbuda",
+      "Argentina",
+      "Armenia",
+      "Aruba",
+      "Australia",
+      "Austria",
+      "Azerbaijan",
+      "Bahamas",
+      "Bahrain",
+      "Bangladesh",
+      "Barbados",
+      "Belgium",
+      "Belize",
+      "Benin",
+      "Bermuda",
+      "Bhutan",
+      "Bolivia",
+      "Bonaire, Sint Eustatius and Saba",
+      "Bosnia and Herzegovina",
+      "Botswana",
+      "Bouvet Island",
+      "Brazil",
+      "British Indian Ocean Territory",
+      "British Virgin Islands",
+      "Brunei Darussalam",
+      "Bulgaria",
+      "Burkina Faso",
+      "Burundi",
+      "Cambodia",
+      "Cameroon",
+      "Canada",
+      "Cape Verde",
+      "Cayman Islands",
+      "Central African Republic",
+      "Chad",
+      "Chile",
+      "China",
+      "Christmas Island",
+      "Cocos (Keeling) Islands",
+      "Colombia",
+      "Comoros",
+      "Congo",
+      "Cook Islands",
+      "Costa Rica",
+      "Cote d'Ivoire",
+      "Croatia",
+      "Curacao",
+      "Cyprus",
+      "Czech Republic",
+      "Denmark",
+      "Djibouti",
+      "Dominica",
+      "Dominican Republic",
+      "Ecuador",
+      "Egypt",
+      "El Salvador",
+      "Equatorial Guinea",
+      "Eritrea",
+      "Estonia",
+      "Ethiopia",
+      "Falkland Islands",
+      "Faroe Islands",
+      "Fiji",
+      "Finland",
+      "France",
+      "French Guiana",
+      "French Polynesia",
+      "French Southern and Antarctic Lands",
+      "Gabon",
+      "Gambia",
+      "Georgia",
+      "Germany",
+      "Ghana",
+      "Gibraltar",
+      "Greece",
+      "Greenland",
+      "Grenada",
+      "Guadeloupe",
+      "Guam",
+      "Guatemala",
+      "Guernsey",
+      "Guinea",
+      "Guinea-Bissau",
+      "Guyana",
+      "Haiti",
+      "Heard Island and McDonald Islands",
+      "Holy See",
+      "Honduras",
+      "Hong Kong",
+      "Hungary",
+      "Iceland",
+      "India",
+      "Indonesia",
+      "Ireland",
+      "Isle of Man",
+      "Israel",
+      "Italy",
+      "Jamaica",
+      "Japan",
+      "Jersey",
+      "Jordan",
+      "Kazakhstan",
+      "Kenya",
+      "Kiribati",
+      "Kuwait",
+      "Kyrgyzstan",
+      "Laos",
+      "Latvia",
+      "Lebanon",
+      "Lesotho",
+      "Liechtenstein",
+      "Lithuania",
+      "Luxembourg",
+      "Macao",
+      "Macedonia",
+      "Madagascar",
+      "Malawi",
+      "Malaysia",
+      "Maldives",
+      "Mali",
+      "Malta",
+      "Marshall Islands",
+      "Martinique",
+      "Mauritania",
+      "Mauritius",
+      "Mayotte",
+      "Mexico",
+      "Micronesia, Federated States of",
+      "Moldova",
+      "Monaco",
+      "Mongolia",
+      "Montenegro",
+      "Montserrat",
+      "Morocco",
+      "Mozambique",
+      "Namibia",
+      "Nauru",
+      "Nepal",
+      "Netherlands",
+      "Netherlands Antilles",
+      "New Caledonia",
+      "New Zealand",
+      "Nicaragua",
+      "Niger",
+      "Nigeria",
+      "Niue",
+      "Norfolk Island",
+      "Northern Mariana Islands",
+      "Norway",
+      "Oman",
+      "Pakistan",
+      "Palau",
+      "Palestinian Territories",
+      "Panama",
+      "Papua New Guinea",
+      "Paraguay",
+      "Peru",
+      "Philippines",
+      "Pitcairn",
+      "Poland",
+      "Portugal",
+      "Puerto Rico",
+      "Qatar",
+      "Reunion",
+      "Romania",
+      "Rwanda",
+      "Saint Barthelemy",
+      "Saint Helena",
+      "Saint Kitts and Nevis",
+      "Saint Lucia",
+      "Saint Martin (French part)",
+      "Saint Pierre and Miquelon",
+      "Saint Vincent and the Grenadines",
+      "Samoa",
+      "San Marino",
+      "Sao Tome and Principe",
+      "Saudi Arabia",
+      "Senegal",
+      "Serbia",
+      "Seychelles",
+      "Sierra Leone",
+      "Singapore",
+      "Sint Maarten (Dutch part)",
+      "Slovakia",
+      "Slovenia",
+      "Solomon Islands",
+      "Somalia",
+      "South Africa",
+      "South Korea",
+      "Spain",
+      "Sri Lanka",
+      "Suriname",
+      "Svalbard and Jan Mayen",
+      "Swaziland",
+      "Sweden",
+      "Switzerland",
+      "Taiwan",
+      "Tajikistan",
+      "Tanzania",
+      "Thailand",
+      "Timor-Leste",
+      "Togo",
+      "Tokelau",
+      "Tonga",
+      "Trinidad and Tobago",
+      "Tunisia",
+      "Turkey",
+      "Turkmenistan",
+      "Turks and Caicos Islands",
+      "Tuvalu",
+      "Uganda",
+      "Ukraine",
+      "United Arab Emirates",
+      "United Kingdom",
+      "United States",
+      "United States Minor Outlying Islands",
+      "United States Virgin Islands",
+      "Uruguay",
+      "Uzbekistan",
+      "Vanuatu",
+      "Venezuela",
+      "Vietnam",
+      "Wallis and Futuna",
+      "Western Sahara",
+      "Yemen",
+      "Zambia"
+     ]
+    },
+    "datePosted": "2026-12-07T13:16:15.611Z",
+    "description": "<p>Experienced Shopify Product Listing &amp; Bulk Upload Specialist</p><p>We are looking for a highly experienced Shopify product listing specialist to upload approximately 800 products to our Shopify store.</p><p>The ideal candidate must have strong hands-on experience with Shopify product management, bulk product uploads, CSV imports, and accurate product data entry.</p><p>Responsibilities:</p><p>Upload approximately 800 products to our Shopify store.</p><p>Manage bulk product uploads using Shopify CSV files or suitable apps.</p><p>Add accurate product titles, descriptions, prices, SKUs, and variants.</p><p>Upload and organize high-quality product images.</p><p>Assign the correct product categories, collections, and tags.</p><p>Configure product options, variants, and inventory details.</p><p>Ensure all product listings are properly formatted and SEO-friendly.</p><p>Double-check all uploaded products for accuracy and consistency.</p><p>Fix any import errors or formatting issues.</p><p>Requirements:</p><p>Proven experience uploading large product inventories to Shopify.</p><p>Strong knowledge of Shopify CSV import/export.</p><p>Excellent attention to detail and data accuracy.</p><p>Ability to work efficiently and meet deadlines.</p><p>Experience with product variations, images, collections, and tags.</p><p>To Apply:</p><p>Please provide:</p><p>Examples of Shopify stores where you have uploaded products.</p><p>Details of your previous bulk product upload experience.</p><p>How you would manage the upload of 800 products.</p><p>Your estimated completion time and total project cost.</p>",
+    "directApply": true,
+    "employmentType": [
+     "CONTRACTOR",
+     "TEMPORARY"
+    ],
+    "hiringOrganization": {
+     "@type": "Organization",
+     "logo": "https://www.upwork.com/images/upwork-logo-120.png",
+     "name": "Upwork",
+     "sameAs": "https://www.upwork.com/"
+    },
+    "jobLocation": {
+     "@type": "Place",
+     "address": {
+      "@type": "PostalAddress",
+      "addressCountry": "US"
+     }
+    },
+    "jobLocationType": "TELECOMMUTE",
+    "skills": "",
+    "title": "Shopify Product Upload Specialist – 800 Bulk Products - Contract to Hire",
+    "url": "https://www.upwork.com/freelance-jobs/apply/Shopify-Product-Upload-Specialist-800-Bulk-Products_~022129927970999228222/"
+   },
+   "source_format": "json_ld+html"
+  },
+  "description": "Experienced Shopify Product Listing & Bulk Upload Specialist\nWe are looking for a highly experienced Shopify product listing specialist to upload approximately 800 products to our Shopify store.\nThe ideal candidate must have strong hands-on experience with Shopify product management, bulk product uploads, CSV imports, and accurate product data entry.\nResponsibilities:\nUpload approximately 800 products to our Shopify store.\nManage bulk product uploads using Shopify CSV files or suitable apps.\nAdd accurate product titles, descriptions, prices, SKUs, and variants.\nUpload and organize high-quality product images.\nAssign the correct product categories, collections, and tags.\nConfigure product options, variants, and inventory details.\nEnsure all product listings are properly formatted and SEO-friendly.\nDouble-check all uploaded products for accuracy and consistency.\nFix any import errors or formatting issues.\nRequirements:\nProven experience uploading large product inventories to Shopify.\nStrong knowledge of Shopify CSV import/export.\nExcellent attention to detail and data accuracy.\nAbility to work efficiently and meet deadlines.\nExperience with product variations, images, collections, and tags.\nTo Apply:\nPlease provide:\nExamples of Shopify stores where you have uploaded products.\nDetails of your previous bulk product upload experience.\nHow you would manage the upload of 800 products.\nYour estimated completion time and total project cost.",
+  "hourly_max": null,
+  "hourly_min": null,
+  "job_id": "~022129927970999228222",
+  "published_at": "2026-12-07T13:16:15.611Z",
+  "title": "Shopify Product Upload Specialist – 800 Bulk Products - Contract to Hire",
+  "url": "https://www.upwork.com/jobs/~022129927970999228222"
+ },
+ "kind": "job",
+ "url": "https://www.upwork.com/jobs/~022129927970999228222"
+}
