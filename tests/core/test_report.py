@@ -3,7 +3,6 @@
 import json
 from pathlib import Path
 import tempfile
-import time
 import unittest
 
 from fl_curiosity import report

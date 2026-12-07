@@ -8,8 +8,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from ...model import ParseError
-from ...results import Ref, Seen, unmapped
-from ...results import saving
+from ...results import Ref, Seen, flag, saving, unmapped
 from ..discovery import DiscoveryResult, Gig, native_id, unique_gigs
 from ..parsing.page import _decode
 from ...kind import Kind
@@ -84,10 +83,6 @@ def parse(body, url):
         "gigs": gigs,
         "approved_gigs": count if type(count) is int else None,
     }
-
-
-def flag(value):
-    return None if value is None else int(bool(value))
 
 
 def moment(value):

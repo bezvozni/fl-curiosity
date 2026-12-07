@@ -5,15 +5,10 @@ has_next. A review without its gig id is not saved (a review is keyed with its g
 """
 
 from ...model import ParseError
-from ...results import Seen
-from ...results import saving
+from ...results import Seen, flag, saving
 from ...kind import Kind
 from ..parsing.page import parse_reviews_api
 from ..urls import reviews_user, seller_reviews_url
-
-
-def flag(value):
-    return None if value is None else int(bool(value))
 
 
 def review_records(review, gig_id):

@@ -31,7 +31,6 @@ RESERVED = {
     "s",
 }
 
-CATEGORY_PATH = r"/categories/[A-Za-z0-9-]+(?:/[A-Za-z0-9-]+)*"
 SITEMAP_PATH = r"/sitemap_(gigs|users|tags)(?:[1-9]\d*)?\.xml(?:\.gz)?"
 
 
@@ -82,22 +81,6 @@ def canonical_fiverr_url(value, segments=2):
     except (ValueError, TypeError):
         return None
     return result
-
-
-def category_path(value):
-    """The /categories/... path of a category URL or path without query; ValueError otherwise."""
-    if not isinstance(value, str) or not value:
-        raise ValueError("invalid_category_path")
-    try:
-        parts = urlsplit(value)
-        if parts.scheme or parts.netloc:
-            if not _on_fiverr(parts):
-                raise ValueError("invalid_category_path")
-        if parts.query or parts.fragment or not re.fullmatch(CATEGORY_PATH + "/*", parts.path):
-            raise ValueError("invalid_category_path")
-    except ValueError:
-        raise ValueError("invalid_category_path") from None
-    return parts.path.rstrip("/")
 
 
 # Discovery URLs: stricter checks before a discovery call fetches a page or returns a follow-up

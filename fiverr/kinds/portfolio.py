@@ -7,8 +7,7 @@ and .../portfolio/<project id> (one project). Parsing is in parsing/portfolio.py
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from ...results import Ref, Seen
-from ...results import saving
+from ...results import Ref, Seen, saving
 from ...kind import Kind
 from ..parsing.page import parse as parse_page
 from ..urls import NO_PORTFOLIO

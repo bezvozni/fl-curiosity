@@ -198,6 +198,11 @@ def utc(moment=None):
     return datetime.fromtimestamp(time.time() if moment is None else moment, timezone.utc)
 
 
+def flag(value):
+    """A yes/no column: 1 or 0; None (not shown) stays None."""
+    return None if value is None else int(bool(value))
+
+
 def content_hash(value):
     text = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return sha256(text.encode("utf-8")).hexdigest()

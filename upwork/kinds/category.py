@@ -6,7 +6,7 @@ start from categories (search pages cover all jobs); the kind reads such a page 
 """
 
 import re
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 

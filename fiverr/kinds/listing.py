@@ -13,8 +13,7 @@ import json
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from ...model import ParseError
-from ...results import Seen
-from ...results import saving
+from ...results import Seen, saving
 from ..discovery import DiscoveryResult, Followup, Gig, unique_gigs
 from ...kind import Kind
 from ..parsing.page import _decode, _listing

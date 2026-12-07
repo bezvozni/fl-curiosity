@@ -2,10 +2,9 @@
 
 import copy
 import json
-from pathlib import Path
 import unittest
 
-from fl_curiosity import fiverr, upwork
+from fl_curiosity import fiverr
 from fl_curiosity.model import ParseError
 from fl_curiosity.upwork.fields import money_display, price_mentions
 from fl_curiosity.tests.paths import CORE_FIXTURES

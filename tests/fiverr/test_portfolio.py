@@ -2,8 +2,6 @@
 
 from copy import deepcopy
 import json
-from pathlib import Path
-import tempfile
 import unittest
 
 from bs4 import BeautifulSoup
@@ -16,7 +14,7 @@ from fl_curiosity.fiverr.parsing.portfolio import (
     portfolio_summary,
 )
 from fl_curiosity.fiverr.parsing.page import _decode, _references
-from fl_curiosity.tests.paths import FIVERR_FIXTURES, STATE_TESTS
+from fl_curiosity.tests.paths import FIVERR_FIXTURES
 
 CDN = "https://fiverr-res.cloudinary.com/image/upload/project.png"
 API = "https://www.fiverr.com/portfolio/api/sellers/editor/portfolio"

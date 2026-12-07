@@ -5,8 +5,7 @@ the same perseus JSON). Also the discovery call for related gigs on the same pag
 """
 
 from ...model import ParseError
-from ...results import Ref, Seen
-from ...results import saving
+from ...results import Ref, Seen, flag, saving
 from ..discovery import (
     DiscoveryResult,
     Followup,
@@ -110,10 +109,6 @@ def page_fields(payload):
         ],
         "attributes": attributes,
     }
-
-
-def flag(value):
-    return None if value is None else int(bool(value))
 
 
 CATEGORY_LEVELS = {

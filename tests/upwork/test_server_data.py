@@ -1,14 +1,11 @@
 """Observed server contracts: stable identity, zero/null, taxonomy and native data."""
 
 import json
-from pathlib import Path
-import tempfile
 import unittest
 
 from fl_curiosity.model import ParseError
 from fl_curiosity.upwork import parser
 from fl_curiosity.upwork.nuxt import decode
-from fl_curiosity.tests.paths import STATE_TESTS
 
 
 def nuxt(root):

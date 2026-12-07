@@ -37,8 +37,7 @@ RESULTS_DIR = Path(
 ).resolve()
 # Freelancehunt: the one database in the shared layout of results.py (freelancehunt/collect.py).
 FREELANCEHUNT_DB = RESULTS_DIR / "freelancehunt.sqlite"
-# Upwork: the one database in the shared layout of results.py, with its queue
-# (upwork/collect.py). The catalogue and API files belong to the offline tools.
+# Upwork: the one database in the shared layout of results.py, with its queue (upwork/collect.py).
 UPWORK_DB = RESULTS_DIR / "upwork.sqlite"
 # Fiverr: the one database in the shared layout of results.py (tables, files, queue).
 FIVERR_DB = RESULTS_DIR / "fiverr.sqlite"

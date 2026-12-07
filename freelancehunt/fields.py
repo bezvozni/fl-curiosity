@@ -104,10 +104,6 @@ def cents(amount):
     return round(amount * 100) if isinstance(amount, (int, float)) else None
 
 
-def flag(value):
-    return None if value is None else int(bool(value))
-
-
 def utc(value):
     """An ISO time with an offset ('2026-10-08T15:58:37+03:00') in UTC; else None."""
     try:
