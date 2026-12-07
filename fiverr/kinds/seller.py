@@ -9,7 +9,6 @@ from urllib.parse import urlsplit
 
 from ...model import ParseError
 from ...results import Ref, Seen, flag, saving, unmapped
-from ..discovery import DiscoveryResult, Gig, native_id, unique_gigs
 from ..parsing.page import _decode
 from ...kind import Kind
 from ..urls import gig_url, public_url, seller_reviews_url, seller_url
@@ -21,6 +20,15 @@ def matches(url):
     except ParseError:
         return False
     return True
+
+
+def native_id(value):
+    """A positive decimal gig id as a string."""
+    if type(value) not in (int, str) or not str(value).isascii() or not str(value).isdigit():
+        raise ParseError("discovery_invalid_gig_id")
+    if int(value) <= 0:
+        raise ParseError("discovery_invalid_gig_id")
+    return str(value)
 
 
 def decode(body, url):
@@ -245,17 +253,3 @@ def complete(data):
 
 
 KIND = Kind("seller", "detail", matches, parse, save, leads_to, complete)
-
-
-# Discovery
-
-
-def parse_seller(body, url):
-    data = parse(body, url)
-    gigs = [Gig(g["url"], g["gig_id"], g["title"], g["evidence"]) for g in data["gigs"]]
-    limitations = [
-        "Only gigsData published in this profile response; seller-wide exhaustion is not proven."
-    ]
-    if not complete(data):
-        limitations.append("approvedGigsCount exceeds the returned gigsData length.")
-    return DiscoveryResult("seller", data["url"], unique_gigs(gigs), limitations=tuple(limitations))

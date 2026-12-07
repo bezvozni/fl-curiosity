@@ -7,8 +7,7 @@
 | Где | Что |
 |---|---|
 | `../runs/fiverr_collect.py` → `collect.py` | сборщик: очередь `queue` в базе, работники страниц и медиа, разбор и сохранение через `kinds/`, отладочные файлы сбоев в `incidents/`, пульс `status.json`; сети не знает |
-| `../runs/fiverr_discover.py` → `discover.py`, `sdk.py`, `discovery.py` | один вызов поиска гигов: JSON-запрос → JSON-результат, без базы |
-| `kinds/<сущность>.py` | всё об одной сущности Fiverr: URL-признак её страницы, разбор, `records` — что страница видела (сущности и связи, без SQL), к каким сущностям ведёт, полнота, discovery-вызов. Сущности: `directory` (справочник категорий), `category` (счётчики фильтров категории), `listing` (выдачи и ранги по группам фильтров), `gig`, `seller`, `reviews` (все отзывы продавца по страницам), `portfolio`, `sitemap`. Что пишет каждая — в [карте сущностей Fiverr](../entity-map/fiverr.md) |
+| `kinds/<сущность>.py` | всё об одной сущности Fiverr: URL-признак её страницы, разбор, `records` — что страница видела (сущности и связи, без SQL), к каким сущностям ведёт, полнота. Сущности: `directory` (справочник категорий), `category` (счётчики фильтров категории), `listing` (выдачи и ранги по группам фильтров), `gig`, `seller`, `reviews` (все отзывы продавца по страницам), `portfolio`. Что пишет каждая — в [карте сущностей Fiverr](../entity-map/fiverr.md) |
 | `kinds/__init__.py`, `../kind.py` | реестр сущностей `ENTITIES` и общий контракт строки `Kind`; образцы страниц — `tests/fixtures/fiverr/samples/` (`../samples.py`) |
 | `db/schema.sql`, `db/core.py` | таблицы Fiverr с комментарием к каждой колонке и `saving(records)`; запись, версии, очередь и файлы — общие в `../results.py` |
 | `fetch.py` | адаптер сайта ([ADR-0010](../docs/adr/0010-site-adapters.md)): `get(url)` — страница через шлюз, `media(url)` — файл CDN кусками по 8 МБ (`Range`): сеть, паузы, защиту и CAPTCHA делает шлюз |
@@ -52,27 +51,3 @@ python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.runs.fiverr_collect 
 - Сбой — пауза `results.RETRY_PAUSES` (1 мин … сутки) и новая попытка (ADR-0008); тело ответа, заголовки и ошибка — в `incidents/<время>-<хеш>.json` + `.body.gz` (из него делается образец: `samples.py --from-incident`). Занятый шлюз (`503 pool_busy`, недоступен) попытку не тратит: задание ждёт 30 с.
 
 Новая страница: скопировать ближайший файл из `kinds/`, поменять разбор и `records`; новое поле — колонка в `db/schema.sql` и строка в `records`; URL-правило — в `urls.py`, строку — в `ENTITIES`. Изменился сайт: страница из `incidents/` → образец (`samples.py --from-incident`) → правка разбора → `samples.py --refresh`.
-
-## Поиск гигов (discovery)
-
-Один вызов читает одну страницу или один список и возвращает `DiscoveryResult`: гиги, follow-ups (что можно читать дальше) и ограничения источника. Порядок обхода, повторы и сохранение — у вызывающего; вызов не открывает БД и не запускает сбор.
-
-| Вызов | Вход | Результат |
-|---|---|---|
-| `sitemap(url)` | официальный sitemap gigs/users/tags, XML или gzip | гиги, дочерние sitemap, продавцы или теги |
-| `category(url)` | выдача категории с фильтрами и страницей | гиги и следующая страница |
-| `seller(url)` | профиль продавца | его `gigsData` |
-| `search(url)` | `/search/gigs` или `/gigs/<tag>` | гиги и следующая страница |
-| `related(url)` | страница гига | связанные id/URL и follow-up на продавца |
-| `external(items, source=...)` | известные URL | проверенные ссылки, без сети |
-
-```python
-from fl_curiosity.fiverr.sdk import FiverrDiscovery
-
-result = FiverrDiscovery().category(
-    "https://www.fiverr.com/categories/video-animation/ugc-videos?page=1"
-)
-result.to_dict()  # {"source", "source_url", "gigs", "followups", "pagination", "limitations"}
-```
-
-`FiverrDiscovery(page=get)` принимает функцию `get(url) -> gateway.Response` вместо адаптера `fetch.get` для офлайн-проверок. Ошибки HTTP, схемы, challenge и подмены ресурса — исключения, не пустой успех. `pagination=end` означает конец выдачи, а не полноту Fiverr. Редирект не может изменить путь, ключи или порядок повторяющихся значений запроса. Образцы и их SHA-256 — `tests/fixtures/fiverr/discovery/provenance.json`. Не проверены на реальных ответах: HTML тегов и непустой `moreServices`.

@@ -48,10 +48,9 @@ REFRESH = {
     "seller": 7 * DAY,
     "reviews": 7 * DAY,
     "portfolio": 30 * DAY,
-    "sitemap": 30 * DAY,
 }
 # The order in which ready pages are taken: what a listing found before the next listing.
-ORDER = ("reviews", "portfolio", "seller", "gig", "category", "listing", "directory", "sitemap")
+ORDER = ("reviews", "portfolio", "seller", "gig", "category", "listing", "directory")
 # One media item (a gallery slide, a portfolio attachment) lists several variants of the
 # same file; the first field here that the item has is downloaded.
 VARIANTS = ("videoSrc", "stream_url", "mediaUrl", "media.original", "src", "media.medium")

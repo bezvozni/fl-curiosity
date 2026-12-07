@@ -13,13 +13,9 @@ DOMAINS = ("www.upwork.com", "upwork.com")
 
 
 def start_url(query=""):
+    """The newest jobs search, or a search for query; newest first, page 1."""
     if not query:
-        return BASE + "/freelance-jobs/"
-    if query.startswith("category:"):
-        slug = query.removeprefix("category:")
-        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug):
-            raise ParseError("invalid_upwork_category_slug")
-        return BASE + "/freelance-jobs/" + slug + "/"
+        return BASE + "/nx/search/jobs/?" + urlencode({"sort": "recency", "page": 1})
     return BASE + "/nx/search/jobs/?" + urlencode({"sort": "recency", "q": query, "page": 1})
 
 
@@ -45,20 +41,3 @@ def job_link(value):
     ):
         raise ParseError("invalid_upwork_job_url")
     return match[1], BASE + "/jobs/" + match[1]
-
-
-def category_link(value):
-    parts = urlsplit(urljoin(BASE, value))
-    if (
-        parts.scheme != "https"
-        or parts.hostname not in DOMAINS
-        or parts.username
-        or parts.password
-        or parts.port not in (None, 443)
-        or parts.query
-        or parts.fragment
-        or not re.fullmatch(r"/freelance-jobs/[a-z0-9]+(?:-[a-z0-9]+)*/?", parts.path)
-        or parts.path.rstrip("/") == "/freelance-jobs/apply"
-    ):
-        raise ParseError("invalid_upwork_category_url")
-    return BASE + parts.path.rstrip("/") + "/"

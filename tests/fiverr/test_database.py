@@ -58,7 +58,6 @@ class Database(unittest.TestCase):
             "portfolio",
             kind_of("https://www.fiverr.com/portfolio/api/sellers/editor/portfolio").kind,
         )
-        self.assertEqual("sitemap", kind_of("https://www.fiverr.com/sitemap_gigs.xml.gz").kind)
         self.assertIsNone(kind_of("https://www.fiverr.com/categories", "detail"))
         self.assertEqual("reviews", kind_of(seller_reviews_url(134083684), "detail").kind)
 
