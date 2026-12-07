@@ -17,9 +17,15 @@ def get(url):
     except HTTPFailure as error:
         if error.status_code == 403 and parser.private_listing(error.body, url):
             raise HTTPFailure(
-                parser.JOB_PRIVATE, body=error.body, status_code=403, headers=error.headers
+                parser.JOB_PRIVATE,
+                body=error.body,
+                status_code=403,
+                headers=error.headers,
+                url=error.url,
             ) from None
         raise
     if urlsplit(response.url).hostname not in parser.DOMAINS:
-        raise HTTPFailure("Redirect outside Upwork", body=response.body, status_code=302)
+        raise HTTPFailure(
+            "Redirect outside Upwork", body=response.body, status_code=302, url=response.url
+        )
     return response

@@ -23,11 +23,20 @@ from .model import ParseError
 PACKED = b"\x00zlib\x00"
 
 # One retry rule for every page (Ars, 2026-12-06): any failure returns the page to the
-# queue after 1 min, 5 min, 30 min, 2 h and then once a day. Only a page the site says
-# does not exist (HTTP 404/410, or a platform's own GONE_ERRORS such as a closed job) is
-# final and becomes 'failed'.
+# queue after 1 min, 5 min, 30 min, 2 h and 1 day. A page the site says does not exist
+# (HTTP 404/410, or a platform's own GONE_ERRORS such as a closed job) is final at once.
+#
+# Pages misbehave all the time on the network (Ars, 2026-12-07): a redirect elsewhere, an
+# unknown layout, an odd status. None of them stops collection or retries forever: after the
+# last pause the page is given up as 'failed' with its last error, and its incident keeps both
+# URLs, the status, the body and the time for a parser fix.
 RETRY_PAUSES = (60, 300, 1800, 7200, 86400)
 GONE_STATUSES = (404, 410)
+
+
+def given_up(attempts):
+    """True when this failed attempt was the last one: every pause has been waited."""
+    return attempts > len(RETRY_PAUSES)
 
 
 def retry_pause(attempts):
@@ -367,7 +376,8 @@ class Store:
     def fail(self, task, message, *, gone=False, body=None, status_code=0):
         with self.db:
             row = self._owned(task)
-            status = "failed" if gone or status_code in GONE_STATUSES else "pending"
+            final = gone or status_code in GONE_STATUSES or given_up(row["attempts"])
+            status = "failed" if final else "pending"
             self.db.execute(
                 "UPDATE tasks SET status=?,error=?,owner=NULL,ready_at=? WHERE id=?",
                 (status, message[:500], time.time() + retry_pause(row["attempts"]), task["id"]),

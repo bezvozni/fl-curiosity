@@ -34,7 +34,12 @@ REVIEW_HEADERS = {"X-Requested-With": "XMLHttpRequest", "Accept": "application/j
 
 def on(response, hosts):
     if urlsplit(response.url).hostname not in hosts:
-        raise HTTPFailure("Redirect outside Freelancehunt", body=response.body, status_code=302)
+        raise HTTPFailure(
+            "Redirect outside Freelancehunt",
+            body=response.body,
+            status_code=302,
+            url=response.url,
+        )
     return response
 
 

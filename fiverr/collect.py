@@ -16,8 +16,8 @@ Order and refresh:
 - media files: the best variant of every gallery and portfolio item goes to the queue as
   kind "media"; media workers download it from the CDN into <directory>/media/<sha256>.<ext>
   and note it in media_files; a file is fetched once;
-- a failed page waits store.RETRY_PAUSES (1 min ... 1 day) and is tried again; only
-  404/410 end it (ADR-0008). One collector per database: a start resets 'running' pages.
+- a failed page waits store.RETRY_PAUSES (1 min ... 1 day) and is tried again; 404/410
+  end it at once and the last pause gives it up as 'failed', its incident kept (ADR-0008). One collector per database: a start resets 'running' pages.
 
     python -X utf8 -B run.py --module fl_curiosity.fiverr.collect --workers 4
 """
@@ -40,12 +40,11 @@ from .. import telemetry
 from ..artifacts import write_json
 from ..model import ParseError
 from ..paths import FIVERR_DATA, FIVERR_V7_DB
-from ..store import GONE_STATUSES, retry_pause
+from ..store import GONE_STATUSES, given_up, retry_pause
 from ..gateway import GatewayBusy, HTTPFailure, is_binary
 from .db.core import prepare, transaction
 from .kinds import BY_KIND, kind_of
 from . import fetch
-from .discovery import GIG_UNAVAILABLE, SELLER_IS_AGENCY
 from .fetch import MEDIA_HOSTS
 from .urls import gig_url
 
@@ -236,16 +235,10 @@ def save_media(database, directory, task, data, content_type, now):
     return {"bytes": len(data)}
 
 
-# Parse errors that are final answers about the page, like 404: a removed gig shown as its
-# category, a seller profile that now opens an agency.
-GONE_ERRORS = (GIG_UNAVAILABLE, SELLER_IS_AGENCY)
-
-
 def fail(database, task, error, status, now):
-    """A page that did not work: pending after a pause, or failed for good (404/410, GONE)."""
+    """A page that did not work: pending after a pause, or given up (404/410, last attempt)."""
     attempts = task["attempts"] + 1
-    gone = status in GONE_STATUSES or error.rsplit(": ", 1)[-1] in GONE_ERRORS
-    status_name = "failed" if gone else "pending"
+    status_name = "failed" if status in GONE_STATUSES or given_up(attempts) else "pending"
     with transaction(database) as db:
         db.execute(
             FAILED,
@@ -254,7 +247,7 @@ def fail(database, task, error, status, now):
     return attempts
 
 
-def incident(directory, task, error, status, body, headers, attempts):
+def incident(directory, task, error, status, body, headers, attempts, effective_url=None):
     """incidents/<time>-<hash>.json (+ .body.gz): what an agent needs to debug the page.
 
     The same format samples.py --from-incident reads. A failed write never stops the work.
@@ -269,8 +262,10 @@ def incident(directory, task, error, status, body, headers, attempts):
     record = {
         "recorded_at": now.isoformat(),
         "url": task["url"],
+        "effective_url": effective_url,
         "kind": task["kind"],
         "attempt": attempts,
+        "given_up": status not in GONE_STATUSES and given_up(attempts),
         "error": error,
         "http_status": status or None,
         "headers": {str(k): str(v) for k, v in (headers or {}).items()},
@@ -387,7 +382,7 @@ class Collector:
 
     def one(self, task):
         """Fetch and save one page or file; True when it was saved."""
-        body, status, headers = None, 0, None
+        body, status, headers, effective = None, 0, None, None
         try:
             if task["kind"] == "media":
                 body, content_type = self.media(task["url"])
@@ -397,6 +392,7 @@ class Collector:
                 return True
             response = self.page(task["url"])
             body, status, headers = response.body, response.status, response.headers
+            effective = response.url
             self.count("fetched")
             save(self.database, task, body, time.time())
         except GatewayBusy as error:
@@ -407,26 +403,28 @@ class Collector:
             return False
         except HTTPFailure as error:
             body = error.body if error.body is not None else body
-            self.failed(task, str(error), error.status_code, body, error.headers)
+            effective = error.url or effective
+            self.failed(task, str(error), error.status_code, body, error.headers, url=effective)
             return False
         except (ParseError, ValueError) as error:
-            self.failed(task, f"{type(error).__name__}: {error}", status, body, headers)
+            message = f"{type(error).__name__}: {error}"
+            self.failed(task, message, status, body, headers, url=effective)
             return False
         except Exception as error:
             message = type(error).__name__ + ": " + str(error)
-            self.failed(task, message, status, body, headers, error)
+            self.failed(task, message, status, body, headers, error, url=effective)
             return False
         self.count("saved")
         return True
 
-    def failed(self, task, message, status, body, headers, error=None):
+    def failed(self, task, message, status, body, headers, error=None, *, url=None):
         self.count("failed")
         attempts = fail(self.database, task, message or "error", status, time.time())
         if error is not None:
             message += "\n" + "".join(traceback.format_exception(error)[-12:])
         if task["kind"] == "media" and body and is_binary(headers):
             body = None  # a media file is not a debug page
-        incident(self.directory, task, message, status, body, headers, attempts)
+        incident(self.directory, task, message, status, body, headers, attempts, url)
 
 
 def main(argv=None):
