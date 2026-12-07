@@ -103,14 +103,13 @@ class UpworkDatabaseTests(unittest.TestCase):
         self.assertEqual((0, 0), (again["new"], again["versions"]))
         self.assertEqual(
             [("~01", None), ("~02", None)],
-            self.rows("SELECT key,data_json FROM job ORDER BY key"),
+            self.rows("SELECT job_id, current_version_id FROM job ORDER BY job_id"),
         )
         self.assertEqual(2, self.rows("SELECT count(*) FROM job_card")[0][0])
         self.save(JOB, job_body(), "2026-12-05T10:03:00+00:00", "detail")
         row = self.rows(
-            "SELECT json_extract(data_json,'$.title'), json_extract(data_json,'$.availability'),"
-            "json_extract(data_json,'$.data.server_detail.buyer.isPaymentMethodVerified') "
-            "FROM job WHERE key='~01'"
+            "SELECT title, availability, client_payment_verified FROM job_current"
+            " WHERE job_id='~01'"
         )[0]
         self.assertEqual(("Job", "available", 1), row)
 
@@ -119,7 +118,7 @@ class UpworkDatabaseTests(unittest.TestCase):
         self.save(JOB, job_body(applicants=0), "2026-12-05T11:00:00+00:00", "detail")
         self.save(JOB, job_body(applicants=5), "2026-12-05T12:00:00+00:00", "detail")
         self.assertEqual(
-            self.rows("SELECT observed_at,last_seen_at FROM versions ORDER BY observed_at"),
+            self.rows("SELECT observed_at,last_seen_at FROM job_version ORDER BY observed_at"),
             [
                 ("2026-12-05T10:00:00+00:00", "2026-12-05T11:00:00+00:00"),
                 ("2026-12-05T12:00:00+00:00", "2026-12-05T12:00:00+00:00"),
@@ -131,9 +130,9 @@ class UpworkDatabaseTests(unittest.TestCase):
         self.save(JOB, GONE, "2026-12-06T10:00:00+00:00", "detail")
         self.assertEqual(
             [("no_longer_available",)],
-            self.rows("SELECT json_extract(data_json,'$.availability') FROM job"),
+            self.rows("SELECT availability FROM job_current"),
         )
-        self.assertEqual(2, self.rows("SELECT count(*) FROM versions WHERE kind='job'")[0][0])
+        self.assertEqual(2, self.rows("SELECT count(*) FROM job_version")[0][0])
 
     def test_kinds_and_db_stay_offline_and_registered(self):
         import ast

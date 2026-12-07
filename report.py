@@ -63,8 +63,8 @@ def growth(db, since):
     """Rows first seen in the period per table; journal rows observed in the period."""
     added = {}
     tables = [row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")]
-    if "versions" in tables and "entities" in tables:
-        return layout_growth(db, since)
+    if "queue" in tables and any(name.endswith("_version") for name in tables):
+        return layout_growth(db, since, tables)
     for table in sorted(tables):
         columns = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
         column = "first_seen_at" if "first_seen_at" in columns else None
@@ -80,20 +80,23 @@ def growth(db, since):
     return added
 
 
-def layout_growth(db, since):
-    """The shared layout (results.py): new entities and new versions per kind."""
+def layout_growth(db, since, tables):
+    """The shared layout (results.py): new entities and new versions per entity table."""
     added = {}
-    for label, table, column in (
-        ("new", "entities", "first_seen_at"),
-        ("versions", "versions", "observed_at"),
-    ):
-        rows = db.execute(
-            f"SELECT kind, count(*) FROM {table} WHERE julianday({column}) >= julianday(?) "
-            "GROUP BY kind",
+    for table in sorted(tables):
+        columns = {row[1] for row in db.execute(f'PRAGMA table_info("{table}")')}
+        if "first_seen_at" not in columns:
+            continue
+        added[f"{table} new"] = db.execute(
+            f'SELECT count(*) FROM "{table}" WHERE julianday(first_seen_at) >= julianday(?)',
             (iso(since),),
-        ).fetchall()
-        for kind, count in rows:
-            added[f"{kind} {label}"] = count
+        ).fetchone()[0]
+        if table + "_version" in tables:
+            added[f"{table} versions"] = db.execute(
+                f'SELECT count(*) FROM "{table}_version" '
+                "WHERE julianday(observed_at) >= julianday(?)",
+                (iso(since),),
+            ).fetchone()[0]
     added["files"] = db.execute(
         "SELECT count(*) FROM files WHERE julianday(downloaded_at) >= julianday(?)", (iso(since),)
     ).fetchone()[0]
@@ -101,15 +104,13 @@ def layout_growth(db, since):
 
 
 JOBS = """
-SELECT e.first_seen_at,
-    coalesce(json_extract(j.data_json,'$.published_at'),
-        json_extract(c.data_json,'$.published_at')),
-    (SELECT min(observed_at) FROM versions v WHERE v.kind='job' AND v.key=e.key),
-    json_extract(j.data_json,'$.availability')
-FROM entities e
-LEFT JOIN latest j ON j.kind='job' AND j.key=e.key
-LEFT JOIN latest c ON c.kind='job_card' AND c.key=e.key
-WHERE e.kind='job' AND julianday(e.first_seen_at) >= julianday(?)
+SELECT j.first_seen_at,
+    coalesce(j.published_at, c.published_at),
+    (SELECT min(observed_at) FROM job_version v WHERE v.job_id=j.job_id),
+    j.availability
+FROM job_current j
+LEFT JOIN job_card c ON c.job_id=j.job_id
+WHERE julianday(j.first_seen_at) >= julianday(?)
 """
 
 

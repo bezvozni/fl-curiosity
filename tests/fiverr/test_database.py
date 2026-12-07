@@ -87,15 +87,10 @@ class Database(unittest.TestCase):
         self.assertEqual(result["versions"], 2)  # the review without a gig is not saved
         self.assertEqual(
             [("a1", 7, 5.0), ("a2", 8, 4.0)],
-            self.rows(
-                "SELECT key, json_extract(data_json,'$.gig_id'), json_extract(data_json,"
-                "'$.rating') FROM review ORDER BY key"
-            ),
+            self.rows("SELECT review_id, gig_id, rating FROM review_current ORDER BY review_id"),
         )
-        self.assertEqual(
-            [("a1", "7"), ("a2", "8")],
-            self.rows("SELECT key,target_key FROM links WHERE rel='gig' ORDER BY key"),
-        )
+        # The reviewed gigs are known by id before their own pages are read.
+        self.assertEqual([(7,), (8,)], self.rows("SELECT gig_id FROM gig ORDER BY gig_id"))
         last = kind.parse(
             json.dumps({"reviews": {"reviews": [], "has_next": False}}).encode(), following
         )
@@ -126,19 +121,23 @@ class Database(unittest.TestCase):
         data = BY_KIND["gig"].parse(GIG_BODY, GIG)
         with transaction(self.database) as db:
             BY_KIND["gig"].save(db, data, "2026-10-01T09:11:25+00:00")
-        (gig,) = self.rows(
-            "SELECT key, json_extract(data_json,'$.seller.username'), observed_at FROM gig"
-        )
-        self.assertEqual((str(data["gig_id"]), "user173"), gig[:2])
+        (gig,) = self.rows("SELECT gig_id, seller_username, version_at, rating FROM gig_current")
+        self.assertEqual((data["gig_id"], "user173"), gig[:2])
         self.assertEqual("2026-10-01T09:11:25+00:00", gig[2])
+        self.assertEqual(5, gig[3])
         reviews = self.rows("SELECT count(*) FROM review")[0][0]
         self.assertEqual(len([r for r in data["reviews"] if r["id"]]), reviews)
-        self.assertGreater(
-            self.rows("SELECT count(*) FROM links WHERE target_kind='file'")[0][0], 0
+        self.assertGreater(self.rows("SELECT count(*) FROM gig_media")[0][0], 0)
+        self.assertGreater(self.rows("SELECT count(*) FROM gig_package")[0][0], 0)
+        self.assertGreater(self.rows("SELECT count(*) FROM gig_tag")[0][0], 0)
+        self.assertEqual(
+            [("Video & Animation", "category", None)],
+            self.rows("SELECT name, level, parent_id FROM category WHERE category_id=20"),
         )
-        self.assertTrue(self.rows("SELECT count(*) FROM category WHERE data_json IS NOT NULL"))
         # The seller is known by name; its data comes from its own profile page.
-        self.assertEqual([("user173", None)], self.rows("SELECT key,data_json FROM seller"))
+        self.assertEqual(
+            [("user173", None)], self.rows("SELECT username, version_id FROM seller_current")
+        )
 
     def test_same_page_again_adds_no_version_changed_page_adds_one(self):
         prepare(self.database)
@@ -152,7 +151,7 @@ class Database(unittest.TestCase):
         self.assertEqual(0, again["versions"])
         self.assertEqual(1, later["versions"])
         versions = self.rows(
-            "SELECT observed_at,last_seen_at FROM versions WHERE kind='gig' ORDER BY observed_at"
+            "SELECT observed_at,last_seen_at FROM gig_version ORDER BY observed_at"
         )
         self.assertEqual(
             [
@@ -162,7 +161,7 @@ class Database(unittest.TestCase):
             versions,
         )
         # One row per gig with its latest version, by the site's id.
-        (latest,) = self.rows("SELECT key, json_extract(data_json,'$.title') FROM gig")
+        (latest,) = self.rows("SELECT gig_id, title FROM gig_current")
         self.assertTrue(latest[1].endswith("(new)"))
 
     def test_listing_page_is_versioned_only_when_order_or_count_changes(self):
@@ -175,16 +174,18 @@ class Database(unittest.TestCase):
             moved = dict(data, cards=list(reversed(data["cards"])))
             later = kind.save(db, moved, "2026-09-30T15:00:00+00:00")
         self.assertEqual((0, 1), (again["versions"], later["versions"]))
-        (page,) = self.rows("SELECT key, data_json FROM listing_page")
+        (page,) = self.rows("SELECT page_url, version_id, page_size FROM listing_page_current")
         self.assertTrue(page[0].endswith("page=4"))
         self.assertIn("query=video+editing", page[0])
-        version = json.loads(page[1])
-        self.assertEqual([card["gig_id"] for card in moved["cards"]], version["gig_ids"])
-        self.assertEqual(48, version["page_size"])
-        # Cards only name their gigs: one entity each, no version until the gig page.
+        ranked = self.rows(
+            "SELECT gig_id FROM listing_page_gig WHERE version_id=? ORDER BY position", page[1]
+        )
+        self.assertEqual([card["gig_id"] for card in moved["cards"]], [r[0] for r in ranked])
+        self.assertEqual(48, page[2])
+        # Cards only name their gigs: one row each, no version until the gig page.
         self.assertEqual(
             len({card["gig_id"] for card in data["cards"]}),
-            self.rows("SELECT count(*) FROM gig WHERE data_json IS NULL")[0][0],
+            self.rows("SELECT count(*) FROM gig WHERE current_version_id IS NULL")[0][0],
         )
 
     def test_empty_filter_result_keeps_the_site_count_zero(self):
@@ -203,9 +204,8 @@ class Database(unittest.TestCase):
         self.assertEqual(
             [(0, 0, 0)],
             self.rows(
-                "SELECT json_array_length(data_json,'$.gig_ids'), "
-                "json_extract(data_json,'$.reported_total'), "
-                "json_extract(data_json,'$.has_more') FROM listing_page"
+                "SELECT (SELECT count(*) FROM listing_page_gig g WHERE g.version_id=p.version_id),"
+                " reported_total, has_more FROM listing_page_current p"
             ),
         )
         del body["rawListingData"]["num_found"]
@@ -216,7 +216,7 @@ class Database(unittest.TestCase):
         db = sqlite3.connect(other)
         db.execute("CREATE TABLE observations(x)")
         db.close()
-        with self.assertRaisesRegex(ValueError, "not a layout 3 result database"):
+        with self.assertRaisesRegex(ValueError, "not a layout 4 result database"):
             prepare(other)
 
 

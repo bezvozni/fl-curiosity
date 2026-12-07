@@ -3,8 +3,8 @@
 The queue of pages lives in the same database (fiverr/collect.py). The collection starts
 from the category directory, walks every category with the seller filters and sorts, and
 saves gigs, sellers, all reviews, portfolios and media files. Debug files of failed pages go
-to the collector folder (default data/fiverr/collect); media files lie beside the database in
-fiverr-files.
+to the collector folder (default data/fiverr/collect); media files lie beside the databases in
+downloads/fiverr.
 
     python -X utf8 -B run.py --module fl_curiosity.runs.fiverr_collect --workers 4 --media-workers 2
 

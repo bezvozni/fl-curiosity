@@ -4,9 +4,10 @@ Routes: /portfolio/api/sellers/<username>/portfolio (index, with the first proje
 and .../portfolio/<project id> (one project). Parsing is in parsing/portfolio.py.
 """
 
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from ...results import Link, Seen
+from ...results import Ref, Seen
 from ..db.core import saving
 from ...kind import Kind
 from ..parsing.page import parse as parse_page
@@ -43,29 +44,62 @@ def parse(body, url):
     }
 
 
-def records(data):
-    """The seller's portfolio index and each project with links to its media."""
+def project_records(project):
+    """One portfolio project: its version with media items and industries; the lookups."""
+    native = project["data"].get("source") or {}
+    price = (native.get("price") or {}).get("amount")
+    subcategories = native.get("subCategoryIds") or []
+    started = native.get("projectStartedAt")
     items = []
-    index = data["index"]
-    if index is not None:
-        summary = {key: value for key, value in index.items() if key != "media_references"}
-        items.append(Seen("seller", index["username"]))
-        items.append(Seen("portfolio", index["username"], summary))
+    refs = []
+    for item in (native.get("items") or {}).get("nodes") or []:
+        attachment = item.get("attachment") or {}
+        size = attachment.get("metadata") or {}
+        items.append(
+            {
+                "position": len(items) + 1,
+                "item_id": item.get("id"),
+                "content_type": attachment.get("contentType"),
+                "preview_url": attachment.get("previewUrl"),
+                "media_url": attachment.get("mediaUrl") or attachment.get("pdfOpenUrl"),
+                "width": size.get("width"),
+                "height": size.get("height"),
+            }
+        )
+    industries = []
+    for industry in native.get("industries") or []:
+        if industry.get("id") and industry["id"] not in industries:
+            refs.append(
+                Ref("industry", {"industry_id": industry["id"], "name": industry.get("name")})
+            )
+            industries.append(industry["id"])
+    row = {
+        "seller_username": project["username"],
+        "title": project["title"],
+        "description": project["description"],
+        "source": native.get("source"),
+        "price_cents": round(float(price) * 100) if price not in (None, "") else None,
+        "duration": native.get("duration"),
+        "started_at": (
+            datetime.fromtimestamp(started, timezone.utc).isoformat()
+            if type(started) is int
+            else None
+        ),
+        "subcategory_id": subcategories[0] if subcategories else None,
+        "items": (native.get("items") or {}).get("totalCount"),
+    }
+    lists = {
+        "portfolio_item": items,
+        "portfolio_industry": [{"industry_id": value} for value in industries],
+    }
+    return [*refs, Seen("portfolio_project", project["project_id"], row, lists)]
+
+
+def records(data):
+    """Each project of the page; the index itself only leads to the projects."""
+    items = []
     for project in data["projects"]:
-        key = project["project_id"]
-        value = {
-            "url": project["url"],
-            "title": project["title"],
-            "description": project["description"],
-            **{k: v for k, v in project["data"].items() if k != "media_references"},
-        }
-        items.append(Seen("seller", project["username"]))
-        items.append(Seen("portfolio_project", key, value))
-        items.append(Link("portfolio_project", key, "seller", "seller", project["username"]))
-        for reference in project["data"]["media_references"]:
-            if isinstance(reference.get("url"), str) and reference["url"]:
-                rel = reference.get("scope") or "media"
-                items.append(Link("portfolio_project", key, rel, "file", reference["url"]))
+        items.extend(project_records(project))
     return items
 
 

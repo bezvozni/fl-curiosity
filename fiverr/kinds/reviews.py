@@ -5,25 +5,44 @@ has_next. A review without its gig id is not saved (a review is keyed with its g
 """
 
 from ...model import ParseError
-from ...results import Link, Seen
+from ...results import Seen
 from ..db.core import saving
 from ...kind import Kind
 from ..parsing.page import parse_reviews_api
 from ..urls import reviews_user, seller_reviews_url
 
 
+def flag(value):
+    return None if value is None else int(bool(value))
+
+
 def review_records(review, gig_id):
-    """One review and its gig; nothing when it has no id or gig to key it by."""
+    """One review (its gig first); nothing when it has no id or gig to key it by."""
     if not review["id"] or gig_id is None:
         return []
-    value = {key: review[key] for key in ("author", "rating", "comment", "created_at")}
-    value["gig_id"] = int(gig_id)
-    value["source"] = review["source"]
-    return [
-        Seen("review", review["id"], value),
-        Seen("gig", int(gig_id)),
-        Link("review", review["id"], "gig", "gig", int(gig_id)),
-    ]
+    source = review.get("source") or {}
+    response = source.get("seller_response") or {}
+    end = source.get("price_range_end")
+    row = {
+        "gig_id": int(gig_id),
+        "reviewer": review["author"],
+        "reviewer_country_code": source.get("reviewer_country_code"),
+        "reviewer_country": source.get("reviewer_country"),
+        "rating": review["rating"],
+        "comment": review["comment"],
+        "comment_language": source.get("comment_language"),
+        "created_at": review["created_at"],
+        "order_price_range": source.get("order_price_range_usd") or source.get("order_price_range"),
+        "order_price_max_cents": round(end * 100) if isinstance(end, (int, float)) else None,
+        "order_days": source.get("order_duration_in_days"),
+        "repeat_buyer": flag(source.get("repeat_buyer")),
+        "business_buyer": flag(source.get("is_business")),
+        "cancelled_order": flag(source.get("is_cancelled_order")),
+        "has_work_sample": flag(source.get("work_sample")) if "work_sample" in source else None,
+        "seller_response": response.get("comment"),
+        "seller_response_at": response.get("created_at"),
+    }
+    return [Seen("review", review["id"], row)]
 
 
 def matches(url):

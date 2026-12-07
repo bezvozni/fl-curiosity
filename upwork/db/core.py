@@ -1,19 +1,18 @@
-"""Upwork result database: the shared layout of results.py with Upwork's entity kinds.
+"""Upwork result database: upwork.sqlite in the shared layout of results.py.
 
-Each kind module in kinds/ returns what its page saw (``records(data)``); results.saving
-turns that into the kind's save(db, data, observed_at). Every entity kind below gets a view
-of its own name with its latest version (``SELECT * FROM job``).
+The tables and the meaning of every column are in schema.sql beside this file; each kind
+module in kinds/ returns what its page saw (``records(data)``) and results.saving writes it.
 """
+
+from pathlib import Path
 
 from ... import results
 
-# job: the job page (or {"availability": ...} when Upwork says it is gone or private);
-# job_card: the search card, kept once, when the job is first seen.
-KINDS = ("job", "job_card")
+SCHEMA = (Path(__file__).with_name("schema.sql")).read_text(encoding="utf-8")
 
 saving = results.saving
 transaction = results.transaction
 
 
 def prepare(database):
-    results.prepare(database, KINDS)
+    results.prepare(database, SCHEMA)

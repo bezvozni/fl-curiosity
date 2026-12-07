@@ -4,10 +4,12 @@ Each gig page leads here; the profile leads to its gigs and to the first page of
 seller's reviews (kinds/reviews.py). Review and navigation links are never taken as gigs.
 """
 
+from datetime import datetime, timezone
+import json
 from urllib.parse import urlsplit
 
 from ...model import ParseError
-from ...results import Link, Seen
+from ...results import Ref, Seen
 from ..db.core import saving
 from ..discovery import DiscoveryResult, Gig, decode, native_id, unique_gigs
 from ...kind import Kind
@@ -63,13 +65,155 @@ def parse(body, url):
     }
 
 
+def flag(value):
+    return None if value is None else int(bool(value))
+
+
+def moment(value):
+    """A Fiverr time (unix seconds or milliseconds) as ISO 8601 UTC; None stays None."""
+    if type(value) is not int:
+        return None
+    if value > 10**11:
+        value //= 1000
+    return datetime.fromtimestamp(value, timezone.utc).isoformat()
+
+
+# Profile fields that have a column or a list of their own; the rest goes to raw_tail.
+KNOWN = {
+    "user",
+    "description",
+    "oneLinerTitle",
+    "sellerLevel",
+    "isPro",
+    "isVerified",
+    "isActive",
+    "isHighlyResponsive",
+    "isOnVacation",
+    "agency",
+    "isSelfIdentifiedAsAgency",
+    "responseTime",
+    "rating",
+    "hourlyRate",
+    "approvedGigsCount",
+    "completedOrdersCount",
+    "portfolios",
+    "introVideo",
+    "activeStructuredSkills",
+    "certifications",
+    "activeEducations",
+    "workExperiences",
+    "gigs",
+    "vacation",
+    "gigCategories",
+    "proSubCategories",
+}
+
+
+def columns(data):
+    """seller_version columns, lookup rows and lists of one seller profile."""
+    profile = data["seller"]
+    user = profile.get("user") or {}
+    address = user.get("address") or {}
+    rating = profile.get("rating") or {}
+    refs = []
+    skills = []
+    for item in profile.get("activeStructuredSkills") or []:
+        if not item.get("id"):
+            continue
+        refs.append(Ref("skill", {"skill_id": item["id"], "name": item.get("name")}))
+        skills.append(
+            {
+                "position": len(skills) + 1,
+                "skill_id": item["id"],
+                "level": item.get("level"),
+                "verified": flag(item.get("verified")),
+            }
+        )
+    languages = {}
+    for item in user.get("languages") or []:
+        if item.get("code"):
+            languages[item["code"]] = item.get("level")
+    experience = (profile.get("workExperiences") or {}).get("nodes") or []
+    tail = {
+        key: value
+        for key, value in profile.items()
+        if key not in KNOWN and value not in (None, [], {}, "")
+    }
+    row = {
+        "seller_id": data["seller_id"],
+        "display_name": (user.get("profile") or {}).get("displayName"),
+        "one_liner": profile.get("oneLinerTitle"),
+        "description": profile.get("description"),
+        "country_code": address.get("countryCode"),
+        "country": address.get("countryName"),
+        "timezone": (user.get("localization") or {}).get("timezone"),
+        "joined_at": moment(user.get("joinedAt")),
+        "level": profile.get("sellerLevel"),
+        "is_pro": flag(profile.get("isPro")),
+        "is_verified": flag(profile.get("isVerified")),
+        "is_active": flag(profile.get("isActive")),
+        "is_highly_responsive": flag(profile.get("isHighlyResponsive")),
+        "is_on_vacation": flag(profile.get("isOnVacation")),
+        "is_agency": flag(profile.get("agency") or profile.get("isSelfIdentifiedAsAgency")),
+        "response_time_hours": (profile.get("responseTime") or {}).get("inHours"),
+        "rating": rating.get("score"),
+        "ratings_count": rating.get("count"),
+        "hourly_rate_cents": (profile.get("hourlyRate") or {}).get("priceInCents"),
+        "approved_gigs": data["approved_gigs"],
+        "completed_orders": profile.get("completedOrdersCount"),
+        "portfolio_projects": (profile.get("portfolios") or {}).get("totalCount"),
+        "profile_image_url": user.get("profileImageUrl"),
+        "intro_video_url": (profile.get("introVideo") or {}).get("url"),
+        "raw_tail": json.dumps(tail, ensure_ascii=False, sort_keys=True) if tail else None,
+    }
+    lists = {
+        "seller_language": [
+            {"language_code": code, "level": level} for code, level in languages.items()
+        ],
+        "seller_skill": skills,
+        "seller_certification": [
+            {
+                "position": n,
+                "name": item.get("certificationName"),
+                "issuer": item.get("receivedFrom"),
+                "year": item.get("year"),
+            }
+            for n, item in enumerate(profile.get("certifications") or [], 1)
+        ],
+        "seller_education": [
+            {
+                "position": n,
+                "school": item.get("school"),
+                "degree": item.get("degree"),
+                "degree_title": item.get("degreeTitle"),
+                "country_code": item.get("countryCode"),
+                "to_year": item.get("toYear"),
+            }
+            for n, item in enumerate(profile.get("activeEducations") or [], 1)
+        ],
+        "seller_work_experience": [
+            {
+                "position": n,
+                "company": (item.get("company") or {}).get("name"),
+                "title": item.get("title"),
+                "employment_type": item.get("employmentType"),
+                "started_at": moment(item.get("startDate")),
+                "ended_at": moment(item.get("endDate")),
+                "is_current": flag(item.get("currentJob")),
+                "description": item.get("description"),
+            }
+            for n, item in enumerate(experience, 1)
+        ],
+        "seller_gig": [
+            {"position": n, "gig_id": int(gig["gig_id"])} for n, gig in enumerate(data["gigs"], 1)
+        ],
+    }
+    return refs, row, lists
+
+
 def records(data):
-    username = data["username"]
-    items = [Seen("seller", username, {"seller_id": data["seller_id"], "profile": data["seller"]})]
-    for gig in data["gigs"]:
-        items.append(Seen("gig", int(gig["gig_id"])))
-        items.append(Link("gig", int(gig["gig_id"]), "seller", "seller", username))
-    return items
+    refs, row, lists = columns(data)
+    return [*refs, Seen("seller", data["username"], row, lists)]
 
 
 save = saving(records)

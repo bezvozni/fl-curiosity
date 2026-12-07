@@ -20,6 +20,7 @@ from ..db.core import saving
 from ..fields import FIELD_VERSION, contract_terms, parse_dom_card
 from ..nuxt import state, timestamp
 from ..urls import BASE, DOMAINS, job_link
+from .job import cents
 
 # Searches by client hires: the search page lists no hires facet, but the site accepts these
 # ranges (the Video & Animation routes in collection-scope.json use them).
@@ -391,11 +392,49 @@ def parse(body, url):
     }
 
 
+def tier(text):
+    """'jsn_Intermediate_206' -> 'intermediate'."""
+    for name in ("entry", "intermediate", "expert"):
+        if isinstance(text, str) and name in text.lower():
+            return name
+    return None
+
+
+def card_row(card, search_url, page, position):
+    """job_card columns of one card: what the search showed when the job was first seen."""
+    native = card["data"].get("server_source") or {}
+    client = native.get("client") or {}
+    hourly = native.get("hourlyBudget") or {}
+    contract = {1: "fixed", 2: "hourly"}.get(native.get("type")) or card["contract_model"]
+    return {
+        "search_url": search_url,
+        "page": page,
+        "position": position,
+        "title": card["title"],
+        "published_at": card["published_at"],
+        "contract_type": contract,
+        "budget_cents": (
+            (cents(native.get("amount")) or cents(card["budget"])) if contract == "fixed" else None
+        ),
+        "hourly_min_cents": cents(hourly.get("min")) or cents(card["hourly_min"]),
+        "hourly_max_cents": cents(hourly.get("max")) or cents(card["hourly_max"]),
+        "duration_label": native.get("durationLabel"),
+        "experience_level": tier(native.get("tierText")),
+        "client_payment_verified": (
+            None if client.get("isPaymentVerified") is None else int(client["isPaymentVerified"])
+        ),
+        "client_reviews": client.get("totalReviews"),
+        "premium": None if native.get("premium") is None else int(native["premium"]),
+    }
+
+
 def records(data):
     items = []
-    for card in data["cards"]:
+    where = data.get("search_url") or data.get("category_url")
+    for position, card in enumerate(data["cards"], 1):
+        row = card_row(card, where, data.get("page"), position)
         items.append(Seen("job", card["job_id"]))
-        items.append(Seen("job_card", card["job_id"], card, once=True))
+        items.append(Seen("job_card", card["job_id"], row, once=True))
     return items
 
 

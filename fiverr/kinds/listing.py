@@ -13,7 +13,7 @@ import json
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from ...model import ParseError
-from ...results import Link, Seen
+from ...results import Ref, Seen
 from ..db.core import saving
 from ..discovery import DiscoveryResult, Followup, Gig, unique_gigs
 from ...kind import Kind
@@ -88,7 +88,7 @@ def parse(body, url):
 
 
 LEVELS = ("category_id", "sub_category_id", "nested_sub_category_id")
-ROLES = ("categoryId", "subCategoryId", "nestedSubCategoryId")
+NAMES = ("category", "subcategory", "nested_subcategory")
 
 
 def page_key(data):
@@ -98,34 +98,36 @@ def page_key(data):
 
 
 def records(data):
+    """The page's version (count, more pages) with its gigs in rank order; their categories."""
     key = page_key(data)
-    version = {
-        "page": data["page"],
-        "page_size": data["page_size"],
-        "reported_total": data["reported_total"],
-        "has_more": data["has_more"],
-        "gig_ids": [card["gig_id"] for card in data["cards"]],
-    }
-    items = [Seen("listing_page", key, version)]
-    for card in data["cards"]:
+    address, path, filters = listing_key(data["url"])
+    items = []
+    ranks = []
+    for position, card in enumerate(data["cards"], 1):
         gig_id = card["gig_id"]
-        items.append(Seen("gig", gig_id))
-        seller = card["card"]["seller"]
-        username = seller.get("seller_name")
-        if isinstance(username, str) and username:
-            items.append(Seen("seller", username))
-            items.append(Link("gig", gig_id, "seller", "seller", username))
+        username = card["card"]["seller"].get("seller_name")
+        username = username if isinstance(username, str) and username else None
         categories = card["card"]["categories"]
         parent = None
-        for level, role in zip(LEVELS, ROLES):
+        for level, name in zip(LEVELS, NAMES):
             value = categories.get(level)
             if type(value) is not int or not value:
                 continue
-            items.append(Seen("category", value))
-            items.append(Link("gig", gig_id, role, "category", value))
-            if parent is not None:
-                items.append(Link("category", value, "parent", "category", parent))
+            items.append(
+                Ref("category", {"category_id": value, "level": name, "parent_id": parent})
+            )
             parent = value
+        ranks.append({"position": position, "gig_id": gig_id, "seller_username": username})
+    row = {
+        "listing_url": address,
+        "path": path,
+        "filters": urlencode(filters) or None,
+        "page": data["page"],
+        "page_size": data["page_size"],
+        "reported_total": data["reported_total"],
+        "has_more": int(data["has_more"]),
+    }
+    items.append(Seen("listing_page", key, row, {"listing_page_gig": ranks}))
     return items
 
 

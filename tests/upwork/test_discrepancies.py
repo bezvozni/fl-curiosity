@@ -5,7 +5,10 @@ import unittest
 
 from fl_curiosity import results
 from fl_curiosity.upwork.db import core
+from fl_curiosity.results import Seen
 from fl_curiosity.upwork.discrepancies import discrepancies, render_html
+
+PAGE = {"availability": "available", "url": "https://www.upwork.com/jobs/~1"}
 
 
 class DiscrepancyTests(unittest.TestCase):
@@ -13,25 +16,18 @@ class DiscrepancyTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.database = Path(self.tmp.name) / "upwork.sqlite"
         core.prepare(self.database)
-        with core.transaction(self.database) as db:
-            results.seen(db, "job_card", "~1", {"contract_model": "fixed", "budget": 50}, "t1")
-            results.seen(db, "job", "~1", {"contract_model": "fixed", "budget": 150}, "t2")
-            results.seen(
-                db,
-                "job_card",
-                "~2",
-                {"contract_model": "hourly", "hourly_min": 10, "hourly_max": 20},
-                "t3",
-            )
-            results.seen(
-                db,
-                "job",
-                "~2",
-                {"contract_model": "hourly", "hourly_min": 10, "hourly_max": 20},
-                "t4",
-            )
-            results.seen(db, "job_card", "~3", {"contract_model": "fixed", "budget": 1}, "t5")
+        self.save(
+            Seen("job_card", "~1", {"contract_type": "fixed", "budget_cents": 5000}),
+            Seen("job", "~1", PAGE | {"contract_type": "fixed", "budget_cents": 15000}),
+            Seen("job_card", "~2", {"contract_type": "hourly", "hourly_min_cents": 1000}),
+            Seen("job", "~2", PAGE | {"contract_type": "hourly", "hourly_min_cents": 1000}),
+            Seen("job_card", "~3", {"contract_type": "fixed", "budget_cents": 100}),
+        )
         self.addCleanup(self.tmp.cleanup)
+
+    def save(self, *items):
+        with core.transaction(self.database) as db:
+            results.write(db, items, "2026-12-07T00:00:00+00:00")
 
     def open_readonly(self):
         return sqlite3.connect(self.database.resolve().as_uri() + "?mode=ro", uri=True)
@@ -43,11 +39,10 @@ class DiscrepancyTests(unittest.TestCase):
         finally:
             db.close()
         self.assertEqual([row["job_id"] for row in rows], ["~1"])
-        self.assertEqual(rows[0]["differences"]["budget"], (50, 150))
+        self.assertEqual(rows[0]["differences"]["budget_cents"], (5000, 15000))
 
-    def test_latest_snapshot_wins(self):
-        with core.transaction(self.database) as db:
-            results.seen(db, "job_card", "~1", {"contract_model": "fixed", "budget": 150}, "t6")
+    def test_current_page_wins(self):
+        self.save(Seen("job", "~1", PAGE | {"contract_type": "fixed", "budget_cents": 5000}))
         db = self.open_readonly()
         try:
             rows = discrepancies(db)
@@ -67,9 +62,9 @@ class DiscrepancyTests(unittest.TestCase):
         rows = [
             {
                 "job_id": "<script>~1</script>",
-                "card": {"budget": "<b>50</b>"},
-                "page": {"budget": "<b>150</b>"},
-                "differences": {"budget": ("<b>50</b>", "<b>150</b>")},
+                "card": {"budget_cents": "<b>50</b>"},
+                "page": {"budget_cents": "<b>150</b>"},
+                "differences": {"budget_cents": ("<b>50</b>", "<b>150</b>")},
             }
         ]
         output = render_html(rows)
