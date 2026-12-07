@@ -13,7 +13,7 @@ from opentelemetry.trace import StatusCode
 
 from fl_curiosity import collector as shared
 from fl_curiosity.fiverr import collect
-from fl_curiosity.gateway import GatewayBusy, HTTPFailure
+from fl_curiosity.gateway import GatewayBusy, HTTPFailure, refusal
 from fl_curiosity.tests.fiverr.test_collect import GIG, PAGES, Database, Site
 
 # One provider per process (the API allows it to be set once); collector.py and
@@ -119,14 +119,32 @@ class TelemetryTest(Database):
         }
         self.assertEqual(1, delta(before, after, **labels))
 
-    def test_busy_gateway_is_a_wait_not_an_error(self):
+    def test_busy_gateway_is_postponed_not_an_error(self):
+        before = points("parser.tasks")
         self.queue(GIG)
         self.run_site(Site({}, GatewayBusy("rate_limited", 0)), max_requests=1)
         (page,) = self.pages()
-        self.assertEqual("retry", page.attributes["parser.outcome"])
+        self.assertEqual("postponed", page.attributes["parser.outcome"])
         self.assertEqual("gateway_unavailable", page.attributes["parser.wait.reason"])
+        self.assertEqual("rate_limited", page.attributes["parser.gateway.error"])
         self.assertNotIn("error.type", page.attributes)
         self.assertEqual(StatusCode.UNSET, page.status.status_code)
+        (fetching,) = [s for s in SPANS.get_finished_spans() if s.name == "fetch page"]
+        self.assertEqual(StatusCode.UNSET, fetching.status.status_code)
+        self.assertEqual((), tuple(fetching.events))
+        labels = {"parser.platform": "fiverr", "parser.task.kind": "gig"}
+        after = points("parser.tasks")
+        self.assertEqual(1, delta(before, after, **labels, **{"parser.outcome": "postponed"}))
+
+    def test_gateway_failure_names_the_gateway_code(self):
+        self.queue(GIG)
+        self.run_site(Site({}, refusal(502, {"error": "captcha_unsolved", "outcome": "failed"})))
+        (page,) = self.pages()
+        self.assertEqual("retry", page.attributes["parser.outcome"])
+        self.assertEqual("captcha_unsolved", page.attributes["error.type"])
+        (fetching,) = [s for s in SPANS.get_finished_spans() if s.name == "fetch page"]
+        self.assertEqual(StatusCode.ERROR, fetching.status.status_code)
+        self.assertEqual("exception", fetching.events[0].name)
 
     def test_queue_size_and_durations_are_metrics(self):
         self.queue(GIG)
@@ -136,9 +154,16 @@ class TelemetryTest(Database):
         collector.run(until_idle=True)
         # The gauge reads the queues of the collectors alive when the metrics are sent.
         sizes = points("parser.queue.size")
-        self.assertIn(
-            frozenset({"parser.platform": "fiverr", "parser.queue.status": "done"}.items()),
-            sizes,
+        done = {
+            "parser.platform": "fiverr",
+            "parser.task.kind": "gig",
+            "parser.queue.status": "done",
+        }
+        self.assertIn(frozenset(done.items()), sizes)
+        # The gig is done until its refresh: nothing of it is ready now.
+        ready = points("parser.queue.ready")
+        self.assertNotIn(
+            frozenset({"parser.platform": "fiverr", "parser.task.kind": "gig"}.items()), ready
         )
         durations = points("parser.task.duration")
         self.assertTrue(

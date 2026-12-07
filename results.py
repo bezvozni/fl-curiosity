@@ -392,6 +392,13 @@ def seen(db, schema, item, observed_at):
         return new, False
     version_table = item.table + "_version"
     if version_table not in schema.tables:
+        # No history: the row is overwritten, and counts as changed only when it differs.
+        names = ",".join(f'"{column}"' for column in item.row)
+        before = db.execute(
+            f'SELECT {names} FROM "{item.table}" WHERE "{key}"=?', (item.key,)
+        ).fetchone()
+        if not new and before is not None and tuple(before) == tuple(item.row.values()):
+            return new, False
         referenced(db, schema, item.table, item.row, observed_at)
         assignments = ",".join(f'"{column}"=?' for column in item.row)
         db.execute(

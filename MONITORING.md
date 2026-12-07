@@ -37,9 +37,9 @@ $env:OTEL_EXPORTER_OTLP_TIMEOUT = "2"   # выключенный стек зад
 
 | Место (файл:функция) | Что происходит | Сигнал | Имя | Атрибуты |
 |---|---|---|---|---|
-| `collector.py:Collector.one` | одна страница очереди от взятия до записи | span (корень трассы) | `collect page` (`collect file` для медиа) | `parser.platform`, `parser.task.kind`, `parser.task.attempt`, `url.full`; итог: `parser.outcome`, `parser.records`, `parser.records.new`, `parser.versions`, `parser.queued`, `parser.file.bytes`, `http.response.status_code`, `error.type` |
+| `collector.py:Collector.one` | одна страница очереди от взятия до записи | span (корень трассы) | `collect page` (`collect file` для медиа) | `parser.platform`, `parser.task.kind`, `parser.task.attempt`, `url.full`; итог: `parser.outcome`, `parser.records`, `parser.records.new`, `parser.versions`, `parser.queued`, `parser.file.bytes`, `http.response.status_code`, `error.type`, при ожидании шлюза `parser.wait.reason`, `parser.wait.seconds`, `parser.gateway.error` |
 | `collector.py:Collector.step` | взять страницу из очереди | span | `take task` | время взятия (пишется после, когда задание нашлось; пустой опрос трассы не даёт) |
-| `collector.py:Collector.attempt` | запрос страницы через адаптер и шлюз | span | `fetch page` / `fetch file` | `http.response.status_code` |
+| `collector.py:Collector.attempt` | запрос страницы через адаптер и шлюз | span | `fetch page` / `fetch file` | `http.response.status_code`; сбой — событие exception и ERROR; шлюз недоступен — без ERROR, только `parser.gateway.error` (код шлюза) |
 | `gateway.py:call` | POST в шлюз `/v1/fetch` | авто (urllib) | `POST` | ставит инструментация, с заголовком `traceparent` (шлюз продолжит трассу, когда сам будет слать OTel) |
 | `collector.py:save` | разбор страницы видом из `kinds/` | span | `parse page` | ошибка разбора: исключение и статус ERROR |
 | `collector.py:save` | запись в базу одной транзакцией | span | `save records` / `save file` | |
@@ -48,7 +48,8 @@ $env:OTEL_EXPORTER_OTLP_TIMEOUT = "2"   # выключенный стек зад
 | `telemetry.py:Work.end` | страница закончена | счётчик | `parser.tasks` | `parser.platform`, `parser.task.kind`, `parser.outcome`, `error.type` |
 | там же | её время, от взятия до конца | гистограмма | `parser.task.duration` (s) | `parser.platform`, `parser.task.kind`, `parser.outcome` |
 | `telemetry.py:Work.saved` | новые версии в базе | счётчик | `parser.records.saved` | `parser.platform`, `parser.task.kind` |
-| `telemetry.py:queue_sizes` | очередь сейчас (читается при каждой отправке, только чтение) | наблюдаемый gauge | `parser.queue.size` | `parser.platform`, `parser.queue.status` (`pending`, `done`, `failed`, `gone`) |
+| `telemetry.py:queue_sizes` | очередь сейчас (читается при каждой отправке, только чтение) | наблюдаемый gauge | `parser.queue.size` | `parser.platform`, `parser.task.kind`, `parser.queue.status` (`pending` — ещё не собрана, `done` — собрана и ждёт обновления, `failed`, `gone`) |
+| `telemetry.py:queue_ready` | сколько страниц можно брать прямо сейчас (новые и подошедшие обновления/повторы) — настоящий хвост работы | наблюдаемый gauge | `parser.queue.ready` | `parser.platform`, `parser.task.kind` |
 | `telemetry.py:waiting` | ожидания работников | счётчик и гистограмма | `parser.waits`, `parser.wait.duration` (s) | `parser.platform`, `parser.wait.reason` |
 | `collector.py:Collector.run` | сборщик запущен | лог INFO | | площадка, число работников, база |
 | `gateway.py:pause` | шлюз недоступен, начата общая пауза (одна строка на паузу) | лог WARNING | | код шлюза, секунды |
@@ -65,18 +66,21 @@ $env:OTEL_EXPORTER_OTLP_TIMEOUT = "2"   # выключенный стек зад
 | `done` | страница сохранена, есть новое: новая сущность или новая версия | OK |
 | `unchanged` | страница сохранена, нового нет: содержимое совпало с последней версией (новое значение словаря, описано здесь) | OK |
 | `unavailable` | 404/410: страницы больше нет, в очереди `gone` | OK |
-| `retry` | сбой, страница будет повторена после паузы (`error.type` — HTTP-статус или класс ошибки: `503`, `ParseError`, `GatewayRejected`) | ERROR |
-| `retry` + `parser.wait.reason=gateway_unavailable` | шлюз недоступен: до сайта ничего не дошло, попытка не потрачена, страница ждёт | OK, это ожидание |
+| `postponed` | шлюз недоступен (`GatewayBusy`): до сайта ничего не дошло, попытка не потрачена, страница ждёт; `parser.wait.reason=gateway_unavailable`, код шлюза в `parser.gateway.error` (span) | OK, это ожидание, `error.type` нет |
+| `retry` | сбой, страница будет повторена после паузы (`error.type` — HTTP-статус сайта, иначе код шлюза, когда шлюз сдался на странице (`captcha_unsolved` и т.п.), иначе класс ошибки: `ParseError`, `ValueError`) | ERROR |
 | `failed` | сбой на последней попытке, страница брошена (`failed` в очереди), плюс лог WARNING | ERROR |
 
 Подробности сбоя (тело ответа, заголовки, трассировка) по-прежнему пишутся в файл
 `incidents/` папки сборщика. В телеметрию тела и заголовки не попадают.
 
+До 07.12.2026 (PR этой правки) ожидание шлюза считалось `retry` с `error.type=GatewayBusy`, ошибка
+шлюза без HTTP-статуса — `error.type=HTTPFailure`, а `parser.queue.size` не делился по видам.
+
 ## Что не передаётся
 
 Тела ответов и HTML, заголовки, cookie, секреты, накопленное состояние и списки ошибок. URL
 страниц — публичные адреса сайтов. Атрибуты метрик — только площадка, вид, исход, причина
-ожидания, статус очереди.
+ожидания, статус очереди и короткий код ошибки.
 
 ## Файл пульса
 

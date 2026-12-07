@@ -185,7 +185,11 @@ class CollectTest(Database):
             gzip.decompress((FIXTURES / sample["body"]).read_bytes()), sample["url"]
         )
         with transaction(self.database) as db:
-            BY_KIND["portfolio"].save(db, data, "2026-12-07T15:00:00+00:00")
+            first = dict(BY_KIND["portfolio"].save(db, data, "2026-12-07T15:00:00+00:00"))
+        # The table keeps no history: a read that changes nothing is not counted as a change.
+        with transaction(self.database) as db:
+            again = dict(BY_KIND["portfolio"].save(db, data, "2026-12-07T16:00:00+00:00"))
+        self.assertEqual((2, 0), (first["versions"], again["versions"]))
         self.assertEqual(
             (1, 17),
             self.db.execute(

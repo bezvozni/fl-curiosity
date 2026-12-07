@@ -16,13 +16,13 @@ gateway's POST comes from the urllib instrumentation, with traceparent), ``parse
 (nothing is ready yet).
 
 parser.outcome: done (saved, something new), unchanged (saved, nothing new: no new version),
-unavailable (404/410, the page is gone), retry (failed now, tried again later; or the gateway
-was unavailable and the page waits without spending an attempt), failed (given up after the
-last attempt). retry and failed set error.type and the span status ERROR, except a gateway
-that was unavailable: nothing reached the site, so that is a wait, not an error.
+unavailable (404/410, the page is gone), postponed (the gateway was unavailable: nothing
+reached the site, the page waits without spending an attempt; not an error), retry (failed
+now, tried again later), failed (given up after the last attempt). retry and failed set
+error.type and the span status ERROR.
 
 Metrics: parser.tasks, parser.task.duration, parser.records.saved (new versions written),
-parser.queue.size, parser.waits, parser.wait.duration (docs: MONITORING.md).
+parser.queue.size, parser.queue.ready, parser.waits, parser.wait.duration (docs: MONITORING.md).
 
 Logs (logger ``fl_curiosity``): only what a person reads: start, a gateway pause, a page
 given up, an error around the queue, a crash and restart.
@@ -47,6 +47,7 @@ log = logging.getLogger("fl_curiosity")
 DONE = "done"
 UNCHANGED = "unchanged"
 UNAVAILABLE = "unavailable"
+POSTPONED = "postponed"
 RETRY = "retry"
 FAILED = "failed"
 
@@ -69,24 +70,45 @@ QUEUES = weakref.WeakKeyDictionary()
 QUEUES_LOCK = threading.Lock()
 
 
-def queue_sizes(options):
-    """parser.queue.size: rows of each queue status, read when the metrics are sent."""
+def queue_rows(ready):
+    """Observations of every watched queue: {(kind, status): rows} or {kind: rows ready now}."""
     with QUEUES_LOCK:
         collectors = list(QUEUES.items())
     for collector, platform in collectors:
         try:
-            counts = collector.queue_sizes()
+            counts = collector.queue_ready() if ready else collector.queue_sizes()
         except Exception:
             continue  # a busy or missing database skips one reading
-        for status, count in counts.items():
-            yield Observation(count, {"parser.platform": platform, "parser.queue.status": status})
+        for key, count in counts.items():
+            labels = {"parser.platform": platform}
+            if ready:
+                labels["parser.task.kind"] = key
+            else:
+                labels["parser.task.kind"], labels["parser.queue.status"] = key
+            yield Observation(count, labels)
+
+
+def queue_sizes(options):
+    """parser.queue.size: rows of each kind and queue status, read when the metrics are sent."""
+    yield from queue_rows(False)
+
+
+def queue_ready(options):
+    """parser.queue.ready: rows of each kind a worker may take now (the backlog)."""
+    yield from queue_rows(True)
 
 
 meter.create_observable_gauge(
     "parser.queue.size",
     callbacks=[queue_sizes],
     unit="{task}",
-    description="Queue rows by status",
+    description="Queue rows by kind and status",
+)
+meter.create_observable_gauge(
+    "parser.queue.ready",
+    callbacks=[queue_ready],
+    unit="{task}",
+    description="Queue rows a worker may take now, by kind: pages not yet worked or due again",
 )
 
 
@@ -111,10 +133,17 @@ def show_logs():
 
 
 def error_type(error):
-    """A short, fixed name of a failure for error.type: the HTTP status or the class name."""
+    """A short, fixed name of a failure for error.type.
+
+    The site's HTTP status; else the gateway's own error code (a fixed vocabulary such as
+    captcha_unsolved), so a dashboard does not show a bare HTTPFailure; else the class name.
+    """
     status = getattr(error, "status_code", None)
     if type(status) is int and 100 <= status <= 599:
         return str(status)
+    code = getattr(error, "code", None)
+    if isinstance(code, str) and code:
+        return code[:64]
     return type(error).__name__
 
 
@@ -146,10 +175,11 @@ class Work:
         self.outcome = DONE
 
     def gateway_busy(self, error):
+        """Nothing reached the site: the page waits, no attempt spent, not an error."""
         self.span.set_attribute("parser.wait.reason", "gateway_unavailable")
         self.span.set_attribute("parser.wait.seconds", float(error.retry_after_seconds))
-        self.error = "GatewayBusy"
-        self.outcome = RETRY
+        self.span.set_attribute("parser.gateway.error", str(error.code)[:64])
+        self.outcome = POSTPONED
 
     def failed(self, error, message, status, *, gone, final):
         if status:
@@ -195,9 +225,25 @@ def work(platform, task, attempt, taken):
             current.end()
 
 
+@contextmanager
 def step(name, **attributes):
-    """A step of the page: fetch page, parse page, save records, fetch file, save file."""
-    return tracer.start_as_current_span(name, attributes=attributes)
+    """A step of the page: fetch page, parse page, save records, fetch file, save file.
+
+    An exception marks the step ERROR, except a gateway that was unavailable (an exception
+    with retry_after_seconds): that is a wait, so the step only notes the gateway's code.
+    """
+    with tracer.start_as_current_span(
+        name, attributes=attributes, record_exception=False, set_status_on_exception=False
+    ) as span:
+        try:
+            yield span
+        except Exception as error:
+            if hasattr(error, "retry_after_seconds"):
+                span.set_attribute("parser.gateway.error", str(getattr(error, "code", ""))[:64])
+            else:
+                span.record_exception(error)
+                span.set_status(Status(StatusCode.ERROR, f"{type(error).__name__}: {error}"[:300]))
+            raise
 
 
 @contextmanager
