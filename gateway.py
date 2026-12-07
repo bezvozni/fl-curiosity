@@ -78,8 +78,10 @@ class GatewayBusy(Exception):
 class HTTPFailure(RuntimeError):
     """The site answered with an error, or the gateway gave up on this page for good."""
 
-    def __init__(self, message, *, body=None, status_code=0, headers=None, url=None):
+    def __init__(self, message, *, body=None, status_code=0, headers=None, url=None, code=None):
         super().__init__(message)
+        # The gateway's own error code when it gave up on the page (status_code 0).
+        self.code = code
         self.body = body
         self.status_code = status_code
         self.headers = dict(headers or {})
@@ -163,8 +165,8 @@ def refusal(status, answer):
         error.answer = {**answer, "http_status": status}
         return error
     if status == 400:
-        return GatewayRejected("Gateway rejected: " + code, status_code=0)
-    return HTTPFailure("Gateway: " + code, status_code=0)
+        return GatewayRejected("Gateway rejected: " + code, status_code=0, code=code)
+    return HTTPFailure("Gateway: " + code, status_code=0, code=code)
 
 
 def ready():

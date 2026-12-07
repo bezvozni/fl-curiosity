@@ -322,10 +322,24 @@ class Collector:
         return {**totals, "tasks": queue_counts(self.database)}
 
     def queue_sizes(self):
-        """{status: rows} of the queue, read-only (the telemetry gauge reads it every send)."""
+        """{(kind, status): rows} of the queue, read-only (the telemetry gauge, every send)."""
         db = connect(self.database, "ro")
         try:
-            return dict(db.execute("SELECT status,count(*) FROM queue GROUP BY status"))
+            rows = db.execute("SELECT kind,status,count(*) FROM queue GROUP BY kind,status")
+            return {(kind, status): count for kind, status, count in rows}
+        finally:
+            db.close()
+
+    def queue_ready(self):
+        """{kind: rows} a worker may take now (as queue_take chooses), read-only."""
+        db = connect(self.database, "ro")
+        try:
+            rows = db.execute(
+                "SELECT kind,count(*) FROM queue WHERE status IN ('pending','done')"
+                " AND ready_at<=? GROUP BY kind",
+                (time.time(),),
+            )
+            return dict(rows)
         finally:
             db.close()
 
