@@ -1,1 +1,9 @@
 beautifulsoup4>=4.12,<5
+# Telemetry (issue #139): the API is used by the code; the SDK, OTLP export and the
+# instrumentations are loaded by opentelemetry-instrument at launch (README).
+opentelemetry-api==1.46.1
+opentelemetry-sdk==1.46.1
+opentelemetry-exporter-otlp-proto-http==1.46.1
+opentelemetry-distro==0.67b1
+opentelemetry-instrumentation-threading==0.67b1
+opentelemetry-instrumentation-urllib==0.67b1

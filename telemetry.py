@@ -1,457 +1,216 @@
-"""Opt-in parser observations over the shared SDK; never changes acquisition policy.
+"""OpenTelemetry of the collectors (shared skill ``telemetry``, issue #139).
 
-Library calls stay silent. ``python -m fl_curiosity.monitored MODULE ...`` opens an
-observation scope around an existing CLI. Counters and explicit public domain
-projections leave the parser; responses, credentials and raw exceptions never do.
+The code marks its work with the OpenTelemetry API only. Whether anything is sent, and where,
+is decided at launch: ``opentelemetry-instrument`` with the OTEL_* variables (README,
+start-collectors.ps1) sets the SDK, the OTLP export to the stack and the threading and urllib
+instrumentations. Without it, or with OTEL_SDK_DISABLED=true, every call here does nothing
+and the collector works the same; a stack that is down only loses the telemetry.
+
+Service: one per process, ``parser-<platform>`` (OTEL_SERVICE_NAME).
+
+Traces: one per page, span ``collect page`` (url.full, parser.platform, parser.task.kind,
+parser.task.attempt, parser.outcome) with the steps ``take task``, ``fetch page`` (the
+gateway's POST comes from the urllib instrumentation, with traceparent), ``parse page`` and
+``save records``; a file is ``fetch file`` and ``save file``. Waits are spans of their own:
+``wait gateway`` (the gateway said unavailable: every worker waits) and ``wait queue``
+(nothing is ready yet).
+
+parser.outcome: done (saved, something new), unchanged (saved, nothing new: no new version),
+unavailable (404/410, the page is gone), retry (failed now, tried again later; or the gateway
+was unavailable and the page waits without spending an attempt), failed (given up after the
+last attempt). retry and failed set error.type and the span status ERROR, except a gateway
+that was unavailable: nothing reached the site, so that is a wait, not an error.
+
+Metrics: parser.tasks, parser.task.duration, parser.records.saved (new versions written),
+parser.queue.size, parser.waits, parser.wait.duration (docs: MONITORING.md).
+
+Logs (logger ``fl_curiosity``): only what a person reads: start, a gateway pause, a page
+given up, an error around the queue, a crash and restart.
 """
 
 from contextlib import contextmanager
-from contextvars import ContextVar
-from datetime import datetime, timezone
-from functools import wraps
-import importlib.util
-import inspect
-from pathlib import Path
+import logging
+import sys
 import threading
 import time
+import weakref
 
-CURRENT = ContextVar("parser_telemetry", default=None)
-SDK = Path("D:/coding-agents/web-monitors/kit/track.py")
+from opentelemetry import metrics, trace
+from opentelemetry.metrics import Observation
+from opentelemetry.trace import Status, StatusCode
+
+SCOPE = "fl_curiosity.collector"
+tracer = trace.get_tracer(SCOPE)
+meter = metrics.get_meter(SCOPE)
+log = logging.getLogger("fl_curiosity")
+
+DONE = "done"
+UNCHANGED = "unchanged"
+UNAVAILABLE = "unavailable"
+RETRY = "retry"
+FAILED = "failed"
+
+TASKS = meter.create_counter(
+    "parser.tasks", unit="{task}", description="Pages and files worked, by kind and outcome"
+)
+TASK_TIME = meter.create_histogram(
+    "parser.task.duration", unit="s", description="Time of one page or file, take to save"
+)
+RECORDS = meter.create_counter(
+    "parser.records.saved", unit="{record}", description="New versions written to the database"
+)
+WAITS = meter.create_counter("parser.waits", unit="{wait}", description="Waits of a worker")
+WAIT_TIME = meter.create_histogram(
+    "parser.wait.duration", unit="s", description="Time a worker waited"
+)
+
+# Collectors of this process whose queue the gauge reads: {collector: platform}.
+QUEUES = weakref.WeakKeyDictionary()
+QUEUES_LOCK = threading.Lock()
 
 
-def reporter(project):
-    from . import instance
-
-    if instance.is_test():
-        # A test version shows up as its own project, never as the main collector.
-        project = f"{project}-test-{instance.name()}"
-    spec = importlib.util.spec_from_file_location("parser_shared_track", SDK)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.Reporter(project)
-
-
-# Monitors outside this repository (web-monitors) recognise workers by the command
-# under the package's former name, so telemetry keeps publishing it.
-PACKAGE = "fl_curiosity"
-LEGACY_COMMAND_PACKAGE = "fl_parsing"
-
-
-def reported_command(command):
-    package, dot, rest = str(command).partition(".")
-    if package == PACKAGE:
-        return LEGACY_COMMAND_PACKAGE + dot + rest
-    return command
-
-
-class Observation:
-    def __init__(self, publisher, command, project, worker_name="collector", parent=None):
-        self.worker_name = worker_name
-        self.parent = parent
-        self.publisher = publisher
-        self.project = project
-        self.lock = threading.RLock()
-        self.values = {
-            "role": "collection",
-            "command": reported_command(command),
-            "module": command,
-            "requests": 0,
-            "request_errors": 0,
-            "task_errors": 0,
-            "bytes": 0,
-            "saves": 0,
-            "saved_records": None,
-        }
-        if project == "upwork":
-            self.values.update(
-                semantic_version=1, last_errors=[], last_save=None, cycle=None, wait=None
-            )
-
-    def send(self, method, *args, **kwargs):
-        # Monitoring failure must never change parser results or exceptions.
+def queue_sizes(options):
+    """parser.queue.size: rows of each queue status, read when the metrics are sent."""
+    with QUEUES_LOCK:
+        collectors = list(QUEUES.items())
+    for collector, platform in collectors:
         try:
-            return getattr(self.publisher, method)(*args, **kwargs)
+            counts = collector.queue_sizes()
         except Exception:
-            return False
-
-    def snapshot(self, **values):
-        with self.lock:
-            self.values.update(values)
-            self.send("event", "state_snapshot", worker=self.worker_name, **self.values)
-
-    def add(self, **values):
-        with self.lock:
-            for key, count in values.items():
-                self.values[key] = (self.values.get(key) or 0) + count
-            self.send("event", "state_snapshot", worker=self.worker_name, **self.values)
-
-        if self.parent is not None:
-            self.parent.add(**values)
-
-    def stage(self, name, **values):
-        with self.lock:
-            self.values.update(values, stage=name)
-            self.send("step", name, worker=self.worker_name, **self.values)
+            continue  # a busy or missing database skips one reading
+        for status, count in counts.items():
+            yield Observation(count, {"parser.platform": platform, "parser.queue.status": status})
 
 
-def now():
-    return datetime.now(timezone.utc).isoformat()
+meter.create_observable_gauge(
+    "parser.queue.size",
+    callbacks=[queue_sizes],
+    unit="{task}",
+    description="Queue rows by status",
+)
 
 
-def task_started(platform, task):
-    observation = CURRENT.get()
-    if observation is None or platform != "upwork":
-        return
-    from .upwork.observations import public_page
-
-    observation.stage(
-        "получение страницы",
-        page_context=public_page(task["url"]),
-        task_kind=task["kind"],
-        task_id=task["id"],
-        attempt=task["attempts"],
-        operation="collect_page",
-        http_status=None,
-        effective_page=None,
-        check=None,
-        response_bytes=None,
-        wait=None,
-        checks=[],
-        parsed_records=None,
-        discovered_requests=None,
-    )
+def watch_queue(collector, platform):
+    with QUEUES_LOCK:
+        QUEUES[collector] = platform
 
 
-def stage(name, **values):
-    observation = CURRENT.get()
-    if observation and observation.project == "upwork":
-        observation.stage(name, **values)
+def show_logs():
+    """INFO of the collector reaches the stack and stderr (the autostart log files).
+
+    opentelemetry-instrument puts its handler on the root logger; the level is set here so the
+    collector's INFO lines pass, and stderr gets them too.
+    """
+    logger = logging.getLogger("fl_curiosity")
+    logger.setLevel(logging.INFO)
+    if not any(getattr(handler, "fl_curiosity", False) for handler in logger.handlers):
+        handler = logging.StreamHandler(sys.stderr)
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+        handler.fl_curiosity = True
+        logger.addHandler(handler)
 
 
-def check(name, expected, actual, *, markers=(), passed=True):
-    observation = CURRENT.get()
-    if observation and observation.project == "upwork":
-        # Callers provide only fixed detector literals and numeric/contract results.
-        value = dict(
-            name=name,
-            expected=expected,
-            actual=actual,
-            markers=list(markers)[:12],
-            outcome="passed" if passed else "failed",
-            at=now(),
-        )
-        observation.snapshot(
-            check=value, checks=(observation.values.get("checks", []) + [value])[-8:]
-        )
-        observation.send("event", "check", worker=observation.worker_name, **observation.values)
+def error_type(error):
+    """A short, fixed name of a failure for error.type: the HTTP status or the class name."""
+    status = getattr(error, "status_code", None)
+    if type(status) is int and 100 <= status <= 599:
+        return str(status)
+    return type(error).__name__
 
 
-def http_response(status, url, size):
-    observation = CURRENT.get()
-    if observation and observation.project == "upwork":
-        from .upwork.observations import public_page
+class Work:
+    """One page or file of the queue: its span, outcome and metrics."""
 
-        observation.snapshot(
-            http_status=status, effective_page=public_page(url), response_bytes=size
-        )
-        observation.send(
-            "event", "http_response", worker=observation.worker_name, **observation.values
-        )
+    def __init__(self, platform, task, span, started_ns):
+        self.labels = {"parser.platform": platform, "parser.task.kind": task["kind"]}
+        self.span = span
+        self.started_ns = started_ns
+        self.outcome = None
+        self.error = None
 
+    def saved(self, counts):
+        """The page was saved; counts as results.write gives them (seen, new, versions)."""
+        versions = int(counts.get("versions") or 0)
+        new = int(counts.get("new") or 0)
+        self.span.set_attribute("parser.records", int(counts.get("seen") or 0))
+        self.span.set_attribute("parser.records.new", new)
+        self.span.set_attribute("parser.versions", versions)
+        if "queued" in counts:
+            self.span.set_attribute("parser.queued", int(counts["queued"] or 0))
+        if versions:
+            RECORDS.add(versions, self.labels)
+        self.outcome = DONE if versions or new else UNCHANGED
 
-def task_error(error, *, status=None):
-    observation = CURRENT.get()
-    if observation and observation.project == "upwork":
-        from .upwork.observations import safe_reason
+    def file_saved(self, size):
+        self.span.set_attribute("parser.file.bytes", size)
+        self.outcome = DONE
 
-        with observation.lock:
-            # Zero in the transport means no response, not an actual HTTP status.
-            status = status if type(status) is int and 100 <= status <= 599 else None
-            value = dict(
-                at=now(),
-                reason=safe_reason(error),
-                error_type=type(error).__name__,
-                http_status=status,
-                page_context=observation.values.get("page_context"),
-                effective_page=observation.values.get("effective_page"),
-                response_bytes=observation.values.get("response_bytes"),
-                task_kind=observation.values.get("task_kind"),
-                task_id=observation.values.get("task_id"),
-                attempt=observation.values.get("attempt"),
-                cycle=observation.values.get("cycle"),
-                stage=observation.values.get("stage"),
-                check=observation.values.get("check"),
-                checks=observation.values.get("checks", []),
-            )
-            observation.snapshot(
-                http_status=status, last_errors=(observation.values["last_errors"] + [value])[-5:]
-            )
-            if observation.parent is not None:
-                with observation.parent.lock:
-                    observation.parent.snapshot(
-                        last_errors=(observation.parent.values["last_errors"] + [value])[-5:]
-                    )
+    def gateway_busy(self, error):
+        self.span.set_attribute("parser.wait.reason", "gateway_unavailable")
+        self.span.set_attribute("parser.wait.seconds", float(error.retry_after_seconds))
+        self.error = "GatewayBusy"
+        self.outcome = RETRY
+
+    def failed(self, error, message, status, *, gone, final):
+        if status:
+            self.span.set_attribute("http.response.status_code", status)
+        if gone:
+            self.outcome = UNAVAILABLE
+            return
+        self.error = error
+        self.outcome = FAILED if final else RETRY
+        self.span.set_attribute("error.type", error)
+        self.span.set_status(Status(StatusCode.ERROR, (message or error)[:300]))
+
+    def end(self):
+        outcome = self.outcome or FAILED
+        self.span.set_attribute("parser.outcome", outcome)
+        labels = {**self.labels, "parser.outcome": outcome}
+        TASK_TIME.record((time.time_ns() - self.started_ns) / 1e9, labels)
+        if self.error is not None:
+            labels["error.type"] = self.error
+        TASKS.add(1, labels)
 
 
 @contextmanager
-def waiting(reason, seconds):
-    observation = CURRENT.get()
-    if observation is None or observation.project != "upwork":
-        yield
-        return
-    # Wall time explains the schedule; the caller's monotonic clock owns actual sleeping.
-    from datetime import timedelta
+def work(platform, task, attempt, taken):
+    """Span ``collect page`` from the moment the task was taken; ``taken`` = (start ns, end ns).
 
-    started = datetime.now(timezone.utc)
-    wait = dict(
-        reason=reason,
-        seconds=seconds,
-        since=started.isoformat(),
-        next_at=(started + timedelta(seconds=seconds)).isoformat(),
-    )
-    with observation.lock:
-        previous = observation.values.get("stage", "сбор")
-        observation.snapshot(wait=wait)
-    context = observation.send("waiting", reason, worker=observation.worker_name)
-    try:
-        context.__enter__()
-    except Exception:
-        context = None
-    try:
-        yield
-    finally:
-        if context is not None:
-            try:
-                context.__exit__(None, None, None)
-            except Exception:
-                pass
-        observation.stage(previous, wait=None)
+    The take is known only after it returned a task, so its span is written afterwards with
+    its real times: a worker that finds nothing makes no trace.
+    """
+    name = "collect file" if task["kind"] == "media" else "collect page"
+    attributes = {
+        "parser.platform": platform,
+        "parser.task.kind": task["kind"],
+        "parser.task.attempt": attempt,
+        "url.full": task["url"],
+    }
+    with tracer.start_as_current_span(name, attributes=attributes, start_time=taken[0]) as span:
+        tracer.start_span("take task", start_time=taken[0]).end(end_time=taken[1])
+        current = Work(platform, task, span, taken[0])
+        try:
+            yield current
+        finally:
+            current.end()
+
+
+def step(name, **attributes):
+    """A step of the page: fetch page, parse page, save records, fetch file, save file."""
+    return tracer.start_as_current_span(name, attributes=attributes)
 
 
 @contextmanager
-def observe(project, command, publisher=None):
-    try:
-        observation = Observation(publisher or reporter(project), command, project)
-    except Exception:
-        # An absent SDK or collector cannot prevent the requested parser command.
-        yield None
-        return
-    token = CURRENT.set(observation)
-    observation.send("step", "сбор", worker=observation.worker_name, **observation.values)
-    try:
-        yield observation
-    except BaseException as error:
-        code = error.code if isinstance(error, SystemExit) else None
-        if isinstance(error, SystemExit) and code in (None, 0):
-            observation.send("done", worker=observation.worker_name, **observation.values)
-        else:
-            observation.send(
-                "failed", type(error).__name__, worker=observation.worker_name, **observation.values
-            )
-        raise
-    else:
-        observation.send("done", worker=observation.worker_name, **observation.values)
-    finally:
-        CURRENT.reset(token)
-        observation.send("close")
-
-
-def progress(result):
-    """Keep queue/domain counters separate from per-invocation acquisition totals."""
-    observation = CURRENT.get()
-    if observation is None or not isinstance(result, dict):
-        return
-    values = {}
-    for key in (
-        "status",
-        "complete",
-        "phase_complete",
-        "stop_reason",
-        "items_total",
-        "saved_gigs",
-        "failed_gigs",
-        "unavailable_gigs",
-        "pending_gigs",
-        "requests_this_invocation",
-        "details_this_invocation",
-        "observed_records",
+def waiting(platform, reason, seconds):
+    """Span ``wait gateway`` / ``wait queue`` and the wait metrics around a worker's sleep."""
+    name = "wait gateway" if reason == "gateway_unavailable" else "wait queue"
+    labels = {"parser.platform": platform, "parser.wait.reason": reason}
+    started = time.monotonic()
+    with tracer.start_as_current_span(
+        name, attributes={**labels, "parser.wait.seconds": float(seconds)}
     ):
-        value = result.get(key)
-        if value is None or type(value) in (bool, int, float):
-            if key in result:
-                values[key] = value
-        elif key == "status" and value in ("complete", "pending"):
-            values[key] = value
-        # stop_reason can contain provider text; retain only contract identifiers.
-        elif key == "stop_reason" and isinstance(value, str) and value.replace("_", "").isalnum():
-            values[key] = value[:80]
-    tasks = result.get("tasks")
-    if isinstance(tasks, dict):
-        for name in ("pending", "running", "done", "failed"):
-            if type(tasks.get(name, 0)) is int:
-                values["queue_" + name] = tasks.get(name, 0)
-    observation.snapshot(**values)
-
-
-def worker(stage):
-    """Observe a phase without replacing its return value or error semantics."""
-
-    def decorate(function):
-        if inspect.iscoroutinefunction(function):
-
-            @wraps(function)
-            async def asynchronous(*args, **kwargs):
-                observation = CURRENT.get()
-                if observation:
-                    observation.stage(stage)
-                result = await function(*args, **kwargs)
-                progress(result)
-                return result
-
-            return asynchronous
-
-        @wraps(function)
-        def synchronous(*args, **kwargs):
-            observation = CURRENT.get()
-            if observation:
-                observation.stage(stage)
-            result = function(*args, **kwargs)
-            progress(result)
-            return result
-
-        return synchronous
-
-    return decorate
-
-
-def http_request(function):
-    @wraps(function)
-    def wrapped(*args, **kwargs):
-        observation = CURRENT.get()
-        if observation is None:
-            return function(*args, **kwargs)
-        worker_id = "http:" + str(threading.get_ident())
-        started = time.monotonic()
-
-        def values(**extra):
-            with observation.lock:
-                return {**observation.values, "role": "http", **extra}
-
-        observation.send("step", "HTTP / ожидание маршрута", worker=worker_id, **values())
-        observation.add(requests=1)
         try:
-            result = function(*args, **kwargs)
-        except BaseException as error:
-            status = getattr(error, "status_code", None)
-            status = status if type(status) is int and 100 <= status <= 599 else None
-            observation.add(request_errors=1)
-            observation.send(
-                "failed",
-                type(error).__name__,
-                worker=worker_id,
-                **values(http_status=status),
-            )
-            raise
-        observation.add(bytes=len(result.body))
-        http_response(result.status, result.url, len(result.body))
-        observation.send(
-            "done",
-            worker=worker_id,
-            **values(
-                http_status=result.status,
-                response_bytes=len(result.body),
-                elapsed_seconds=round(time.monotonic() - started, 3),
-            ),
-        )
-        return result
-
-    return wrapped
-
-
-def committed(function):
-    @wraps(function)
-    def wrapped(*args, **kwargs):
-        result = function(*args, **kwargs)
-        observation = CURRENT.get()
-        if observation:
-            values = {"saves": 1}
-            # Store.finish(self, task, page, body) commits the complete Page.
-            if function.__name__ == "finish":
-                page = args[2] if len(args) > 2 else kwargs["page"]
-                values["saved_records"] = len(page.records)
-            observation.add(**values)
-            if observation.project == "upwork":
-                from .upwork.observations import saved_records
-
-                observation.snapshot(
-                    last_save=dict(
-                        at=now(),
-                        page_context=observation.values.get("page_context"),
-                        effective_page=observation.values.get("effective_page"),
-                        http_status=observation.values.get("http_status"),
-                        task_id=observation.values.get("task_id"),
-                        records=len(page.records) if function.__name__ == "finish" else None,
-                        record_sample=saved_records(page) if function.__name__ == "finish" else [],
-                        cycle=observation.values.get("cycle"),
-                    )
-                )
-            if observation.parent is not None and observation.project == "upwork":
-                observation.parent.snapshot(last_save=observation.values["last_save"])
-            observation.send("event", "saved", worker=observation.worker_name, **observation.values)
-        return result
-
-    return wrapped
-
-
-def failed_task(function):
-    @wraps(function)
-    def wrapped(*args, **kwargs):
-        result = function(*args, **kwargs)
-        observation = CURRENT.get()
-        if observation:
-            observation.add(task_errors=1)
-            observation.send(
-                "event",
-                "task_failed",
-                worker=observation.worker_name,
-                **{
-                    **observation.values,
-                    "http_status": kwargs.get("status_code") or None,
-                },
-            )
-        return result
-
-    return wrapped
-
-
-@contextmanager
-def use_observation(observation):
-    token = CURRENT.set(observation)
-    try:
-        yield
-    finally:
-        CURRENT.reset(token)
-
-
-@contextmanager
-def parallel_worker(parent, name):
-    """Separate page/error/save contexts; retain one publisher and aggregate counters."""
-    if parent is None:
-        yield None
-        return
-    observation = Observation(
-        parent.publisher, parent.values["command"], parent.project, worker_name=name, parent=parent
-    )
-    observation.values.update(role="queue_worker", cycle=parent.values.get("cycle"))
-    with use_observation(observation):
-        observation.stage("ожидание задания")
-        try:
-            yield observation
-        except BaseException as error:
-            observation.send("failed", type(error).__name__, worker=name, **observation.values)
-            raise
-        else:
-            if observation.values["task_errors"]:
-                observation.send("failed", "task_failed", worker=name, **observation.values)
-            else:
-                observation.send("done", worker=name, **observation.values)
+            yield
+        finally:
+            WAITS.add(1, labels)
+            WAIT_TIME.record(time.monotonic() - started, labels)

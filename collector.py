@@ -19,6 +19,7 @@ an incident and a restart. Stopping is killing the process (fl_curiosity.stop).
 from dataclasses import dataclass, field
 import gzip
 import hashlib
+import logging
 import os
 from pathlib import Path
 import threading
@@ -32,6 +33,7 @@ from .gateway import GatewayBusy, HTTPFailure, is_binary, pause_left
 from .model import ParseError
 from .results import (
     GONE_STATUSES,
+    connect,
     given_up,
     queue_add,
     queue_counts,
@@ -52,6 +54,7 @@ STATUS = "status.json"
 HEARTBEAT_SECONDS = 30
 TROUBLE_PAUSE = 5  # after an error around the queue (a locked database ...)
 RESTART_PAUSE = 30  # after a crash of the whole run
+log = logging.getLogger("fl_curiosity.collector")
 NEVER = 100 * 365 * 86400
 MEDIA = "media"
 EXTENSIONS = {
@@ -86,7 +89,7 @@ def follow_leads(kind, data, created):
 
 @dataclass(frozen=True)
 class Site:
-    name: str  # telemetry producer and log name
+    name: str  # parser.platform of the telemetry (service parser-<name>) and log name
     prepare: Callable  # prepare(database)
     kinds: object  # the platform's kinds module: BY_KIND, kind_of
     seeds: tuple  # URLs queued at every start (once)
@@ -132,9 +135,10 @@ def start(site, database):
 def save(site, database, task, body, now):
     """Parse a fetched page and save it with the pages it leads to; returns save counts."""
     kind = site.kinds.BY_KIND[task["kind"]]
-    data = kind.parse(body, task["url"])
+    with telemetry.step("parse page"):
+        data = kind.parse(body, task["url"])
     observed_at = utc(now).isoformat()
-    with transaction(database) as db:
+    with telemetry.step("save records"), transaction(database) as db:
         saved = dict(kind.save(db, data, observed_at))
         following = site.follow(kind, data, saved.pop("created", []))
         saved["queued"] = add(site, db, following.add, now)
@@ -159,7 +163,7 @@ def save_media(database, files, task, data, content_type, now):
     with transaction(database) as db:
         save_file(db, task["url"], digest, path.name, len(data), content_type, observed_at)
         queue_done(db, task["url"], now + NEVER, observed_at)
-    return {"bytes": len(data)}
+    return len(data)
 
 
 def incident(directory, task, error, status, body, headers, attempts, effective_url=None):
@@ -230,6 +234,7 @@ class Collector:
         self.busy = 0  # pages being worked on now; idle (for tests) only when none is
         self.budget = None
         self.until_idle = False
+        telemetry.watch_queue(self, site.name)
 
     def count(self, name):
         with self.lock:
@@ -238,6 +243,13 @@ class Collector:
     def run(self, *, max_requests=None, until_idle=False):
         """Work until stopped (or, for tests and probes, until idle or max_requests)."""
         start(self.site, self.database)
+        log.info(
+            "%s collector started: %d page workers, %d media workers, database %s",
+            self.site.name,
+            self.workers,
+            self.media_workers,
+            self.database,
+        )
         self.budget = max_requests
         self.until_idle = until_idle
         threads = [
@@ -268,19 +280,27 @@ class Collector:
         """status.json in the collector folder: the morning report reads its age as a pulse."""
         try:
             summary = self.summary()
-            telemetry.progress(summary)
             write_json(
                 self.directory / STATUS,
                 {"pid": os.getpid(), "updated_at": utc().isoformat(), **summary},
             )
         except Exception as error:  # a pulse never stops collection
             self.count("troubles")
+            log.warning("%s heartbeat failed: %s", self.site.name, error)
             trouble(self.directory, "heartbeat", error)
 
     def summary(self):
         with self.lock:
             totals = dict(self.totals)
         return {**totals, "tasks": queue_counts(self.database)}
+
+    def queue_sizes(self):
+        """{status: rows} of the queue, read-only (the telemetry gauge reads it every send)."""
+        db = connect(self.database, "ro")
+        try:
+            return dict(db.execute("SELECT status,count(*) FROM queue GROUP BY status"))
+        finally:
+            db.close()
 
     def work(self, kinds):
         while not self.stopping.is_set():
@@ -289,6 +309,7 @@ class Collector:
                     return
             except Exception as error:
                 self.count("troubles")
+                log.error("%s queue error, the worker pauses: %s", self.site.name, error)
                 trouble(self.directory, "queue", error)
                 self.stopping.wait(TROUBLE_PAUSE)
 
@@ -300,12 +321,15 @@ class Collector:
         left = pause_left()
         if left > 0:
             # The gateway said unavailable: every worker waits, none retries meanwhile.
-            self.stopping.wait(left)
+            with telemetry.waiting(self.site.name, "gateway_unavailable", left):
+                self.stopping.wait(left)
             return True
         with self.lock:
             self.busy += 1
         try:
+            taken = time.time_ns()
             task = queue_take(self.database, time.time(), kinds)
+            taken = (taken, time.time_ns())
         except Exception:
             with self.lock:
                 self.busy -= 1
@@ -326,7 +350,7 @@ class Collector:
             if self.budget is not None:
                 self.budget -= 1
         try:
-            self.one(task)
+            self.one(task, taken)
         finally:
             with self.lock:
                 self.busy -= 1
@@ -335,47 +359,87 @@ class Collector:
     def idle(self, kinds):
         ready = queue_next_ready(self.database, kinds)
         wait = IDLE_SLEEP_MAX if ready is None else ready - time.time()
-        self.stopping.wait(min(IDLE_SLEEP_MAX, max(1.0, wait)))
+        wait = min(IDLE_SLEEP_MAX, max(1.0, wait))
+        with telemetry.waiting(self.site.name, "queue_empty", wait):
+            self.stopping.wait(wait)
 
-    def one(self, task):
+    def one(self, task, taken=None):
         """Fetch and save one page or file; True when it was saved."""
+        taken = taken or (time.time_ns(), time.time_ns())
+        with telemetry.work(self.site.name, task, task["attempts"] + 1, taken) as work:
+            return self.attempt(task, work)
+
+    def attempt(self, task, work):
         body, status, headers, effective = None, 0, None, None
         try:
             if task["kind"] == MEDIA:
-                body, content_type = self.site.media(task["url"])
+                with telemetry.step("fetch file"):
+                    body, content_type = self.site.media(task["url"])
                 self.count("fetched")
-                save_media(self.database, self.files, task, body, content_type, time.time())
+                with telemetry.step("save file"):
+                    size = save_media(
+                        self.database, self.files, task, body, content_type, time.time()
+                    )
+                work.file_saved(size)
                 self.count("media")
                 return True
-            response = self.site.page(task["url"])
+            with telemetry.step("fetch page") as fetching:
+                response = self.site.page(task["url"])
+                fetching.set_attribute("http.response.status_code", response.status)
             body, status, headers = response.body, response.status, response.headers
             effective = response.url
             self.count("fetched")
-            save(self.site, self.database, task, body, time.time())
+            work.saved(save(self.site, self.database, task, body, time.time()))
         except GatewayBusy as error:
             # Nothing reached the site: the page waits the gateway's retry_after, no attempt
             # spent; step() holds every worker until the gateway's pause is over.
+            work.gateway_busy(error)
             queue_later(self.database, task["url"], time.time() + error.retry_after_seconds)
             return False
         except HTTPFailure as error:
             body = error.body if error.body is not None else body
             effective = error.url or effective
-            self.failed(task, str(error), error.status_code, body, error.headers, url=effective)
+            reason = telemetry.error_type(error)
+            self.failed(
+                work,
+                reason,
+                task,
+                str(error),
+                error.status_code,
+                body,
+                error.headers,
+                url=effective,
+            )
             return False
         except (ParseError, ValueError) as error:
             message = f"{type(error).__name__}: {error}"
-            self.failed(task, message, status, body, headers, url=effective)
+            reason = type(error).__name__
+            self.failed(work, reason, task, message, status, body, headers, url=effective)
             return False
         except Exception as error:
             message = type(error).__name__ + ": " + str(error)
-            self.failed(task, message, status, body, headers, error, url=effective)
+            reason = type(error).__name__
+            self.failed(work, reason, task, message, status, body, headers, error, url=effective)
             return False
         self.count("saved")
         return True
 
-    def failed(self, task, message, status, body, headers, error=None, *, url=None):
+    def failed(self, work, reason, task, message, status, body, headers, error=None, *, url=None):
+        """A page that did not work: queue it again (or give it up) and write the incident."""
         self.count("failed")
         attempts = queue_fail(self.database, task, message or "error", status, time.time())
+        gone = status in GONE_STATUSES
+        final = gone or given_up(attempts)
+        work.failed(reason, message, status, gone=gone, final=final)
+        if final and not gone:
+            log.warning(
+                "%s page given up after %d attempts: %s %s: %s",
+                self.site.name,
+                attempts,
+                task["kind"],
+                task["url"],
+                (message or "error")[:300],
+            )
         if error is not None:
             message += "\n" + "".join(traceback.format_exception(error)[-12:])
         if task["kind"] == MEDIA and body and is_binary(headers):
@@ -386,21 +450,23 @@ class Collector:
 def run_forever(collector, *, max_requests=None):
     """Run; a crash is an incident and a restart after a pause. A bounded run ends."""
     bounded = max_requests is not None
+    telemetry.show_logs()
     while True:
         try:
-            with telemetry.observe(
-                collector.site.name, f"fl_curiosity.{collector.site.name}.collect"
-            ):
-                result = collector.run(max_requests=max_requests, until_idle=bounded)
+            result = collector.run(max_requests=max_requests, until_idle=bounded)
         except KeyboardInterrupt:
             raise
         except Exception as error:
             trouble(collector.directory, "crash", error)
             if bounded:
                 raise
+            log.exception(
+                "%s collector crashed, restart in %d s", collector.site.name, RESTART_PAUSE
+            )
             time.sleep(RESTART_PAUSE)
             continue
         if bounded or collector.stopping.is_set():
             return result
         # Every worker returned without a stop: start them again.
+        log.warning("%s: every worker stopped, restart in %d s", collector.site.name, RESTART_PAUSE)
         time.sleep(RESTART_PAUSE)

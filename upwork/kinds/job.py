@@ -10,7 +10,6 @@ import re
 
 from bs4 import BeautifulSoup
 
-from ... import telemetry
 from ...kind import Kind
 from ...model import ParseError, Record
 from ...results import Ref, Seen
@@ -85,13 +84,6 @@ def read(soup, url):
         and not main.select_one('[data-test="job-title"], h1, h2')
         and text.splitlines()[:1] == ["This job is no longer available."]
     ):
-        telemetry.check(
-            "job_availability",
-            "available_job",
-            "no_longer_available",
-            markers=["This job is no longer available."],
-            passed=False,
-        )
         raise ParseError(JOB_UNAVAILABLE)
     description, contract = None, ""
     summary = re.search(r"(?m)^Summary\s*$", text)
