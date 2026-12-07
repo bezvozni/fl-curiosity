@@ -12,8 +12,8 @@ Order and refresh:
 - a done page is fetched again once its refresh time (REFRESH) has passed; a URL that is
   already queued is not reset by being found again, so a known gig waits for its refresh;
 - media files: the best variant of every gallery and portfolio item goes to the queue as
-  kind "media"; media workers download it from the CDN into fiverr-files/<sha256>.<ext>
-  beside the database and note it in files; a file is fetched once;
+  kind "media"; media workers download it from the CDN into downloads/fiverr/<sha256>.<ext>
+  beside the databases and note it in files; a file is fetched once;
 
     python -X utf8 -B run.py --module fl_curiosity.fiverr.collect --workers 4
 """

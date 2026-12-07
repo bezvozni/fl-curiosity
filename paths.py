@@ -46,8 +46,9 @@ FREELANCEHUNT_V2_WATCH = FREELANCEHUNT_DATA / "v2"
 # (upwork/collect.py). The catalogue and API files belong to the offline tools.
 UPWORK_DB = RESULTS_DIR / "upwork.sqlite"
 UPWORK_CATALOGUE_DB = RESULTS_DIR / "upwork-catalogue.sqlite"
-# Fiverr: the one database in the shared layout of results.py (entities, versions, links,
-# files, queue); downloaded media files lie beside it in fiverr-files (Ars, 2026-12-06).
+# Fiverr: the one database in the shared layout of results.py (tables, files, queue).
 FIVERR_DB = RESULTS_DIR / "fiverr.sqlite"
-FIVERR_FILES = RESULTS_DIR / "fiverr-files"
+# Downloaded files beside the databases, one folder per platform (Ars, 2026-12-06; issue #101).
+DOWNLOADS_DIR = RESULTS_DIR / "downloads"
+FIVERR_FILES = DOWNLOADS_DIR / "fiverr"
 FREELANCEHUNT_API_DB = RESULTS_DIR / "freelancehunt-api.sqlite"

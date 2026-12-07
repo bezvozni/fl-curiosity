@@ -49,7 +49,7 @@ class ReportTests(unittest.TestCase):
         upwork = built["platforms"]["upwork"]
         self.assertEqual(upwork["growth"]["job new"], 2)
         self.assertEqual(upwork["growth"]["job versions"], 1)
-        self.assertEqual(upwork["growth"]["job_card versions"], 2)
+        self.assertEqual(upwork["growth"]["job_card new"], 2)
         self.assertEqual(upwork["coverage"]["new_jobs"], 2)
         self.assertEqual(upwork["coverage"]["with_job_page"], 1)
         self.assertEqual(upwork["coverage"]["minutes_publish_to_found_median"], 2.0)

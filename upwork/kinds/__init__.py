@@ -3,7 +3,7 @@
 A module holds what is specific to its page: URL match, its parse (pure, no network),
 ``records(data)`` - the entities the page saw (no SQL; the shared layout is results.py), what
 it leads to and when a page is complete, ending with a KIND row. A new page is a new module
-here and one line below; a new entity kind is one line in db/core.py KINDS.
+here and one line below; a new entity is a table in db/schema.sql.
 """
 
 from . import category, directory, head, job, search

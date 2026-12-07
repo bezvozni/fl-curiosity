@@ -16,10 +16,18 @@
 
 Одна база `D:/coding-agents/earnings/upwork.sqlite` (`paths.UPWORK_DB`) в общем устройстве `../results.py`, как у Fiverr: результаты и очередь вместе. Прежние `upwork-orders.sqlite` (очередь `Store`, 36 ГБ), `upwork-v2.sqlite`, `upwork-project-details.sqlite` код не читает; их можно удалить.
 
-Виды сущностей: `job` — страница заказа по id Upwork (`~0…` из URL); новая версия только когда содержимое изменилось (сменилось число откликов, активность клиента и т. п.); закрытый или приватный заказ — версия `{"availability": ...}`, прежние версии остаются. `job_card` — карточка из выдачи, пишется один раз, когда заказ встретился впервые (Ars, 07.12.2026: заказ, который уже есть в базе, пропускаем). Последняя версия по одной строке на id:
+Таблицы с колонками ([ADR-0012](../docs/adr/0012-relational-results.md)). Схема и смысл каждой колонки описаны в `db/schema.sql`:
+- `job` и `job_version`: страница заказа по id Upwork (`~0…` из URL). Колонки: условия, бюджет в центах, уровень, категория, активность (отклики, интервью, приглашения), сведения о клиенте и требования. Новая версия пишется только при изменении (сменилось число откликов, активность клиента и т. п.). Закрытый или приватный заказ — версия с `availability` `no_longer_available` или `private`, прежние версии остаются.
+- Списки версии: `job_skill` (навыки) и `job_allowed_country` (страны, если заказ ограничен).
+- Справочники: `category`, `skill`.
+- `job_card`: первая карточка заказа в выдаче, пишется один раз (Ars, 07.12.2026: заказ, который уже есть в базе, пропускаем).
+
+Текущее состояние — одна строка на заказ:
 
 ```sql
-SELECT key, json_extract(data_json, '$.title'), json_extract(data_json, '$.availability') FROM job;
+SELECT job_id, title, contract_type, budget_cents, hourly_min_cents, experience_level,
+       proposals, client_country, client_spent_cents, published_at
+FROM job_current WHERE availability = 'available' ORDER BY published_at DESC;
 ```
 
 | Файл | Что делает |
@@ -30,7 +38,7 @@ SELECT key, json_extract(data_json, '$.title'), json_extract(data_json, '$.avail
 | `kinds/directory.py` | список публичных категорий (`/freelance-jobs/`); сам ничего не сохраняет |
 | `kinds/job.py` | страница заказа: JSON-LD, видимый текст, серверные подробности; закрытый и приватный заказ |
 | `kinds/__init__.py`, `../kind.py` | реестр `ENTITIES` и общий контракт `Kind`; образцы — `tests/fixtures/upwork/samples/` |
-| `db/core.py` | виды сущностей (`KINDS`); схема, версии и очередь — общие в `../results.py` |
+| `db/schema.sql`, `db/core.py` | таблицы Upwork с комментарием к каждой колонке; запись, версии и очередь — общие в `../results.py` |
 | `collect.py` | правила Upwork для общего сборщика: порядок, обновление, что за чем идёт |
 
 Правила сбора (`collect.py`):
@@ -42,7 +50,7 @@ SELECT key, json_extract(data_json, '$.title'), json_extract(data_json, '$.avail
 
 **Сырые страницы не храним (Ars, 05.12.2026).** Нужное берётся сразу; если чего-то не хватило, правим разбор.
 
-Новая страница: файл в `kinds/` по образцу `job.py`, строка в `ENTITIES`; новый вид сущности — строка в `KINDS`, таблицы не меняются. Проверка: `tests/upwork/test_database.py`.
+Новая страница: файл в `kinds/` по образцу `job.py`, строка в `ENTITIES`; новое поле — колонка в `db/schema.sql` и строка в `records`. Проверка: `tests/upwork/test_database.py`.
 
 ## Запуск
 

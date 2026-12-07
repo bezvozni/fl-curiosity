@@ -93,7 +93,9 @@ class CollectTest(Database):
         self.assertGreater(self.db.execute("SELECT count(*) FROM listing_page").fetchone()[0], 0)
         self.assertEqual(
             1,
-            self.db.execute("SELECT count(*) FROM gig WHERE data_json IS NOT NULL").fetchone()[0],
+            self.db.execute(
+                "SELECT count(*) FROM gig WHERE current_version_id IS NOT NULL"
+            ).fetchone()[0],
         )
         # Pages the listing and the gig lead to were queued; the fake site has none of them,
         # so each 404 ends its page for good and leaves an incident.

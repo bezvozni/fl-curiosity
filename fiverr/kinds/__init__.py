@@ -4,7 +4,7 @@ A module holds what is specific to its page: URL match, parse (on the shared dec
 parsing/page.py), ``records(data)`` - the entities and links the page saw (no SQL; the
 shared layout is results.py), what it leads to and when a page is complete, ending with a
 KIND row, plus the discovery call for the same page. A new page is a new module here, its URL
-rule in urls.py and one line below; a new entity kind is one line in db/core.py KINDS.
+rule in urls.py and one line below; a new entity is a table in db/schema.sql.
 """
 
 from . import directory, gig, listing, portfolio, reviews, seller, sitemap

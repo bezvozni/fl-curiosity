@@ -1,27 +1,29 @@
-"""One result database per platform, the same layout for every platform (issue #123).
+"""One result database per platform: relational tables of the site's entities, with versions.
 
-Ars, 2026-12-07: the databases start empty again, so their layout follows what collection
-taught us. A platform's file (``fiverr.sqlite`` ...) in the earnings root holds:
+Ars, 2026-12-07: the databases are read by people and by SQL agents looking for work, so every
+fact has a typed column with a plain name; no JSON blobs (issue #123, ADR-0011). A platform's
+file (``fiverr.sqlite`` ...) in the earnings root holds its own schema (``<platform>/db/
+schema.sql``) on this shared layout:
 
-- ``versions``: the only place with page data. One row per version of an entity, keyed by
-  (kind, the site's own id, observed_at). A new row is written only when the content
-  changed; an unchanged observation moves last_seen_at of the latest version. A rare
-  duplicate (two workers on one page) is harmless.
-- ``entities``: every entity seen, by (kind, site id): first and last seen, and which
-  version is the latest. An entity known only by its id (a gig on a listing card, a seller
-  by name) has a row here and no version.
-- ``links``: relations between entities (a review of a gig, a gig of a seller) and from an
-  entity to a media file (target kind ``file``, key = URL).
-- ``files``: media files downloaded by URL.
-- ``queue``: every page URL once. A worker takes a ready page and moves its ready_at on by
-  IN_WORK; there is no running state, owner or claim (Ars, 2026-12-07). A page that is done
-  waits for its refresh time; a page that failed waits a retry pause; 'failed' is final.
+- an entity (a gig, a seller, a job) is two tables: ``X`` - one row per site id (the primary
+  key), first_seen_at, last_seen_at and current_version_id - and ``X_version`` - one row per
+  version with every field as a column. A new version is written only when the content
+  changed (content_hash); an unchanged observation moves last_seen_at of the current
+  version. A rare duplicate (two workers on one page) is harmless (Ars, 2026-12-07);
+- lists of a version (packages, tags, skills ...) are tables keyed by version_id;
+- an entity known only by its id (a gig on a listing card) has a row in ``X`` and no version;
+- a table ``X`` without ``X_version`` keeps one row per id, written once (an Upwork search
+  card: a job already in the database is skipped, Ars 2026-12-07);
+- lookup tables (categories, skills, countries) are upserted by their primary key;
+- foreign keys are declared and enforced: a referenced entity gets its id row first;
+- ``X_current`` is a view with one row per id and its current version;
+- ``files``: media downloaded by URL; ``queue``: every page URL once. A worker takes a ready
+  page and moves its ready_at on by IN_WORK; there is no running state, owner or claim (Ars,
+  2026-12-07). A done page waits for its refresh; a failed one a retry pause; 'failed' is final.
 
-A kind module returns what it saw as ``Seen`` and ``Link`` items (``records(data)``); it
-writes no SQL. ``latest`` is a view of every entity's latest version, and each entity
-kind gets a view of the same name (``gig``, ``seller`` ...). Times are ISO 8601 UTC.
-There are no migrations: a database of another layout is refused and a new layout starts
-from an empty file.
+A kind module returns what its page saw as ``Ref`` and ``Seen`` items (``records(data)``); it
+writes no SQL. Money is integer cents with a currency code, times ISO 8601 UTC text. There are
+no migrations: a database of another layout is refused; a new layout starts from an empty file.
 """
 
 from contextlib import contextmanager
@@ -36,7 +38,7 @@ import time
 
 from . import instance
 
-LAYOUT = 3  # PRAGMA user_version of this layout
+LAYOUT = 4  # PRAGMA user_version of this layout
 # A taken page returns to the queue after this long if its worker never finished it.
 IN_WORK = 600
 # One retry rule for every page (Ars, 2026-12-06; ADR-0008): a failure waits 1 min, 5 min,
@@ -52,93 +54,30 @@ RETRY_PAUSES = (60, 300, 1800, 7200, 86400)
 GONE_STATUSES = (404, 410)
 NAME = re.compile(r"^[a-z][a-z0-9_]*$")
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS entities (
-    kind TEXT NOT NULL,
-    key TEXT NOT NULL,
-    first_seen_at TEXT NOT NULL,
-    last_seen_at TEXT NOT NULL,
-    version_at TEXT,
-    content_hash TEXT,
-    PRIMARY KEY(kind, key)
-) WITHOUT ROWID;
-
-CREATE TABLE IF NOT EXISTS versions (
-    kind TEXT NOT NULL,
-    key TEXT NOT NULL,
-    observed_at TEXT NOT NULL,
-    content_hash TEXT NOT NULL,
-    data_json TEXT NOT NULL CHECK(json_valid(data_json)),
-    last_seen_at TEXT NOT NULL,
-    PRIMARY KEY(kind, key, observed_at)
-) WITHOUT ROWID;
-
-CREATE TABLE IF NOT EXISTS links (
-    kind TEXT NOT NULL,
-    key TEXT NOT NULL,
-    rel TEXT NOT NULL,
-    target_kind TEXT NOT NULL,
-    target_key TEXT NOT NULL,
-    first_seen_at TEXT NOT NULL,
-    last_seen_at TEXT NOT NULL,
-    PRIMARY KEY(kind, key, rel, target_kind, target_key)
-) WITHOUT ROWID;
-
-CREATE INDEX IF NOT EXISTS links_target ON links(target_kind, target_key);
-
+SHARED = """
 CREATE TABLE IF NOT EXISTS files (
-    url TEXT PRIMARY KEY,
-    sha256 TEXT NOT NULL,
-    path TEXT NOT NULL,
+    url TEXT PRIMARY KEY,            -- the media URL as the site gives it
+    sha256 TEXT NOT NULL,            -- content hash; the file is <sha256>.<ext> beside the database
+    path TEXT NOT NULL,              -- file name in the platform's files folder
     bytes INTEGER NOT NULL,
     content_type TEXT NOT NULL,
-    downloaded_at TEXT NOT NULL
+    downloaded_at TEXT NOT NULL      -- ISO 8601 UTC
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS queue (
-    url TEXT PRIMARY KEY,
-    kind TEXT NOT NULL,
+    url TEXT PRIMARY KEY,            -- a page to collect
+    kind TEXT NOT NULL,              -- the page kind (kinds/<kind>.py)
     status TEXT NOT NULL CHECK(status IN ('pending','done','failed')),
     attempts INTEGER NOT NULL DEFAULT 0,
-    ready_at REAL NOT NULL,
-    error TEXT,
+    ready_at REAL NOT NULL,          -- unix time when the page may be taken
+    error TEXT,                      -- the last error of a pending or failed page
     added_at TEXT NOT NULL,
     done_at TEXT
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS queue_ready ON queue(kind, ready_at) WHERE status<>'failed';
-
-CREATE VIEW IF NOT EXISTS latest AS
-SELECT e.kind, e.key, e.first_seen_at, e.last_seen_at, v.observed_at, v.data_json
-FROM entities e LEFT JOIN versions v
-    ON v.kind=e.kind AND v.key=e.key AND v.observed_at=e.version_at;
 """
 
-TOUCH_ENTITY = """
-INSERT INTO entities(kind,key,first_seen_at,last_seen_at) VALUES(?,?,?,?)
-ON CONFLICT(kind,key) DO UPDATE SET
-    first_seen_at=min(entities.first_seen_at, excluded.first_seen_at),
-    last_seen_at=max(entities.last_seen_at, excluded.last_seen_at)
-"""
-TOUCH_VERSION = """
-UPDATE versions SET last_seen_at=max(last_seen_at, ?) WHERE kind=? AND key=? AND observed_at=?
-"""
-ADD_VERSION = """
-INSERT INTO versions(kind,key,observed_at,content_hash,data_json,last_seen_at)
-VALUES(?,?,?,?,?,?)
-ON CONFLICT(kind,key,observed_at) DO UPDATE SET
-    content_hash=excluded.content_hash, data_json=excluded.data_json
-"""
-MARK_LATEST = """
-UPDATE entities SET version_at=?, content_hash=?
-WHERE kind=? AND key=? AND coalesce(version_at,'')<=?
-"""
-ADD_LINK = """
-INSERT INTO links(kind,key,rel,target_kind,target_key,first_seen_at,last_seen_at)
-VALUES(?,?,?,?,?,?,?)
-ON CONFLICT(kind,key,rel,target_kind,target_key) DO UPDATE SET
-    last_seen_at=max(links.last_seen_at, excluded.last_seen_at)
-"""
 ADD_FILE = """
 INSERT INTO files(url,sha256,path,bytes,content_type,downloaded_at) VALUES(?,?,?,?,?,?)
 ON CONFLICT(url) DO UPDATE SET sha256=excluded.sha256, path=excluded.path,
@@ -163,37 +102,71 @@ QUEUE_FAIL = "UPDATE queue SET status=?,attempts=?,error=?,ready_at=? WHERE url=
 
 
 @dataclass(frozen=True)
-class Seen:
-    """An entity seen on a page: its kind, the site's id and, when the page has it, data.
+class Ref:
+    """A row of a lookup table (a category, a skill, a country), upserted by its primary key.
 
-    data None means the page only names the entity (a card, a link); it is noted in
-    entities without a version. once: data is kept only the first time the entity is seen
-    (an Upwork search card: a job already in the database is skipped, Ars 2026-12-07).
+    A column given as None keeps the value the table already has.
     """
 
-    kind: str
-    key: object
-    data: dict = None
-    once: bool = False
+    table: str
+    row: dict
 
 
 @dataclass(frozen=True)
-class Link:
-    """kind/key relates to target_kind/target_key as rel (target_kind 'file': a media URL)."""
+class Seen:
+    """An entity seen on a page: its table, the site's id and, when the page has them, fields.
 
-    kind: str
+    row: the columns of ``<table>_version`` (or of ``<table>`` itself when it has no version
+    table); lists: ``{list table: [rows]}`` of that version. row None means the page only names
+    the entity. once: fields are kept only the first time the entity is seen.
+    """
+
+    table: str
     key: object
-    rel: str
-    target_kind: str
-    target_key: object
+    row: dict = None
+    lists: dict = None
+    once: bool = False
+
+
+@dataclass
+class Table:
+    name: str
+    columns: tuple
+    key: tuple  # primary key columns
+    references: dict  # column -> (table, column)
+
+
+class Schema:
+    """The tables of an open database, read from SQLite itself."""
+
+    def __init__(self, db):
+        self.tables = {}
+        names = db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+        ).fetchall()
+        for (name,) in names:
+            info = db.execute(f'PRAGMA table_info("{name}")').fetchall()
+            columns = tuple(row[1] for row in info)
+            key = tuple(row[1] for row in sorted(info, key=lambda row: row[5]) if row[5])
+            references = {
+                row[3]: (row[2], row[4])
+                for row in db.execute(f'PRAGMA foreign_key_list("{name}")').fetchall()
+            }
+            self.tables[name] = Table(name, columns, key, references)
+
+    def entity(self, name):
+        table = self.tables.get(name)
+        if table is None or len(table.key) != 1:
+            raise ValueError(f"not an entity table: {name}")
+        return table
+
+    def is_entity(self, name):
+        table = self.tables.get(name)
+        return table is not None and "first_seen_at" in table.columns
 
 
 def utc(moment=None):
     return datetime.fromtimestamp(time.time() if moment is None else moment, timezone.utc)
-
-
-def encode(value):
-    return json.dumps(value, ensure_ascii=False)
 
 
 def content_hash(value):
@@ -212,16 +185,37 @@ def retry_pause(attempts):
 
 
 def connect(database, mode="rw"):
-    return sqlite3.connect(
-        Path(database).resolve().as_uri() + "?mode=" + mode, uri=True, timeout=60
-    )
+    db = sqlite3.connect(Path(database).resolve().as_uri() + "?mode=" + mode, uri=True, timeout=60)
+    db.execute("PRAGMA foreign_keys=ON")
+    return db
 
 
-def prepare(database, kinds=()):
-    """Create an empty database of this layout or open one; refuse any other content.
+def current_views(db):
+    """X_current for every entity X with X_version: one row per id, its current version."""
+    schema = Schema(db)
+    for name, table in schema.tables.items():
+        version = schema.tables.get(name + "_version")
+        if version is None or not schema.is_entity(name):
+            continue
+        key = table.key[0]
+        fields = [
+            f'v."{column}"'
+            for column in version.columns
+            if column not in (key, "version_id", "observed_at", "last_seen_at")
+        ]
+        extra = [f't."{column}"' for column in table.columns if column not in IDENTITY]
+        db.execute(
+            f'CREATE VIEW IF NOT EXISTS "{name}_current" AS SELECT '
+            + ", ".join(
+                [f't."{key}"', *extra[1:], "t.first_seen_at", "t.last_seen_at"]
+                + ["v.version_id", "v.observed_at AS version_at", *fields]
+            )
+            + f' FROM "{name}" t LEFT JOIN "{name}_version" v ON v.version_id=t.current_version_id'
+        )
 
-    kinds: entity kinds that get a view of their own name over ``latest``.
-    """
+
+def prepare(database, schema):
+    """Create an empty database with this platform schema (SQL text) or open one of it."""
     database = Path(database)
     instance.check_database(database)
     database.parent.mkdir(parents=True, exist_ok=True)
@@ -232,15 +226,8 @@ def prepare(database, kinds=()):
         if version != LAYOUT and (version or tables):
             raise ValueError(f"not a layout {LAYOUT} result database: {database}")
         db.execute("PRAGMA journal_mode=WAL")
-        db.executescript(SCHEMA)
-        for kind in kinds:
-            if not NAME.match(kind) or kind in ("latest", "entities", "versions", "links"):
-                raise ValueError(f"invalid entity kind name: {kind}")
-            db.execute(
-                f'CREATE VIEW IF NOT EXISTS "{kind}" AS '
-                f"SELECT key, first_seen_at, last_seen_at, observed_at, data_json "
-                f"FROM latest WHERE kind='{kind}'"
-            )
+        db.executescript(SHARED + schema)
+        current_views(db)
         db.execute(f"PRAGMA user_version={LAYOUT}")
         db.commit()
     finally:
@@ -260,62 +247,153 @@ def transaction(database):
         db.close()
 
 
-def seen(db, kind, key, data, observed_at, once=False):
-    """Note an entity; with data, add a version when it changed.
-
-    Returns (new, versioned): the entity was not in the database before; a version was added.
-    """
-    key = str(key)
-    latest = db.execute(
-        "SELECT version_at, content_hash FROM entities WHERE kind=? AND key=?", (kind, key)
-    ).fetchone()
-    db.execute(TOUCH_ENTITY, (kind, key, observed_at, observed_at))
-    if data is None or (once and latest is not None):
-        return latest is None, False
-    digest = content_hash(data)
-    if latest is not None and latest[1] == digest:
-        db.execute(TOUCH_VERSION, (observed_at, kind, key, latest[0]))
-        return False, False
-    db.execute(ADD_VERSION, (kind, key, observed_at, digest, encode(data), observed_at))
-    db.execute(MARK_LATEST, (observed_at, digest, kind, key, observed_at))
-    return latest is None, True
+IDENTITY = ("first_seen_at", "last_seen_at", "current_version_id")
+SCHEMAS = {}
 
 
-def link(db, item, observed_at):
+def schema_of(db):
+    path = db.execute("PRAGMA database_list").fetchone()[2]
+    if path not in SCHEMAS:
+        SCHEMAS[path] = Schema(db)
+    return SCHEMAS[path]
+
+
+def insert(db, table, row):
+    columns = list(row)
+    marks = ",".join("?" * len(columns))
+    names = ",".join(f'"{column}"' for column in columns)
+    return db.execute(
+        f'INSERT INTO "{table}"({names}) VALUES({marks})', [row[c] for c in columns]
+    ).lastrowid
+
+
+def referenced(db, schema, table, row, observed_at):
+    """Give every entity or lookup row this row refers to its id row, so the keys hold."""
+    for column, (target, target_column) in schema.tables[table].references.items():
+        value = row.get(column)
+        if value is None or target.endswith("_version"):
+            continue
+        if schema.is_entity(target):
+            db.execute(
+                f'INSERT OR IGNORE INTO "{target}"("{target_column}",first_seen_at,last_seen_at)'
+                " VALUES(?,?,?)",
+                (value, observed_at, observed_at),
+            )
+        else:
+            db.execute(f'INSERT OR IGNORE INTO "{target}"("{target_column}") VALUES(?)', (value,))
+
+
+def upsert(db, schema, item, observed_at):
+    table = schema.tables[item.table]
+    referenced(db, schema, item.table, item.row, observed_at)
+    columns = list(item.row)
+    names = ",".join(f'"{column}"' for column in columns)
+    keys = ",".join(f'"{column}"' for column in table.key)
+    updates = ",".join(
+        f'"{c}"=coalesce(excluded."{c}","{item.table}"."{c}")'
+        for c in columns
+        if c not in table.key
+    )
     db.execute(
-        ADD_LINK,
-        (
-            item.kind,
-            str(item.key),
-            item.rel,
-            item.target_kind,
-            str(item.target_key),
-            observed_at,
-            observed_at,
-        ),
+        f'INSERT INTO "{item.table}"({names}) VALUES({",".join("?" * len(columns))}) '
+        f"ON CONFLICT({keys}) DO " + (f"UPDATE SET {updates}" if updates else "NOTHING"),
+        [item.row[c] for c in columns],
     )
 
 
-def write(db, items, observed_at):
-    """Save what a page saw; returns counts {seen, new, versions, links}.
+def seen(db, schema, item, observed_at):
+    """Note an entity; with fields, add a version when they changed.
 
-    new counts entities the database did not have; their (kind, key) pairs are in
-    the order they were seen in the returned "created" list.
+    Returns (new, versioned): the entity was not in the database before; a version was added.
     """
-    counts = {"seen": 0, "new": 0, "versions": 0, "links": 0, "created": []}
+    table = schema.entity(item.table)
+    key = table.key[0]
+    current = db.execute(
+        (
+            f'SELECT current_version_id FROM "{item.table}" WHERE "{key}"=?'
+            if "current_version_id" in table.columns
+            else f'SELECT NULL FROM "{item.table}" WHERE "{key}"=?'
+        ),
+        (item.key,),
+    ).fetchone()
+    new = current is None
+    if new:
+        referenced(db, schema, item.table, {key: item.key}, observed_at)
+        insert(
+            db,
+            item.table,
+            {key: item.key, "first_seen_at": observed_at, "last_seen_at": observed_at},
+        )
+    else:
+        db.execute(
+            f'UPDATE "{item.table}" SET last_seen_at=max(last_seen_at,?) WHERE "{key}"=?',
+            (observed_at, item.key),
+        )
+    if item.row is None or (item.once and not new):
+        return new, False
+    version_table = item.table + "_version"
+    if version_table not in schema.tables:
+        referenced(db, schema, item.table, item.row, observed_at)
+        assignments = ",".join(f'"{column}"=?' for column in item.row)
+        db.execute(
+            f'UPDATE "{item.table}" SET {assignments} WHERE "{key}"=?',
+            [*item.row.values(), item.key],
+        )
+        return new, True
+    lists = item.lists or {}
+    digest = content_hash({"row": item.row, "lists": lists})
+    if current is not None and current[0] is not None:
+        last = db.execute(
+            f'SELECT content_hash FROM "{version_table}" WHERE version_id=?', (current[0],)
+        ).fetchone()
+        if last is not None and last[0] == digest:
+            db.execute(
+                f'UPDATE "{version_table}" SET last_seen_at=max(last_seen_at,?) WHERE version_id=?',
+                (observed_at, current[0]),
+            )
+            return new, False
+    referenced(db, schema, version_table, item.row, observed_at)
+    version_id = insert(
+        db,
+        version_table,
+        {
+            key: item.key,
+            "observed_at": observed_at,
+            "last_seen_at": observed_at,
+            "content_hash": digest,
+            **item.row,
+        },
+    )
+    for list_table, rows in lists.items():
+        for row in rows:
+            referenced(db, schema, list_table, row, observed_at)
+            insert(db, list_table, {"version_id": version_id, **row})
+    db.execute(
+        f'UPDATE "{item.table}" SET current_version_id=? WHERE "{key}"=?', (version_id, item.key)
+    )
+    return new, True
+
+
+def write(db, items, observed_at):
+    """Save what a page saw; returns counts {seen, new, versions, created}.
+
+    new counts entities the database did not have; their (table, key) pairs are in the
+    order they were seen in the returned "created" list.
+    """
+    schema = schema_of(db)
+    counts = {"seen": 0, "new": 0, "versions": 0, "created": []}
     for item in items:
-        if isinstance(item, Seen):
+        if isinstance(item, Ref):
+            upsert(db, schema, item, observed_at)
+        elif isinstance(item, Seen):
             counts["seen"] += 1
-            new, versioned = seen(db, item.kind, item.key, item.data, observed_at, item.once)
+            new, versioned = seen(db, schema, item, observed_at)
             counts["versions"] += int(versioned)
             if new:
                 counts["new"] += 1
-                counts["created"].append((item.kind, str(item.key)))
-        elif isinstance(item, Link):
-            link(db, item, observed_at)
-            counts["links"] += 1
+                counts["created"].append((item.table, str(item.key)))
         else:
-            raise TypeError(f"not a Seen or Link: {item!r}")
+            raise TypeError(f"not a Ref or Seen: {item!r}")
     return counts
 
 

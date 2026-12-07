@@ -1,29 +1,24 @@
-"""Card vs page discrepancies in the Upwork database (latest job_card vs latest job).
+"""Card vs page discrepancies in the Upwork database (the job's first card vs its current page).
 
-Read-only: the report opens the database with mode=ro and only selects. For every job id that
-has both a card snapshot and a page snapshot it compares the latest terms; HTML is rendered
-with html.escape only, never with unescaped database text.
+Read-only: the report opens the database with mode=ro and only selects. For every job that
+has both a card and a page version it compares the terms; HTML is rendered with html.escape
+only, never with unescaped database text.
 """
 
 import argparse
 import html
-import json
 from pathlib import Path
 import sqlite3
 
-TERMS = ("contract_model", "budget", "hourly_min", "hourly_max")
-
-
-def _latest(db, kind, job_id):
-    row = db.execute(
-        "SELECT data_json FROM latest WHERE kind=? AND key=? AND data_json IS NOT NULL",
-        (kind, job_id),
-    ).fetchone()
-    return json.loads(row[0]) if row else None
-
-
-def _terms(snapshot):
-    return {field: snapshot.get(field) for field in TERMS}
+TERMS = ("contract_type", "budget_cents", "hourly_min_cents", "hourly_max_cents")
+COMPARE = (
+    "SELECT c.job_id, "
+    + ", ".join(f"c.{field}" for field in TERMS)
+    + ", "
+    + ", ".join(f"j.{field}" for field in TERMS)
+    + " FROM job_card c JOIN job_current j ON j.job_id=c.job_id"
+    " WHERE j.version_id IS NOT NULL AND j.availability='available' ORDER BY c.job_id"
+)
 
 
 def _cell(value):
@@ -31,20 +26,11 @@ def _cell(value):
 
 
 def discrepancies(db):
-    """The job ids whose latest card terms differ from their latest page terms."""
-    ids = [
-        row[0]
-        for row in db.execute(
-            "SELECT key FROM versions WHERE kind='job_card' INTERSECT "
-            "SELECT key FROM versions WHERE kind='job' ORDER BY key"
-        )
-    ]
+    """The jobs whose first card terms differ from their current page terms."""
     result = []
-    for job_id in ids:
-        card = _latest(db, "job_card", job_id)
-        page = _latest(db, "job", job_id)
-        card_terms = _terms(card)
-        page_terms = _terms(page)
+    for row in db.execute(COMPARE):
+        card_terms = dict(zip(TERMS, row[1 : 1 + len(TERMS)]))
+        page_terms = dict(zip(TERMS, row[1 + len(TERMS) :]))
         differences = {
             field: (card_terms[field], page_terms[field])
             for field in TERMS
@@ -53,7 +39,7 @@ def discrepancies(db):
         if differences:
             result.append(
                 {
-                    "job_id": job_id,
+                    "job_id": row[0],
                     "card": card_terms,
                     "page": page_terms,
                     "differences": differences,
@@ -93,7 +79,7 @@ def render_html(rows):
 
 
 def report(database):
-    """The full HTML report for a v2 database, opened read-only."""
+    """The full HTML report for an Upwork database, opened read-only."""
     database = Path(database)
     db = sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True, timeout=30)
     try:

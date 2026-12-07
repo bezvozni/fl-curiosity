@@ -13,7 +13,7 @@ from bs4 import BeautifulSoup
 from ... import telemetry
 from ...kind import Kind
 from ...model import ParseError, Record
-from ...results import Seen
+from ...results import Ref, Seen
 from ..db.core import saving
 from ..fields import FIELD_VERSION, contract_terms, parse_dom_detail
 from ..nuxt import state, timestamp
@@ -246,12 +246,168 @@ def parse(body, url):
     }
 
 
+TIERS = {1: "entry", 2: "intermediate", 3: "expert"}
+TYPES = {1: "fixed", 2: "hourly"}
+# More allowed countries than this means "anywhere", not a restriction.
+WORLDWIDE = 100
+
+
+def cents(value):
+    """Dollars (number or numeric text) as integer cents; None stays None."""
+    if isinstance(value, dict):
+        value = value.get("amount")
+    if value is None or value == "":
+        return None
+    return round(float(value) * 100)
+
+
+def flag(value):
+    return None if value is None else int(bool(value))
+
+
+def experience(value):
+    if isinstance(value, int):
+        return TIERS.get(value)
+    if isinstance(value, str) and value.lower() in ("entry level", "entry"):
+        return "entry"
+    if isinstance(value, str) and value.lower() in ("intermediate", "expert"):
+        return value.lower()
+    return None
+
+
+def columns(data):
+    """job_version columns, lookup rows and lists of one available job page."""
+    page = data["data"]
+    server = page.get("server_detail") or {}
+    job = server.get("job") or {}
+    buyer = server.get("buyer") or {}
+    stats = buyer.get("stats") or {}
+    location = buyer.get("location") or {}
+    company = buyer.get("company") or {}
+    activity = job.get("clientActivity") or {}
+    rules = job.get("qualifications") or {}
+    budget = job.get("extendedBudgetInfo") or {}
+    seen = page.get("normalized") or {}
+    client = seen.get("client") or {}
+    client_more = seen.get("client_attributes") or {}
+    visible = seen.get("activity") or {}
+    ld = page.get("source") or {}
+    contract = TYPES.get(job.get("type")) or data["contract_model"]
+    category = job.get("category") or {}
+    group = job.get("categoryGroup") or {}
+    refs = []
+    if category.get("urlSlug"):
+        refs.append(
+            Ref(
+                "category",
+                {
+                    "category_slug": category["urlSlug"],
+                    "name": category.get("name"),
+                    "group_slug": group.get("urlSlug"),
+                    "group_name": group.get("name"),
+                },
+            )
+        )
+    sands = server.get("sands") or {}
+    skills = []
+    for item in [*(sands.get("ontologySkills") or []), *(sands.get("additionalSkills") or [])]:
+        uid = item.get("uid") or item.get("id")
+        if not uid or any(row["skill_uid"] == str(uid) for row in skills):
+            continue
+        refs.append(Ref("skill", {"skill_uid": str(uid), "name": item.get("name")}))
+        skills.append(
+            {"position": len(skills) + 1, "skill_uid": str(uid), "relevance": item.get("relevance")}
+        )
+    countries = (ld.get("applicantLocationRequirements") or {}).get("name") or []
+    if isinstance(countries, str):
+        countries = [countries]
+    # Upwork lists every country when the job is open worldwide: only a short list restricts.
+    if len(countries) > WORLDWIDE:
+        countries = []
+    spent = client.get("total_spent") or {}
+    extra = {
+        key: value
+        for key, value in {
+            "segmentation": [item.get("label") for item in job.get("segmentationData") or []],
+            "tools": job.get("tools"),
+            "deliverables": job.get("deliverables"),
+            "deadline": job.get("deadline"),
+            "screening_questions": seen.get("screening_questions_raw"),
+            "preferred_qualifications": seen.get("preferred_qualifications_raw"),
+        }.items()
+        if value
+    }
+    row = {
+        "availability": "available",
+        "url": data["url"],
+        "job_uid": int(job["uid"]) if str(job.get("uid") or "").isdigit() else None,
+        "title": data["title"],
+        "description": data["description"],
+        "posted_at": job.get("postedOn") or ld.get("datePosted"),
+        "published_at": job.get("publishTime") or data["published_at"],
+        "renewed": flag(job.get("wasRenewed")),
+        "contract_type": contract,
+        "budget_cents": (
+            cents(job.get("budget")) if contract == "fixed" and job.get("budget") else None
+        )
+        or (cents(data["budget"]) if contract == "fixed" else None),
+        "hourly_min_cents": cents(budget.get("hourlyBudgetMin")) or cents(data["hourly_min"]),
+        "hourly_max_cents": cents(budget.get("hourlyBudgetMax")) or cents(data["hourly_max"]),
+        "currency": (job.get("budget") or {}).get("currencyCode") or "USD",
+        "duration_label": job.get("durationLabel")
+        or (job.get("engagementDuration") or {}).get("label"),
+        "duration_weeks": (job.get("engagementDuration") or {}).get("weeks"),
+        "workload": job.get("workload"),
+        "experience_level": experience(job.get("contractorTier"))
+        or experience((seen.get("contract_attributes") or {}).get("experience_level")),
+        "positions_to_hire": job.get("numberOfPositionsToHire"),
+        "contract_to_hire": flag(job.get("isContractToHire")),
+        "category_slug": category.get("urlSlug"),
+        "occupation": (sands.get("occupation") or {}).get("prefLabel"),
+        "proposals": activity.get("totalApplicants"),
+        "proposals_range": visible.get("proposals"),
+        "interviewing": activity.get("totalInvitedToInterview", visible.get("interviewing")),
+        "invites_sent": activity.get("invitationsSent", visible.get("invites_sent")),
+        "unanswered_invites": activity.get("unansweredInvites", visible.get("unanswered_invites")),
+        "hired": activity.get("totalHired", visible.get("job_hires")),
+        "client_last_active_at": activity.get("lastBuyerActivity"),
+        "client_country": location.get("country"),
+        "client_city": location.get("city"),
+        "client_timezone": location.get("countryTimezone"),
+        "client_payment_verified": flag(
+            buyer.get("isPaymentMethodVerified", client.get("payment_verified"))
+        ),
+        "client_phone_verified": flag(server.get("isPhoneVerified")),
+        "client_spent_cents": cents(stats.get("totalCharges")) or cents(spent.get("value")),
+        "client_rating": stats.get("score", client.get("rating")),
+        "client_reviews": stats.get("feedbackCount"),
+        "client_hires": stats.get("totalJobsWithHires", client.get("total_hires")),
+        "client_active_hires": stats.get("activeAssignmentsCount", client_more.get("active_hires")),
+        "client_member_since": company.get("contractDate") or client_more.get("member_since_raw"),
+        "client_company_size": (company.get("profile") or {}).get("size"),
+        "client_industry": (company.get("profile") or {}).get("industry") or None,
+        "client_is_enterprise": flag(buyer.get("isEnterprise")),
+        "client_is_top": flag(buyer.get("isTopClient")),
+        "min_job_success_score": rules.get("minJobSuccessScore"),
+        "min_hours": rules.get("minOdeskHours"),
+        "english_level": rules.get("prefEnglishSkill"),
+        "rising_talent": flag(rules.get("risingTalent")),
+        "portfolio_required": flag(rules.get("shouldHavePortfolio")),
+        "raw_tail": json.dumps(extra, ensure_ascii=False, sort_keys=True) if extra else None,
+    }
+    lists = {
+        "job_skill": skills,
+        "job_allowed_country": [{"country": name} for name in dict.fromkeys(countries)],
+    }
+    return refs, row, lists
+
+
 def records(data):
     if data["availability"] != "available":
-        return [
-            Seen("job", data["job_id"], {"url": data["url"], "availability": data["availability"]})
-        ]
-    return [Seen("job", data["job_id"], data)]
+        row = {"availability": data["availability"], "url": data["url"]}
+        return [Seen("job", data["job_id"], row)]
+    refs, row, lists = columns(data)
+    return [*refs, Seen("job", data["job_id"], row, lists)]
 
 
 save = saving(records)
