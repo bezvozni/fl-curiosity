@@ -45,10 +45,15 @@ from . import instance, paths, telemetry
 
 DEFAULT_GATEWAY_URL = "http://127.0.0.1:18890"
 FETCH_TIMEOUT = 600
-# The wait when an unavailable answer names no retry_after (or the gateway does not answer).
-BUSY_PAUSE = 60
-# Each unavailable answer of the gateway, one JSON line: time UTC, error and retry_after (the
-# gateway asked for these to match them with its own events; no URL, no body).
+# The wait when an unavailable answer names no retry_after (or the gateway does not answer):
+# it grows with each such answer in a row, 30 s, 60 s, 120 s, ... up to 5 min, and starts
+# again after the next page (gateway, 2026-12-07: e.g. resource_target_rejected, no session
+# the site accepts yet; the gateway cannot know when a route will pass).
+BUSY_PAUSE = 30
+BUSY_PAUSE_MAX = 300
+# Each unavailable answer of the gateway, one JSON line: time UTC, error, retry_after, the
+# gateway's HTTP code and its answer (the gateway asked for these to match them with its own
+# events; no URL, no page body: a site's own 400 comes as a page and is never logged here).
 UNAVAILABLE_LOG = paths.DATA_DIR / "gateway-unavailable.jsonl"
 
 
@@ -152,7 +157,8 @@ def refusal(status, answer):
             retry_after = None
         error = GatewayBusy(code, retry_after, answered=True)
         # For the 503 log: the gateway's own error answer (no page body is in it), cut short.
-        error.answer = {"status": status, **answer}
+        # http_status is the gateway's own HTTP code; a "status" inside the answer is not it.
+        error.answer = {**answer, "http_status": status}
         return error
     if status == 400:
         return GatewayRejected("Gateway rejected: " + code, status_code=0)
@@ -192,10 +198,24 @@ def pause_left():
         return max(0.0, paused_until - time.time())
 
 
+busy_in_row = 0
+
+
 def pause(error):
-    global paused_until
+    """Pause every worker; without the gateway's retry_after the pause grows (BUSY_PAUSE)."""
+    global paused_until, busy_in_row
     with PAUSE_LOCK:
+        if error.retry_after is None:
+            error.retry_after_seconds = min(BUSY_PAUSE_MAX, BUSY_PAUSE * 2**busy_in_row)
+            busy_in_row += 1
         paused_until = max(paused_until, time.time() + error.retry_after_seconds)
+
+
+def served():
+    """A page came back: the next pause without retry_after starts short again."""
+    global busy_in_row
+    with PAUSE_LOCK:
+        busy_in_row = 0
 
 
 def note_unavailable(url, error):
@@ -207,10 +227,9 @@ def note_unavailable(url, error):
         "site": urlsplit(url).hostname,
     }
     answer = getattr(error, "answer", None) or {}
-    line["status"] = answer.get("status")
-    if not answer.get("error"):
-        # No error name: keep what the gateway did say, to show it to its owner.
-        line["answer"] = json.dumps(answer, ensure_ascii=False)[:500]
+    line["http_status"] = answer.get("http_status")
+    # The gateway's whole answer, cut short, to show it to its owner as it was.
+    line["answer"] = json.dumps(answer, ensure_ascii=False)[:500]
     try:
         UNAVAILABLE_LOG.parent.mkdir(parents=True, exist_ok=True)
         with open(UNAVAILABLE_LOG, "a", encoding="utf-8") as log:
@@ -244,6 +263,7 @@ def fetch(url, *, key=None, headers=None):
         raise
     if not isinstance(page, dict) or type(page.get("status")) is not int:
         raise GatewayBusy("invalid_gateway_answer")
+    served()
     if "content_base64" in page:
         body = base64.b64decode(page["content_base64"])
     else:

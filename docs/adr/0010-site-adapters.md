@@ -36,3 +36,5 @@
 - `tests/upwork/test_fetch.py` — адаптер Upwork: приватный заказ, переход за пределы сайта, публичные причины.
 - `tests/freelancehunt/test_collect.py` (до ADR-0013: tests/freelancehunt/test_http.py) — raw-шот Freelancehunt поверх подменного адаптера (`get`, `reviews`, `file`, `youtube`).
 - `tests/fiverr/test_collect.py` — сборщик Fiverr с подменными `page` и `media`.
+
+Обновление 07.12.2026 (ответ сессии шлюза): без `retry_after` пауза растёт 30 с → 60 с → 120 с… до 5 мин и сбрасывается после первой страницы (`gateway.BUSY_PAUSE`, `BUSY_PAUSE_MAX`). В журнале 503 код шлюза — `http_status`; поле `status` внутри ответа шлюза его больше не подменяет. Проверка: `tests/core/test_gateway.py`.
