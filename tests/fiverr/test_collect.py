@@ -1,11 +1,13 @@
 """Fiverr collector on one database: queue, refresh, retries and incidents, offline."""
 
+import gzip
 import json
 from pathlib import Path
 import sqlite3
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 from fl_curiosity import collector as shared
 from fl_curiosity.fiverr import collect, fetch
@@ -50,6 +52,12 @@ class Site:
         if url in self.pages:
             return Response(200, url, self.pages[url], {"content-type": "text/html"})
         raise HTTPFailure("HTTP 404", body=b"gone", status_code=404)
+
+
+class _Adapter:
+    def __init__(self, get):
+        self.get = get
+        self.requests = []
 
 
 class Database(unittest.TestCase):
@@ -153,6 +161,37 @@ class CollectTest(Database):
         taken = queue_take(self.database, time.time(), ("gig",))
         self.assertEqual(GIG, taken["url"])
         self.assertEqual(old, queue_take(self.database, time.time(), ("gig",))["url"])
+
+    def test_a_portfolio_404_is_a_seller_without_a_portfolio(self):
+        # Issue #143: the portfolio API's 404 is the fact "no portfolio", saved as data;
+        # no incident, no retry.
+        url = "https://www.fiverr.com/portfolio/api/sellers/user134/portfolio"
+        self.queue(url)
+        with patch.object(fetch, "fetch", side_effect=HTTPFailure("HTTP 404", status_code=404)):
+            self.run_site(_Adapter(fetch.get))
+        self.assertEqual("done", self.row(url)[0])
+        self.assertEqual(
+            [("user134", 0, 0)],
+            self.db.execute(
+                "SELECT username, has_portfolio, projects FROM seller_portfolio"
+            ).fetchall(),
+        )
+        self.assertFalse((self.root / "state" / "incidents").exists())
+        # A real portfolio index notes the seller's projects.
+        sample = json.loads(
+            (FIXTURES / "fiverr/samples/portfolio-cosmetics.json").read_text(encoding="utf-8")
+        )
+        data = BY_KIND["portfolio"].parse(
+            gzip.decompress((FIXTURES / sample["body"]).read_bytes()), sample["url"]
+        )
+        with transaction(self.database) as db:
+            BY_KIND["portfolio"].save(db, data, "2026-12-07T15:00:00+00:00")
+        self.assertEqual(
+            (1, 17),
+            self.db.execute(
+                "SELECT has_portfolio, projects FROM seller_portfolio WHERE username='user053'"
+            ).fetchone(),
+        )
 
     def count(self, table):
         return self.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]

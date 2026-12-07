@@ -14,7 +14,7 @@
 |---|---|---|---|---|---|---|---|---|
 | `directory` | [fiverr/kinds/directory.py](../fiverr/kinds/directory.py) | `listing` | — | — | — | — | `listing` | 1 |
 | `sitemap` | [fiverr/kinds/sitemap.py](../fiverr/kinds/sitemap.py) | `listing` | — | — | — | — | `seller` | 1 |
-| `portfolio` | [fiverr/kinds/portfolio.py](../fiverr/kinds/portfolio.py) | `detail` | `portfolio_project` | — | `portfolio_industry`, `portfolio_item` | `industry` | `portfolio` | 1 |
+| `portfolio` | [fiverr/kinds/portfolio.py](../fiverr/kinds/portfolio.py) | `detail` | `portfolio_project`, `seller_portfolio` | — | `portfolio_industry`, `portfolio_item` | `industry` | `portfolio` | 1 |
 | `reviews` | [fiverr/kinds/reviews.py](../fiverr/kinds/reviews.py) | `detail` | `review` | — | — | — | `reviews` | 1 |
 | `listing` | [fiverr/kinds/listing.py](../fiverr/kinds/listing.py) | `listing` | `listing_page` | — | `listing_page_gig` | `category`, `nested_subcategory`, `subcategory` | `gig`, `listing` | 1 |
 | `gig` | [fiverr/kinds/gig.py](../fiverr/kinds/gig.py) | `detail` | `gig` | — | `gig_attribute`, `gig_faq`, `gig_media`, `gig_package`, `gig_package_feature`, `gig_tag` | `category`, `subcategory`, `tag` | `seller` | 1 |
@@ -56,6 +56,7 @@
 | `gig_media` | version_id, position, scope, url |
 | `review` | review_id, first_seen_at, last_seen_at, current_version_id |
 | `review_version` | version_id, review_id, observed_at, last_seen_at, content_hash, gig_id, reviewer, reviewer_country_code, reviewer_country, rating, comment, comment_language, created_at, order_price_range, order_price_max_cents, order_days, repeat_buyer, business_buyer, cancelled_order, has_work_sample, seller_response, seller_response_at |
+| `seller_portfolio` | username, first_seen_at, last_seen_at, has_portfolio, projects |
 | `portfolio_project` | project_id, first_seen_at, last_seen_at, current_version_id |
 | `portfolio_project_version` | version_id, project_id, observed_at, last_seen_at, content_hash, seller_username, title, description, source, price_cents, duration, started_at, subcategory_id, items |
 | `portfolio_item` | version_id, position, item_id, content_type, preview_url, media_url, width, height |

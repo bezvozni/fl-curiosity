@@ -277,6 +277,14 @@ CREATE INDEX IF NOT EXISTS review_version_gig ON review_version(gig_id);
 
 -- Portfolio.
 
+CREATE TABLE IF NOT EXISTS seller_portfolio (
+    username TEXT PRIMARY KEY REFERENCES seller(username),
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,            -- last read of the seller's portfolio API
+    has_portfolio INTEGER,                 -- 0: the API answered 404, the seller has none
+    projects INTEGER                       -- projects the portfolio reports; 0 without one
+);
+
 CREATE TABLE IF NOT EXISTS portfolio_project (
     project_id TEXT PRIMARY KEY,
     first_seen_at TEXT NOT NULL,

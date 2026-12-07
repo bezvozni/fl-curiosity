@@ -9,15 +9,22 @@ must look like.
 from urllib.parse import urlsplit
 
 from ..files import download
-from ..gateway import HTTPFailure, fetch
-from .urls import DOMAINS
+from ..gateway import HTTPFailure, Response, fetch
+from .urls import DOMAINS, NO_PORTFOLIO, portfolio_index
 
 MEDIA_HOSTS = ("fiverr-res.cloudinary.com",)
 
 
 def get(url):
     """One Fiverr page or API answer; HTTPFailure for an error status or a foreign redirect."""
-    response = fetch(url)
+    try:
+        response = fetch(url)
+    except HTTPFailure as error:
+        # The portfolio API answers 404 for a seller without a portfolio (seen 07.12.2026):
+        # the seller's answer "no portfolio", a fact to save, not a failure.
+        if error.status_code == 404 and portfolio_index(url):
+            return Response(status=404, url=error.url or url, body=NO_PORTFOLIO, headers={})
+        raise
     if urlsplit(response.url).hostname not in DOMAINS:
         raise HTTPFailure(
             "Redirect outside Fiverr", body=response.body, status_code=302, url=response.url
