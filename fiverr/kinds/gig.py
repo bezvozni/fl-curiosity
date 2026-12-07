@@ -65,7 +65,12 @@ def page_fields(payload):
     stars = reviews.get("star_summary") or {}
     attributes = []
     for attribute in (payload.get("description") or {}).get("metadataAttributes") or []:
+        if not isinstance(attribute, dict):
+            continue
         for option in attribute.get("options") or []:
+            # Fiverr leaves null options in the list (seen 07.12.2026): skip them.
+            if not isinstance(option, dict):
+                continue
             if attribute.get("name") and option.get("value") is not None:
                 attributes.append(
                     {

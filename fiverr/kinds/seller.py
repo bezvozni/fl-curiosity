@@ -1,4 +1,4 @@
-"""Seller profile: the seller's data and the gigs the profile declares in gigsData.
+"""Seller profile: the seller's data and the gigs the profile declares (gigsData, or gigs).
 
 Each gig page leads here; the profile leads to its gigs and to the first page of all the
 seller's reviews (kinds/reviews.py). Review and navigation links are never taken as gigs.
@@ -11,9 +11,10 @@ from urllib.parse import urlsplit
 from ...model import ParseError
 from ...results import Ref, Seen
 from ..db.core import saving
-from ..discovery import DiscoveryResult, Gig, decode, native_id, unique_gigs
+from ..discovery import DiscoveryResult, Gig, native_id, unique_gigs
+from ..parsing.page import _decode
 from ...kind import Kind
-from ..urls import gig_url, seller_reviews_url, seller_url
+from ..urls import gig_url, public_url, seller_reviews_url, seller_url
 
 
 def matches(url):
@@ -24,11 +25,32 @@ def matches(url):
     return True
 
 
+def decode(body, url):
+    """The profile's server JSON; the page must be this seller's.
+
+    An agency owner's profile redirects to /agencies/<slug> (seen 07.12.2026): that page is
+    still the requested seller when its username says so, and lists the gigs in "gigs".
+    """
+    if isinstance(body, dict):
+        return body
+    data, _, canonical = _decode(body)
+    path = urlsplit(public_url(canonical)).path if canonical else None
+    if path and path != urlsplit(public_url(url)).path:
+        username = urlsplit(url).path.strip("/").casefold()
+        user = (data.get("seller") or {}).get("user") or {}
+        names = {str(data.get("username") or "").casefold(), str(user.get("name") or "").casefold()}
+        if not path.startswith("/agencies/") or username not in names:
+            raise ParseError("discovery_document_identity_mismatch")
+    return data
+
+
 def parse(body, url):
     url = seller_url(url)
     data = decode(body, url)
     seller = data.get("seller")
     rows = data.get("gigsData")
+    if rows is None:
+        rows = data.get("gigs")
     if (
         not isinstance(seller, dict)
         or not isinstance(seller.get("user"), dict)
@@ -48,7 +70,7 @@ def parse(body, url):
             raise ParseError("discovery_invalid_seller_gig_title")
         gigs.append(
             {
-                "gig_id": native_id(row.get("gig_id")),
+                "gig_id": native_id(row.get("gig_id", row.get("id"))),
                 "url": target,
                 "title": title,
                 "evidence": f"gigsData[{index}]",

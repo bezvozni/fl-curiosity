@@ -26,7 +26,7 @@
 - **`reviews`** — Seller reviews API: every review of a seller, all gigs, one page after another.
 - **`listing`** — Category and search listings: the gigs of a page in order, the result count, next page.
 - **`gig`** — Gig page: the gig, its seller block, categories, published reviews and media URLs.
-- **`seller`** — Seller profile: the seller's data and the gigs the profile declares in gigsData.
+- **`seller`** — Seller profile: the seller's data and the gigs the profile declares (gigsData, or gigs).
 
 ## Таблицы
 
