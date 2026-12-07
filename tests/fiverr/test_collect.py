@@ -158,31 +158,36 @@ class CollectTest(Database):
         )
         self.assertIsNotNone(record["body_file"])
 
-    def test_gig_shown_as_its_category_and_seller_turned_agency_are_final(self):
-        # Observed 07.12.2026: Fiverr answers 200 with another page's canonical.
-        def page(canonical):
-            return (
-                f'<link rel="canonical" href="https://www.fiverr.com{canonical}">'
-                '<script id="perseus-initial-props">{}</script>'
-            ).encode()
+    def test_an_unexpected_page_is_retried_then_given_up_with_both_urls(self):
+        # A gig that now opens its category page (observed 07.12.2026): no special case, the
+        # one rule retries it after every pause, then gives it up; collection goes on.
+        moved = "https://www.fiverr.com/categories/business/business-tips"
+        body = (
+            f'<link rel="canonical" href="{moved}">'
+            '<script id="perseus-initial-props">{}</script>'
+        ).encode()
 
-        self.queue(GIG, SELLER)
-        site = Site(
-            {
-                GIG: page("/categories/business/business-tips"),
-                SELLER: page("/agencies/arcticweb"),
-            }
-        )
-        self.run_site(site)
-        self.assertEqual(
-            ("failed", 1, "ParseError: fiverr_gig_unavailable"),
-            self.row(GIG)[:2] + self.row(GIG)[3:],
-        )
-        self.assertEqual(
-            ("failed", 1, "ParseError: fiverr_seller_is_agency"),
-            self.row(SELLER)[:2] + self.row(SELLER)[3:],
-        )
-        self.assertEqual(2, len(list((self.root / "state" / "incidents").glob("*.json"))))
+        class Moved(Site):
+            def get(self, url):
+                response = super().get(url)
+                response.url = moved
+                return response
+
+        self.queue(GIG)
+        for attempt in range(1, len(RETRY_PAUSES) + 2):
+            self.db.execute("UPDATE queue SET ready_at=0 WHERE url=?", (GIG,))
+            self.db.commit()
+            self.run_site(Moved({GIG: body}))
+            status, attempts, _, _ = self.row(GIG)
+            self.assertEqual(attempt, attempts)
+            self.assertEqual("failed" if attempt > len(RETRY_PAUSES) else "pending", status)
+        records = [
+            json.loads(path.read_text(encoding="utf-8"))
+            for path in sorted((self.root / "state" / "incidents").glob("*.json"))
+        ]
+        self.assertEqual(len(RETRY_PAUSES) + 1, len(records))
+        self.assertEqual((GIG, moved), (records[-1]["url"], records[-1]["effective_url"]))
+        self.assertEqual([False] * len(RETRY_PAUSES) + [True], [r["given_up"] for r in records])
 
     def test_busy_gateway_spends_no_attempt(self):
         self.queue(GIG)

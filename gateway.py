@@ -64,11 +64,13 @@ class GatewayBusy(Exception):
 class HTTPFailure(RuntimeError):
     """The site answered with an error, or the gateway gave up on this page for good."""
 
-    def __init__(self, message, *, body=None, status_code=0, headers=None):
+    def __init__(self, message, *, body=None, status_code=0, headers=None, url=None):
         super().__init__(message)
         self.body = body
         self.status_code = status_code
         self.headers = dict(headers or {})
+        # Where the answer came from after redirects, for the incident (None: no answer).
+        self.url = url
 
 
 class GatewayRejected(HTTPFailure):
@@ -160,7 +162,9 @@ def checked(status, url, body, headers, route=None, replaced=False):
     """A Response for 2xx; HTTPFailure with the page for anything else."""
     telemetry.check("http_status", "200..299", status, passed=200 <= status < 300)
     if not 200 <= status < 300:
-        raise HTTPFailure("HTTP " + str(status), body=body, status_code=status, headers=headers)
+        raise HTTPFailure(
+            "HTTP " + str(status), body=body, status_code=status, headers=headers, url=url
+        )
     return Response(
         status=status, url=url, body=body, headers=headers, route=route, replaced=replaced
     )

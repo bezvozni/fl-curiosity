@@ -4,13 +4,10 @@ Parsing uses the shared decoder and gig model in parsing/page.py (every Fiverr p
 the same perseus JSON). Also the discovery call for related gigs on the same page.
 """
 
-from urllib.parse import urlsplit
-
 from ...model import ParseError
 from ...snapshots import content_hash, encode
 from ..db.core import category, media_urls, seller_data, seller_name, snapshot
 from ..discovery import (
-    GIG_UNAVAILABLE,
     DiscoveryResult,
     Followup,
     Gig,
@@ -61,9 +58,6 @@ def matches(url):
 def parse(body, url):
     try:
         data, soup, canonical = _decode(body)
-        if canonical and urlsplit(page_url(canonical)).path.startswith("/categories/"):
-            # Fiverr serves a removed or paused gig as its category page (HTTP 200).
-            raise ParseError(GIG_UNAVAILABLE)
         if canonical and page_url(canonical) != page_url(url):
             raise ParseError("fiverr_gig_url_mismatch")
         page = _detail(data, url, soup)

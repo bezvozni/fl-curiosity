@@ -21,7 +21,7 @@ from ..artifacts import read_json, run_lock, write_json
 from ..model import ParseError
 from ..parallel import AdmissionStopped, FetchPool
 from ..runner import save_task
-from ..store import Store
+from ..store import Store, given_up
 from ..gateway import GatewayBusy, HTTPFailure
 from ..paths import UPWORK_V2_DB
 from . import parser
@@ -629,15 +629,15 @@ class Watch:
             task_id=task["id"],
             run_id=task["run_id"],
             url=task["url"],
+            effective_url=acquired.url or getattr(error, "url", None),
             task_kind=task["kind"],
             attempt=task["attempts"],
+            given_up=given_up(task["attempts"]),
             error_type=type(error).__name__,
             # Fixed reasons of known failures only: other exception text can hold a
             # proxy URL with lease credentials.
             reason=str(error)[:500] if known else None,
             http_status=getattr(error, "status_code", None) or acquired.status or None,
-            blocked=getattr(error, "blocked", None),
-            permanent=getattr(error, "permanent", None),
             body_sha256=sha256(body).hexdigest() if isinstance(body, bytes) else None,
             body_bytes=len(body) if isinstance(body, bytes) else None,
             body_file=None,

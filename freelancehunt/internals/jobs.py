@@ -329,7 +329,7 @@ class WatchStore:
         body_path = failure.get("body_path")
         body = (self.folder / body_path).read_bytes() if body_path else None
         # One rule for every failure: the page waits 1 min, 5 min, 30 min, 2 h, then a day
-        # (store.RETRY_PAUSES); only HTTP 404/410 is final.
+        # (store.RETRY_PAUSES); HTTP 404/410 is final at once, anything else after the last pause.
         self.store.fail(task, reason, body=body, status_code=failure.get("http_status") or 0)
 
     def snapshot(self):

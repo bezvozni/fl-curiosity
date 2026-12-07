@@ -100,6 +100,7 @@ class Acquisition:
     def __init__(self):
         self.body = None
         self.status = 0
+        self.url = None  # where the answer came from after redirects
         self.page = None
         self.error = None
 
@@ -112,6 +113,7 @@ def acquire_task(adapter, get, task):
     try:
         response = get(task["url"])
         body, status = response.body, response.status
+        result.url = response.url
         telemetry.stage("разбор страницы")
         page = adapter.parse(body, response.url, task["kind"])
         telemetry.check(
@@ -132,6 +134,7 @@ def acquire_task(adapter, get, task):
         )
     except Exception as exc:
         result.error = exc
+        result.url = result.url or getattr(exc, "url", None)
     result.body, result.status = body, status
     if result.error is None:
         result.page = page

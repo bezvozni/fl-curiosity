@@ -21,7 +21,9 @@ def get(url):
     """One Fiverr page or API answer; HTTPFailure for an error status or a foreign redirect."""
     response = fetch(url)
     if urlsplit(response.url).hostname not in DOMAINS:
-        raise HTTPFailure("Redirect outside Fiverr", body=response.body, status_code=302)
+        raise HTTPFailure(
+            "Redirect outside Fiverr", body=response.body, status_code=302, url=response.url
+        )
     return response
 
 

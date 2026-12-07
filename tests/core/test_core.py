@@ -96,6 +96,22 @@ class CoreTests(unittest.TestCase):
         self.assertLess(time.monotonic() - started, 5)
         self.assertEqual("complete", self.store.summary(run)["status"])
 
+    def test_any_failure_is_given_up_after_the_last_pause(self):
+        from fl_curiosity.store import RETRY_PAUSES
+
+        run, task = self.task()
+        for attempt in range(1, len(RETRY_PAUSES) + 2):
+            self.assertEqual(attempt, task["attempts"])
+            self.store.fail(
+                task, "upwork_unknown_layout", body=b"<html>new</html>", status_code=200
+            )
+            row = self.store.db.execute("SELECT * FROM tasks WHERE id=?", (task["id"],)).fetchone()
+            if attempt <= len(RETRY_PAUSES):
+                self.assertEqual("pending", row["status"])
+                task = self.store.claim(run, "other", now=row["ready_at"])
+        self.assertEqual(("failed", "upwork_unknown_layout"), (row["status"], row["error"]))
+        self.assertIsNone(self.store.claim(run, "other", now=time.time() + 10**7))
+
     def test_failure_waits_for_one_retry_rule_and_only_gone_is_final(self):
         from fl_curiosity.store import RETRY_PAUSES, retry_pause
 
