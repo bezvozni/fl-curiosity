@@ -116,6 +116,14 @@ QUEUE_TAKE = "UPDATE queue SET ready_at=? WHERE url=?"
 QUEUE_WAKE = (
     "UPDATE queue SET ready_at=min(ready_at, ?) WHERE url=? AND status IN ('pending','done')"
 )
+QUEUE_REST = (
+    "UPDATE queue SET ready_at=max(ready_at, ?2)"
+    " WHERE url >= ?1 AND url < ?1 || char(1114111) AND status IN ('pending','done')"
+)
+QUEUE_DUE = (
+    "UPDATE queue SET ready_at=min(ready_at, ?2)"
+    " WHERE url >= ?1 AND url < ?1 || char(1114111) AND status IN ('pending','done')"
+)
 QUEUE_DONE = """
 UPDATE queue SET status='done',attempts=0,error=NULL,ready_at=?,done_at=? WHERE url=?
 """
@@ -500,6 +508,18 @@ def queue_wake(db, url, kind, now):
     db.execute(QUEUE_WAKE, (now, url))
 
 
+def queue_rest(db, prefix, until):
+    """Queued pages not wanted until then (a filter with no gigs, all its pages): every one
+    whose URL starts with prefix waits; nothing else changes."""
+    db.execute(QUEUE_REST, (prefix, until))
+
+
+def queue_due(db, prefix, until):
+    """Queued pages wanted again (a filter that has gigs again): every one whose URL starts
+    with prefix is ready no later than then."""
+    db.execute(QUEUE_DUE, (prefix, until))
+
+
 def queue_take(database, now, kinds):
     """The next ready page of these kinds, in this order; its ready_at moves on by IN_WORK.
 
@@ -527,10 +547,11 @@ def queue_later(database, url, ready_at):
         db.execute(QUEUE_TAKE, (ready_at, url))
 
 
-def queue_fail(database, task, error, status, now):
+def queue_fail(database, task, error, status, now, instead=()):
     """A page that did not work: pending after a pause, or given up (404/410, last attempt).
 
-    Returns the attempts made.
+    instead(db) runs in the same transaction when the page is given up (not gone), so what
+    replaces the page is queued together with its failure. Returns the attempts made.
     """
     attempts = task["attempts"] + 1
     final = status in GONE_STATUSES or given_up(attempts)
@@ -545,6 +566,8 @@ def queue_fail(database, task, error, status, now):
                 task["url"],
             ),
         )
+        if final and status not in GONE_STATUSES and instead:
+            instead(db)
     return attempts
 
 

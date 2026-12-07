@@ -275,6 +275,33 @@ CREATE TABLE IF NOT EXISTS review_version (
 
 CREATE INDEX IF NOT EXISTS review_version_gig ON review_version(gig_id);
 
+-- Categories by seller country and language (kinds/category.py).
+
+CREATE TABLE IF NOT EXISTS category_page (
+    path TEXT PRIMARY KEY,                 -- '/categories/video-animation/video-editing'
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    current_version_id INTEGER REFERENCES category_page_version(version_id)
+);
+
+CREATE TABLE IF NOT EXISTS category_page_version (
+    version_id INTEGER PRIMARY KEY,
+    path TEXT NOT NULL REFERENCES category_page(path),
+    observed_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    gigs_total INTEGER,                    -- gigs of the category without filters
+    facets_known INTEGER                   -- 0: the page had no counts by country or language
+);
+
+CREATE TABLE IF NOT EXISTS category_page_facet (
+    version_id INTEGER NOT NULL REFERENCES category_page_version(version_id),
+    facet TEXT NOT NULL,                   -- 'seller_location' or 'seller_language'
+    value TEXT NOT NULL,                   -- 'UA'; a language as the site writes it ('ru', 'RU')
+    gigs INTEGER NOT NULL,                 -- gigs of the category from such sellers
+    PRIMARY KEY(version_id, facet, value)
+);
+
 -- Portfolio.
 
 CREATE TABLE IF NOT EXISTS seller_portfolio (

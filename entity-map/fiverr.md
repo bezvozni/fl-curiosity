@@ -12,10 +12,11 @@
 
 | Страница | Файл | Задача очереди | Версии | Только id | Списки | Справочники | Ведёт к | Образцы |
 |---|---|---|---|---|---|---|---|---|
-| `directory` | [fiverr/kinds/directory.py](../fiverr/kinds/directory.py) | `listing` | — | — | — | — | `listing` | 1 |
+| `directory` | [fiverr/kinds/directory.py](../fiverr/kinds/directory.py) | `listing` | — | — | — | — | `category` | 1 |
 | `sitemap` | [fiverr/kinds/sitemap.py](../fiverr/kinds/sitemap.py) | `listing` | — | — | — | — | `seller` | 1 |
 | `portfolio` | [fiverr/kinds/portfolio.py](../fiverr/kinds/portfolio.py) | `detail` | `portfolio_project`, `seller_portfolio` | — | `portfolio_industry`, `portfolio_item` | `industry` | `portfolio` | 1 |
 | `reviews` | [fiverr/kinds/reviews.py](../fiverr/kinds/reviews.py) | `detail` | `review` | — | — | — | `reviews` | 1 |
+| `category` | [fiverr/kinds/category.py](../fiverr/kinds/category.py) | `listing` | `category_page` | — | `category_page_facet` | — | `listing` | 1 |
 | `listing` | [fiverr/kinds/listing.py](../fiverr/kinds/listing.py) | `listing` | `listing_page` | — | `listing_page_gig` | `category`, `nested_subcategory`, `subcategory` | `gig`, `listing` | 1 |
 | `gig` | [fiverr/kinds/gig.py](../fiverr/kinds/gig.py) | `detail` | `gig` | — | `gig_attribute`, `gig_faq`, `gig_media`, `gig_package`, `gig_package_feature`, `gig_tag` | `category`, `subcategory`, `tag` | `seller` | 1 |
 | `seller` | [fiverr/kinds/seller.py](../fiverr/kinds/seller.py) | `detail` | `seller` | — | `seller_certification`, `seller_education`, `seller_gig`, `seller_language`, `seller_skill`, `seller_work_experience` | — | `gig`, `reviews` | 1 |
@@ -24,6 +25,7 @@
 - **`sitemap`** — Official sitemaps (XML or gzip): child sitemaps, gig URLs, seller profiles or tag listings.
 - **`portfolio`** — Seller portfolio API: the index of a seller's projects and each project with its media.
 - **`reviews`** — Seller reviews API: every review of a seller, all gigs, one page after another.
+- **`category`** — A category's own page without filters: how many gigs its sellers have by country and language.
 - **`listing`** — Category and search listings: the gigs of a page in order, the result count, next page.
 - **`gig`** — Gig page: the gig, its seller block, categories, published reviews and media URLs.
 - **`seller`** — Seller profile: the seller's data and the gigs the profile declares (gigsData, or gigs).
@@ -56,6 +58,9 @@
 | `gig_media` | version_id, position, scope, url |
 | `review` | review_id, first_seen_at, last_seen_at, current_version_id |
 | `review_version` | version_id, review_id, observed_at, last_seen_at, content_hash, gig_id, reviewer, reviewer_country_code, reviewer_country, rating, comment, comment_language, created_at, order_price_range, order_price_max_cents, order_days, repeat_buyer, business_buyer, cancelled_order, has_work_sample, seller_response, seller_response_at |
+| `category_page` | path, first_seen_at, last_seen_at, current_version_id |
+| `category_page_version` | version_id, path, observed_at, last_seen_at, content_hash, gigs_total, facets_known |
+| `category_page_facet` | version_id, facet, value, gigs |
 | `seller_portfolio` | username, first_seen_at, last_seen_at, has_portfolio, projects |
 | `portfolio_project` | project_id, first_seen_at, last_seen_at, current_version_id |
 | `portfolio_project_version` | version_id, project_id, observed_at, last_seen_at, content_hash, seller_username, title, description, source, price_cents, duration, started_at, subcategory_id, items |

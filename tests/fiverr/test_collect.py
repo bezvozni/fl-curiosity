@@ -193,6 +193,113 @@ class CollectTest(Database):
             ).fetchone(),
         )
 
+    def test_a_category_queues_only_filters_with_gigs_and_keeps_the_counts(self):
+        # Ars, 2026-12-07: a filtered listing the site answers empty is a wasted request.
+        kind = BY_KIND["category"]
+        url = "https://www.fiverr.com/categories/video-animation/video-editing"
+        body = gzip.decompress(
+            (FIXTURES / "fiverr" / "category-vertical-video-20261002.html.gz").read_bytes()
+        )
+        data = kind.parse(body, url)
+        self.assertEqual(10, len(kind.leads_to(data)))
+        data["counts"] = [
+            row
+            for row in data["counts"]
+            if (row["facet"], row["value"])
+            not in (("seller_location", "BY"), ("seller_language", "uk"), ("seller_language", "UK"))
+        ]
+        leads = kind.leads_to(data)
+        self.assertEqual(6, len(leads))
+        self.assertFalse(any("BY" in lead or "%3Auk" in lead for lead in leads))
+        with transaction(self.database) as db:
+            kind.save(db, data, "2026-12-07T15:00:00+00:00")
+        self.assertEqual(
+            (680,),
+            self.db.execute(
+                "SELECT f.gigs FROM category_page_current c JOIN category_page_facet f"
+                " ON f.version_id=c.version_id WHERE f.facet='seller_location' AND f.value='UA'"
+            ).fetchone(),
+        )
+        # A facet the page does not list: its filters are all requested, the other one's by counts.
+        self.assertEqual(10, len(kind.leads_to(dict(data, facets=[]))))
+        leads = kind.leads_to(dict(data, facets=["seller_location"]))
+        self.assertEqual(8, len(leads))
+        self.assertFalse(any("BY" in lead for lead in leads))
+
+    def test_a_category_page_without_counts_queues_every_filter(self):
+        kind = BY_KIND["category"]
+        url = "https://www.fiverr.com/categories/video-animation/video-editing"
+        cases = (
+            ("", 10),
+            ('"facets": null,', 10),
+            # An empty list on a category with gigs is not a zero.
+            ('"facets": {"seller_language": [], "seller_location": []},', 10),
+            # An unreadable value makes its whole facet unknown.
+            (
+                '"facets": {"seller_language": [{"id": "en", "count": 9}],'
+                ' "seller_location": [{"id": "UA", "count": "3"}]},',
+                6,
+            ),
+        )
+        for facets, expected in cases:
+            body = (
+                '<script id="perseus-initial-props">{'
+                + facets
+                + '"rawListingData": {"num_found": 5}}</script>'
+            ).encode()
+            data = kind.parse(body, url)
+            self.assertFalse(kind.complete(data))
+            self.assertEqual(expected, len(kind.leads_to(data)), facets)
+        # A category with no gigs at all: an empty list is a real zero.
+        body = (
+            '<script id="perseus-initial-props">{"facets": {"seller_language": [],'
+            ' "seller_location": []}, "rawListingData": {"num_found": 0}}</script>'
+        ).encode()
+        data = kind.parse(body, url)
+        self.assertTrue(kind.complete(data))
+        self.assertEqual([], kind.leads_to(data))
+
+    def test_a_filter_that_lost_its_gigs_waits_for_the_next_count(self):
+        url = "https://www.fiverr.com/categories/video-animation/video-editing"
+        body = gzip.decompress(
+            (FIXTURES / "fiverr" / "category-vertical-video-20261002.html.gz").read_bytes()
+        )
+        first = [lead for lead in directory.filtered(url) if "BY" in lead]
+        later_pages = [lead.replace("page=1", "page=" + n) for lead in first for n in ("2", "12")]
+        self.queue(*directory.filtered(url), *later_pages)
+        self.db.execute("UPDATE queue SET status='done' WHERE url=?", (later_pages[0],))
+        self.db.commit()
+        self.queue(url)
+        no_belarus = body.replace(b'"id": "BY", "count": 38', b'"id": "BY", "count": 0')
+        self.assertNotEqual(body, no_belarus)
+        self.run_site(Site({url: no_belarus}), max_requests=1)
+        later = time.time() + collect.REFRESH["category"]
+        for listing in directory.filtered(url) + later_pages:
+            ready_at = self.row(listing)[2]
+            if "BY" in listing:
+                self.assertGreater(ready_at, later, listing)
+            else:
+                self.assertLess(ready_at, later, listing)
+        # The next count has Belarus gigs again: the filter is read before its rest is over.
+        self.db.execute("UPDATE queue SET ready_at=0 WHERE url=?", (url,))
+        self.db.commit()
+        self.run_site(Site({url: body}), max_requests=1)
+        self.assertTrue(all(self.row(lead)[2] < later for lead in first))
+
+    def test_a_category_page_given_up_still_queues_its_filters(self):
+        url = "https://www.fiverr.com/categories/video-animation/video-editing"
+        self.queue(url)
+        for _ in range(len(RETRY_PAUSES) + 1):
+            self.db.execute("UPDATE queue SET ready_at=0 WHERE url=?", (url,))
+            self.db.commit()
+            self.run_site(Site({url: b"<html>no data</html>"}), max_requests=1)
+        self.assertEqual("failed", self.row(url)[0])
+        queued = {
+            row[0]
+            for row in self.db.execute("SELECT url FROM queue WHERE kind='listing'").fetchall()
+        }
+        self.assertEqual(set(directory.filtered(url)), queued)
+
     def count(self, table):
         return self.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
 
@@ -392,7 +499,8 @@ class MediaTest(Database):
 
 
 class DirectoryTest(unittest.TestCase):
-    def test_directory_leads_to_every_category_with_filters_and_sorts(self):
+    def test_directory_leads_to_every_category_page(self):
+        # Each category's own page; it queues the filtered listings that have gigs.
         data = directory.parse(DIRECTORY_BODY, collect.DIRECTORY)
         categories = {
             url.split("?")[0]
@@ -400,14 +508,9 @@ class DirectoryTest(unittest.TestCase):
             if len(url.split("?")[0].split("/")) >= 6  # https: '' host categories a b
         }
         urls = directory.leads_to(data)
-        self.assertEqual(len(categories) * 10, len(urls))
-        self.assertEqual(len(urls), len(set(urls)))
-        self.assertIn(
-            "https://www.fiverr.com/categories/graphics-design/game-art"
-            "?ref=seller_language%3Auk&filter=rating&page=1",
-            urls,
-        )
-        self.assertFalse(any(url.endswith("/categories/graphics-design?") for url in urls))
+        self.assertEqual(sorted(categories), sorted(urls))
+        self.assertIn("https://www.fiverr.com/categories/graphics-design/game-art", urls)
+        self.assertTrue(all(BY_KIND["category"].matches(url) for url in urls))
 
 
 if __name__ == "__main__":

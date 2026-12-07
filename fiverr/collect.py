@@ -5,8 +5,10 @@ results, the queue and the list of downloaded media. The workers, queue, inciden
 self-recovery are the shared collector's; this module is Fiverr's Site.
 
 Order and refresh:
-- the queue starts from the category directory; the directory leads to every category with
-  the seller filters and sorts (kinds/directory.py), listings to their next pages and gigs,
+- the queue starts from the category directory; the directory leads to every category's own
+  page (kinds/category.py), which queues the seller filters and sorts that have gigs by the
+  site's own counts (a filter whose gigs are gone waits for the next count; a category page
+  given up queues all its filters); listings lead to their next pages and gigs,
   a gig to its seller and portfolio, a seller to its gigs and reviews;
 - detail pages go before listings, so what a listing found is saved before the next listing;
 - reviews are a newest-first feed (follow): the next page is queued only while every review
@@ -31,13 +33,16 @@ from ..paths import FIVERR_DATA, FIVERR_DB, FIVERR_FILES
 from . import fetch, kinds
 from .db.core import prepare
 from .fetch import MEDIA_HOSTS
+from .kinds import category, directory
 from .urls import gig_url
 
 DIRECTORY = "https://www.fiverr.com/categories"
 DAY = 86400
+HOUR = 3600
 # How long a done page stays done before it is fetched again.
 REFRESH = {
     "directory": 7 * DAY,
+    "category": 7 * DAY,
     "listing": 1 * DAY,
     "gig": 7 * DAY,
     "seller": 7 * DAY,
@@ -46,7 +51,7 @@ REFRESH = {
     "sitemap": 30 * DAY,
 }
 # The order in which ready pages are taken: what a listing found before the next listing.
-ORDER = ("reviews", "portfolio", "seller", "gig", "listing", "directory", "sitemap")
+ORDER = ("reviews", "portfolio", "seller", "gig", "category", "listing", "directory", "sitemap")
 # One media item (a gallery slide, a portfolio attachment) lists several variants of the
 # same file; the first field here that the item has is downloaded.
 VARIANTS = ("videoSrc", "stream_url", "mediaUrl", "media.original", "src", "media.medium")
@@ -84,6 +89,16 @@ def follow(kind, data, created):
     A known review means the rest of the seller's reviews are known too, as on Upwork's job
     list (issue #141). Other pages lead to every URL they name, queued once.
     """
+    if kind.kind == "category":
+        # A filter that had gigs and now has none waits, with all its pages, until the category
+        # is counted again (a little after its refresh) instead of being read every day for
+        # nothing; a filter with gigs again is read within its usual day.
+        leads = list(kind.leads_to(data))
+        rest = {
+            url.removesuffix("page=1"): REFRESH["category"] + HOUR for url in category.idle(data)
+        }
+        due = {url.removesuffix("page=1"): REFRESH["listing"] for url in leads}
+        return Follow(add=leads, rest=rest, due=due)
     if kind.kind != "reviews":
         return follow_leads(kind, data, created)
     new = {key for table, key in created if table == "review"}
@@ -120,6 +135,13 @@ def media_wanted(kind, data):
     return sorted({url for _, url in items.values()})
 
 
+def instead(kind, url):
+    """A category page given up (no counts): its filtered listings are queued all the same."""
+    if kind == "category":
+        return directory.filtered(url)
+    return []
+
+
 def site(page=fetch.get, media=fetch.media):
     return Site(
         name="fiverr",
@@ -133,6 +155,7 @@ def site(page=fetch.get, media=fetch.media):
         follow=follow,
         media_wanted=media_wanted,
         media=media,
+        instead=instead,
     )
 
 
