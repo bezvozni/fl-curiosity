@@ -13,6 +13,10 @@ from ..model import ParseError
 from .parsing.page import _decode
 from .urls import gig_url, public_url
 
+# Final answers about a page: the queue does not retry them (fiverr/collect.py GONE_ERRORS).
+GIG_UNAVAILABLE = "fiverr_gig_unavailable"
+SELLER_IS_AGENCY = "fiverr_seller_is_agency"
+
 
 @dataclass(frozen=True)
 class Gig:
@@ -65,6 +69,9 @@ def decode(body, url):
     if isinstance(body, dict):
         return body
     data, _, canonical = _decode(body)
+    if canonical and urlsplit(public_url(canonical)).path.startswith("/agencies/"):
+        # A seller who joined an agency: the profile now opens the agency page.
+        raise ParseError(SELLER_IS_AGENCY)
     if canonical and urlsplit(public_url(canonical)).path != urlsplit(public_url(url)).path:
         raise ParseError("discovery_document_identity_mismatch")
     return data

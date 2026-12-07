@@ -68,6 +68,14 @@ def detail(soup, identity):
     return result
 
 
+class PastEnd(Exception):
+    """A search page beyond the site's own total: no jobs, and the honest end of the results.
+
+    Upwork answers such a page with jobs [] while paging.count still echoes the page size; the
+    total shrinks while a crawl goes on, so a queued page can land there.
+    """
+
+
 def search(soup, url, visible):
     from .parser import job_link
 
@@ -104,6 +112,8 @@ def search(soup, url, visible):
         or paging["offset"] != (page_number - 1) * per_page
     ):
         raise ParseError("upwork_server_search_paging_invalid")
+    if not payload["jobs"] and not visible and paging["offset"] >= paging["total"]:
+        raise PastEnd()
     records = {r.id: r for r in visible}
     ordered = []
     seen = set()

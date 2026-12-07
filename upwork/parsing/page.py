@@ -792,9 +792,13 @@ def parse(body: bytes, url: str, kind="listing"):
     if public_category:
         cards = _server_category(soup, url, cards)
     elif urlsplit(url).path.rstrip("/") == "/nx/search/jobs":
-        from ..server_data import search
+        from ..server_data import PastEnd, search
 
-        cards = search(soup, url, cards)
+        try:
+            cards = search(soup, url, cards)
+        except PastEnd:
+            telemetry.check("upwork_empty_listing", "end_of_results", "past_reported_total")
+            return Page(records=[], followups=[])
     if not cards:
         empty = soup.select_one('[data-test="no-results"], [data-test="no-jobs"]')
         if empty is None:

@@ -158,6 +158,32 @@ class CollectTest(Database):
         )
         self.assertIsNotNone(record["body_file"])
 
+    def test_gig_shown_as_its_category_and_seller_turned_agency_are_final(self):
+        # Observed 07.12.2026: Fiverr answers 200 with another page's canonical.
+        def page(canonical):
+            return (
+                f'<link rel="canonical" href="https://www.fiverr.com{canonical}">'
+                '<script id="perseus-initial-props">{}</script>'
+            ).encode()
+
+        self.queue(GIG, SELLER)
+        site = Site(
+            {
+                GIG: page("/categories/business/business-tips"),
+                SELLER: page("/agencies/arcticweb"),
+            }
+        )
+        self.run_site(site)
+        self.assertEqual(
+            ("failed", 1, "ParseError: fiverr_gig_unavailable"),
+            self.row(GIG)[:2] + self.row(GIG)[3:],
+        )
+        self.assertEqual(
+            ("failed", 1, "ParseError: fiverr_seller_is_agency"),
+            self.row(SELLER)[:2] + self.row(SELLER)[3:],
+        )
+        self.assertEqual(2, len(list((self.root / "state" / "incidents").glob("*.json"))))
+
     def test_busy_gateway_spends_no_attempt(self):
         self.queue(GIG)
         self.run_site(Site({}, GatewayBusy("rate_limited", 0)), max_requests=1)
