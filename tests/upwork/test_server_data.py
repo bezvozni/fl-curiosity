@@ -126,6 +126,27 @@ class ServerTests(unittest.TestCase):
         with self.assertRaisesRegex(ParseError, "paging_invalid"):
             parser.parse(body(1000), url, "listing")
 
+    def test_last_page_holds_only_what_is_left_of_the_total(self):
+        # Observed 07.12.2026: page=6 of a subcategory with 54 jobs returns 4, count says 10.
+        jobs = [
+            dict(ciphertext=f"~0{i}", title="Job", description="D", publishedOn=None)
+            for i in range(1, 5)
+        ]
+        search = dict(
+            jobs=jobs,
+            paging=dict(total=54, offset=50, count=10),
+            jobsPerPage=10,
+            searchQueryCache=dict(sort="recency", subcategory2_uid="9", page="6"),
+        )
+        body = "<main></main>" + nuxt(dict(vuex=dict(jobsSearch=search)))
+        url = parser.BASE + "/nx/search/jobs/?sort=recency&subcategory2_uid=9&page=6"
+        page = parser.parse(body.encode(), url, "listing")
+        self.assertEqual(["~01", "~02", "~03", "~04"], [r.id for r in page.records])
+        search["paging"]["total"] = 1000
+        body = "<main></main>" + nuxt(dict(vuex=dict(jobsSearch=search)))
+        with self.assertRaisesRegex(ParseError, "paging_invalid"):
+            parser.parse(body.encode(), url, "listing")
+
     def test_only_observed_facet_tag_is_preserved(self):
         self.assertEqual(
             {"facet": {"$type": "UsnFacet", "value": {"value": 0}}},

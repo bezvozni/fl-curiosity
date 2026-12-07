@@ -128,6 +128,21 @@ class HTTPTests(unittest.TestCase):
             self.assertFalse(raw["interaction"]["browser_prepare_executed"])
         self.assertEqual({how for _, how in site.calls}, {"get"})
 
+    def test_redirect_to_another_page_keeps_where_the_site_sent_us(self):
+        # Observed 07.12.2026: project 1668306 kept failing without its final address.
+        url = "https://freelancehunt.com/project/obrobka/1668306.html"
+        moved = "https://freelancehunt.com/projects"
+        site = Site({url: response("<html>list</html>", effective=moved)})
+        with fetch_session(site) as fetch:
+            with self.assertRaisesRegex(ParseError, "identity_changed") as caught:
+                fetch(url)
+        saved_body = json.loads(caught.exception.body)
+        self.assertEqual(
+            (url, moved, 200),
+            tuple(saved_body[k] for k in ("requested_url", "effective_url", "status")),
+        )
+        self.assertEqual("<html>list</html>", saved_body["page"])
+
     def test_actual_employer_review_json_reaches_existing_parser(self):
         data, body, endpoint = profile("employer-data.json")
         native = data["review_pages"][0]["data"]
