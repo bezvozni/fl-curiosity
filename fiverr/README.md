@@ -27,7 +27,7 @@
 | проект портфолио | `portfolio_project` (id проекта), `portfolio_project_version` | `portfolio_item`, `portfolio_industry` |
 | страница выдачи | `listing_page` (адрес с фильтрами и номером), `listing_page_version` | `listing_page_gig` (ранг, гиг) |
 
-Справочники: `category`, `skill`, `tag`, `industry`. Ещё есть `files` (скачанные медиа, `downloads/fiverr/`) и `queue`. Новая версия пишется только при изменении содержимого, иначе сдвигается `last_seen_at`. `X_current` даёт одну строку на id с текущей версией:
+Справочники: `category`, `subcategory`, `nested_subcategory` (номера уровней пересекаются, поэтому таблицы разные), `skill`, `tag`, `industry`. Отзывы пишет только API отзывов продавца, не страница гига. Ещё есть `files` (скачанные медиа, `downloads/fiverr/`) и `queue`. Новая версия пишется только при изменении содержимого, иначе сдвигается `last_seen_at`. `X_current` даёт одну строку на id с текущей версией:
 
 ```sql
 SELECT g.gig_id, g.title, g.rating, g.ratings_count, g.min_price_cents, s.level, s.country_code

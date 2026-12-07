@@ -102,8 +102,9 @@ class CollectTest(Database):
         kinds = dict(self.db.execute("SELECT kind,count(*) FROM queue GROUP BY kind"))
         self.assertGreater(kinds["gig"], 10)
         self.assertIn("listing", kinds)
-        failed = self.db.execute("SELECT count(*) FROM queue WHERE status='failed'").fetchone()
-        self.assertEqual(failed[0], result["failed"])
+        # A 404 is 'gone' (removed on the site), not 'failed'.
+        gone = self.db.execute("SELECT count(*) FROM queue WHERE status='gone'").fetchone()
+        self.assertEqual(gone[0], result["failed"])
         # Only the gig's media files wait: this run has no media workers.
         pending = self.db.execute(
             "SELECT DISTINCT kind FROM queue WHERE status='pending'"

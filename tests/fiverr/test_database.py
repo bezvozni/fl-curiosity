@@ -116,7 +116,7 @@ class Database(unittest.TestCase):
         self.assertNotEqual(first[0], listing_key(CATEGORY + "&filter=rating")[0])
         self.assertNotIn("page=", first[0])
 
-    def test_gig_page_saves_by_gig_id_with_reviews_categories_and_media(self):
+    def test_gig_page_saves_by_gig_id_with_categories_and_media(self):
         prepare(self.database)
         data = BY_KIND["gig"].parse(GIG_BODY, GIG)
         with transaction(self.database) as db:
@@ -125,15 +125,22 @@ class Database(unittest.TestCase):
         self.assertEqual((data["gig_id"], "user173"), gig[:2])
         self.assertEqual("2026-10-01T09:11:25+00:00", gig[2])
         self.assertEqual(5, gig[3])
-        reviews = self.rows("SELECT count(*) FROM review")[0][0]
-        self.assertEqual(len([r for r in data["reviews"] if r["id"]]), reviews)
+        # Reviews come only from the seller reviews API (one source, no flipping versions).
+        self.assertGreater(len(data["reviews"]), 0)
+        self.assertEqual(0, self.rows("SELECT count(*) FROM review")[0][0])
         self.assertGreater(self.rows("SELECT count(*) FROM gig_media")[0][0], 0)
         self.assertGreater(self.rows("SELECT count(*) FROM gig_package")[0][0], 0)
         self.assertGreater(self.rows("SELECT count(*) FROM gig_tag")[0][0], 0)
         self.assertEqual(
-            [("Video & Animation", "category", None)],
-            self.rows("SELECT name, level, parent_id FROM category WHERE category_id=20"),
+            [("Video & Animation",)],
+            self.rows("SELECT name FROM category WHERE category_id=20"),
         )
+        # Levels are separate tables: subcategory ids repeat category ids.
+        (subcategory,) = self.rows(
+            "SELECT s.category_id FROM gig_current g "
+            "JOIN subcategory s ON s.subcategory_id=g.subcategory_id"
+        )
+        self.assertEqual((20,), subcategory)
         # The seller is known by name; its data comes from its own profile page.
         self.assertEqual(
             [("user173", None)], self.rows("SELECT username, version_id FROM seller_current")
@@ -216,7 +223,7 @@ class Database(unittest.TestCase):
         db = sqlite3.connect(other)
         db.execute("CREATE TABLE observations(x)")
         db.close()
-        with self.assertRaisesRegex(ValueError, "not a layout 4 result database"):
+        with self.assertRaisesRegex(ValueError, "not a layout 5 result database"):
             prepare(other)
 
 

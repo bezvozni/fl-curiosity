@@ -5,11 +5,23 @@
 
 -- Lookups.
 
+-- Fiverr numbers its three category levels separately: category 10 (Programming & Tech) and
+-- subcategory 10 (Mixing & Mastering) are different things, so each level has its own table.
 CREATE TABLE IF NOT EXISTS category (
-    category_id INTEGER PRIMARY KEY,       -- Fiverr category id (all three levels share ids)
-    name TEXT,                             -- 'Video & Animation'
-    level TEXT CHECK(level IN ('category','subcategory','nested_subcategory')),
-    parent_id INTEGER REFERENCES category(category_id)
+    category_id INTEGER PRIMARY KEY,       -- Fiverr categoryId
+    name TEXT                              -- 'Video & Animation'
+);
+
+CREATE TABLE IF NOT EXISTS subcategory (
+    subcategory_id INTEGER PRIMARY KEY,    -- Fiverr subCategoryId
+    name TEXT,                             -- 'Video Editing'
+    category_id INTEGER REFERENCES category(category_id)
+);
+
+CREATE TABLE IF NOT EXISTS nested_subcategory (
+    nested_subcategory_id INTEGER PRIMARY KEY,  -- Fiverr nestedSubCategoryId
+    name TEXT,
+    subcategory_id INTEGER REFERENCES subcategory(subcategory_id)
 );
 
 CREATE TABLE IF NOT EXISTS skill (
@@ -148,8 +160,8 @@ CREATE TABLE IF NOT EXISTS gig_version (
     title TEXT,
     description TEXT,                      -- text without HTML
     category_id INTEGER REFERENCES category(category_id),
-    subcategory_id INTEGER REFERENCES category(category_id),
-    nested_subcategory_id INTEGER REFERENCES category(category_id),
+    subcategory_id INTEGER REFERENCES subcategory(subcategory_id),
+    nested_subcategory_id INTEGER REFERENCES nested_subcategory(nested_subcategory_id),
     rating REAL,                           -- 0..5 over the gig's reviews
     ratings_count INTEGER,
     rating_communication REAL,
@@ -287,7 +299,7 @@ CREATE TABLE IF NOT EXISTS portfolio_project_version (
     price_cents INTEGER,
     duration TEXT,                         -- 'ONE_TO_SEVEN_DAYS' ...
     started_at TEXT,
-    subcategory_id INTEGER REFERENCES category(category_id),
+    subcategory_id INTEGER REFERENCES subcategory(subcategory_id),
     items INTEGER                          -- media items the project reports
 );
 

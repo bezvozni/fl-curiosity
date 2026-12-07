@@ -13,12 +13,13 @@ import json
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from ...model import ParseError
-from ...results import Ref, Seen
+from ...results import Seen
 from ..db.core import saving
 from ..discovery import DiscoveryResult, Followup, Gig, unique_gigs
 from ...kind import Kind
 from ..parsing.page import _decode, _listing
 from ..parsing.page import parse as parse_page
+from .gig import category_ref
 from ..urls import category_listing_url, gig_url, page_url, search_url
 
 IGNORED_QUERY = ("page", "offset", "ref_ctx_id", "source", "search_in")
@@ -113,9 +114,7 @@ def records(data):
             value = categories.get(level)
             if type(value) is not int or not value:
                 continue
-            items.append(
-                Ref("category", {"category_id": value, "level": name, "parent_id": parent})
-            )
+            items.append(category_ref(name, value, parent=parent))
             parent = value
         ranks.append({"position": position, "gig_id": gig_id, "seller_username": username})
     row = {
