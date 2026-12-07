@@ -6,7 +6,7 @@ import unittest
 from urllib.parse import parse_qs, urlsplit
 
 from fl_curiosity import fiverr, upwork
-from fl_curiosity.model import BlockedError, ParseError
+from fl_curiosity.model import ParseError
 from fl_curiosity.tests.paths import CORE_FIXTURES
 
 FIXTURES = CORE_FIXTURES
@@ -53,7 +53,7 @@ class UpworkTests(unittest.TestCase):
             upwork.parse(body, "https://www.upwork.com/jobs/~123", "detail")
 
     def test_challenge_and_unknown_shell_fail(self):
-        with self.assertRaises(BlockedError):
+        with self.assertRaises(ParseError):
             upwork.parse(b"<title>Challenge - Upwork</title>", upwork.start_url())
         with self.assertRaises(ParseError):
             upwork.parse(b"<main><h1>Find jobs</h1></main>", upwork.start_url())
@@ -201,7 +201,7 @@ class FiverrTests(unittest.TestCase):
             )
 
     def test_challenge_is_not_empty_success(self):
-        with self.assertRaises(BlockedError):
+        with self.assertRaises(ParseError):
             fiverr.parse(b'<div id="px-captcha"></div>', fiverr.start_url())
         with self.assertRaisesRegex(ParseError, "server_json_missing"):
             fiverr.parse(b"<h1>Fiverr</h1>", fiverr.start_url())

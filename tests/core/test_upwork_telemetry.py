@@ -109,7 +109,7 @@ class UpworkTelemetryTests(unittest.TestCase):
         self.assertEqual(0, values["last_save"]["records"])
         self.assertTrue(any(c["markers"] == ['data-test="no-results"'] for c in values["checks"]))
 
-    def test_parser_challenge_and_error_survive_page_change_and_snapshot(self):
+    def test_parser_error_survives_page_change_and_snapshot(self):
         class Transport:
             @telemetry.http_request
             def get(self, url):
@@ -123,8 +123,8 @@ class UpworkTelemetryTests(unittest.TestCase):
         with self.database() as store, telemetry.observe("upwork", "fixture", publisher) as state:
             collect(store, upwork, Transport().get, source_url=URL, max_requests=1)
             error = state.values["last_errors"][-1]
-            self.assertEqual("upwork_browser_challenge", error["reason"])
-            self.assertTrue(any("#cf-challenge-running" in c["markers"] for c in error["checks"]))
+            # A protection page is the gateway's to stop; if one comes, it is a contract error.
+            self.assertEqual("upwork_public_category_scope_missing", error["reason"])
             task = dict(
                 url=upwork.start_url("video") + "&per_page=20", id=8, kind="listing", attempts=2
             )

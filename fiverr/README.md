@@ -11,7 +11,7 @@
 | `kinds/<сущность>.py` | всё об одной сущности Fiverr: URL-признак её страницы, разбор, SQL сохранения в v7, к каким сущностям ведёт, полнота, discovery-вызов. Сущности: `directory` (справочник категорий → все категории с фильтрами), `listing` (выдачи и ранги по группам фильтров), `gig`, `seller`, `reviews` (все отзывы продавца по страницам), `portfolio`, `sitemap`. Таблицы и поля — в [карте сущностей Fiverr](../entity-map/fiverr.md) |
 | `kinds/__init__.py`, `../kind.py` | реестр сущностей `ENTITIES` и общий контракт строки `Kind`; образцы страниц — `tests/fixtures/fiverr/samples/` (`../samples.py`) |
 | `db/schema_v7.sql`, `db/core.py` | одна схема v7 (ключи — id Fiverr, журналы `*_snapshots`, `queue`, `media_files`), открытие, транзакция, общие продавцы/категории/медиа |
-| `fetch.py` | адаптер сайта ([ADR-0010](../docs/adr/0010-site-adapters.md)): `get(url)` — страница через шлюз, `media(url)` — файл CDN кусками по 8 МБ (`Range`), пауза-заглушка `PACE`; сеть, защиту и CAPTCHA делает шлюз |
+| `fetch.py` | адаптер сайта ([ADR-0010](../docs/adr/0010-site-adapters.md)): `get(url)` — страница через шлюз, `media(url)` — файл CDN кусками по 8 МБ (`Range`): сеть, паузы, защиту и CAPTCHA делает шлюз |
 | `parsing/page.py`, `parsing/portfolio.py` | общий декодер perseus JSON и модели гига, выдачи и портфолио (одни на все сущности) |
 | `parser.py`, `urls.py` | канонический `parse()` (ADR-0002); все URL-правила |
 

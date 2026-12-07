@@ -47,11 +47,10 @@ python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.upwork.service --db 
 
 `service` держит работника `watch` (те же опции) живым; для пробы без supervisor —
 `--module fl_curiosity.monitored fl_curiosity.upwork.watch ... --max-requests N`.
-Опций сети нет: маршруты, сессии, защита, CAPTCHA и паузы — работа шлюза, а то, что
-шлюз пока не умеет, закрывает заглушка в `fetch.py` и `gateway.py`
-([ADR-0010](../docs/adr/0010-site-adapters.md), требования к шлюзу —
-[docs/gateway-requests.md](../docs/gateway-requests.md)). До ответа шлюза адаптер начинает
-не больше одного запроса к Upwork раз в 2 секунды (`fetch.PACE`).
+Опций сети нет: маршруты, сессии, защита, CAPTCHA, паузы и остывание после 429 — работа
+шлюза ([ADR-0010](../docs/adr/0010-site-adapters.md), требования к шлюзу —
+[docs/gateway-requests.md](../docs/gateway-requests.md)). Своих пауз у адаптера нет: на ответ
+«недоступно» (`rate_limited`, `pool_busy`) все работники ждут один `retry_after` шлюза.
 
 `api.py` по-прежнему импортирует сохранённый Apify JSON; `dom_parser.py` и `parse_web.py`
 разбирают старые DOM- и web-снимки без сети.
@@ -186,5 +185,6 @@ SQLite с WAL и synchronous=FULL сохраняет ответ, наблюде�
 правилу: 1 мин, 5 мин, 30 мин, 2 ч, затем раз в сутки ([ADR-0008](../docs/adr/0008-one-retry-rule.md)).
 Окончательны только HTTP 404/410 и закрытая или приватная вакансия (`failed`).
 Ошибка головной страницы не ждёт повтора: следующий опрос открывает новый головной
-запуск. Challenge, который шлюз не прошёл, — обычная ошибка `Browser challenge`
-([ADR-0009](../docs/adr/0009-captcha-belongs-to-the-gateway.md)).
+запуск. Страница защиты до сборщика не доходит
+([ADR-0009](../docs/adr/0009-captcha-belongs-to-the-gateway.md)); если всё же пришла, это ошибка
+шлюза, о которой сообщаем Ars.

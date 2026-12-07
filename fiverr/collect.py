@@ -38,7 +38,7 @@ from urllib.parse import urlsplit
 
 from .. import telemetry
 from ..artifacts import write_json
-from ..model import BlockedError, ParseError
+from ..model import ParseError
 from ..paths import FIVERR_DATA, FIVERR_V7_DB
 from ..store import GONE_STATUSES, retry_pause
 from ..gateway import GatewayBusy, HTTPFailure, is_binary
@@ -86,7 +86,6 @@ MEDIA_SCOPES = {
     "gig": ("gig_gallery", "delivered_work", "seller_intro_video"),
     "portfolio": ("seller_portfolio",),
 }
-BUSY_PAUSE = 30
 IDLE_SLEEP_MAX = 60
 INCIDENTS = "incidents"
 STATUS = "status.json"
@@ -393,17 +392,17 @@ class Collector:
             body, status, headers = response.body, response.status, response.headers
             self.count("fetched")
             save(self.database, task, body, time.time())
-        except GatewayBusy:
-            # Nothing reached Fiverr: the page waits, no attempt is spent.
+        except GatewayBusy as error:
+            # Nothing reached Fiverr: the page waits the gateway's retry_after, no attempt spent.
             with transaction(self.database) as db:
-                db.execute(LATER, (time.time() + BUSY_PAUSE, task["url"]))
-            self.stopping.wait(BUSY_PAUSE)
+                db.execute(LATER, (time.time() + error.retry_after_seconds, task["url"]))
+            self.stopping.wait(error.retry_after_seconds)
             return False
         except HTTPFailure as error:
             body = error.body if error.body is not None else body
             self.failed(task, str(error), error.status_code, body, error.headers)
             return False
-        except (ParseError, BlockedError, ValueError) as error:
+        except (ParseError, ValueError) as error:
             self.failed(task, f"{type(error).__name__}: {error}", status, body, headers)
             return False
         except Exception as error:

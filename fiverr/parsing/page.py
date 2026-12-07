@@ -12,7 +12,7 @@ import json
 import re
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit, urlunsplit
 from bs4 import BeautifulSoup
-from ...model import BlockedError, Page, ParseError, Record, Request
+from ...model import Page, ParseError, Record, Request
 from ..urls import BASE, DOMAINS, canonical_fiverr_url, category_path, page_url
 from .portfolio import parse_api, portfolio_media, portfolio_requests, portfolio_summary
 
@@ -86,20 +86,7 @@ def _decode(body, role=None, allow_directory=False):
         encoded = text
     else:
         soup = BeautifulSoup(text, "html.parser")
-        title = soup.title.get_text(" ", strip=True).lower() if soup.title else ""
         script = soup.find("script", id="perseus-initial-props")
-        challenge = soup.select_one(
-            "#px-captcha, #captcha-container, #challenge-running, #challenge-form"
-        ) or title.startswith(("access denied", "just a moment", "verify you are human"))
-        if script is None and any(
-            v in soup.get_text(" ", strip=True).lower()
-            for v in ("press & hold", "complete the task", "it needs a human touch")
-        ):
-            challenge = True
-        if challenge:
-            if role in ("search", "category"):
-                raise PageError("challenge")
-            raise BlockedError("fiverr_browser_challenge")
         link = soup.select_one('link[rel="canonical"]')
         canonical = link.get("href") if link else None
         if script is None:

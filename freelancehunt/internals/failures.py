@@ -8,7 +8,6 @@ from hashlib import sha256
 from pathlib import Path
 
 from ...gateway import GatewayBusy, HTTPFailure
-from ...model import BlockedError
 
 
 class StopRequested(Exception):
@@ -26,20 +25,15 @@ def failure_info(error, folder, attempts=1):
     if isinstance(error, StopRequested):
         result["reason"] = "watch_stopped"
     elif isinstance(error, GatewayBusy):
-        result.update(reason="watch_maintenance", retry_after=30)
+        result.update(reason="watch_maintenance", retry_after=error.retry_after_seconds)
         # Only fixed codes are kept; other text could carry private details.
         # A code like "request_failed:Timeout" names its cause before the first colon.
         code = error.code.split(":")[0].strip() if isinstance(error.code, str) else ""
         known = re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,79}", code)
         result["maintenance_cause"] = code if known else "unknown_" + type(error).__name__
-    elif isinstance(error, BlockedError):
-        result.update(reason="watch_access")
     elif isinstance(error, HTTPFailure):
-        if str(error) in ("Browser challenge", "HTTP 401", "HTTP 403"):
-            # "Browser challenge": the gateway could not pass it; the page is retried later.
+        if status in (401, 403):
             result.update(reason="watch_access")
-        elif status == 429:
-            result.update(reason="watch_rate_limit")
         elif status is not None and status >= 500:
             result.update(reason="watch_network")
         else:

@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 from ..files import IncompleteFile
-from ..gateway import HTTPFailure, Pace, fetch, session_proxy
+from ..gateway import HTTPFailure, fetch, session_proxy
 from ..paths import FREELANCEHUNT_DATA
 from .urls import youtube_url
 
@@ -30,9 +30,6 @@ YOUTUBE = (
     "ytimg.com",
 )
 REVIEW_HEADERS = {"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"}
-# STUB until the gateway paces Freelancehunt itself (docs/gateway-requests.md, request 2;
-# gateway issues #49 and #50).
-PACE = Pace(1)
 
 
 def on(response, hosts):
@@ -43,19 +40,16 @@ def on(response, hosts):
 
 def get(url):
     """A page of freelancehunt.com or an answer of api.freelancehunt.com."""
-    PACE.wait()
     return on(fetch(url), HOSTS)
 
 
 def reviews(url):
     """One page of the reviews endpoint, asked as the site's own script asks it (XHR, JSON)."""
-    PACE.wait()
     return on(fetch(url, headers=REVIEW_HEADERS), HOSTS)
 
 
 def file(url):
     """An attachment from content.freelancehunt.com."""
-    PACE.wait()
     return on(fetch(url), FILE_HOSTS)
 
 

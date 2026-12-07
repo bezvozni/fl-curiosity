@@ -9,20 +9,16 @@ must look like.
 import re
 from urllib.parse import urlsplit
 
-from ..gateway import HTTPFailure, Pace, fetch
+from ..gateway import HTTPFailure, fetch
 from .urls import DOMAINS
 
 MEDIA_HOSTS = ("fiverr-res.cloudinary.com",)
 MEDIA_MAX_BYTES = 256 * 1024 * 1024
 MEDIA_CHUNK = 8 * 1024 * 1024
-# STUB until the gateway paces Fiverr itself (docs/gateway-requests.md, request 2;
-# gateway issues #49 and #50).
-PACE = Pace(0.2)
 
 
 def get(url):
     """One Fiverr page or API answer; HTTPFailure for an error status or a foreign redirect."""
-    PACE.wait()
     response = fetch(url)
     if urlsplit(response.url).hostname not in DOMAINS:
         raise HTTPFailure("Redirect outside Fiverr", body=response.body, status_code=302)
@@ -30,7 +26,6 @@ def get(url):
 
 
 def ranged(url, headers):
-    PACE.wait()
     return fetch(url, headers=headers)
 
 

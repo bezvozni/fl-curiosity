@@ -1198,17 +1198,6 @@ class WatchTests(unittest.TestCase):
         self.assertFalse(restarted.fatal)
         self.assertIsNone(restarted.choose(1))
 
-    def test_retryable_429_is_deferred_without_turning_into_unknown_failure(self):
-        watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
-        self.head(watch, ["~01"], next_page=False)
-        role, task = watch.choose(1)
-        failed = Acquisition()
-        failed.error = HTTPFailure("HTTP 429", status_code=429)
-        watch.accept(role, task, failed)
-        self.assertFalse(watch.fatal)
-        self.assertIsNone(watch.choose(1))
-        self.assertFalse(Watch(self.store).fatal)
-
     def test_local_cooldown_keeps_fresh_detail_priority_after_restart_without_resetting_attempts(
         self,
     ):
@@ -1360,30 +1349,6 @@ class WatchTests(unittest.TestCase):
             )
         )
         self.assertIn("task_ready", plan)
-
-    def test_confirmed_cloudflare_route_block_is_deferred_and_survives_resume(self):
-        watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
-        self.head(watch, ["~01"], next_page=False)
-        role, task = watch.choose(1)
-        failed = Acquisition()
-        failed.error = HTTPFailure("Upwork Cloudflare route blocked", status_code=403)
-        watch.accept(role, task, failed)
-        self.assertFalse(watch.fatal)
-        self.assertIsNone(watch.choose(1))
-        self.assertFalse(Watch(self.store).fatal)
-
-    def test_known_terminal_solver_proxy_failure_defers_only_its_task(self):
-        watch = Watch(self.store, minimum_poll=0, maximum_poll=0)
-        self.head(watch, ["~01"], next_page=False)
-        role, task = watch.choose(1)
-        failed = Acquisition()
-        failed.error = HTTPFailure(
-            "Solver failed: SolverError: ERROR_PROXY_CONNECTION_FAILED",
-            status_code=403,
-        )
-        watch.accept(role, task, failed)
-        self.assertFalse(watch.fatal)
-        self.assertFalse(Watch(self.store).fatal)
 
     def test_unclassified_403_remains_a_failed_task_without_stopping_other_work(self):
         watch = Watch(self.store, minimum_poll=0, maximum_poll=0)

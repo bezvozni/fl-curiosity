@@ -17,7 +17,7 @@ from bs4 import BeautifulSoup
 
 from ...files import IncompleteFile
 from ...gateway import HTTPFailure
-from ...model import BlockedError, ParseError, validate_url
+from ...model import ParseError, validate_url
 from .. import fetch as site_fetch
 from ..reviews import inferred_empty, valid_reviews
 
@@ -209,8 +209,8 @@ class HttpFetch:
                     if _identity(target) != _identity(effective):
                         self._issue(raw, "review_response_identity_changed")
                         break
-                except (HTTPFailure, BlockedError) as error:
-                    if isinstance(error, HTTPFailure) and error.body is not None:
+                except HTTPFailure as error:
+                    if error.body is not None:
                         raw["responses"].append(
                             {
                                 "url": target,

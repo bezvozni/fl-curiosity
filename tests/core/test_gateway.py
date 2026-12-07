@@ -1,15 +1,13 @@
-"""The gateway client: /v1/fetch with headers, its errors, the proxy stub and the pacing stub."""
+"""The gateway client: /v1/fetch with headers, its three outcomes and the proxy stub."""
 
 import io
 import json
-import threading
-import time
 import unittest
 from unittest.mock import patch
 import urllib.error
 
 from fl_curiosity import gateway
-from fl_curiosity.gateway import GatewayBusy, HTTPFailure, Pace
+from fl_curiosity.gateway import GatewayBusy, GatewayRejected, HTTPFailure
 
 
 class Answer:
@@ -99,23 +97,75 @@ class FetchTests(unittest.TestCase):
         self.assertEqual(403, caught.exception.status_code)
         self.assertEqual(b"private", caught.exception.body)
 
-    def test_503_and_no_gateway_wait_and_400_or_502_are_page_failures(self):
-        for answer in (
-            refusal(503, {"error": "pool_busy", "retryable": True}),
-            refusal(503, {"error": "session_ended", "retryable": True}),
-            urllib.error.URLError(ConnectionRefusedError()),
-            TimeoutError(),
-        ):
-            with self.subTest(answer=answer), self.assertRaises(GatewayBusy):
+    def test_page_outcome_keeps_the_site_status_and_replaced(self):
+        response, _ = self.fetch(
+            {
+                "outcome": "page",
+                "status": 200,
+                "url": "https://www.upwork.com/jobs/~01",
+                "text": "ok",
+                "replaced": True,
+            }
+        )
+        self.assertTrue(response.replaced)
+        response, _ = self.fetch({"status": 200, "url": "https://www.upwork.com/", "text": "ok"})
+        self.assertFalse(response.replaced)
+        with self.assertRaises(HTTPFailure) as caught:
+            self.fetch({"outcome": "page", "status": 404, "text": "gone"})
+        self.assertEqual((404, b"gone"), (caught.exception.status_code, caught.exception.body))
+
+    def test_unavailable_waits_the_gateway_retry_after_and_spends_no_attempt(self):
+        cases = (
+            (
+                refusal(
+                    503,
+                    {
+                        "error": "rate_limited",
+                        "retryable": True,
+                        "outcome": "unavailable",
+                        "reason": "rate_limited",
+                        "retry_after": 42,
+                    },
+                ),
+                "rate_limited",
+                42,
+            ),
+            (refusal(503, {"error": "pool_busy", "outcome": "unavailable"}), "pool_busy", 60),
+            # An older gateway without outcome: 503 is unavailable.
+            (refusal(503, {"error": "session_ended", "retryable": True}), "session_ended", 60),
+            (refusal(503, {"error": "x", "retry_after": "soon"}), "x", 60),
+            (urllib.error.URLError(ConnectionRefusedError()), "gateway_unavailable", 60),
+            (TimeoutError(), "gateway_no_answer", 60),
+        )
+        for answer, code, seconds in cases:
+            with self.subTest(code=code), self.assertRaises(GatewayBusy) as caught:
                 self.fetch(answer)
-        for status, code in (
-            (502, "attempts_exhausted"),
-            (502, "request_failed:Timeout"),
-            (400, "header_not_allowed:Cookie"),
+            self.assertEqual(code, caught.exception.code)
+            self.assertEqual(seconds, caught.exception.retry_after_seconds)
+
+    def test_failed_400_is_our_request_and_502_a_url_to_retry_later(self):
+        with self.assertRaises(GatewayRejected) as caught:
+            self.fetch(
+                refusal(
+                    400,
+                    {
+                        "error": "header_not_allowed:Cookie",
+                        "retryable": False,
+                        "outcome": "failed",
+                    },
+                )
+            )
+        self.assertEqual("Gateway rejected: header_not_allowed:Cookie", str(caught.exception))
+        for answer in (
+            {"error": "attempts_exhausted", "retryable": True, "outcome": "failed"},
+            {"error": "request_failed:Timeout", "retryable": True},
         ):
-            with self.subTest(code=code), self.assertRaises(HTTPFailure) as caught:
-                self.fetch(refusal(status, {"error": code, "retryable": status == 502}))
-            self.assertEqual("Gateway: " + code, str(caught.exception))
+            with self.subTest(answer=answer), self.assertRaises(HTTPFailure) as caught:
+                self.fetch(refusal(502, answer))
+            self.assertNotIsInstance(caught.exception, GatewayRejected)
+            self.assertNotIsInstance(caught.exception, GatewayBusy)
+            self.assertEqual("Gateway: " + answer["error"], str(caught.exception))
+            self.assertEqual(0, caught.exception.status_code)
 
     def test_ready_reads_health_only(self):
         with patch.object(gateway, "call", return_value={"ok": True, "draining": False}) as call:
@@ -175,30 +225,6 @@ class ProxyStubTests(unittest.TestCase):
             ],
             calls,
         )
-
-
-class PaceTests(unittest.TestCase):
-    def test_starts_are_spaced_across_threads(self):
-        pace = Pace(0.05)
-        starts = []
-
-        def one():
-            pace.wait()
-            starts.append(time.monotonic())
-
-        threads = [threading.Thread(target=one) for _ in range(4)]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join()
-        starts.sort()
-        gaps = [b - a for a, b in zip(starts, starts[1:])]
-        self.assertTrue(all(gap >= 0.04 for gap in gaps), gaps)
-
-    def test_zero_pace_never_waits(self):
-        with patch("time.sleep", side_effect=AssertionError("waited")):
-            Pace(0).wait()
-            Pace(0).wait()
 
 
 if __name__ == "__main__":

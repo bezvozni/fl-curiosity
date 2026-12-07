@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
-from ...model import BlockedError, Page, ParseError, Record, Request
+from ...model import Page, ParseError, Record, Request
 from ... import telemetry
 from ..urls import DOMAINS, category_link, job_id, job_link
 
@@ -725,27 +725,6 @@ def parse(body: bytes, url: str, kind="listing"):
             return result
         raise ParseError("upwork_unrecognized_saved_json")
     soup = BeautifulSoup(text, "html.parser")
-    title = soup.title.get_text(" ", strip=True).lower() if soup.title else ""
-    challenge_titles = (
-        "challenge - upwork",
-        "just a moment...",
-        "just a moment…",
-        "access denied",
-    )
-    markers = (["title=" + title] if title in challenge_titles else []) + [
-        "#" + identity
-        for identity in ("challenge-running", "challenge-form", "cf-challenge-running")
-        if soup.find(id=identity) is not None
-    ]
-    telemetry.check(
-        "upwork_page_access",
-        "no_challenge",
-        "challenge" if markers else "no_challenge",
-        markers=markers,
-        passed=not markers,
-    )
-    if markers:
-        raise BlockedError("upwork_browser_challenge")
     if kind == "detail":
         return _detail(soup, url)
     if urlsplit(url).path.rstrip("/") == "/freelance-jobs":

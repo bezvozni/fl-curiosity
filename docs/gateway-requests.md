@@ -7,10 +7,16 @@
 | № | Что нужно | Состояние | Где |
 |---|---|---|---|
 | 1 | Заголовки запроса и дополнительные хосты в `/v1/fetch` | **готово** в шлюзе (sha-3ad627c): `POST /v1/fetch {"url", "key", "headers"}`; заглушка удалена (issue #107) | медиа Fiverr (`Range`), отзывы Freelancehunt (`X-Requested-With`, `Accept`) |
-| 2 | Паузы по сайту и выходному IP, остывание IP после отказов; подсказка, когда повторить | ждём шлюз #49 и #50; до них `Pace` в адаптере: один процесс, без учёта IP (Upwork 2 с, Freelancehunt 1 с, Fiverr 0,2 с) | все три адаптера |
+| 2 | Паузы по сайту и выходному IP, остывание IP после отказов; подсказка, когда повторить | **готово** в шлюзе (sha-b4e59ac, PR #58, #60, D-135, D-136): 429 шлюз обрабатывает сам, `503 rate_limited` с `retry_after`; заглушка `Pace` удалена (issue #109) | все три адаптера |
 | 3 | Прокси шлюза для yt-dlp на хосты YouTube | `session_proxy`: сессия шлюза с доменами YouTube | видео портфолио Freelancehunt |
 
-Ответы шлюза на `/v1/fetch`: 200 — страница сайта (status как у сайта, включая 206 и 404); 503 (`shutting_down`, `pool_busy`, нет маршрута, `session_ended`) — `GatewayBusy`, ждём, попытку не тратим; 502 (`request_failed:*`, `attempts_exhausted`) и 400 — `HTTPFailure("Gateway: <код>")`, страница ждёт повтора по ADR-0008; отказ соединения — шлюз не запущен (`GatewayBusy`). Нельзя передавать Cookie, User-Agent, Sec-CH-UA*, Accept-Encoding, Host, Proxy-*, заголовки соединения, Content-Length, Expect.
+Ответы шлюза на `/v1/fetch` — три исхода, поле `outcome` (с sha-b4e59ac):
+
+- `page` (200) — страница сайта, status как у сайта (206, 403, 404, 5xx тоже страница); `replaced: true` — сессия ключа сменилась;
+- `unavailable` (503, или шлюз не отвечает) — `GatewayBusy`: ждём `retry_after` шлюза (без него 60 с), попытку не тратим; `rate_limited` — это и есть остывание после 429, оно общее для всех клиентов сайта;
+- `failed`: 400 — `GatewayRejected`, ошибка в нашем запросе, повтор не поможет; 502 (`request_failed:*`, `attempts_exhausted`) — `HTTPFailure("Gateway: <код>")`, страница ждёт повтора по ADR-0008.
+
+Без `outcome` (старый шлюз): 503 — unavailable, остальное — failed. Страницы CAPTCHA и блока как `page` не приходят, своих проверок защиты у нас нет. Если пришла — это ошибка шлюза: описать URL, время UTC, key и тело ответа шлюза и передать Ars. Нельзя передавать Cookie, User-Agent, Sec-CH-UA*, Accept-Encoding, Host, Proxy-*, заголовки соединения, Content-Length, Expect.
 
 ## Ответ шлюзу про API Upwork (06.12.2026)
 
