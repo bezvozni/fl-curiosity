@@ -6,7 +6,6 @@ kinds/ is registered and its KIND.kind matches its file name.
 """
 
 import ast
-from pathlib import Path
 import unittest
 
 from fl_curiosity.tests.paths import REPO_ROOT

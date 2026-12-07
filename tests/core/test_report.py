@@ -3,12 +3,12 @@
 import json
 from pathlib import Path
 import tempfile
-import time
 import unittest
 
 from fl_curiosity import report
 from fl_curiosity.tests.upwork.test_database import JOB, SEARCH, job_body, search_body
-from fl_curiosity.upwork.db.core import prepare, transaction
+from fl_curiosity.results import transaction
+from fl_curiosity.upwork.db.core import prepare
 from fl_curiosity.upwork.kinds import kind_of
 
 NOW = 1764932400.0  # 2025-12-05T11:00:00Z

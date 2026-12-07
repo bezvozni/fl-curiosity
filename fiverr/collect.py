@@ -22,13 +22,11 @@ Order and refresh:
     python -X utf8 -B run.py --module fl_curiosity.fiverr.collect --workers 4
 """
 
-import argparse
-import json
-from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
-from ..collector import NEVER, Collector, Follow, Site, follow_leads, run_forever
+from .. import collector
+from ..collector import DAY, HOUR, NEVER, Follow, Site, follow_leads
 from ..paths import FIVERR_DATA, FIVERR_DB, FIVERR_FILES
 from . import fetch, kinds
 from .db.core import prepare
@@ -37,8 +35,6 @@ from .kinds import category, directory
 from .urls import gig_url
 
 DIRECTORY = "https://www.fiverr.com/categories"
-DAY = 86400
-HOUR = 3600
 # How long a done page stays done before it is fetched again.
 REFRESH = {
     "directory": 7 * DAY,
@@ -48,10 +44,9 @@ REFRESH = {
     "seller": 7 * DAY,
     "reviews": 7 * DAY,
     "portfolio": 30 * DAY,
-    "sitemap": 30 * DAY,
 }
 # The order in which ready pages are taken: what a listing found before the next listing.
-ORDER = ("reviews", "portfolio", "seller", "gig", "category", "listing", "directory", "sitemap")
+ORDER = ("reviews", "portfolio", "seller", "gig", "category", "listing", "directory")
 # One media item (a gallery slide, a portfolio attachment) lists several variants of the
 # same file; the first field here that the item has is downloaded.
 VARIANTS = ("videoSrc", "stream_url", "mediaUrl", "media.original", "src", "media.medium")
@@ -160,30 +155,16 @@ def site(page=fetch.get, media=fetch.media):
 
 
 def main(argv=None):
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--db", type=Path, default=FIVERR_DB)
-    cli.add_argument("--directory", type=Path, default=FIVERR_DATA / "collect")
-    cli.add_argument("--files", type=Path, default=FIVERR_FILES, help="downloaded media")
-    cli.add_argument("--workers", type=int, default=4)
-    cli.add_argument("--media-workers", type=int, default=2)
-    cli.add_argument("--max-requests", type=int)
-    args = cli.parse_args(argv)
-    if not 1 <= args.workers <= 64 or not 0 <= args.media_workers <= 64:
-        cli.error("invalid collection limits")
-    if args.max_requests is not None and args.max_requests < 1:
-        cli.error("invalid --max-requests")
-    args.directory.mkdir(parents=True, exist_ok=True)
-    collector = Collector(
+    return collector.main(
         site(),
-        args.db,
-        args.directory,
-        files=args.files,
-        workers=args.workers,
-        media_workers=args.media_workers,
+        argv,
+        description=__doc__,
+        database=FIVERR_DB,
+        directory=FIVERR_DATA / "collect",
+        workers=4,
+        files=FIVERR_FILES,
+        media_workers=2,
     )
-    result = run_forever(collector, max_requests=args.max_requests)
-    print(json.dumps(result, ensure_ascii=False), flush=True)
-    return 0
 
 
 if __name__ == "__main__":

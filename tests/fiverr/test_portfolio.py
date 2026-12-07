@@ -2,8 +2,6 @@
 
 from copy import deepcopy
 import json
-from pathlib import Path
-import tempfile
 import unittest
 
 from bs4 import BeautifulSoup
@@ -15,8 +13,8 @@ from fl_curiosity.fiverr.parsing.portfolio import (
     portfolio_requests,
     portfolio_summary,
 )
-from fl_curiosity.fiverr.parsing.page import _references, extract_json
-from fl_curiosity.tests.paths import FIVERR_FIXTURES, STATE_TESTS
+from fl_curiosity.fiverr.parsing.page import _decode, _references
+from fl_curiosity.tests.paths import FIVERR_FIXTURES
 
 CDN = "https://fiverr-res.cloudinary.com/image/upload/project.png"
 API = "https://www.fiverr.com/portfolio/api/sellers/editor/portfolio"
@@ -168,9 +166,8 @@ class PortfolioTests(unittest.TestCase):
 
     def test_real_saved_html_keeps_project_previews_and_reports_missing_projects(self):
         root = FIVERR_FIXTURES / "gig-audits" / "20261001T091125Z-video-editor"
-        payload = extract_json(
-            (root / "response.sanitized.html").read_text(encoding="utf-8"),
-            "https://www.fiverr.com/user173/do-professional-video-editing-or-whatever-you-want",
+        payload, _, _ = _decode(
+            (root / "response.sanitized.html").read_text(encoding="utf-8"), "gig"
         )
         summary = portfolio_summary(payload)
         self.assertEqual(summary["projects_count"], 14)

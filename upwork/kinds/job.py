@@ -12,8 +12,7 @@ from bs4 import BeautifulSoup
 
 from ...kind import Kind
 from ...model import ParseError, Record
-from ...results import Ref, Seen, unmapped
-from ..db.core import saving
+from ...results import Ref, Seen, flag, saving, unmapped
 from ..countries import country_code
 from ..fields import FIELD_VERSION, contract_terms, parse_dom_detail
 from ..nuxt import state, timestamp
@@ -265,10 +264,6 @@ def price(value):
     range has hourlyBudget min 0, max 0; seen on real search pages, 07.12.2026)."""
     amount = cents(value)
     return amount or None
-
-
-def flag(value):
-    return None if value is None else int(bool(value))
 
 
 def experience(value):

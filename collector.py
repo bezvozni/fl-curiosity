@@ -16,9 +16,11 @@ next page; an error around the queue is an incident and a pause; a crash of the 
 an incident and a restart. Stopping is killing the process (fl_curiosity.stop).
 """
 
+import argparse
 from dataclasses import dataclass, field
 import gzip
 import hashlib
+import json
 import logging
 import os
 from pathlib import Path
@@ -30,7 +32,6 @@ from typing import Callable
 from . import telemetry
 from .artifacts import write_json
 from .gateway import GatewayBusy, HTTPFailure, is_binary, pause_left
-from .model import ParseError
 from .results import (
     GONE_STATUSES,
     connect,
@@ -58,7 +59,9 @@ HEARTBEAT_SECONDS = 30
 TROUBLE_PAUSE = 5  # after an error around the queue (a locked database ...)
 RESTART_PAUSE = 30  # after a crash of the whole run
 log = logging.getLogger("fl_curiosity.collector")
-NEVER = 100 * 365 * 86400
+HOUR = 3600
+DAY = 86400
+NEVER = 100 * 365 * DAY  # a page read once is never fetched again
 MEDIA = "media"
 EXTENSIONS = {
     "image/jpeg": ".jpg",
@@ -438,15 +441,13 @@ class Collector:
                 url=effective,
             )
             return False
-        except (ParseError, ValueError) as error:
-            message = f"{type(error).__name__}: {error}"
-            reason = type(error).__name__
-            self.failed(work, reason, task, message, status, body, headers, url=effective)
-            return False
         except Exception as error:
-            message = type(error).__name__ + ": " + str(error)
             reason = type(error).__name__
-            self.failed(work, reason, task, message, status, body, headers, error, url=effective)
+            message = f"{reason}: {error}"
+            # A parse error (ParseError is a ValueError) is explained by its page; anything
+            # else also keeps its traceback in the incident.
+            trace = None if isinstance(error, ValueError) else error
+            self.failed(work, reason, task, message, status, body, headers, trace, url=effective)
             return False
         self.count("saved")
         return True
@@ -456,18 +457,23 @@ class Collector:
         self.count("failed")
         now = time.time()
         keep = task["url"] in self.seed_urls
-        instead = ()
-        if self.site.instead is not None and not keep and given_up(task["attempts"] + 1):
 
-            def instead(db):
-                # The failure is recorded even if this goes wrong.
-                try:
-                    add(self.site, db, self.site.instead(task["kind"], task["url"]), now)
-                except Exception:
-                    log.exception("%s instead of %s failed", self.site.name, task["url"])
+        def instead(db):
+            # The failure is recorded even if this goes wrong.
+            try:
+                add(self.site, db, self.site.instead(task["kind"], task["url"]), now)
+            except Exception:
+                log.exception("%s instead of %s failed", self.site.name, task["url"])
 
+        replace = self.site.instead is not None and not keep and given_up(task["attempts"] + 1)
         attempts = queue_fail(
-            self.database, task, message or "error", status, now, instead, keep=keep
+            self.database,
+            task,
+            message or "error",
+            status,
+            now,
+            instead if replace else None,
+            keep=keep,
         )
         gone = status in GONE_STATUSES and not keep
         final = not keep and (gone or given_up(attempts))
@@ -512,3 +518,36 @@ def run_forever(collector, *, max_requests=None):
         # Every worker returned without a stop: start them again.
         log.warning("%s: every worker stopped, restart in %d s", collector.site.name, RESTART_PAUSE)
         time.sleep(RESTART_PAUSE)
+
+
+def main(site, argv, *, description, database, directory, workers, files=None, media_workers=None):
+    """A platform's command line: run its collector until killed (or for --max-requests).
+
+    files and media_workers are given for a platform that downloads files (site.media).
+    """
+    cli = argparse.ArgumentParser(description=description)
+    cli.add_argument("--db", type=Path, default=database)
+    cli.add_argument("--directory", type=Path, default=directory)
+    if files is not None:
+        cli.add_argument("--files", type=Path, default=files, help="downloaded files")
+        cli.add_argument("--media-workers", type=int, default=media_workers)
+    cli.add_argument("--workers", type=int, default=workers)
+    cli.add_argument("--max-requests", type=int)
+    args = cli.parse_args(argv)
+    media = getattr(args, "media_workers", 0)
+    if not 1 <= args.workers <= 64 or not 0 <= media <= 64:
+        cli.error("invalid collection limits")
+    if args.max_requests is not None and args.max_requests < 1:
+        cli.error("invalid --max-requests")
+    args.directory.mkdir(parents=True, exist_ok=True)
+    collector = Collector(
+        site,
+        args.db,
+        args.directory,
+        files=getattr(args, "files", None),
+        workers=args.workers,
+        media_workers=media,
+    )
+    result = run_forever(collector, max_requests=args.max_requests)
+    print(json.dumps(result, ensure_ascii=False), flush=True)
+    return 0

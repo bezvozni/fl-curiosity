@@ -14,8 +14,7 @@ from bs4 import BeautifulSoup
 
 from ...kind import Kind
 from ...model import ParseError
-from ...results import Seen
-from ..db.core import saving
+from ...results import Seen, saving
 from ..fields import integer, text, utc
 from ..urls import profile_url, work_url, youtube_url
 

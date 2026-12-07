@@ -8,7 +8,7 @@
 |---|---|---|---|
 | 1 | Заголовки запроса и дополнительные хосты в `/v1/fetch` | **готово** в шлюзе (sha-3ad627c): `POST /v1/fetch {"url", "key", "headers"}`; заглушка удалена (issue #107) | медиа Fiverr (`Range`), отзывы Freelancehunt (`X-Requested-With`, `Accept`) |
 | 2 | Паузы по сайту и выходному IP, остывание IP после отказов; подсказка, когда повторить | **готово** в шлюзе (sha-b4e59ac, PR #58, #60, D-135, D-136): 429 шлюз обрабатывает сам, `503 rate_limited` с `retry_after`; заглушка `Pace` удалена (issue #109) | все три адаптера |
-| 3 | Прокси шлюза для yt-dlp на хосты YouTube | `session_proxy`: сессия шлюза с доменами YouTube | видео портфолио Freelancehunt |
+| 3 | Прокси шлюза для yt-dlp на хосты YouTube | не нужно сейчас: видео YouTube портфолио Freelancehunt не скачиваются, их URL лежат в `work_media`; неиспользуемая заглушка `session_proxy` удалена (issue #150) | видео портфолио Freelancehunt |
 
 Ответы шлюза на `/v1/fetch` — три исхода, поле `outcome` (с sha-b4e59ac):
 

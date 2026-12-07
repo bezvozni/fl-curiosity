@@ -17,18 +17,13 @@ One database (upwork.sqlite, layout of results.py) holds the jobs and the queue.
     python -X utf8 -B run.py --module fl_curiosity.runs.upwork_collect --workers 8
 """
 
-import argparse
-import json
-from pathlib import Path
-import time
-
-from ..collector import NEVER, Collector, Follow, Site, run_forever
+from .. import collector
+from ..collector import DAY, NEVER, Follow, Site
 from ..paths import UPWORK_DATA, UPWORK_DB
 from . import fetch, kinds
 from .db.core import prepare
 from .kinds.head import SOURCE
 
-DAY = 86400
 HEAD_POLL = 30
 # The newest jobs first, then job pages, then the rest of the searches.
 ORDER = ("head", "job", "search")
@@ -45,8 +40,6 @@ def refresh(kind, data):
 def follow(kind, data, created):
     if kind.kind == "job":
         return Follow()
-    if kind.kind == "directory":
-        return Follow(add=kind.leads_to(data))
     new = {key for name, key in created if name == "job"}
     jobs = [card["url"] for card in data["cards"] if card["job_id"] in new]
     splits = list(data.get("splits", []))
@@ -77,21 +70,14 @@ def site(page=fetch.get):
 
 
 def main(argv=None):
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--db", type=Path, default=UPWORK_DB)
-    cli.add_argument("--directory", type=Path, default=UPWORK_DATA / "collect")
-    cli.add_argument("--workers", type=int, default=8)
-    cli.add_argument("--max-requests", type=int)
-    args = cli.parse_args(argv)
-    if not 1 <= args.workers <= 64:
-        cli.error("invalid --workers")
-    if args.max_requests is not None and args.max_requests < 1:
-        cli.error("invalid --max-requests")
-    args.directory.mkdir(parents=True, exist_ok=True)
-    collector = Collector(site(), args.db, args.directory, workers=args.workers)
-    result = run_forever(collector, max_requests=args.max_requests)
-    print(json.dumps(result, ensure_ascii=False), flush=True)
-    return 0
+    return collector.main(
+        site(),
+        argv,
+        description=__doc__,
+        database=UPWORK_DB,
+        directory=UPWORK_DATA / "collect",
+        workers=8,
+    )
 
 
 if __name__ == "__main__":

@@ -19,13 +19,6 @@ class EntityMapTests(unittest.TestCase):
                     f"{path.name} is stale: run fl_curiosity.entity_map",
                 )
 
-    def test_schema_comments_describe_tables_and_columns(self):
-        tables, columns = entity_map.comments(
-            "-- Jobs seen.\nCREATE TABLE jobs (\n    id TEXT PRIMARY KEY, -- Upwork id\n);\n"
-        )
-        self.assertEqual({"jobs": "Jobs seen."}, tables)
-        self.assertEqual({("jobs", "id"): "Upwork id"}, columns)
-
 
 if __name__ == "__main__":
     unittest.main()

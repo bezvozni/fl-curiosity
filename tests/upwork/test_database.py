@@ -12,7 +12,8 @@ from fl_curiosity import collector
 from fl_curiosity.gateway import HTTPFailure, Response
 from fl_curiosity.results import RETRY_PAUSES
 from fl_curiosity.upwork import collect, parser
-from fl_curiosity.upwork.db.core import prepare, transaction
+from fl_curiosity.results import transaction
+from fl_curiosity.upwork.db.core import prepare
 from fl_curiosity.upwork.kinds import kind_of
 from fl_curiosity.upwork.kinds.search import search_key
 from fl_curiosity.tests.paths import REPO_ROOT
@@ -92,8 +93,6 @@ class UpworkDatabaseTests(unittest.TestCase):
         self.assertEqual(kind_of(SEARCH.replace("page=1", "page=2")).kind, "search")
         self.assertEqual(kind_of(SEARCH + "&category2_uid=1").kind, "search")
         self.assertEqual(kind_of(JOB).kind, "job")
-        self.assertEqual(kind_of(parser.BASE + "/freelance-jobs/video-editing/").kind, "category")
-        self.assertEqual(kind_of(parser.BASE + "/freelance-jobs/").kind, "directory")
         self.assertEqual(
             search_key(parser.BASE + "/nx/search/jobs/?page=3&sort=recency&q=video"),
             (parser.BASE + "/nx/search/jobs/?q=video&sort=recency", 3),

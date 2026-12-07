@@ -5,14 +5,14 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
-from unittest.mock import patch
 
 from urllib.parse import parse_qsl, urlsplit
 
 from fl_curiosity.fiverr import parser
 from fl_curiosity.fiverr.urls import seller_reviews_url
 from fl_curiosity.model import ParseError, Request
-from fl_curiosity.fiverr.db.core import prepare, transaction
+from fl_curiosity.fiverr.db.core import prepare
+from fl_curiosity.results import transaction
 from fl_curiosity.fiverr.kinds import BY_KIND, kind_of
 from fl_curiosity.fiverr.kinds.listing import listing_key
 from fl_curiosity.tests.paths import REPO_ROOT
@@ -58,7 +58,6 @@ class Database(unittest.TestCase):
             "portfolio",
             kind_of("https://www.fiverr.com/portfolio/api/sellers/editor/portfolio").kind,
         )
-        self.assertEqual("sitemap", kind_of("https://www.fiverr.com/sitemap_gigs.xml.gz").kind)
         self.assertIsNone(kind_of("https://www.fiverr.com/categories", "detail"))
         self.assertEqual("reviews", kind_of(seller_reviews_url(134083684), "detail").kind)
 

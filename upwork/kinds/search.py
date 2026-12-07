@@ -1,7 +1,7 @@
-"""Search and category pages: job cards, the next page and finer searches.
+"""Search pages: job cards, the next page and finer searches.
 
 /nx/search/jobs/?...&page=N (newest first) is the fresh-jobs source (server Nuxt state plus
-visible cards); /freelance-jobs/<category>/ is a public category sample. A card is kept only
+visible cards). A card is kept only
 the first time its job is seen (Ars, 2026-12-07: a job already in the database is skipped);
 its job page is the job's data. A search whose paging stops short of the site's total is
 split by the site's own categories and filters (splits), so every job stays reachable.
@@ -14,8 +14,7 @@ from bs4 import BeautifulSoup
 
 from ...kind import Kind
 from ...model import ParseError, Record
-from ...results import Seen
-from ..db.core import saving
+from ...results import Seen, saving
 from ..fields import FIELD_VERSION, contract_terms, parse_dom_card
 from ..nuxt import state, timestamp
 from ..urls import BASE, DOMAINS, job_link

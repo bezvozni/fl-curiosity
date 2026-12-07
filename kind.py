@@ -3,7 +3,7 @@
 One entity (a kind of page: job, gig, seller, reviews...) is one file
 <platform>/kinds/<kind>.py that ends with ``KIND = Kind(...)``, and one line in the
 platform's registry ``ENTITIES`` (kinds/__init__.py). The machinery (queue, workers,
-replay, entity maps) learns entities only from there. tests/core/test_entity_contract.py
+samples, entity maps) learns entities only from there. tests/core/test_entity_contract.py
 checks every registered entity against this contract and against its saved samples in
 tests/fixtures/<platform>/samples/ (see samples.py).
 
@@ -16,7 +16,7 @@ from typing import Callable
 
 @dataclass(frozen=True)
 class Kind:
-    kind: str  # its name: file kinds/<kind>.py, database, replay reports, entity map
+    kind: str  # its name: file kinds/<kind>.py, queue, samples, entity map
     task: str  # the queue task kind its pages carry: listing or detail
     matches: Callable  # matches(url) -> True when the URL is a page of this kind
     parse: Callable  # parse(body, url) -> dict; pure, so a saved page re-parses offline

@@ -1,7 +1,6 @@
 """Recovery regressions: real saved contracts plus identity/failure boundaries."""
 
 import json
-from pathlib import Path
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
@@ -52,52 +51,11 @@ class UpworkTests(unittest.TestCase):
         with self.assertRaisesRegex(ParseError, "pagination_target_invalid"):
             upwork.parse(body, upwork.start_url("video"))
 
-    def test_real_public_directory_discovers_categories_not_jobs(self):
-        page = upwork.parse(
-            (FIXTURES / "upwork-directory-20261120.html").read_bytes(), upwork.start_url()
-        )
-        self.assertEqual(page.records, [])
-        self.assertEqual(len(page.followups), 4)
+    def test_start_url_is_the_newest_jobs_search(self):
         self.assertEqual(
-            page.followups[0].url, "https://www.upwork.com/freelance-jobs/3d-visualizations/"
-        )
-        self.assertTrue(all(r.kind == "listing" for r in page.followups))
-
-    def test_public_directory_rejects_external_category(self):
-        body = b'<main><h1>Find the best freelance jobs</h1><a class="links-list-anchor" href="https://evil.example/freelance-jobs/python/">Python</a></main>'
-        with self.assertRaisesRegex(ParseError, "invalid_upwork_category_url"):
-            upwork.parse(body, upwork.start_url())
-
-    def test_saved_real_public_category_is_explicit_sample(self):
-        page = upwork.parse(
-            (FIXTURES / "upwork-public-category-20261120.html").read_bytes(),
-            upwork.start_url("category:video-editing"),
-        )
-        self.assertEqual(len(page.records), 2)
-        record = page.records[0]
-        self.assertEqual(record.id, "~022123366118143842974")
-        self.assertTrue(record.description.startswith("- Edit short-form videos"))
-        self.assertEqual(record.data["scope"], "public_category_sample")
-        self.assertEqual(record.data["reported_total"], 6812)
-        self.assertFalse(record.data["full_catalogue_complete"])
-        self.assertIn("/freelance-jobs/apply/", page.followups[0].url)
-        self.assertEqual(page.records[1].data["current_terms"]["budget"], 500)
-        self.assertTrue(all(r.kind == "detail" for r in page.followups))
-
-    def test_category_selection_requires_explicit_prefix(self):
-        self.assertEqual(upwork.start_url(), "https://www.upwork.com/freelance-jobs/")
-        self.assertEqual(
-            upwork.start_url("category:video-editing"),
-            "https://www.upwork.com/freelance-jobs/video-editing/",
+            upwork.start_url(), "https://www.upwork.com/nx/search/jobs/?sort=recency&page=1"
         )
         self.assertIn("/nx/search/jobs/", upwork.start_url("video-editing"))
-
-    def test_public_category_without_sample_contract_fails(self):
-        with self.assertRaisesRegex(ParseError, "public_category_scope_missing"):
-            upwork.parse(
-                b'<article><a href="/jobs/~1">Editor</a></article>',
-                upwork.start_url("category:video-editing"),
-            )
 
     def test_html_card_description_budget_is_not_contract_price(self):
         body = b'<article><a href="/jobs/~1">Editor</a><div data-test="job-description">Discuss Est. budget: $999 with us.</div></article>'

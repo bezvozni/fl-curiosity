@@ -1,24 +1,17 @@
-"""Canonical Fiverr parsing for Page, relational rows and file-stage projections.
+"""The shared Fiverr decoder: perseus JSON of a page, gig and listing models, media references.
 
+kinds/ parse their pages on top of it; parse() is the canonical Page of fiverr.parse().
 Keep source pointers and partial coverage. A reference is never a downloaded file.
 Optional zero, false, null and empty values retain their original meaning.
-
-The v6 row projection was reconstructed from the retained schema, stored
-observations and regression contracts. Complete native objects remain in raw_json.
 """
 
-from collections import defaultdict, deque
 import json
 import re
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit, urlunsplit
 from bs4 import BeautifulSoup
 from ...model import Page, ParseError, Record, Request
-from ..urls import BASE, DOMAINS, canonical_fiverr_url, category_path, page_url
+from ..urls import BASE, canonical_fiverr_url, page_url
 from .portfolio import parse_api, portfolio_media, portfolio_requests, portfolio_summary
-
-GIG_PARSER_VERSION = 3
-SEARCH_PARSER_VERSION = 3
-MINIMAL_FIELDS = ("page", "position_on_page", "gig_id", "details_url", "title", "seller_name")
 
 _MISSING = object()
 
@@ -53,12 +46,6 @@ def _identifier(value, field):
     if type(value) not in (str, int) or not str(value).isdigit() or int(value) <= 0:
         raise ValueError("missing_or_invalid_" + field)
     return str(value)
-
-
-def _encode(value):
-    return json.dumps(
-        value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
-    )
 
 
 def _decode(body, role=None, allow_directory=False):
@@ -204,9 +191,7 @@ def parse_reviews_api(body, url):
     }
 
 
-def _detail_model(
-    payload, url=None, full=False, rating_keys=("value", "score", "rating"), include_portfolio=True
-):
+def _detail_model(payload, url=None):
     general = _object(_object(payload, "payload").get("general"), "general")
     gid = _identifier(general.get("gigId"), "gigId")
     title = general.get("gigTitle")
@@ -214,7 +199,7 @@ def _detail_model(
         raise ValueError("missing_gigTitle")
     sid = (
         _identifier(general.get("sellerId"), "sellerId")
-        if full or general.get("sellerId") is not None
+        if general.get("sellerId") is not None
         else None
     )
     seller = _optional_object(payload.get("seller"), "seller")
@@ -224,17 +209,9 @@ def _detail_model(
     username = user.get("name")
     if username is not None and not isinstance(username, str):
         raise ValueError("invalid_username")
-    if url is not None or full:
+    if url is not None:
         address = canonical_fiverr_url(url)
         if not address:
-            raise ValueError("invalid_gig_url")
-        parts = urlsplit(url)
-        if full and (
-            parts.scheme != "https"
-            or parts.hostname not in DOMAINS
-            or parts.query
-            or parts.fragment
-        ):
             raise ValueError("invalid_gig_url")
         expected = urlsplit(address).path.strip("/").split("/")[0]
         overview = _optional_object(payload.get("overview"), "overview")
@@ -262,7 +239,7 @@ def _detail_model(
     block = _optional_object(payload.get("reviews"), "reviews")
     if block.get("gig_id") is not None and str(block["gig_id"]) != gid:
         raise ValueError("review_gig_mismatch")
-    normalized = review_rows(block.get("reviews", []), gid, rating_keys)
+    normalized = review_rows(block.get("reviews", []), gid)
     gallery = _optional_object(payload.get("gallery"), "gallery")
     slides = gallery.get("slides", [])
     if not isinstance(slides, list):
@@ -280,22 +257,7 @@ def _detail_model(
         scope = "delivered_work" if flag else "gig_gallery"
         refs = []
         for key, child in slide.items():
-            if (
-                full
-                and key in ("src", "thumbnail", "videoSrc", "stream_url")
-                and child is not None
-                and not isinstance(child, str)
-            ):
-                raise ValueError("invalid_media_url")
-            if full and key == "media" and child is not None:
-                _object(child, "media_variants")
-            refs.extend(
-                _references(
-                    child,
-                    key,
-                    full and key in ("src", "thumbnail", "videoSrc", "stream_url", "media"),
-                )
-            )
+            refs.extend(_references(child, key, False))
         media.append(
             {
                 "position": index + 1,
@@ -314,12 +276,11 @@ def _detail_model(
             }
             for r in refs
         )
-    if include_portfolio:
-        for item in portfolio_media(payload, _references):
-            media.append(item)
-            references.extend(
-                {**ref, "scope": item["scope"], "downloaded": False} for ref in item["references"]
-            )
+    for item in portfolio_media(payload, _references):
+        media.append(item)
+        references.extend(
+            {**ref, "scope": item["scope"], "downloaded": False} for ref in item["references"]
+        )
     projection = {
         "seller": {"id": sid, "username": username, "source": seller},
         "categories": categories,
@@ -329,9 +290,8 @@ def _detail_model(
         "media_references": references,
         "original_media_complete": False,
         "source_format": "perseus-initial-props",
+        "portfolio": portfolio_summary(payload),
     }
-    if include_portfolio:
-        projection["portfolio"] = portfolio_summary(payload)
     return {
         "id": gid,
         "title": title,
@@ -343,24 +303,7 @@ def _detail_model(
     }
 
 
-def extract_json(html, url, expected_gig_id=None):
-    data, soup, canonical = _decode(html, "gig")
-    if not (data.get("general") or {}).get("gigId"):
-        from .availability import unavailable_evidence
-
-        if unavailable_evidence(html):
-            raise ValueError("gig_unavailable")
-    model = _detail_model(data, url, full=True)
-    # Acquisition identity is confirmed by native ID or the actual canonical URL.
-    if expected_gig_id is not None:
-        if model["id"] != str(expected_gig_id):
-            raise ValueError("gig_id_mismatch")
-    elif canonical is None or canonical_fiverr_url(canonical) != url:
-        raise ValueError("canonical_identity_not_confirmed")
-    return data
-
-
-def _card_entry(gig, page, position, source_path, require_seller=False):
+def _card_entry(gig, page, position, source_path):
     text = lambda v: isinstance(v, str) and bool(v.strip())
     if not isinstance(gig, dict):
         raise PageError("invalid_field:" + source_path)
@@ -368,11 +311,7 @@ def _card_entry(gig, page, position, source_path, require_seller=False):
     if type(gid) not in (str, int) or not str(gid).isdigit() or int(gid) < 1:
         raise PageError("invalid_field:" + source_path + ".gig_id")
     title = required(gig, "title", source_path, text)
-    seller = (
-        required(gig, "seller_name", source_path, text)
-        if require_seller
-        else gig.get("seller_name")
-    )
+    seller = gig.get("seller_name")
     address = canonical_fiverr_url(required(gig, "gig_url", source_path, text))
     if not address:
         raise PageError("invalid_field:" + source_path + ".gig_url")
@@ -389,14 +328,11 @@ def _card_entry(gig, page, position, source_path, require_seller=False):
     }
 
 
-def _listing_model(data, page, query=_MISSING, strict=False):
+def _listing_model(data, page, query=_MISSING):
     if type(page) is not int or page < 1:
         raise PageError("invalid_page")
-    text = lambda v: isinstance(v, str) and bool(v.strip())
     if query is not _MISSING:
-        observed = (
-            required(data, "listingQuery", "root", text) if strict else data.get("listingQuery")
-        )
+        observed = data.get("listingQuery")
         if observed is not None and observed != query:
             raise PageError("query_mismatch")
     attrs = data.get("listingAttributes") or {}
@@ -430,7 +366,7 @@ def _listing_model(data, page, query=_MISSING, strict=False):
         if not isinstance(listing, dict):
             raise PageError("invalid_field:" + path)
         for gi, gig in enumerate(required(listing, "gigs", path, lambda v: isinstance(v, list))):
-            entries.append(_card_entry(gig, page, len(entries) + 1, path + f".gigs[{gi}]", strict))
+            entries.append(_card_entry(gig, page, len(entries) + 1, path + f".gigs[{gi}]"))
     if not entries and more:
         raise PageError("empty_but_has_more")
     return {
@@ -441,13 +377,6 @@ def _listing_model(data, page, query=_MISSING, strict=False):
         "listings": listings,
         "pagination": pagination,
     }
-
-
-# Output projections retain their published field shapes
-
-
-def detail_fields(payload):
-    return _detail_model(payload)["projection"]
 
 
 def card_fields(gig, position):
@@ -481,151 +410,6 @@ def card_fields(gig, position):
             for key in ("category_id", "sub_category_id", "nested_sub_category_id")
         },
     }
-
-
-def listing_fields(g):
-    """Convenient card fields adapted from the final OpenCode scraper.
-
-    Preserve unknown values as None, including currency. Keep the original
-    object separately; never turn deduplication into lost search positions.
-    """
-    mapping = {
-        "placement_type": "type",
-        "category_id": "category_id",
-        "subcategory_id": "sub_category_id",
-        "seller_country": "seller_country",
-        "seller_level": "seller_level",
-        "seller_display_name": "seller_display_name",
-        "avatar_url": "seller_img",
-        "price": "price_i",
-        "currency": "currency",
-        "rating": "buying_review_rating",
-        "reviews": "buying_review_rating_count",
-        "seller_rating": "seller_rating",
-        "is_pro": "is_pro",
-        "is_featured": "is_featured",
-        "is_fiverr_choice": "is_fiverr_choice",
-        "seller_id": "seller_id",
-        "seller_online": "seller_online",
-        "seller_unavailable": "is_seller_unavailable",
-        "seller_languages": "seller_languages",
-        "gig_status": "status",
-        "nested_subcategory_id": "nested_sub_category_id",
-        "description": "description",
-        "offer_consultation": "offer_consultation",
-        "hourly_rate_raw": "hourly_rate",
-        "package_count": "num_of_packages",
-        "selected_package_id": "package_i",
-        "extra_fast": "extra_fast",
-        "packages": "packages",
-        "recurring_options": "recurring_options",
-        "has_recurring_option": "has_recurring_option",
-        "metadata": "metadata",
-        "choice_eligibilities": "choice_eligibilities",
-    }
-    fields = {name: g.get(source) for name, source in mapping.items()}
-    fields["seller_url"] = canonical_fiverr_url(g.get("seller_url"), segments=1)
-    fields["recommended_package"] = (g.get("packages") or {}).get("recommended")
-    fields["media"] = {
-        k: g.get(k) for k in ("assets", "attachments", "filtered_delivery_attachments")
-    }
-    return fields
-
-
-def card_displays(soup):
-    """Match DOM evidence by canonical gig URL, never by neighbouring text."""
-    result = defaultdict(deque)
-    for card in soup.select(".gig-card-layout"):
-        heading = card.select_one(".gig-header")
-        if not heading:
-            continue
-        anchor = heading.find_parent("a", href=True)
-        url = canonical_fiverr_url(anchor.get("href")) if anchor else None
-        if not url:
-            continue
-        price_text = None
-        for a in card.find_all("a", href=True):
-            if canonical_fiverr_url(a["href"]) == url and a != anchor:
-                text = a.get_text(" ", strip=True)
-                if text and re.search(r"\d", text):
-                    price_text = text  # Exact displayed text; do not infer currency from "$".
-        images = []
-        for img in card.select("img.box-image-ratio"):
-            images.append({k: img.get(k) for k in ("src", "srcset", "alt", "width", "height")})
-        result[url].append(
-            {
-                "title": heading.get("title") or heading.get_text(" ", strip=True),
-                "price_text": price_text,
-                "preview_images": images,
-                "text": card.get_text(" ", strip=True),
-            }
-        )
-    return result
-
-
-def public_page_metadata(data):
-    # Public discovery context only: deliberately exclude userData, tokens, request IP, etc.
-    keys = (
-        "categoryIds",
-        "subCategoryData",
-        "breadcrumbs",
-        "facets",
-        "exposedFacets",
-        "seoData",
-        "displayData",
-        "activeFilters",
-        "topBarSorting",
-    )
-    result = {k: data[k] for k in keys if k in data}
-    raw = data.get("rawListingData") or {}
-    result["raw_listing_metadata"] = {
-        k: v
-        for k, v in raw.items()
-        if k not in ("gigs", "active_experiments", "experiments_to_allocate")
-    }
-    pagination = (data.get("appData") or {}).get("pagination")
-    if pagination and data.get("listingAttributes") is None and data.get("rawListingData") is None:
-        result["pagination"] = {
-            key: pagination[key]
-            for key in ("page", "total", "page_size", "offset")
-            if key in pagination
-        }
-    return result
-
-
-def media_references(g):
-    """Keep provenance of media candidates; do not invent original URLs.
-
-    Carries forward the old portfolio collector's separation of gig media,
-    delivered work and unattributed resources, without its browser dependency.
-    """
-    result = []
-    for field, scope in [
-        ("assets", "gig_gallery"),
-        ("attachments", "gig_gallery"),
-        ("filtered_delivery_attachments", "delivered_work"),
-    ]:
-        for ref in _references(g.get(field), field):
-            if not ref["url"].startswith("https://"):
-                continue
-            path = ref["source_path"]
-            result.append(
-                {
-                    **ref,
-                    "scope": scope,
-                    "kind": (
-                        "video_stream"
-                        if path.endswith(".stream_url")
-                        else (
-                            "image"
-                            if any(x in path for x in ("image_url", "cloud_img"))
-                            else "unknown"
-                        )
-                    ),
-                    "download_verified": False,
-                }
-            )
-    return result
 
 
 def _directory(soup, url, canonical):
@@ -769,162 +553,3 @@ def parse(body, url, kind="listing"):
         raise
     except ValueError as error:
         raise ParseError("fiverr_" + str(error)) from error
-
-
-# File-chain listing projections
-
-
-def _minimal_rows(model):
-    for row in model["entries"]:
-        required(row["source"], "gig_id", row["source_path"], lambda v: type(v) is int and v > 0)
-    return [{k: v for k, v in row.items() if k != "source_path"} for row in model["entries"]]
-
-
-def parse_page(html, query, page):
-    """Development contract: four required source fields, no optional-field extraction.
-
-    Complete source objects are retained as opaque archive data for future patches.
-    The JSON export has exactly MINIMAL_FIELDS. No DOM tooltip dependency.
-    """
-    data, _, _ = _decode(html, "search")
-    model = _listing_model(data, page, query, strict=True)
-    return {
-        "parser_version": SEARCH_PARSER_VERSION,
-        "field_profile": "minimal-v1",
-        "page": page,
-        "has_more": model["has_more"],
-        "context": {},
-        "gigs": _minimal_rows(model),
-    }
-
-
-def parse_page_research(html, query, page):
-    """Require the actual search payload; a 200 or empty missing array is not success."""
-    data, soup, _ = _decode(html, "search")
-    model = _listing_model(data, page, query, strict=True)
-    attrs = model["attrs"]
-    raw = model["raw"]
-    displays = card_displays(soup if soup is not None else BeautifulSoup("", "html.parser"))
-
-    def project(entry, section):
-        gig = entry["source"]
-        candidates = displays.get(entry["details_url"])
-        # Duplicate appearances may have different prices; keep all exact DOM variants.
-        display = list(candidates) if candidates else []
-        return {
-            **{
-                key: entry[key]
-                for key in (
-                    "page",
-                    "position_on_page",
-                    "gig_id",
-                    "details_url",
-                    "title",
-                    "seller_name",
-                    "source_path",
-                )
-            },
-            "section": section,
-            **listing_fields(gig),
-            "card_displays": display,
-            "media_references": media_references(gig),
-            "source": gig,
-        }
-
-    rows = [project(entry, "search") for entry in model["entries"]]
-    supplementary = []
-    for li, listing in enumerate(model["listings"]):
-        modalities = listing.get("choiceModalities")
-        if modalities is None:
-            continue
-        if not isinstance(modalities, dict):
-            raise PageError("invalid_choice_modalities")
-        buckets = modalities.get("buckets", [])
-        if not isinstance(buckets, list):
-            raise PageError("invalid_choice_buckets")
-        for bi, bucket in enumerate(buckets):
-            if not isinstance(bucket, dict):
-                raise PageError("invalid_choice_bucket")
-            if not bucket.get("gig"):
-                continue
-            path = f"listings[{li}].choiceModalities.buckets[{bi}].gig"
-            row = project(
-                _card_entry(bucket["gig"], page, None, path, require_seller=True), "choice_modality"
-            )
-            row["position_in_section"] = bi + 1
-            row["recommendation_range"] = bucket.get("range")
-            supplementary.append(row)
-    raw_gigs = raw.get("gigs", [])
-    if len(raw_gigs) == len(rows) and all(
-        str(r.get("pk_i", r.get("gig_id"))) == str(g["gig_id"]) for r, g in zip(raw_gigs, rows)
-    ):
-        for native, row in zip(raw_gigs, rows):
-            row["raw_search_hit"] = native
-    pagination = model["pagination"]
-    attribute_value = lambda key, alias: (
-        attrs.get(key) if data.get("listingAttributes") is not None else pagination.get(alias)
-    )
-    raw_value = lambda key, alias: (
-        raw.get(key) if data.get("rawListingData") is not None else pagination.get(alias)
-    )
-    context = {
-        "country": data.get("countryCode"),
-        "display_currency": data.get("currency"),
-        "page_size": attribute_value("pageSize", "page_size"),
-        "sort": attrs.get("sortBy"),
-        "num_found": raw_value("num_found", "total"),
-        "next_page_offset": raw_value("next_page_offset", "offset"),
-        "offset": attribute_value("offset", "offset"),
-        "language": data.get("assumedLanguage"),
-    }
-    for row in rows + supplementary:
-        row["source_context"] = context
-        currency = context["display_currency"]
-        row["display_currency"] = currency.get("name") if isinstance(currency, dict) else None
-        row["display_price_texts"] = list(
-            dict.fromkeys(
-                card["price_text"] for card in row["card_displays"] if card.get("price_text")
-            )
-        )
-    return {
-        "parser_version": 2,
-        "page": page,
-        "has_more": model["has_more"],
-        "context": context,
-        "gigs": rows,
-        "supplementary_gigs": supplementary,
-        "page_metadata": public_page_metadata(data),
-        "raw_search_hits": raw_gigs,
-    }
-
-
-def parse_category(html, category, page):
-    category = category_path(category)
-    if type(page) is not int or page < 1:
-        raise ValueError("invalid_page")
-    data, soup, canonical = _decode(html, "category")
-    if soup is not None:
-        if canonical is None:
-            raise PageError("category_identity_missing")
-        if category_path(canonical) != category:
-            raise PageError("category_identity_mismatch")
-    model = _listing_model(data, page, strict=True)
-    offset = model["raw"].get("next_page_offset", model["pagination"].get("offset"))
-    if (model["has_more"] or offset is not None) and type(offset) is not int:
-        raise PageError("invalid_next_offset")
-    return {
-        "schema_version": 1,
-        "kind": "fiverr.category.page",
-        "field_profile": "minimal-v1",
-        "category_path": category,
-        "page": page,
-        "has_more": model["has_more"],
-        "next_offset": offset,
-        "num_found": model["raw"].get("num_found", model["pagination"].get("total")),
-        "category_ids": data.get("categoryIds", {}),
-        "breadcrumbs": data.get("breadcrumbs", []),
-        "gigs": _minimal_rows(model),
-    }
-
-
-# Relational row projection and file CLI

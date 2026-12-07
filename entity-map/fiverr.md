@@ -13,7 +13,6 @@
 | Страница | Файл | Задача очереди | Версии | Только id | Списки | Справочники | Ведёт к | Образцы |
 |---|---|---|---|---|---|---|---|---|
 | `directory` | [fiverr/kinds/directory.py](../fiverr/kinds/directory.py) | `listing` | — | — | — | — | `category` | 1 |
-| `sitemap` | [fiverr/kinds/sitemap.py](../fiverr/kinds/sitemap.py) | `listing` | — | — | — | — | `seller` | 1 |
 | `portfolio` | [fiverr/kinds/portfolio.py](../fiverr/kinds/portfolio.py) | `detail` | `portfolio_project`, `seller_portfolio` | — | `portfolio_industry`, `portfolio_item` | `industry` | `portfolio` | 1 |
 | `reviews` | [fiverr/kinds/reviews.py](../fiverr/kinds/reviews.py) | `detail` | `review` | — | — | — | `reviews` | 1 |
 | `category` | [fiverr/kinds/category.py](../fiverr/kinds/category.py) | `listing` | `category_page` | — | `category_page_facet` | — | `listing` | 1 |
@@ -22,7 +21,6 @@
 | `seller` | [fiverr/kinds/seller.py](../fiverr/kinds/seller.py) | `detail` | `seller` | — | `seller_certification`, `seller_education`, `seller_gig`, `seller_language`, `seller_skill`, `seller_work_experience` | — | `gig`, `reviews` | 1 |
 
 - **`directory`** — The /categories directory: every category, and the filtered listings to collect from it.
-- **`sitemap`** — Official sitemaps (XML or gzip): child sitemaps, gig URLs, seller profiles or tag listings.
 - **`portfolio`** — Seller portfolio API: the index of a seller's projects and each project with its media.
 - **`reviews`** — Seller reviews API: every review of a seller, all gigs, one page after another.
 - **`category`** — A category's own page without filters: how many gigs its sellers have by country and language.

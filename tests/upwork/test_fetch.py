@@ -26,8 +26,8 @@ class FetchTests(unittest.TestCase):
         self.assertEqual("private", job.parse(page.body, JOB)["availability"])
         with self.assertRaisesRegex(ParseError, "^upwork_job_private_listing$"):
             parser.parse(PRIVATE, JOB, "detail")
-        self.assertFalse(parser.private_listing(PRIVATE, SOURCE))
-        self.assertFalse(parser.private_listing(b"<h4>This job is a private listing.</h4>", JOB))
+        self.assertFalse(job.private_listing(PRIVATE, SOURCE))
+        self.assertFalse(job.private_listing(b"<h4>This job is a private listing.</h4>", JOB))
 
     def test_other_403_stays_an_ordinary_http_failure(self):
         original = HTTPFailure("HTTP 403", body=b"<title>Denied</title>", status_code=403)

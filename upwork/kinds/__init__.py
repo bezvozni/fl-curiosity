@@ -6,10 +6,10 @@ it leads to and when a page is complete, ending with a KIND row. A new page is a
 here and one line below; a new entity is a table in db/schema.sql.
 """
 
-from . import category, directory, head, job, search
+from . import head, job, search
 
 # The order is the order in which a URL is matched: the first kind that matches wins.
-ENTITIES = (head.KIND, job.KIND, search.KIND, category.KIND, directory.KIND)
+ENTITIES = (head.KIND, job.KIND, search.KIND)
 BY_KIND = {item.kind: item for item in ENTITIES}
 
 

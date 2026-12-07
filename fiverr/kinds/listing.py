@@ -6,21 +6,16 @@ seller_location, filter=new or rating, ...). A listing page is an entity of its 
 gig ids with the reported total, so a new version is written only when the order or the
 count changed, and ranks of one filter group compare over time. A card only names its gig,
 seller and categories; their data comes from their own pages.
-Also the discovery call for the same pages (parse_listing -> DiscoveryResult).
 """
 
-import json
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from ...model import ParseError
-from ...results import Seen
-from ..db.core import saving
-from ..discovery import DiscoveryResult, Followup, Gig, unique_gigs
+from ...results import Seen, saving
 from ...kind import Kind
 from ..parsing.page import _decode, _listing
-from ..parsing.page import parse as parse_page
 from .gig import category_ref
-from ..urls import category_listing_url, gig_url, page_url, search_url
+from ..urls import page_url
 
 IGNORED_QUERY = ("page", "offset", "ref_ctx_id", "source", "search_in")
 
@@ -143,33 +138,3 @@ def complete(data):
 
 
 KIND = Kind("listing", "listing", matches, parse, save, leads_to, complete)
-
-
-# Discovery: the same page as gigs and follow-ups, without a database.
-
-
-def parse_listing(body, url, *, source):
-    """source is "category" or "search"; it chooses the URL check and the follow-up method."""
-    validator = category_listing_url if source == "category" else search_url
-    url = validator(url)
-    if isinstance(body, dict):
-        body = json.dumps(body, ensure_ascii=False, allow_nan=False).encode("utf-8")
-    page = parse_page(body, url, "listing")
-    gigs = unique_gigs(
-        Gig(gig_url(record.url), record.id, record.title, "canonical_listing_parser")
-        for record in page.records
-        if record.kind == "gig"
-    )
-    followups = tuple(
-        Followup(source, validator(item.url)) for item in page.followups if item.kind == "listing"
-    )
-    return DiscoveryResult(
-        source,
-        url,
-        gigs,
-        followups,
-        "more" if followups else "end",
-        (
-            "One listing page; ranking, filters and published pagination do not prove site coverage.",
-        ),
-    )

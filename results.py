@@ -201,6 +201,11 @@ def utc(moment=None):
     return datetime.fromtimestamp(time.time() if moment is None else moment, timezone.utc)
 
 
+def flag(value):
+    """A yes/no column: 1 or 0; None (not shown) stays None."""
+    return None if value is None else int(bool(value))
+
+
 def content_hash(value):
     text = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return sha256(text.encode("utf-8")).hexdigest()
@@ -555,7 +560,7 @@ def queue_later(database, url, ready_at):
         db.execute(QUEUE_TAKE, (ready_at, url))
 
 
-def queue_fail(database, task, error, status, now, instead=(), *, keep=False):
+def queue_fail(database, task, error, status, now, instead=None, *, keep=False):
     """A page that did not work: pending after a pause, or given up (404/410, last attempt).
 
     instead(db) runs in the same transaction when the page is given up (not gone), so what
@@ -576,7 +581,7 @@ def queue_fail(database, task, error, status, now, instead=(), *, keep=False):
                 task["url"],
             ),
         )
-        if final and status not in GONE_STATUSES and instead:
+        if final and status not in GONE_STATUSES and instead is not None:
             instead(db)
     return attempts
 
