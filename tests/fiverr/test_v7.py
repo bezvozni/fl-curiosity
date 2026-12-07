@@ -169,6 +169,25 @@ class V7(unittest.TestCase):
             self.rows("SELECT count(*) FROM gigs WHERE detail_observed_at IS NULL")[0][0],
         )
 
+    def test_empty_filter_result_keeps_the_site_count_zero(self):
+        prepare(self.database)
+        kind = BY_KIND["listing"]
+        url = CATEGORY.replace("?page=1", "?page=1&ref=seller_location:BY")
+        body = {
+            "listingAttributes": {"page": 1},
+            "rawListingData": {"has_more": False, "num_found": 0},
+            "listings": [{"gigs": []}],
+        }
+        data = kind.parse(json.dumps(body).encode(), url)
+        self.assertEqual(([], 0), (data["cards"], data["reported_total"]))
+        with transaction(self.database) as db:
+            kind.save(db, data, "2026-12-07T00:40:00+00:00")
+        self.assertEqual(
+            [(0, 0, 0)], self.rows("SELECT cards,reported_total,has_more FROM listing_pages")
+        )
+        del body["rawListingData"]["num_found"]
+        self.assertIsNone(kind.parse(json.dumps(body).encode(), url)["reported_total"])
+
     def test_other_database_versions_are_refused(self):
         other = self.root / "v6.sqlite"
         db = sqlite3.connect(other)
