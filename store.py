@@ -18,30 +18,12 @@ import zlib
 from . import instance, telemetry
 from .model import ParseError
 
+# One retry rule for every page (ADR-0008); results.py owns it.
+from .results import GONE_STATUSES, RETRY_PAUSES, given_up, retry_pause  # noqa: F401
+
 # Kept response bodies (Store(keep_bodies=...)) are zlib-compressed behind this marker, about
 # ten times smaller for HTML. Rows without it are read as they are. sha256 is of the raw body.
 PACKED = b"\x00zlib\x00"
-
-# One retry rule for every page (Ars, 2026-12-06): any failure returns the page to the
-# queue after 1 min, 5 min, 30 min, 2 h and 1 day. A page the site says does not exist
-# (HTTP 404/410, or a platform's own GONE_ERRORS such as a closed job) is final at once.
-#
-# Pages misbehave all the time on the network (Ars, 2026-12-07): a redirect elsewhere, an
-# unknown layout, an odd status. None of them stops collection or retries forever: after the
-# last pause the page is given up as 'failed' with its last error, and its incident keeps both
-# URLs, the status, the body and the time for a parser fix.
-RETRY_PAUSES = (60, 300, 1800, 7200, 86400)
-GONE_STATUSES = (404, 410)
-
-
-def given_up(attempts):
-    """True when this failed attempt was the last one: every pause has been waited."""
-    return attempts > len(RETRY_PAUSES)
-
-
-def retry_pause(attempts):
-    """Pause before the next try after this many attempts (at least one)."""
-    return RETRY_PAUSES[min(max(attempts, 1), len(RETRY_PAUSES)) - 1]
 
 
 def pack(body):

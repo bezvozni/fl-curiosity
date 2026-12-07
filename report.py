@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .artifacts import read_json
-from .paths import FIVERR_DATA, FIVERR_V7_DB, UPWORK_DATA, UPWORK_V2_DB
+from .paths import FIVERR_DATA, FIVERR_DB, UPWORK_DATA, UPWORK_V2_DB
 
 PLATFORMS = {
     "upwork": {
@@ -29,7 +29,7 @@ PLATFORMS = {
     },
     "fiverr": {
         "state": FIVERR_DATA / "collect",
-        "database": FIVERR_V7_DB,
+        "database": FIVERR_DB,
         "heartbeat": "status.json",
     },
 }
@@ -63,6 +63,8 @@ def growth(db, since):
     """Rows first seen in the period per table; journal rows observed in the period."""
     added = {}
     tables = [row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+    if "versions" in tables and "entities" in tables:
+        return layout_growth(db, since)
     for table in sorted(tables):
         columns = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
         column = "first_seen_at" if "first_seen_at" in columns else None
@@ -75,6 +77,26 @@ def growth(db, since):
             (iso(since),),
         ).fetchone()[0]
         added[table] = count
+    return added
+
+
+def layout_growth(db, since):
+    """The shared layout (results.py): new entities and new versions per kind."""
+    added = {}
+    for label, table, column in (
+        ("new", "entities", "first_seen_at"),
+        ("versions", "versions", "observed_at"),
+    ):
+        rows = db.execute(
+            f"SELECT kind, count(*) FROM {table} WHERE julianday({column}) >= julianday(?) "
+            "GROUP BY kind",
+            (iso(since),),
+        ).fetchall()
+        for kind, count in rows:
+            added[f"{kind} {label}"] = count
+    added["files"] = db.execute(
+        "SELECT count(*) FROM files WHERE julianday(downloaded_at) >= julianday(?)", (iso(since),)
+    ).fetchone()[0]
     return added
 
 

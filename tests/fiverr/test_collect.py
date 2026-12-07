@@ -1,4 +1,4 @@
-"""Fiverr collector on one v7 database: queue, refresh, retries and incidents, offline."""
+"""Fiverr collector on one database: queue, refresh, retries and incidents, offline."""
 
 import json
 from pathlib import Path
@@ -9,7 +9,7 @@ import unittest
 
 from fl_curiosity.fiverr import collect, fetch
 from fl_curiosity.fiverr.kinds import directory
-from fl_curiosity.store import RETRY_PAUSES
+from fl_curiosity.results import IN_WORK, RETRY_PAUSES
 from fl_curiosity.tests.paths import REPO_ROOT
 from fl_curiosity.gateway import GatewayBusy, HTTPFailure, Response
 
@@ -52,7 +52,7 @@ class Database(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.root = Path(self.folder.name)
-        self.database = self.root / "fiverr-v7.sqlite"
+        self.database = self.root / "fiverr.sqlite"
         collect.start(self.database)
         self.db = sqlite3.connect(self.database)
         # The directory is not part of these runs: the listing below stands for it.
@@ -86,15 +86,11 @@ class CollectTest(Database):
         result = self.run_site(site, workers=2)
         for url in PAGES:
             self.assertEqual("done", self.row(url)[0], url)
-        self.assertGreater(self.db.execute("SELECT count(*) FROM gigs").fetchone()[0], 10)
-        self.assertGreater(
-            self.db.execute("SELECT count(*) FROM listing_positions").fetchone()[0], 0
-        )
+        self.assertGreater(self.db.execute("SELECT count(*) FROM gig").fetchone()[0], 10)
+        self.assertGreater(self.db.execute("SELECT count(*) FROM listing_page").fetchone()[0], 0)
         self.assertEqual(
             1,
-            self.db.execute(
-                "SELECT count(*) FROM gigs WHERE detail_observed_at IS NOT NULL"
-            ).fetchone()[0],
+            self.db.execute("SELECT count(*) FROM gig WHERE data_json IS NOT NULL").fetchone()[0],
         )
         # Pages the listing and the gig lead to were queued; the fake site has none of them,
         # so each 404 ends its page for good and leaves an incident.
@@ -195,12 +191,13 @@ class CollectTest(Database):
         status, attempts, _, _ = self.row(GIG)
         self.assertEqual(("pending", 0), (status, attempts))
 
-    def test_start_resets_running_pages(self):
+    def test_a_taken_page_returns_by_itself_when_its_worker_never_finished(self):
         self.queue(GIG)
-        self.db.execute("UPDATE queue SET status='running' WHERE url=?", (GIG,))
-        self.db.commit()
-        collect.start(self.database)
-        self.assertEqual("pending", self.row(GIG)[0])
+        now = time.time()
+        task = collect.claim(self.database, now)
+        self.assertEqual(GIG, task["url"])
+        self.assertIsNone(collect.claim(self.database, now + 1))
+        self.assertEqual(GIG, collect.claim(self.database, now + IN_WORK + 1)["url"])
 
     def test_gig_links_are_queued_without_their_query(self):
         self.queue(GIG + "?context_referrer=listing&pos=3")
@@ -285,10 +282,10 @@ class MediaTest(Database):
         result = collector.run(until_idle=True)
         self.assertEqual(1, result["media"])
         self.assertEqual(2, len(cdn.requests))
-        row = self.db.execute("SELECT sha256,path,bytes,content_type FROM media_files").fetchone()
+        row = self.db.execute("SELECT sha256,path,bytes,content_type FROM files").fetchone()
         self.assertEqual(len(data), row[2])
         self.assertEqual("video/mp4", row[3])
-        self.assertEqual(data, (self.root / "state" / "media" / row[1]).read_bytes())
+        self.assertEqual(data, (self.root / "state" / "files" / row[1]).read_bytes())
         self.assertEqual("done", self.row(url)[0])
 
     def test_html_instead_of_media_is_a_failure(self):

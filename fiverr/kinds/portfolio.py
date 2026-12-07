@@ -6,25 +6,10 @@ and .../portfolio/<project id> (one project). Parsing is in parsing/portfolio.py
 
 from urllib.parse import urlsplit
 
-from ...snapshots import content_hash, encode
-from ..db.core import media_urls, seller_name, snapshot
+from ...results import Link, Seen
+from ..db.core import saving
 from ...kind import Kind
 from ..parsing.page import parse as parse_page
-
-UPSERT_PROJECT = """
-INSERT INTO portfolio_projects(project_id,username,url,title,data_json,content_hash,
-    first_seen_at,observed_at,last_seen_at)
-VALUES(?,?,?,?,?,?,?,?,?)
-ON CONFLICT(project_id) DO UPDATE SET
-    title=excluded.title,
-    data_json=CASE WHEN portfolio_projects.observed_at > excluded.observed_at
-        THEN portfolio_projects.data_json ELSE excluded.data_json END,
-    content_hash=CASE WHEN portfolio_projects.observed_at > excluded.observed_at
-        THEN portfolio_projects.content_hash ELSE excluded.content_hash END,
-    observed_at=max(portfolio_projects.observed_at, excluded.observed_at),
-    first_seen_at=min(portfolio_projects.first_seen_at, excluded.first_seen_at),
-    last_seen_at=max(portfolio_projects.last_seen_at, excluded.last_seen_at)
-"""
 
 
 def matches(url):
@@ -58,44 +43,33 @@ def parse(body, url):
     }
 
 
-def save(db, data, observed_at):
-    saved = {"projects": 0, "media": 0}
+def records(data):
+    """The seller's portfolio index and each project with links to its media."""
+    items = []
     index = data["index"]
     if index is not None:
-        seller_name(db, index["username"], None, observed_at)
         summary = {key: value for key, value in index.items() if key != "media_references"}
-        snapshot(db, "portfolio", index["username"], summary, observed_at)
+        items.append(Seen("seller", index["username"]))
+        items.append(Seen("portfolio", index["username"], summary))
     for project in data["projects"]:
-        seller_name(db, project["username"], None, observed_at)
+        key = project["project_id"]
         value = {
+            "url": project["url"],
             "title": project["title"],
             "description": project["description"],
             **{k: v for k, v in project["data"].items() if k != "media_references"},
         }
-        db.execute(
-            UPSERT_PROJECT,
-            (
-                project["project_id"],
-                project["username"],
-                project["url"],
-                project["title"],
-                encode(value),
-                content_hash(value),
-                observed_at,
-                observed_at,
-                observed_at,
-            ),
-        )
-        snapshot(db, "portfolio_project", project["project_id"], value, observed_at)
-        saved["media"] += media_urls(
-            db,
-            "portfolio_project",
-            project["project_id"],
-            project["data"]["media_references"],
-            observed_at,
-        )
-        saved["projects"] += 1
-    return saved
+        items.append(Seen("seller", project["username"]))
+        items.append(Seen("portfolio_project", key, value))
+        items.append(Link("portfolio_project", key, "seller", "seller", project["username"]))
+        for reference in project["data"]["media_references"]:
+            if isinstance(reference.get("url"), str) and reference["url"]:
+                rel = reference.get("scope") or "media"
+                items.append(Link("portfolio_project", key, rel, "file", reference["url"]))
+    return items
+
+
+save = saving(records)
 
 
 def leads_to(data):

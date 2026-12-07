@@ -1,4 +1,4 @@
-"""Fiverr v7: kinds/ save real pages by Fiverr's ids, journals keep changes."""
+"""Fiverr database: kinds/ save real pages by Fiverr's ids; versions only when changed."""
 
 import json
 from pathlib import Path
@@ -32,14 +32,14 @@ SELLER = "https://www.fiverr.com/user134"
 SELLER_BODY = (FIXTURES / "discovery" / "seller.json").read_bytes()
 
 
-class V7(unittest.TestCase):
+class Database(unittest.TestCase):
     def setUp(self):
         folder = REPO_ROOT / "data" / "tmp" / "tests"
         folder.mkdir(parents=True, exist_ok=True)
         temporary = tempfile.TemporaryDirectory(dir=folder)
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.database = self.root / "fiverr-v7.sqlite"
+        self.database = self.root / "fiverr.sqlite"
 
     def rows(self, sql, *args):
         db = sqlite3.connect(self.database)
@@ -84,10 +84,17 @@ class V7(unittest.TestCase):
         self.assertEqual("reviews", kind_of(following, "detail").kind)
         with transaction(self.database) as db:
             result = kind.save(db, data, "2026-12-05T00:00:00+00:00")
-        self.assertEqual(result, {"reviews": 2, "without_gig": 1})
+        self.assertEqual(result["versions"], 2)  # the review without a gig is not saved
         self.assertEqual(
             [("a1", 7, 5.0), ("a2", 8, 4.0)],
-            self.rows("SELECT review_id,gig_id,rating FROM reviews ORDER BY review_id"),
+            self.rows(
+                "SELECT key, json_extract(data_json,'$.gig_id'), json_extract(data_json,"
+                "'$.rating') FROM review ORDER BY key"
+            ),
+        )
+        self.assertEqual(
+            [("a1", "7"), ("a2", "8")],
+            self.rows("SELECT key,target_key FROM links WHERE rel='gig' ORDER BY key"),
         )
         last = kind.parse(
             json.dumps({"reviews": {"reviews": [], "has_next": False}}).encode(), following
@@ -118,18 +125,22 @@ class V7(unittest.TestCase):
         prepare(self.database)
         data = BY_KIND["gig"].parse(GIG_BODY, GIG)
         with transaction(self.database) as db:
-            result = BY_KIND["gig"].save(db, data, "2026-10-01T09:11:25+00:00")
-        self.assertEqual(1, result["gig_snapshot"])
-        (gig,) = self.rows("SELECT gig_id,seller_username,title,detail_observed_at FROM gigs")
-        self.assertEqual(data["gig_id"], gig[0])
-        self.assertEqual("user173", gig[1])
-        self.assertEqual("2026-10-01T09:11:25+00:00", gig[3])
-        self.assertEqual(result["reviews"], self.rows("SELECT count(*) FROM reviews")[0][0])
-        self.assertGreater(result["media"], 0)
-        self.assertTrue(self.rows("SELECT count(*) FROM categories")[0][0])
-        self.assertEqual(1, self.rows("SELECT count(*) FROM seller_snapshots")[0][0])
+            BY_KIND["gig"].save(db, data, "2026-10-01T09:11:25+00:00")
+        (gig,) = self.rows(
+            "SELECT key, json_extract(data_json,'$.seller.username'), observed_at FROM gig"
+        )
+        self.assertEqual((str(data["gig_id"]), "user173"), gig[:2])
+        self.assertEqual("2026-10-01T09:11:25+00:00", gig[2])
+        reviews = self.rows("SELECT count(*) FROM review")[0][0]
+        self.assertEqual(len([r for r in data["reviews"] if r["id"]]), reviews)
+        self.assertGreater(
+            self.rows("SELECT count(*) FROM links WHERE target_kind='file'")[0][0], 0
+        )
+        self.assertTrue(self.rows("SELECT count(*) FROM category WHERE data_json IS NOT NULL"))
+        # The seller is known by name; its data comes from its own profile page.
+        self.assertEqual([("user173", None)], self.rows("SELECT key,data_json FROM seller"))
 
-    def test_same_page_again_adds_no_snapshot_changed_page_adds_one(self):
+    def test_same_page_again_adds_no_version_changed_page_adds_one(self):
         prepare(self.database)
         kind = BY_KIND["gig"]
         data = kind.parse(GIG_BODY, GIG)
@@ -138,35 +149,42 @@ class V7(unittest.TestCase):
             again = kind.save(db, data, "2026-10-02T00:00:00+00:00")
             changed = dict(data, title=data["title"] + " (new)")
             later = kind.save(db, changed, "2026-10-03T00:00:00+00:00")
-        self.assertEqual(0, again["gig_snapshot"])
-        self.assertEqual(1, later["gig_snapshot"])
-        snapshots = self.rows(
-            "SELECT observed_at,last_seen_at FROM gig_snapshots ORDER BY observed_at"
+        self.assertEqual(0, again["versions"])
+        self.assertEqual(1, later["versions"])
+        versions = self.rows(
+            "SELECT observed_at,last_seen_at FROM versions WHERE kind='gig' ORDER BY observed_at"
         )
         self.assertEqual(
             [
                 ("2026-10-01T00:00:00+00:00", "2026-10-02T00:00:00+00:00"),
                 ("2026-10-03T00:00:00+00:00", "2026-10-03T00:00:00+00:00"),
             ],
-            snapshots,
+            versions,
         )
-        self.assertTrue(self.rows("SELECT title FROM gigs")[0][0].endswith("(new)"))
+        # One row per gig with its latest version, by the site's id.
+        (latest,) = self.rows("SELECT key, json_extract(data_json,'$.title') FROM gig")
+        self.assertTrue(latest[1].endswith("(new)"))
 
-    def test_listing_keeps_positions_and_ranks_per_filter_group(self):
+    def test_listing_page_is_versioned_only_when_order_or_count_changes(self):
         prepare(self.database)
         kind = BY_KIND["listing"]
         data = kind.parse(SEARCH_BODY, SEARCH)
         with transaction(self.database) as db:
-            result = kind.save(db, data, "2026-09-30T13:13:10+00:00")
-        self.assertEqual(len(data["cards"]), result["cards"])
-        positions = self.rows("SELECT page,position,rank,gig_id FROM listing_positions")
-        self.assertEqual(len(data["cards"]), len(positions))
-        self.assertEqual((4, 1, 3 * 48 + 1), positions[0][:3])
-        (listing,) = self.rows("SELECT listing_url,filters_json FROM listings")
-        self.assertEqual([["query", "video editing"]], json.loads(listing[1]))
+            kind.save(db, data, "2026-09-30T13:13:10+00:00")
+            again = kind.save(db, data, "2026-09-30T14:00:00+00:00")
+            moved = dict(data, cards=list(reversed(data["cards"])))
+            later = kind.save(db, moved, "2026-09-30T15:00:00+00:00")
+        self.assertEqual((0, 1), (again["versions"], later["versions"]))
+        (page,) = self.rows("SELECT key, data_json FROM listing_page")
+        self.assertTrue(page[0].endswith("page=4"))
+        self.assertIn("query=video+editing", page[0])
+        version = json.loads(page[1])
+        self.assertEqual([card["gig_id"] for card in moved["cards"]], version["gig_ids"])
+        self.assertEqual(48, version["page_size"])
+        # Cards only name their gigs: one entity each, no version until the gig page.
         self.assertEqual(
             len({card["gig_id"] for card in data["cards"]}),
-            self.rows("SELECT count(*) FROM gigs WHERE detail_observed_at IS NULL")[0][0],
+            self.rows("SELECT count(*) FROM gig WHERE data_json IS NULL")[0][0],
         )
 
     def test_empty_filter_result_keeps_the_site_count_zero(self):
@@ -183,7 +201,12 @@ class V7(unittest.TestCase):
         with transaction(self.database) as db:
             kind.save(db, data, "2026-12-07T00:40:00+00:00")
         self.assertEqual(
-            [(0, 0, 0)], self.rows("SELECT cards,reported_total,has_more FROM listing_pages")
+            [(0, 0, 0)],
+            self.rows(
+                "SELECT json_array_length(data_json,'$.gig_ids'), "
+                "json_extract(data_json,'$.reported_total'), "
+                "json_extract(data_json,'$.has_more') FROM listing_page"
+            ),
         )
         del body["rawListingData"]["num_found"]
         self.assertIsNone(kind.parse(json.dumps(body).encode(), url)["reported_total"])
@@ -193,7 +216,7 @@ class V7(unittest.TestCase):
         db = sqlite3.connect(other)
         db.execute("CREATE TABLE observations(x)")
         db.close()
-        with self.assertRaisesRegex(ValueError, "not a Fiverr v7 database"):
+        with self.assertRaisesRegex(ValueError, "not a layout 3 result database"):
             prepare(other)
 
 

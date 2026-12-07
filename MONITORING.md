@@ -199,7 +199,7 @@ lease/proxy URL, тела и серверные client/applicant данные в
 
 ## Fiverr: сборщик на одной базе
 
-Команда `python fl-curiosity/run.py --module fl_curiosity.runs.fiverr_collect` (`fiverr/collect.py`) сама открывает `telemetry.observe`; производитель `fiverr`, `command=fl_parsing.fiverr.collect`. Раз в 30 секунд в `collector.values` уходят `fetched`, `saved`, `failed`, `media` (счётчики этого запуска) и `queue_pending`/`queue_running`/`queue_done`/`queue_failed` (таблица `queue` в v7). Тот же снимок с `updated_at` пишется в `status.json` папки сборщика (`data/fiverr/collect`); утренний отчёт считает его возраст пульсом. Ноль — измеренный ноль. `queue_failed` — только 404/410; остальные сбои ждут повтора в `queue_pending` (ADR-0008), их подробности — в `incidents/`. Публичный URL, ответы, пути файлов, credentials и solver payload в этот контракт не входят.
+Команда `python fl-curiosity/run.py --module fl_curiosity.runs.fiverr_collect` (`fiverr/collect.py`) сама открывает `telemetry.observe`; производитель `fiverr`, `command=fl_parsing.fiverr.collect`. Раз в 30 секунд в `collector.values` уходят `fetched`, `saved`, `failed`, `media` (счётчики этого запуска) и `queue_pending`/`queue_done`/`queue_failed` (таблица `queue` в `fiverr.sqlite`; состояния `running` больше нет). Тот же снимок с `updated_at` пишется в `status.json` папки сборщика (`data/fiverr/collect`); утренний отчёт считает его возраст пульсом. Ноль — измеренный ноль. `queue_failed` — только 404/410; остальные сбои ждут повтора в `queue_pending` (ADR-0008), их подробности — в `incidents/`. Публичный URL, ответы, пути файлов, credentials и solver payload в этот контракт не входят.
 
 ## Имя команды в телеметрии
 
