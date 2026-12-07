@@ -24,13 +24,17 @@ from .job import known, price
 # Searches by client hires: the search page lists no hires facet, but the site accepts these
 # ranges (the Video & Animation routes in collection-scope.json use them).
 CLIENT_HIRES = ("0", "1-9", "10-")
-# Upwork pages a search up to this many pages; a larger total is split at once.
-PAGE_LIMIT = 500
+# Upwork pages a search up to this many jobs; a larger total is split at once.
+RESULT_LIMIT = 5000
+# Jobs per search page: the site's default is 10, it honours per_page=50 (probe through the
+# gateway, 07.12.2026, issue #148), which takes 5 times fewer search pages.
+PER_PAGE = "50"
 
 
 def search_url(params):
     """A newest-first search with these parameters, first page."""
-    return BASE + "/nx/search/jobs/?" + urlencode(dict(params, sort="recency", page="1"))
+    query = dict(params, sort="recency", per_page=PER_PAGE, page="1")
+    return BASE + "/nx/search/jobs/?" + urlencode(query)
 
 
 def partition_sources(url, metadata):
@@ -369,8 +373,7 @@ def parse(body, url):
     per_page = meta.get("per_page")
     splits = []
     if meta and (
-        (not next_url and capped_listing(meta))
-        or (number == 1 and total and per_page and total > per_page * PAGE_LIMIT)
+        (not next_url and capped_listing(meta)) or (number == 1 and total and total > RESULT_LIMIT)
     ):
         splits = partition_sources(url, meta)
     return {

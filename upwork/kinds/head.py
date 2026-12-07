@@ -23,6 +23,8 @@ def matches(url):
         in (
             {"sort": "recency", "page": "1"},
             {"sort": "recency"},
+            {"sort": "recency", "per_page": search.PER_PAGE, "page": "1"},
+            {"sort": "recency", "per_page": search.PER_PAGE},
         )
     )
 
