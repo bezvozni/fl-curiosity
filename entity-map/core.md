@@ -396,7 +396,7 @@ erDiagram
 | Поле | Тип | Ограничения | Описание |
 |---|---|---|---|
 | code | `str` |  | Код шлюза (`pool_busy`, `rate_limited`, `gateway_unavailable`, …) |
-| retry_after_seconds | `float` | DEFAULT 60 | `retry_after` шлюза; без него — 60 с |
+| retry_after_seconds | `float` | 30…300 | `retry_after` шлюза; без него — растущая пауза 30 с, 60 с, 120 с… до 5 мин |
 
 ### HTTPFailure
 

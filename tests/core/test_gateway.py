@@ -37,7 +37,11 @@ class FetchTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.log = Path(folder.name) / "gateway-unavailable.jsonl"
-        for name, value in (("UNAVAILABLE_LOG", self.log), ("paused_until", 0.0)):
+        for name, value in (
+            ("UNAVAILABLE_LOG", self.log),
+            ("paused_until", 0.0),
+            ("busy_in_row", 0),
+        ):
             patcher = patch.object(gateway, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -141,19 +145,39 @@ class FetchTests(unittest.TestCase):
                 "rate_limited",
                 42,
             ),
-            (refusal(503, {"error": "pool_busy", "outcome": "unavailable"}), "pool_busy", 60),
+            (refusal(503, {"error": "pool_busy", "outcome": "unavailable"}), "pool_busy", 30),
             # An older gateway without outcome: 503 is unavailable.
-            (refusal(503, {"error": "session_ended", "retryable": True}), "session_ended", 60),
-            (refusal(503, {"error": "x", "retry_after": "soon"}), "x", 60),
-            (urllib.error.URLError(ConnectionRefusedError()), "gateway_unavailable", 60),
-            (TimeoutError(), "gateway_no_answer", 60),
+            (refusal(503, {"error": "session_ended", "retryable": True}), "session_ended", 30),
+            (refusal(503, {"error": "x", "retry_after": "soon"}), "x", 30),
+            (urllib.error.URLError(ConnectionRefusedError()), "gateway_unavailable", 30),
+            (TimeoutError(), "gateway_no_answer", 30),
         )
         for answer, code, seconds in cases:
             gateway.paused_until = 0.0
+            gateway.busy_in_row = 0
             with self.subTest(code=code), self.assertRaises(GatewayBusy) as caught:
                 self.fetch(answer)
             self.assertEqual(code, caught.exception.code)
             self.assertEqual(seconds, caught.exception.retry_after_seconds)
+
+    def test_pause_without_retry_after_grows_to_five_minutes_and_resets_after_a_page(self):
+        # resource_target_rejected: no session the site accepts yet, no retry_after (gateway,
+        # 2026-12-07): 30 s, 60 s, 120 s, ... never longer than 5 min.
+        def busy():
+            return refusal(503, {"error": "resource_target_rejected", "outcome": "unavailable"})
+
+        waits = []
+        for _ in range(6):
+            gateway.paused_until = 0.0
+            with self.assertRaises(GatewayBusy) as caught:
+                self.fetch(busy())
+            waits.append(caught.exception.retry_after_seconds)
+        self.assertEqual([30, 60, 120, 240, 300, 300], waits)
+        gateway.paused_until = 0.0
+        self.fetch({"status": 200, "url": "https://www.upwork.com/", "text": "ok"})
+        with self.assertRaises(GatewayBusy) as caught:
+            self.fetch(busy())
+        self.assertEqual(30, caught.exception.retry_after_seconds)
 
     def test_unavailable_pauses_every_worker_and_is_logged_without_url(self):
         busy = {"error": "managed_lease_too_short", "outcome": "unavailable", "retry_after": 42}
@@ -173,12 +197,13 @@ class FetchTests(unittest.TestCase):
             with self.assertRaises(GatewayBusy):
                 self.fetch(refusal(503, {"error": "pool_busy", "outcome": "unavailable"}))
         with patch.object(gateway.time, "time", return_value=1102.0):
+            gateway.paused_until = 0.0
             with self.assertRaises(GatewayBusy):
                 self.fetch(TimeoutError())  # no answer: paused, but not a 503 to log
-        with patch.object(gateway.time, "time", return_value=1200.0):
+        with patch.object(gateway.time, "time", return_value=1500.0):
             with self.assertRaises(GatewayBusy):
-                # An answer without an error name keeps what the gateway said instead.
-                self.fetch(refusal(400, {"outcome": "unavailable", "detail": "x"}))
+                # A "status" inside the answer is not the gateway's HTTP code.
+                self.fetch(refusal(503, {"outcome": "unavailable", "status": 400}))
         lines = [json.loads(line) for line in self.log.read_text().splitlines()]
         self.assertEqual(
             [
@@ -186,20 +211,22 @@ class FetchTests(unittest.TestCase):
                     "error": "managed_lease_too_short",
                     "retry_after": 42,
                     "site": "www.upwork.com",
-                    "status": 503,
+                    "http_status": 503,
+                    "answer": json.dumps({**busy, "http_status": 503}),
                 },
                 {
                     "error": "pool_busy",
                     "retry_after": None,
                     "site": "www.upwork.com",
-                    "status": 503,
+                    "http_status": 503,
+                    "answer": '{"error": "pool_busy", "outcome": "unavailable", "http_status": 503}',
                 },
                 {
-                    "error": "http_400",
+                    "error": "http_503",
                     "retry_after": None,
                     "site": "www.upwork.com",
-                    "status": 400,
-                    "answer": '{"status": 400, "outcome": "unavailable", "detail": "x"}',
+                    "http_status": 503,
+                    "answer": '{"outcome": "unavailable", "status": 400, "http_status": 503}',
                 },
             ],
             [{k: v for k, v in line.items() if k != "at"} for line in lines],
