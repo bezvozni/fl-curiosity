@@ -258,6 +258,13 @@ def known(*values):
     return next((value for value in values if value is not None), None)
 
 
+def price(value):
+    """A budget or rate in cents; Upwork's 0 means "not given" (an hourly job without a
+    range has hourlyBudget min 0, max 0; seen on real search pages, 07.12.2026)."""
+    amount = cents(value)
+    return amount or None
+
+
 def flag(value):
     return None if value is None else int(bool(value))
 
@@ -270,6 +277,14 @@ def experience(value):
     if isinstance(value, str) and value.lower() in ("intermediate", "expert"):
         return value.lower()
     return None
+
+
+def lines(text, column):
+    """List rows of a visible text block, one non-empty line each (None: no block)."""
+    if not isinstance(text, str):
+        return []
+    rows = [line.strip() for line in text.splitlines() if line.strip()]
+    return [{"position": n, column: line} for n, line in enumerate(rows, 1)]
 
 
 def tool_name(item):
@@ -441,10 +456,10 @@ def columns(data):
         "renewed": flag(job.get("wasRenewed")),
         "contract_type": contract,
         "budget_cents": (
-            known(cents(job.get("budget")), cents(data["budget"])) if contract == "fixed" else None
+            known(price(job.get("budget")), price(data["budget"])) if contract == "fixed" else None
         ),
-        "hourly_min_cents": known(cents(budget.get("hourlyBudgetMin")), cents(data["hourly_min"])),
-        "hourly_max_cents": known(cents(budget.get("hourlyBudgetMax")), cents(data["hourly_max"])),
+        "hourly_min_cents": known(price(budget.get("hourlyBudgetMin")), price(data["hourly_min"])),
+        "hourly_max_cents": known(price(budget.get("hourlyBudgetMax")), price(data["hourly_max"])),
         "currency": (job.get("budget") or {}).get("currencyCode") or "USD",
         "duration_label": job.get("durationLabel")
         or (job.get("engagementDuration") or {}).get("label"),
@@ -496,6 +511,8 @@ def columns(data):
     }
     refs.extend(unmapped_fields(server))
     lists = {
+        "job_question": lines(seen.get("screening_questions_raw"), "question"),
+        "job_qualification": lines(seen.get("preferred_qualifications_raw"), "text"),
         "job_skill": skills,
         "job_segment": segments,
         "job_tool": tools,

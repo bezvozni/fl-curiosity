@@ -13,7 +13,7 @@
 | Страница | Файл | Задача очереди | Версии | Только id | Списки | Справочники | Ведёт к | Образцы |
 |---|---|---|---|---|---|---|---|---|
 | `head` | [upwork/kinds/head.py](../upwork/kinds/head.py) | `listing` | `job_card` | `job` | — | — | `job`, `search` | 1 |
-| `job` | [upwork/kinds/job.py](../upwork/kinds/job.py) | `detail` | `job` | — | `job_allowed_country`, `job_segment`, `job_skill`, `job_tool` | `category`, `skill`, `unmapped_field` | — | 4 |
+| `job` | [upwork/kinds/job.py](../upwork/kinds/job.py) | `detail` | `job` | — | `job_allowed_country`, `job_qualification`, `job_question`, `job_segment`, `job_skill`, `job_tool` | `category`, `skill`, `unmapped_field` | — | 4 |
 | `search` | [upwork/kinds/search.py](../upwork/kinds/search.py) | `listing` | `job_card` | `job` | — | — | `job`, `search` | 2 |
 | `category` | [upwork/kinds/category.py](../upwork/kinds/category.py) | `listing` | `job_card` | `job` | — | — | `job` | 1 |
 | `directory` | [upwork/kinds/directory.py](../upwork/kinds/directory.py) | `listing` | — | — | — | — | `category` | 1 |
@@ -35,5 +35,7 @@
 | `job_skill` | version_id, position, skill_uid, relevance |
 | `job_segment` | version_id, position, name, label, type, value |
 | `job_tool` | version_id, position, name |
+| `job_question` | version_id, position, question |
+| `job_qualification` | version_id, position, text |
 | `job_allowed_country` | version_id, country |
 | `job_card` | job_id, first_seen_at, last_seen_at, search_url, page, position, title, published_at, contract_type, budget_cents, hourly_min_cents, hourly_max_cents, duration_label, experience_level, client_payment_verified, client_reviews, premium |

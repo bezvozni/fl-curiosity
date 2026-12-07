@@ -19,7 +19,7 @@ from ..db.core import saving
 from ..fields import FIELD_VERSION, contract_terms, parse_dom_card
 from ..nuxt import state, timestamp
 from ..urls import BASE, DOMAINS, job_link
-from .job import cents, known
+from .job import known, price
 
 # Searches by client hires: the search page lists no hires facet, but the site accepts these
 # ranges (the Video & Animation routes in collection-scope.json use them).
@@ -406,12 +406,12 @@ def card_row(card, search_url, page, position):
         "published_at": card["published_at"],
         "contract_type": contract,
         "budget_cents": (
-            known(cents(native.get("amount")), cents(card["budget"]))
+            known(price(native.get("amount")), price(card["budget"]))
             if contract == "fixed"
             else None
         ),
-        "hourly_min_cents": known(cents(hourly.get("min")), cents(card["hourly_min"])),
-        "hourly_max_cents": known(cents(hourly.get("max")), cents(card["hourly_max"])),
+        "hourly_min_cents": known(price(hourly.get("min")), price(card["hourly_min"])),
+        "hourly_max_cents": known(price(hourly.get("max")), price(card["hourly_max"])),
         "duration_label": native.get("durationLabel"),
         "experience_level": tier(native.get("tierText")),
         "client_payment_verified": (

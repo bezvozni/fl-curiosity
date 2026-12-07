@@ -136,6 +136,19 @@ class UpworkDatabaseTests(unittest.TestCase):
         self.assertNotIn("raw_tail", columns)
         self.assertIn(("buyer.jobs",), self.rows("SELECT field FROM unmapped_field"))
 
+    def test_visible_questions_and_qualifications_are_rows(self):
+        from fl_curiosity.upwork.kinds.job import lines
+
+        text = "1. Why you?\n\n2. Portfolio link?\n"
+        self.assertEqual(
+            [
+                {"position": 1, "question": "1. Why you?"},
+                {"position": 2, "question": "2. Portfolio link?"},
+            ],
+            lines(text, "question"),
+        )
+        self.assertEqual([], lines(None, "text"))
+
     def test_a_job_gets_a_version_only_when_its_page_changes(self):
         self.save(JOB, job_body(applicants=0), "2026-12-05T10:00:00+00:00", "detail")
         self.save(JOB, job_body(applicants=0), "2026-12-05T11:00:00+00:00", "detail")

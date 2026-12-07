@@ -120,6 +120,20 @@ CREATE TABLE IF NOT EXISTS job_tool (
     PRIMARY KEY(version_id, position)
 );
 
+CREATE TABLE IF NOT EXISTS job_question (
+    version_id INTEGER NOT NULL REFERENCES job_version(version_id),
+    position INTEGER NOT NULL,             -- one line of the visible block, from 1
+    question TEXT NOT NULL,                -- a screening question a proposal must answer
+    PRIMARY KEY(version_id, position)
+);
+
+CREATE TABLE IF NOT EXISTS job_qualification (
+    version_id INTEGER NOT NULL REFERENCES job_version(version_id),
+    position INTEGER NOT NULL,             -- one line of 'Preferred qualifications', from 1
+    text TEXT NOT NULL,                    -- e.g. 'Job Success Score: At least 90%'
+    PRIMARY KEY(version_id, position)
+);
+
 CREATE TABLE IF NOT EXISTS job_allowed_country (
     version_id INTEGER NOT NULL REFERENCES job_version(version_id),
     country TEXT NOT NULL,                 -- applicants must be in one of these countries;

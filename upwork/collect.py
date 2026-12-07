@@ -43,6 +43,8 @@ def refresh(kind, data):
 def follow(kind, data, created):
     if kind.kind == "job":
         return Follow()
+    if kind.kind == "directory":
+        return Follow(add=kind.leads_to(data))
     new = {key for name, key in created if name == "job"}
     jobs = [card["url"] for card in data["cards"] if card["job_id"] in new]
     following = Follow(add=jobs + list(data.get("splits", [])))
