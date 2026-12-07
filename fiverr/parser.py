@@ -1,13 +1,11 @@
 """Canonical Fiverr entry point (ADR-0002): parse(body, url, kind) -> Page.
 
-The parsing itself lives in parsing/page.py and kinds/, URL rules in urls.py and the gig
-table columns in db/tables.py. This module names the public interface and the parsing
+The parsing itself lives in parsing/page.py and kinds/, URL rules in urls.py. This module names the public interface and the parsing
 functions that collectors call by parser.<name>.
 """
 
 from ..model import Page, ParseError, Record, Request
 
-from .db.tables import TABLE_COLUMNS
 from .parsing.page import (
     GIG_PARSER_VERSION,
     MINIMAL_FIELDS,
@@ -93,7 +91,6 @@ __all__ = (
     "BASE",
     "start_url",
     "parse",
-    "TABLE_COLUMNS",
     "GIG_PARSER_VERSION",
     "MINIMAL_FIELDS",
     "SEARCH_PARSER_VERSION",

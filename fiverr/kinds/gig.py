@@ -5,8 +5,8 @@ the same perseus JSON). Also the discovery call for related gigs on the same pag
 """
 
 from ...model import ParseError
-from ...snapshots import content_hash, encode
-from ..db.core import category, media_urls, seller_data, seller_name, snapshot
+from ...results import Link, Seen
+from ..db.core import saving
 from ..discovery import (
     DiscoveryResult,
     Followup,
@@ -17,34 +17,8 @@ from ..discovery import (
 )
 from ...kind import Kind
 from ..parsing.page import _decode, _detail
-from .reviews import save_review
+from .reviews import review_records
 from ..urls import gig_url, page_url, seller_of_gig
-
-UPSERT_GIG = """
-INSERT INTO gigs(gig_id,url,seller_username,seller_id,title,category_id,sub_category_id,
-    nested_sub_category_id,data_json,content_hash,first_seen_at,detail_observed_at,last_seen_at)
-VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
-ON CONFLICT(gig_id) DO UPDATE SET
-    url=CASE WHEN coalesce(gigs.detail_observed_at,'') > excluded.detail_observed_at
-        THEN gigs.url ELSE excluded.url END,
-    seller_username=coalesce(excluded.seller_username, gigs.seller_username),
-    seller_id=coalesce(excluded.seller_id, gigs.seller_id),
-    title=CASE WHEN coalesce(gigs.detail_observed_at,'') > excluded.detail_observed_at
-        THEN gigs.title ELSE excluded.title END,
-    category_id=coalesce(excluded.category_id, gigs.category_id),
-    sub_category_id=coalesce(excluded.sub_category_id, gigs.sub_category_id),
-    nested_sub_category_id=coalesce(excluded.nested_sub_category_id, gigs.nested_sub_category_id),
-    data_json=CASE WHEN coalesce(gigs.detail_observed_at,'') > excluded.detail_observed_at
-        THEN gigs.data_json ELSE excluded.data_json END,
-    content_hash=CASE WHEN coalesce(gigs.detail_observed_at,'') > excluded.detail_observed_at
-        THEN gigs.content_hash ELSE excluded.content_hash END,
-    detail_observed_at=max(coalesce(gigs.detail_observed_at,''), excluded.detail_observed_at),
-    first_seen_at=min(gigs.first_seen_at, excluded.first_seen_at),
-    last_seen_at=max(gigs.last_seen_at, excluded.last_seen_at)
-"""
-
-
-LEVELS = ("categoryId", "subCategoryId", "nestedSubCategoryId")
 
 
 def matches(url):
@@ -83,47 +57,40 @@ def parse(body, url):
     }
 
 
-def save(db, data, observed_at):
+def records(data):
+    """The gig with its seller block, categories, published reviews and media links."""
     gig_id = data["gig_id"]
     seller = data["seller"]
     username = seller.get("username")
-    seller_id = int(seller["id"]) if seller.get("id") is not None else None
+    items = []
     if username:
-        seller_name(db, username, seller_id, observed_at)
-        if seller.get("source"):
-            seller_data(db, username, seller_id, {"gig_page": seller["source"]}, observed_at)
-    ids = {level: None for level in LEVELS}
+        items.append(Seen("seller", username))
+        items.append(Link("gig", gig_id, "seller", "seller", username))
     for item in data["categories"]:
-        parent = int(item["parent_id"]) if item["parent_id"] is not None else None
-        category(db, item["id"], parent, item["role"], item["name"], observed_at)
-        ids[item["role"]] = int(item["id"])
-    gig = {key: data[key] for key in ("title", "description", "packages", "portfolio")}
-    gig["seller"] = {"id": seller.get("id"), "username": username}
+        items.append(
+            Seen(
+                "category",
+                int(item["id"]),
+                {"name": item["name"], "level": item["role"], "parent_id": item["parent_id"]},
+            )
+        )
+        items.append(Link("gig", gig_id, item["role"], "category", int(item["id"])))
+    gig = {key: data[key] for key in ("url", "title", "description", "packages", "portfolio")}
+    gig["seller"] = seller
     gig["categories"] = data["categories"]
     gig["review_ids"] = [review["id"] for review in data["reviews"]]
-    gig["all_reviews"] = False
-    db.execute(
-        UPSERT_GIG,
-        (
-            gig_id,
-            data["url"],
-            username,
-            seller_id,
-            data["title"],
-            *(ids[level] for level in LEVELS),
-            encode(gig),
-            content_hash(gig),
-            observed_at,
-            observed_at,
-            observed_at,
-        ),
-    )
-    changed = snapshot(db, "gig", gig_id, gig, observed_at)
-    reviews = 0
+    items.insert(0, Seen("gig", gig_id, gig))
     for review in data["reviews"]:
-        reviews += save_review(db, review, gig_id, observed_at)
-    media = media_urls(db, "gig", gig_id, data["media_references"], observed_at)
-    return {"gig_snapshot": int(changed), "reviews": reviews, "media": media}
+        items.extend(review_records(review, gig_id))
+    for reference in data["media_references"]:
+        if isinstance(reference.get("url"), str) and reference["url"]:
+            items.append(
+                Link("gig", gig_id, reference.get("scope") or "media", "file", reference["url"])
+            )
+    return items
+
+
+save = saving(records)
 
 
 def leads_to(data):

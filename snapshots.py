@@ -3,7 +3,7 @@
 A journal table <entity>_snapshots has columns (<key>, observed_at, content_hash, data_json,
 last_seen_at) with PRIMARY KEY(<key>, observed_at). A row is added only when the content
 changes; an unchanged observation moves last_seen_at of the latest row. The hash leaves out
-the observation time. Fiverr v7 uses this module; Freelancehunt v2 has the same rule in
+the observation time. Upwork v2 uses this module (Fiverr moved to results.py); Freelancehunt v2 has the same rule in
 freelancehunt/db/core.py and can move here.
 """
 

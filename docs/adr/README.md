@@ -16,6 +16,7 @@
 | [ADR-0008](0008-one-retry-rule.md) | Accepted | Одно правило повторов: любая ошибка ждёт 1 мин, 5 мин, 30 мин, 2 ч, затем сутки; окончательно только «страницы нет»; статуса `blocked` нет | `tests/core/test_core.py`, `tests/upwork/test_watch.py`, `tests/upwork/test_details.py`, `tests/freelancehunt/test_watch.py` |
 | [ADR-0009](0009-captcha-belongs-to-the-gateway.md) | Accepted | CAPTCHA целиком задача шлюза: у сборщиков нет флага, решателя, квоты и счётчика; нерешённый challenge — обычная ошибка с повтором | `tests/core/test_gateway.py`, `tests/freelancehunt/test_watch.py` |
 | [ADR-0010](0010-site-adapters.md) | Accepted | Три слоя: шлюз — сеть, защита, CAPTCHA, паузы; адаптер `<площадка>/fetch.py` — хосты, API, заголовки, медиа; парсеры и сборщики сети не знают. Недостающее в шлюзе — помеченные заглушки и [требования к шлюзу](../gateway-requests.md) | `check.py` (`network_outside_gateway`), `tests/core/test_gateway.py`, `tests/upwork/test_fetch.py`, `tests/freelancehunt/test_http.py` |
+| [ADR-0011](0011-one-results-layout.md) | Accepted | Одно устройство баз для всех площадок (`results.py`): `versions` — единственное место с данными, новая строка только при изменении; `entities`, `links`, `files`, `queue` без владельцев; представление на вид сущности — последняя версия по id сайта | `tests/fiverr/test_database.py`, `tests/fiverr/test_collect.py`, `tests/core/test_entity_map.py` |
 
 ## Правила ведения
 
