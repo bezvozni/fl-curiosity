@@ -16,7 +16,7 @@ from ...results import Seen
 from ..db.core import saving
 from ..parsing.page import _decode
 from ..urls import category_page, page_url
-from .directory import FILTERS, SORTS, filtered
+from .directory import filtered
 
 FACETS = ("seller_location", "seller_language")
 
@@ -30,26 +30,38 @@ def parse(body, url):
     data, _, canonical = _decode(body)
     if canonical and page_url(canonical) != address:
         raise ParseError("fiverr_category_url_mismatch")
+    listing = data.get("rawListingData")
+    total = listing.get("num_found") if isinstance(listing, dict) else None
+    total = total if type(total) is int and total >= 0 else None
     facets = data.get("facets")
     if not isinstance(facets, dict):
         facets = {}
-    # A facet the page lists (even with no values) is known; a missing one is not, and its
-    # filters are still requested.
-    known = [name for name in FACETS if isinstance(facets.get(name), list)]
+    # A facet is known only when the page lists it and every value reads as (id, count); an
+    # empty list counts only when the category has no gigs at all. The filters of an unknown
+    # facet are all requested: a zero is never guessed.
+    known = []
     counts = {}
-    for name in known:
-        for item in facets[name]:
-            if isinstance(item, dict) and isinstance(item.get("id"), str):
-                count = item.get("count")
-                if type(count) is int and count >= 0:
-                    counts[(name, item["id"])] = count
-    total = (data.get("rawListingData") or {}).get("num_found")
+    for name in FACETS:
+        items = facets.get(name)
+        if not isinstance(items, list) or (not items and total != 0):
+            continue
+        values = {}
+        for item in items:
+            count = item.get("count") if isinstance(item, dict) else None
+            if not isinstance(item.get("id") if isinstance(item, dict) else None, str):
+                break
+            if type(count) is not int or count < 0:
+                break
+            values[(name, item["id"])] = count
+        else:
+            known.append(name)
+            counts.update(values)
     return {
         "url": address,
         "path": urlsplit(address).path,
         "facets": known,
         "facets_known": len(known) == len(FACETS),
-        "gigs_total": total if type(total) is int and total >= 0 else None,
+        "gigs_total": total,
         "counts": [
             {"facet": name, "value": value, "gigs": count}
             for (name, value), count in sorted(counts.items())
@@ -74,20 +86,20 @@ def records(data):
 save = saving(records)
 
 
+def wanted(data, url):
+    """A filtered listing is worth a request: its facet is unknown or its count is above zero."""
+    name, _, value = dict(parse_qsl(urlsplit(url).query))["ref"].partition(":")
+    return name not in data["facets"] or gigs(data, name, value) > 0
+
+
 def leads_to(data):
-    """The filtered listings worth a request: count above zero, or every one whose facet the
-    page does not list."""
-    urls = []
-    wanted = {
-        (name, value)
-        for name, value in FILTERS
-        if name not in data["facets"] or gigs(data, name, value) > 0
-    }
-    for url in filtered(data["url"]):
-        name, _, value = dict(parse_qsl(urlsplit(url).query))["ref"].partition(":")
-        if (name, value) in wanted:
-            urls.append(url)
-    return urls
+    """The filtered listings worth a request."""
+    return [url for url in filtered(data["url"]) if wanted(data, url)]
+
+
+def idle(data):
+    """The filtered listings with no gigs now: already queued ones wait for the next count."""
+    return [url for url in filtered(data["url"]) if not wanted(data, url)]
 
 
 def complete(data):

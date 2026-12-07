@@ -229,7 +229,19 @@ class CollectTest(Database):
     def test_a_category_page_without_counts_queues_every_filter(self):
         kind = BY_KIND["category"]
         url = "https://www.fiverr.com/categories/video-animation/video-editing"
-        for facets in ("", '"facets": null,', '"facets": {"seller_language": []},'):
+        cases = (
+            ("", 10),
+            ('"facets": null,', 10),
+            # An empty list on a category with gigs is not a zero.
+            ('"facets": {"seller_language": [], "seller_location": []},', 10),
+            # An unreadable value makes its whole facet unknown.
+            (
+                '"facets": {"seller_language": [{"id": "en", "count": 9}],'
+                ' "seller_location": [{"id": "UA", "count": "3"}]},',
+                6,
+            ),
+        )
+        for facets, expected in cases:
             body = (
                 '<script id="perseus-initial-props">{'
                 + facets
@@ -237,8 +249,37 @@ class CollectTest(Database):
             ).encode()
             data = kind.parse(body, url)
             self.assertFalse(kind.complete(data))
-            expected = 6 if "seller_language" in facets else 10
             self.assertEqual(expected, len(kind.leads_to(data)), facets)
+        # A category with no gigs at all: an empty list is a real zero.
+        body = (
+            '<script id="perseus-initial-props">{"facets": {"seller_language": [],'
+            ' "seller_location": []}, "rawListingData": {"num_found": 0}}</script>'
+        ).encode()
+        data = kind.parse(body, url)
+        self.assertTrue(kind.complete(data))
+        self.assertEqual([], kind.leads_to(data))
+
+    def test_a_filter_that_lost_its_gigs_waits_for_the_next_count(self):
+        url = "https://www.fiverr.com/categories/video-animation/video-editing"
+        body = gzip.decompress(
+            (FIXTURES / "fiverr" / "category-vertical-video-20261002.html.gz").read_bytes()
+        )
+        nested = "https://www.fiverr.com/categories/video-animation/video-editing/ugc-videos"
+        self.assertEqual("category", BY_KIND["category"].kind)
+        self.assertTrue(BY_KIND["category"].matches(nested))
+        self.assertFalse(BY_KIND["category"].matches(nested + "?page=1"))
+        self.queue(*directory.filtered(url))
+        self.queue(url)
+        no_belarus = body.replace(b'"id": "BY", "count": 38', b'"id": "BY", "count": 0')
+        self.assertNotEqual(body, no_belarus)
+        self.run_site(Site({url: no_belarus}), max_requests=1)
+        later = time.time() + collect.REFRESH["category"]
+        for listing in directory.filtered(url):
+            ready_at = self.row(listing)[2]
+            if "BY" in listing:
+                self.assertGreater(ready_at, later)
+            else:
+                self.assertLess(ready_at, later)
 
     def test_a_category_page_given_up_still_queues_its_filters(self):
         url = "https://www.fiverr.com/categories/video-animation/video-editing"

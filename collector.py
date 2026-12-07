@@ -39,6 +39,7 @@ from .results import (
     queue_counts,
     queue_done,
     queue_fail,
+    queue_rest,
     queue_later,
     queue_next_ready,
     queue_take,
@@ -76,10 +77,12 @@ def no_media(kind, data):
 
 @dataclass(frozen=True)
 class Follow:
-    """Pages a saved page leads to: add queues new URLs only; wake also makes known ones ready."""
+    """Pages a saved page leads to: add queues new URLs only; wake also makes known ones ready;
+    rest maps queued URLs not wanted now to the seconds they wait (they are not queued)."""
 
     add: list = field(default_factory=list)
     wake: list = field(default_factory=list)
+    rest: dict = field(default_factory=dict)
 
 
 def follow_leads(kind, data, created):
@@ -100,8 +103,8 @@ class Site:
     follow: Callable = follow_leads  # follow(kind, data, created) -> Follow
     media_wanted: Callable = no_media  # media_wanted(kind_name, data) -> file URLs
     media: Callable = None  # media(url) -> (bytes, content type)
-    # instead(kind_name, url) -> URLs queued when a page is given up (not gone), so what the
-    # page would have led to is not lost with it.
+    # instead(kind_name, url) -> URLs queued, in the same transaction, when a page is given up
+    # (not gone), so what the page would have led to is not lost with it.
     instead: Callable = None
 
     def key(self, url):
@@ -146,6 +149,8 @@ def save(site, database, task, body, now):
         following = site.follow(kind, data, saved.pop("created", []))
         saved["queued"] = add(site, db, following.add, now)
         add(site, db, following.wake, now, wake=True)
+        for url, seconds in following.rest.items():
+            queue_rest(db, url, now + seconds)
         saved["media_queued"] = add(site, db, site.media_wanted(kind.kind, data), now, kind=MEDIA)
         saved["complete"] = bool(kind.complete(data))
         queue_done(db, task["url"], now + site.refresh(kind.kind, data), observed_at)
@@ -430,7 +435,20 @@ class Collector:
     def failed(self, work, reason, task, message, status, body, headers, error=None, *, url=None):
         """A page that did not work: queue it again (or give it up) and write the incident."""
         self.count("failed")
-        attempts = queue_fail(self.database, task, message or "error", status, time.time())
+        now = time.time()
+        instead = ()
+        if self.site.instead is not None:
+            try:
+                urls = list(self.site.instead(task["kind"], task["url"]))
+            except Exception:
+                log.exception("%s instead of %s failed", self.site.name, task["url"])
+                urls = []
+            if urls:
+
+                def instead(db):
+                    add(self.site, db, urls, now)
+
+        attempts = queue_fail(self.database, task, message or "error", status, now, instead)
         gone = status in GONE_STATUSES
         final = gone or given_up(attempts)
         work.failed(reason, message, status, gone=gone, final=final)
@@ -443,11 +461,6 @@ class Collector:
                 task["url"],
                 (message or "error")[:300],
             )
-            if self.site.instead is not None:
-                urls = self.site.instead(task["kind"], task["url"])
-                if urls:
-                    with transaction(self.database) as db:
-                        add(self.site, db, urls, time.time())
         if error is not None:
             message += "\n" + "".join(traceback.format_exception(error)[-12:])
         if task["kind"] == MEDIA and body and is_binary(headers):

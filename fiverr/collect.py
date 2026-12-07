@@ -7,7 +7,8 @@ self-recovery are the shared collector's; this module is Fiverr's Site.
 Order and refresh:
 - the queue starts from the category directory; the directory leads to every category's own
   page (kinds/category.py), which queues the seller filters and sorts that have gigs by the
-  site's own counts, listings to their next pages and gigs,
+  site's own counts (a filter whose gigs are gone waits for the next count; a category page
+  given up queues all its filters); listings lead to their next pages and gigs,
   a gig to its seller and portfolio, a seller to its gigs and reviews;
 - detail pages go before listings, so what a listing found is saved before the next listing;
 - reviews are a newest-first feed (follow): the next page is queued only while every review
@@ -32,11 +33,12 @@ from ..paths import FIVERR_DATA, FIVERR_DB, FIVERR_FILES
 from . import fetch, kinds
 from .db.core import prepare
 from .fetch import MEDIA_HOSTS
-from .kinds import directory
+from .kinds import category, directory
 from .urls import gig_url
 
 DIRECTORY = "https://www.fiverr.com/categories"
 DAY = 86400
+HOUR = 3600
 # How long a done page stays done before it is fetched again.
 REFRESH = {
     "directory": 7 * DAY,
@@ -87,6 +89,11 @@ def follow(kind, data, created):
     A known review means the rest of the seller's reviews are known too, as on Upwork's job
     list (issue #141). Other pages lead to every URL they name, queued once.
     """
+    if kind.kind == "category":
+        # A filter that had gigs and now has none waits until the category is counted again
+        # (a little after its refresh), instead of being read every day for nothing.
+        rest = {url: REFRESH["category"] + HOUR for url in category.idle(data)}
+        return Follow(add=list(kind.leads_to(data)), rest=rest)
     if kind.kind != "reviews":
         return follow_leads(kind, data, created)
     new = {key for table, key in created if table == "review"}
