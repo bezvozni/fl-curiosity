@@ -7,3 +7,4 @@ opentelemetry-exporter-otlp-proto-http==1.46.1
 opentelemetry-distro==0.67b1
 opentelemetry-instrumentation-threading==0.67b1
 opentelemetry-instrumentation-urllib==0.67b1
+opentelemetry-instrumentation-logging==0.67b1

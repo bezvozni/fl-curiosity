@@ -2,8 +2,8 @@
 
 The code marks its work with the OpenTelemetry API only. Whether anything is sent, and where,
 is decided at launch: ``opentelemetry-instrument`` with the OTEL_* variables (README,
-start-collectors.ps1) sets the SDK, the OTLP export to the stack and the threading and urllib
-instrumentations. Without it, or with OTEL_SDK_DISABLED=true, every call here does nothing
+start-collectors.ps1) sets the SDK, the OTLP export to the stack and the threading, urllib and
+logging instrumentations. Without it, or with OTEL_SDK_DISABLED=true, every call here does nothing
 and the collector works the same; a stack that is down only loses the telemetry.
 
 Service: one per process, ``parser-<platform>`` (OTEL_SERVICE_NAME).

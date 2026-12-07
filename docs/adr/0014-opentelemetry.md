@@ -15,7 +15,7 @@
 ## Decision
 
 1. Отметки ставятся только API OpenTelemetry (`telemetry.py`). SDK, OTLP-экспорт и
-   автоинструментация (`threading`, `urllib`) включаются при запуске обёрткой
+   автоинструментация (`threading`, `urllib`, `logging`) включаются при запуске обёрткой
    `opentelemetry-instrument` с переменными `OTEL_*` (MONITORING.md). Сервис — по процессу на
    площадку: `parser-fiverr`, `parser-upwork`, `parser-freelancehunt`.
 2. Трасса на страницу: `collect page` с шагами `take task`, `fetch page` (в ней POST шлюза с

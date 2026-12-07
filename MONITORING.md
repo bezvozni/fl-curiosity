@@ -11,7 +11,7 @@ Grafana (`http://127.0.0.1:8890`). Прежняя самописная теле�
 ## Запуск
 
 Код ставит отметки только через API OpenTelemetry (`telemetry.py`). SDK, отправку и
-автоинструментацию (`threading`, `urllib`) включает обёртка запуска `opentelemetry-instrument`:
+автоинструментацию (`threading`, `urllib`, `logging`) включает обёртка запуска `opentelemetry-instrument`:
 
 ```powershell
 $env:OTEL_SERVICE_NAME = "parser-fiverr"   # parser-upwork, parser-freelancehunt
@@ -21,11 +21,11 @@ $env:OTEL_EXPORTER_OTLP_PROTOCOL = "http/protobuf"
 $env:OTEL_BSP_SCHEDULE_DELAY = "1000"
 $env:OTEL_METRIC_EXPORT_INTERVAL = "5000"
 $env:OTEL_SEMCONV_STABILITY_OPT_IN = "http,database"
-$env:OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED = "true"
+$env:OTEL_EXPORTER_OTLP_TIMEOUT = "2"   # выключенный стек задерживает выход на секунды, а не на ~20 с
 <venv>\Scripts\opentelemetry-instrument.exe python -X utf8 -B run.py --module fl_curiosity.runs.fiverr_collect --workers 8 --media-workers 2
 ```
 
-Пакеты закреплены в `requirements-parsing.txt`. Автозапуск на ПК
+Пакеты закреплены в `requirements-parsing.txt`. Логи в Loki отправляет `opentelemetry-instrumentation-logging`; старую переменную `OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED` не ставить: с ней пакет отключается и логи не уходят (проверено на ПК 07.12.2026, версии 0.67b1). Автозапуск на ПК
 (`headless/autostart/start-collectors.ps1`) запускает так все три сборщика. Тестовая версия
 ставит `deployment.environment.name=test`.
 
@@ -40,7 +40,7 @@ $env:OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED = "true"
 | `collector.py:Collector.one` | одна страница очереди от взятия до записи | span (корень трассы) | `collect page` (`collect file` для медиа) | `parser.platform`, `parser.task.kind`, `parser.task.attempt`, `url.full`; итог: `parser.outcome`, `parser.records`, `parser.records.new`, `parser.versions`, `parser.queued`, `parser.file.bytes`, `http.response.status_code`, `error.type` |
 | `collector.py:Collector.step` | взять страницу из очереди | span | `take task` | время взятия (пишется после, когда задание нашлось; пустой опрос трассы не даёт) |
 | `collector.py:Collector.attempt` | запрос страницы через адаптер и шлюз | span | `fetch page` / `fetch file` | `http.response.status_code` |
-| `gateway.py:call` | POST в шлюз `/v1/fetch` | авто (urllib) | `POST` | ставит инструментация, с заголовком `traceparent`: шлюз продолжает ту же трассу |
+| `gateway.py:call` | POST в шлюз `/v1/fetch` | авто (urllib) | `POST` | ставит инструментация, с заголовком `traceparent` (шлюз продолжит трассу, когда сам будет слать OTel) |
 | `collector.py:save` | разбор страницы видом из `kinds/` | span | `parse page` | ошибка разбора: исключение и статус ERROR |
 | `collector.py:save` | запись в базу одной транзакцией | span | `save records` / `save file` | |
 | `collector.py:Collector.step` | шлюз сказал «недоступен», ждут все работники | span | `wait gateway` | `parser.platform`, `parser.wait.reason=gateway_unavailable`, `parser.wait.seconds` |
