@@ -17,7 +17,6 @@ from ..discovery import (
 )
 from ...kind import Kind
 from ..parsing.page import _decode, _detail
-from .reviews import review_records
 from ..urls import gig_url, page_url, seller_of_gig
 
 
@@ -114,10 +113,20 @@ CATEGORY_LEVELS = {
     "subCategoryId": "subcategory",
     "nestedSubCategoryId": "nested_subcategory",
 }
+# Each level is its own lookup table (ids repeat across levels), linked to the level above.
+PARENT = {"subcategory": "category_id", "nested_subcategory": "subcategory_id"}
+
+
+def category_ref(level, value, name=None, parent=None):
+    """The lookup row of one category level: category, subcategory or nested_subcategory."""
+    row = {level + "_id": int(value), "name": name}
+    if level in PARENT:
+        row[PARENT[level]] = int(parent) if parent is not None else None
+    return Ref(level, row)
 
 
 def records(data):
-    """The gig (its seller, categories, packages, tags, FAQ, media) and its published reviews."""
+    """The gig: its seller, categories, packages, tags, FAQ and media."""
     gig_id = data["gig_id"]
     page = data["page"]
     username = data["seller"].get("username")
@@ -126,18 +135,7 @@ def records(data):
     for item in data["categories"]:
         level = CATEGORY_LEVELS[item["role"]]
         levels[level] = int(item["id"])
-        parent = item["parent_id"]
-        items.append(
-            Ref(
-                "category",
-                {
-                    "category_id": int(item["id"]),
-                    "name": item["name"],
-                    "level": level,
-                    "parent_id": int(parent) if parent is not None else None,
-                },
-            )
-        )
+        items.append(category_ref(level, item["id"], item["name"], item["parent_id"]))
     packages, features = [], []
     for package in (data["packages"] or {}).get("packageList") or []:
         number = package.get("id")
@@ -211,9 +209,9 @@ def records(data):
         "gig_attribute": list({(a["name"], a["value"]): a for a in page["attributes"]}.values()),
         "gig_media": media,
     }
+    # The gig page's reviews are not saved: the seller reviews API gives the same reviews with
+    # other order details (repeat buyer, price range), and two sources would flip versions.
     items.append(Seen("gig", gig_id, row, lists))
-    for review in data["reviews"]:
-        items.extend(review_records(review, gig_id))
     return items
 
 

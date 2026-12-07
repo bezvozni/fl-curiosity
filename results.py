@@ -19,7 +19,7 @@ schema.sql``) on this shared layout:
 - ``X_current`` is a view with one row per id and its current version;
 - ``files``: media downloaded by URL; ``queue``: every page URL once. A worker takes a ready
   page and moves its ready_at on by IN_WORK; there is no running state, owner or claim (Ars,
-  2026-12-07). A done page waits for its refresh; a failed one a retry pause; 'failed' is final.
+  2026-12-07). A done page waits for its refresh; a failed one a retry pause; 'failed' and 'gone' are final.
 
 A kind module returns what its page saw as ``Ref`` and ``Seen`` items (``records(data)``); it
 writes no SQL. Money is integer cents with a currency code, times ISO 8601 UTC text. There are
@@ -38,13 +38,12 @@ import time
 
 from . import instance
 
-LAYOUT = 4  # PRAGMA user_version of this layout
+LAYOUT = 5  # PRAGMA user_version of this layout
 # A taken page returns to the queue after this long if its worker never finished it.
 IN_WORK = 600
 # One retry rule for every page (Ars, 2026-12-06; ADR-0008): a failure waits 1 min, 5 min,
 # 30 min, 2 h and 1 day; after the last pause the page is given up as 'failed'. A page the
-# site says does not exist (HTTP 404/410, or a platform's own GONE_ERRORS such as a closed
-# job) is final at once.
+# site says does not exist (HTTP 404/410) is 'gone' at once: removed on the site, not a fault.
 #
 # Pages misbehave all the time on the network (Ars, 2026-12-07): a redirect elsewhere, an
 # unknown layout, an odd status. None of them stops collection or retries forever: after the
@@ -67,15 +66,17 @@ CREATE TABLE IF NOT EXISTS files (
 CREATE TABLE IF NOT EXISTS queue (
     url TEXT PRIMARY KEY,            -- a page to collect
     kind TEXT NOT NULL,              -- the page kind (kinds/<kind>.py)
-    status TEXT NOT NULL CHECK(status IN ('pending','done','failed')),
+    status TEXT NOT NULL CHECK(status IN ('pending','done','failed','gone')),
+                                     -- failed: given up after every retry; gone: 404/410
     attempts INTEGER NOT NULL DEFAULT 0,
-    ready_at REAL NOT NULL,          -- unix time when the page may be taken
+    ready_at REAL NOT NULL,          -- unix seconds (not ISO: the queue's own clock) when the
+                                     -- page may be taken; a page never read again is ~2126
     error TEXT,                      -- the last error of a pending or failed page
     added_at TEXT NOT NULL,
     done_at TEXT
 ) WITHOUT ROWID;
 
-CREATE INDEX IF NOT EXISTS queue_ready ON queue(kind, ready_at) WHERE status<>'failed';
+CREATE INDEX IF NOT EXISTS queue_ready ON queue(kind, ready_at) WHERE status IN ('pending','done');
 """
 
 ADD_FILE = """
@@ -90,11 +91,13 @@ ON CONFLICT(url) DO NOTHING
 """
 QUEUE_NEXT = """
 SELECT url,kind,attempts FROM queue
-WHERE kind=? AND status<>'failed' AND ready_at<=?
+WHERE kind=? AND status IN ('pending','done') AND ready_at<=?
 ORDER BY ready_at LIMIT 1
 """
 QUEUE_TAKE = "UPDATE queue SET ready_at=? WHERE url=?"
-QUEUE_WAKE = "UPDATE queue SET ready_at=min(ready_at, ?) WHERE url=? AND status<>'failed'"
+QUEUE_WAKE = (
+    "UPDATE queue SET ready_at=min(ready_at, ?) WHERE url=? AND status IN ('pending','done')"
+)
 QUEUE_DONE = """
 UPDATE queue SET status='done',attempts=0,error=NULL,ready_at=?,done_at=? WHERE url=?
 """
@@ -191,7 +194,8 @@ def connect(database, mode="rw"):
 
 
 def current_views(db):
-    """X_current for every entity X with X_version: one row per id, its current version."""
+    """X_current for every entity X with X_version (one row per id, its current version),
+    and the time indexes of X and X_version."""
     schema = Schema(db)
     for name, table in schema.tables.items():
         version = schema.tables.get(name + "_version")
@@ -212,6 +216,12 @@ def current_views(db):
             )
             + f' FROM "{name}" t LEFT JOIN "{name}_version" v ON v.version_id=t.current_version_id'
         )
+        # "What changed in the last hour": new versions by time, entities by last sighting.
+        db.execute(
+            f'CREATE INDEX IF NOT EXISTS "{name}_version_observed" '
+            f'ON "{name}_version"(observed_at)'
+        )
+        db.execute(f'CREATE INDEX IF NOT EXISTS "{name}_last_seen" ON "{name}"(last_seen_at)')
 
 
 def prepare(database, schema):
@@ -456,7 +466,7 @@ def queue_fail(database, task, error, status, now):
         db.execute(
             QUEUE_FAIL,
             (
-                "failed" if final else "pending",
+                "gone" if status in GONE_STATUSES else "failed" if final else "pending",
                 attempts,
                 (error or "error")[:500],
                 now + retry_pause(attempts),
@@ -470,7 +480,7 @@ def queue_next_ready(database, kinds):
     marks = ",".join("?" * len(kinds))
     with transaction(database) as db:
         return db.execute(
-            f"SELECT min(ready_at) FROM queue WHERE status<>'failed' AND kind IN ({marks})",
+            f"SELECT min(ready_at) FROM queue WHERE status IN ('pending','done') AND kind IN ({marks})",
             tuple(kinds),
         ).fetchone()[0]
 

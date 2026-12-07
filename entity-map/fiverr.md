@@ -16,8 +16,8 @@
 | `sitemap` | [fiverr/kinds/sitemap.py](../fiverr/kinds/sitemap.py) | `listing` | — | — | — | — | `seller` | 1 |
 | `portfolio` | [fiverr/kinds/portfolio.py](../fiverr/kinds/portfolio.py) | `detail` | — | — | — | — | — | **нет** |
 | `reviews` | [fiverr/kinds/reviews.py](../fiverr/kinds/reviews.py) | `detail` | — | — | — | — | — | **нет** |
-| `listing` | [fiverr/kinds/listing.py](../fiverr/kinds/listing.py) | `listing` | `listing_page` | — | `listing_page_gig` | `category` | `gig`, `listing` | 1 |
-| `gig` | [fiverr/kinds/gig.py](../fiverr/kinds/gig.py) | `detail` | `gig`, `review` | — | `gig_attribute`, `gig_faq`, `gig_media`, `gig_package`, `gig_package_feature`, `gig_tag` | `category`, `tag` | `seller` | 1 |
+| `listing` | [fiverr/kinds/listing.py](../fiverr/kinds/listing.py) | `listing` | `listing_page` | — | `listing_page_gig` | `category`, `nested_subcategory`, `subcategory` | `gig`, `listing` | 1 |
+| `gig` | [fiverr/kinds/gig.py](../fiverr/kinds/gig.py) | `detail` | `gig` | — | `gig_attribute`, `gig_faq`, `gig_media`, `gig_package`, `gig_package_feature`, `gig_tag` | `category`, `subcategory`, `tag` | `seller` | 1 |
 | `seller` | [fiverr/kinds/seller.py](../fiverr/kinds/seller.py) | `detail` | `seller` | — | `seller_certification`, `seller_education`, `seller_gig`, `seller_language`, `seller_skill`, `seller_work_experience` | — | `gig`, `reviews` | 1 |
 
 - **`directory`** — The /categories directory: every category, and the filtered listings to collect from it.
@@ -32,7 +32,9 @@
 
 | Таблица | Колонки |
 |---|---|
-| `category` | category_id, name, level, parent_id |
+| `category` | category_id, name |
+| `subcategory` | subcategory_id, name, category_id |
+| `nested_subcategory` | nested_subcategory_id, name, subcategory_id |
 | `skill` | skill_id, name |
 | `tag` | tag_slug, name |
 | `industry` | industry_id, name |
