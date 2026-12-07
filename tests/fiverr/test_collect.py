@@ -6,7 +6,6 @@ import sqlite3
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
 
 from fl_curiosity.fiverr import collect, fetch
 from fl_curiosity.fiverr.kinds import directory
@@ -161,8 +160,7 @@ class CollectTest(Database):
 
     def test_busy_gateway_spends_no_attempt(self):
         self.queue(GIG)
-        with patch.object(collect, "BUSY_PAUSE", 0):
-            self.run_site(Site({}, GatewayBusy("pool_busy")), max_requests=1)
+        self.run_site(Site({}, GatewayBusy("rate_limited", 0)), max_requests=1)
         status, attempts, _, _ = self.row(GIG)
         self.assertEqual(("pending", 0), (status, attempts))
 

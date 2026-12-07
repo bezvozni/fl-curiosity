@@ -24,11 +24,13 @@
 
 Обновление 06.12.2026 ([issue #107](https://github.com/bezvozni/fl-curiosity/issues/107)): шлюз принял требование 1 (`POST /v1/fetch` с `headers`, CDN Fiverr — домен Fiverr). Заглушка `fetch_with_headers` с curl_cffi удалена; медиа Fiverr и отзывы Freelancehunt идут через `fetch(url, headers=...)`. Ответы шлюза: 503 — `GatewayBusy` (попытка не тратится), 400 и 502 — ошибка страницы с повтором по ADR-0008.
 
+Обновление 07.12.2026 ([issue #109](https://github.com/bezvozni/fl-curiosity/issues/109)): шлюз (sha-b4e59ac, PR #58 и #60, решения D-135 и D-136) отвечает одним из трёх исходов (`outcome`: `page`, `unavailable`, `failed`), сам держит паузы и остывание после 429 (`503 rate_limited` с общим `retry_after`) и не отдаёт страницы защиты как страницу. Удалены заглушка `Pace` и паузы адаптеров, проверки challenge в парсерах Fiverr и Upwork, `BlockedError`, разбор 429 и «Browser challenge» в отчётах Freelancehunt и Upwork. `GatewayBusy` ждёт `retry_after` шлюза (без него 60 с), 400 — `GatewayRejected` (ошибка нашего запроса). У `Response` есть `replaced`; цепочек с `key` у адаптеров пока нет, поэтому перезапускать нечего.
+
 ## Verification
 
 - `check.py` — guard `network_outside_gateway`: сеть только в `gateway.py`, `gateway.fetch*` только в `<площадка>/fetch.py`.
 - `tests/core/test_check_guards.py` — guard на синтетических нарушениях.
-- `tests/core/test_gateway.py` — `fetch`, `GatewayBusy`/`HTTPFailure`, заглушки сессии с заголовками и `Pace`.
+- `tests/core/test_gateway.py` — `fetch`, три исхода (`page`, `unavailable` с `retry_after`, `failed` 400/502), `replaced`, заглушка `session_proxy`.
 - `tests/upwork/test_fetch.py` — адаптер Upwork: приватный заказ, переход за пределы сайта, публичные причины.
 - `tests/freelancehunt/test_http.py` — raw-шот Freelancehunt поверх подменного адаптера (`get`, `reviews`, `file`, `youtube`).
 - `tests/fiverr/test_collect.py` — сборщик Fiverr с подменными `page` и `media`.

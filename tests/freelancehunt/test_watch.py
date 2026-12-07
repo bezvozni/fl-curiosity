@@ -244,23 +244,6 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(base64.b64decode(capture["body_b64"]), body)
         self.assertEqual(parse_project(capture)["project_id"], 1657908)
 
-    def test_unsolved_challenge_and_rate_limit_are_retried_after_a_pause(self):
-        failed = []
-        for text, status, url in (
-            ("Browser challenge", 403, project()["url"]),
-            ("HTTP 429", 429, "https://freelancehunt.com/employer/rate_limited.html"),
-        ):
-            failure = failure_info(HTTPFailure(text, status_code=status), self.folder)
-            self.seed(url)
-            job = self.queue.next_job()
-            self.queue.fail(job["task"], failure)
-            failed.append(job["task"]["id"])
-        self.assertIsNone(self.queue.next_job())
-        with self.queue.store.db:
-            self.queue.store.db.execute("UPDATE tasks SET ready_at=0")
-        retried = {self.queue.next_job()["task"]["id"], self.queue.next_job()["task"]["id"]}
-        self.assertEqual(set(failed), retried)
-
     def test_network_and_target_cooldown_preserve_attempts_and_cannot_retry_early(self):
         self.seed(project()["url"])
         job = self.queue.next_job()

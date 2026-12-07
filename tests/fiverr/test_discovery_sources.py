@@ -11,7 +11,7 @@ from fl_curiosity.fiverr.kinds.listing import parse_listing
 from fl_curiosity.fiverr.kinds.gig import parse_related
 from fl_curiosity.fiverr.kinds.seller import parse_seller
 from fl_curiosity.gateway import GatewayBusy, Response
-from fl_curiosity.model import BlockedError, ParseError
+from fl_curiosity.model import ParseError
 from fl_curiosity.gateway import HTTPFailure
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/fiverr/discovery"
@@ -220,7 +220,7 @@ class Sources(unittest.TestCase):
 
     def test_challenge_and_redirect_are_not_empty_success(self):
         sdk, _ = self.sdk(b'<title>Access denied</title><div id="px-captcha"></div>')
-        with self.assertRaises(BlockedError):
+        with self.assertRaises(ParseError):
             sdk.seller(SELLER)
         sdk, _ = self.sdk(b"body", effective="https://www.fiverr.com/someoneelse")
         with self.assertRaisesRegex(ParseError, "redirect_changed_resource"):

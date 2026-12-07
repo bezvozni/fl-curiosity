@@ -88,7 +88,6 @@ def saved_records(page):
 
 
 HTTP_REASONS = {
-    "Browser challenge": "browser_challenge",
     "Response exceeds byte limit": "response_too_large",
     "Redirect outside Upwork": "redirect_outside_site",
     "upwork_job_private_listing": "upwork_job_private_listing",
@@ -97,7 +96,7 @@ HTTP_REASONS = {
 
 def safe_reason(error):
     # Exact public contract identifiers only; arbitrary exception text is never emitted.
-    from ..model import BlockedError, ParseError
+    from ..model import ParseError
     from ..gateway import GatewayBusy, HTTPFailure
 
     if isinstance(error, GatewayBusy):
@@ -113,13 +112,12 @@ def safe_reason(error):
     if isinstance(error, ParseError):
         if str(error) in PARSE_REASONS:
             return str(error)
-        return "page_blocked" if isinstance(error, BlockedError) else "page_contract_failed"
+        return "page_contract_failed"
     return "request_or_task_failed"
 
 
 PARSE_REASONS = frozenset(
     {
-        "upwork_browser_challenge",
         "upwork_listing_contract_missing",
         "upwork_public_category_scope_missing",
         "upwork_category_identity_mismatch",

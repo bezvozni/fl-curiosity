@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import sqlite3
 
-from ..model import BlockedError, ParseError
+from ..model import ParseError
 from ..store import unpack
 from .db.core import prepare, transaction
 from .kinds import BY_KIND, kind_of
@@ -68,7 +68,7 @@ def replay(archive, database, *, kinds=None, limit=None):
             continue
         try:
             data = kind.parse(body, url)
-        except (ParseError, BlockedError, ValueError) as error:
+        except (ParseError, ValueError) as error:
             report["failed"][kind.kind] += 1
             if len(report["errors"]) < 50:
                 report["errors"].append(

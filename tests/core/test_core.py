@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from fl_curiosity import freelancehunt
-from fl_curiosity.model import BlockedError, Page, ParseError, Record, Request, validate_url
+from fl_curiosity.model import Page, ParseError, Record, Request, validate_url
 from fl_curiosity.runner import collect
 from fl_curiosity.store import LostClaim, Store
 from fl_curiosity.gateway import HTTPFailure

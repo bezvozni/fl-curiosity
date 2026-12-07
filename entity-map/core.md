@@ -27,7 +27,6 @@ erDiagram
     FetchPool ||--o{ Acquisition : "results"
     Observation ||--|| WorkerPageContract : "values"
     ParseError
-    BlockedError
     Record {
         str id "Уникальный идентификатор записи площадки (record_id)"
         str kind "Тип/категория записи (listing, detail, …)"
@@ -223,13 +222,6 @@ erDiagram
 Базовое исключение разбора: ответ площадки не удовлетворяет её контракту данных. Наследует ValueError.
 
 
-### BlockedError
-
-**Вид:** класс · **Источник:** `model.py`
-
-Исключение недоступности: challenge/CAPTCHA или стена аутентификации требуют вмешательства. Наследует ParseError.
-
-
 ### Record
 
 **Вид:** dataclass · **Источник:** `model.py`
@@ -395,40 +387,37 @@ erDiagram
 | body | `bytes` |  | Тело ответа |
 | headers | `dict` | DEFAULT {} | Заголовки ответа |
 | route | `str \| None` | DEFAULT None | Маршрут шлюза, только для отчёта |
+| replaced | `bool` | DEFAULT False | Сессия ключа сменилась (после 429, CAPTCHA или блока): цепочка, зависящая от cookies прошлых шагов, начинается заново |
 
 ### GatewayBusy
 
 **Вид:** класс · **Источник:** `gateway.py`
 
-Шлюз занят (`503 pool_busy`), недоступен или закрыл сессию: задание откладывается без траты попытки. Наследует Exception.
+Исход `unavailable` (HTTP 503 или шлюз не отвечает): шлюзу сейчас нечем сделать запрос (остановка, пул занят, `rate_limited`, нет маршрута). Задание ждёт `retry_after` шлюза без траты попытки. Наследует Exception.
 
 | Поле | Тип | Ограничения | Описание |
 |---|---|---|---|
-| code | `str` |  | Код шлюза (`pool_busy`, `request_failed:…`) |
-| retry_after_seconds | `int` | DEFAULT 5 | Через сколько секунд спросить снова |
+| code | `str` |  | Код шлюза (`pool_busy`, `rate_limited`, `gateway_unavailable`, …) |
+| retry_after_seconds | `float` | DEFAULT 60 | `retry_after` шлюза; без него — 60 с |
 
 ### HTTPFailure
 
 **Вид:** класс · **Источник:** `gateway.py`
 
-Ответ сайта не 2xx или окончательный отказ шлюза; ответ сайта сохраняется для отчёта. Наследует Exception.
+Ответ сайта не 2xx или исход `failed` шлюза (502 `request_failed:*`, `attempts_exhausted`: страница ждёт повтора); ответ сайта сохраняется для отчёта. Наследует Exception.
 
 | Поле | Тип | Ограничения | Описание |
 |---|---|---|---|
-| message | `str` |  | Фиксированная причина (`HTTP 403`, `Browser challenge`, …) |
+| message | `str` |  | Фиксированная причина (`HTTP 403`, `Gateway: attempts_exhausted`, …) |
 | body | `bytes \| None` | DEFAULT None | Тело ответа |
 | status_code | `int \| None` | DEFAULT None | HTTP-код |
 | headers | `dict \| None` | DEFAULT None | Заголовки ответа |
 
-### Pace
+### GatewayRejected
 
 **Вид:** класс · **Источник:** `gateway.py`
 
-ЗАГЛУШКА до пауз в шлюзе (docs/gateway-requests.md, требование 2): минимальный промежуток между началами запросов площадки в процессе.
-
-| Поле | Тип | Ограничения | Описание |
-|---|---|---|---|
-| seconds | `float` |  | Промежуток между началами запросов |
+Исход `failed` с HTTP 400: ошибка в нашем запросе (запрещённый заголовок, неизвестный сайт); повтор не поможет, нужно исправить адаптер. Наследует HTTPFailure.
 
 ### SiteAdapter
 

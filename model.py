@@ -6,10 +6,6 @@ class ParseError(ValueError):
     """A response did not satisfy a platform's data contract."""
 
 
-class BlockedError(ParseError):
-    """A challenge, CAPTCHA or authentication wall requires intervention."""
-
-
 @dataclass
 class Record:
     id: str

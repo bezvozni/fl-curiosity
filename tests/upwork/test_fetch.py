@@ -18,11 +18,6 @@ PRIVATE = (
 
 
 class FetchTests(unittest.TestCase):
-    def setUp(self):
-        pace = patch.object(fetch.PACE, "wait", lambda: None)
-        pace.start()
-        self.addCleanup(pace.stop)
-
     def test_private_listing_403_is_a_final_job_answer(self):
         original = HTTPFailure("HTTP 403", body=PRIVATE, status_code=403)
         with patch.object(fetch, "fetch", side_effect=original):
@@ -57,7 +52,6 @@ class FetchTests(unittest.TestCase):
 
     def test_public_reasons_never_carry_server_text(self):
         self.assertEqual("gateway_busy", safe_reason(GatewayBusy("pool_busy")))
-        self.assertEqual("browser_challenge", safe_reason(HTTPFailure("Browser challenge")))
         self.assertEqual("http_failure", safe_reason(HTTPFailure("secret server text")))
         self.assertEqual("request_or_task_failed", safe_reason(RuntimeError("secret")))
 

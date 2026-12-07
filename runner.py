@@ -2,13 +2,13 @@ import time
 import uuid
 
 from . import telemetry
-from .model import BlockedError, ParseError
+from .model import ParseError
 from .gateway import GatewayBusy, HTTPFailure
 from .model import validate_url
 
 
-def wait_for_gateway(stop_requested=None, seconds=GatewayBusy.retry_after_seconds):
-    """Wait with no task claim, checking a cooperative stop between short sleeps."""
+def wait_for_gateway(stop_requested, seconds):
+    """Wait the gateway's retry_after with no task claim, checking a cooperative stop."""
     deadline = time.monotonic() + seconds
     with telemetry.waiting("шлюз занят", seconds):
         while (remaining := deadline - time.monotonic()) > 0:
@@ -83,7 +83,7 @@ def collect(
                 emit=emit,
             )
             if isinstance(acquired.error, GatewayBusy):
-                if not wait_for_gateway(stop_requested):
+                if not wait_for_gateway(stop_requested, acquired.error.retry_after_seconds):
                     break
                 continue
             processed += 1
@@ -175,7 +175,7 @@ def save_task(store, adapter, task, result, *, details=True, followup_policy=Non
             body=exc.body,
             status_code=exc.status_code,
         )
-    except (BlockedError, ParseError) as exc:
+    except ParseError as exc:
         telemetry.check("page_contract", "recognized_page", "rejected_page", passed=False)
         telemetry.task_error(exc, status=status)
         store.fail(
