@@ -38,7 +38,10 @@ import time
 
 from . import instance
 
-LAYOUT = 5  # PRAGMA user_version of this layout
+LAYOUT = 6  # PRAGMA user_version of this layout
+# Older layouts that opening upgrades in place: they differ only in indexes (5 -> 6: the
+# (key, observed_at) index of every X_version).
+UPGRADES = (5,)
 # A taken page returns to the queue after this long if its worker never finished it.
 IN_WORK = 600
 # One retry rule for every page (Ars, 2026-12-06; ADR-0008): a failure waits 1 min, 5 min,
@@ -195,7 +198,7 @@ def connect(database, mode="rw"):
 
 def current_views(db):
     """X_current for every entity X with X_version (one row per id, its current version),
-    and the time indexes of X and X_version."""
+    and the indexes of X and X_version: by time, and by key and time."""
     schema = Schema(db)
     for name, table in schema.tables.items():
         version = schema.tables.get(name + "_version")
@@ -222,6 +225,21 @@ def current_views(db):
             f'ON "{name}_version"(observed_at)'
         )
         db.execute(f'CREATE INDEX IF NOT EXISTS "{name}_last_seen" ON "{name}"(last_seen_at)')
+        # One record's history ("has it an earlier version?"), unless the schema has one.
+        if key in version.columns and not has_index(db, name + "_version", (key, "observed_at")):
+            db.execute(
+                f'CREATE INDEX IF NOT EXISTS "{name}_version_key" '
+                f'ON "{name}_version"("{key}", observed_at)'
+            )
+
+
+def has_index(db, table, columns):
+    """Whether an index of this table starts with these columns, in this order."""
+    for row in db.execute(f'PRAGMA index_list("{table}")').fetchall():
+        names = [info[2] for info in db.execute(f'PRAGMA index_info("{row[1]}")').fetchall()]
+        if tuple(names[: len(columns)]) == tuple(columns):
+            return True
+    return False
 
 
 def prepare(database, schema):
@@ -233,7 +251,7 @@ def prepare(database, schema):
     try:
         version = db.execute("PRAGMA user_version").fetchone()[0]
         tables = db.execute("SELECT count(*) FROM sqlite_master").fetchone()[0]
-        if version != LAYOUT and (version or tables):
+        if version not in (LAYOUT, *UPGRADES) and (version or tables):
             raise ValueError(f"not a layout {LAYOUT} result database: {database}")
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript(SHARED + schema)
