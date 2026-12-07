@@ -41,7 +41,7 @@ from ..artifacts import write_json
 from ..model import ParseError
 from ..paths import FIVERR_DATA, FIVERR_V7_DB
 from ..store import GONE_STATUSES, given_up, retry_pause
-from ..gateway import GatewayBusy, HTTPFailure, is_binary
+from ..gateway import GatewayBusy, HTTPFailure, is_binary, pause_left
 from .db.core import prepare, transaction
 from .kinds import BY_KIND, kind_of
 from . import fetch
@@ -360,6 +360,11 @@ class Collector:
             with self.lock:
                 if self.budget is not None and self.budget <= 0:
                     return
+            left = pause_left()
+            if left > 0:
+                # The gateway said unavailable: every worker waits, none retries meanwhile.
+                self.stopping.wait(left)
+                continue
             task = claim(self.database, time.time(), kinds)
             if task is None:
                 if self.until_idle:
@@ -396,10 +401,10 @@ class Collector:
             self.count("fetched")
             save(self.database, task, body, time.time())
         except GatewayBusy as error:
-            # Nothing reached Fiverr: the page waits the gateway's retry_after, no attempt spent.
+            # Nothing reached Fiverr: the page waits the gateway's retry_after, no attempt spent;
+            # work() holds every worker until the gateway's pause is over.
             with transaction(self.database) as db:
                 db.execute(LATER, (time.time() + error.retry_after_seconds, task["url"]))
-            self.stopping.wait(error.retry_after_seconds)
             return False
         except HTTPFailure as error:
             body = error.body if error.body is not None else body

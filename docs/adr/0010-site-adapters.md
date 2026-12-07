@@ -26,6 +26,8 @@
 
 Обновление 07.12.2026 ([issue #109](https://github.com/bezvozni/fl-curiosity/issues/109)): шлюз (sha-b4e59ac, PR #58 и #60, решения D-135 и D-136) отвечает одним из трёх исходов (`outcome`: `page`, `unavailable`, `failed`), сам держит паузы и остывание после 429 (`503 rate_limited` с общим `retry_after`) и не отдаёт страницы защиты как страницу. Удалены заглушка `Pace` и паузы адаптеров, проверки challenge в парсерах Fiverr и Upwork, `BlockedError`, разбор 429 и «Browser challenge» в отчётах Freelancehunt и Upwork. `GatewayBusy` ждёт `retry_after` шлюза (без него 60 с), 400 — `GatewayRejected` (ошибка нашего запроса). У `Response` есть `replaced`; цепочек с `key` у адаптеров пока нет, поэтому перезапускать нечего.
 
+Обновление 07.12.2026 (request-gateway#65): после ответа `unavailable` ждёт весь процесс, а не только получивший его работник: `gateway.fetch` до конца `retry_after` (без него 60 с) отвечает `GatewayBusy("gateway_paused")` без запроса, сборщики Fiverr и Freelancehunt в это время не берут задания (Upwork уже держал `gateway_busy_until`). Каждый 503 шлюза пишется в `data/gateway-unavailable.jsonl`: время UTC, `error`, `retry_after`, сайт.
+
 ## Verification
 
 - `check.py` — guard `network_outside_gateway`: сеть только в `gateway.py`, `gateway.fetch*` только в `<площадка>/fetch.py`.

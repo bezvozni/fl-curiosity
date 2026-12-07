@@ -14,7 +14,8 @@ are passed on. Every answer is one of three outcomes (gateway D-135, D-136):
 
 - page (HTTP 200): the site answered; its status is ours to judge (403, 404, 5xx are pages too);
 - unavailable (HTTP 503, or no gateway at all): GatewayBusy; wait retry_after and ask again,
-  no attempt of the URL is spent. 429, pauses and cooldowns are the gateway's: rate_limited
+  no attempt of the URL is spent. The wait holds for the whole process (pause_left), and
+  each 503 is written to UNAVAILABLE_LOG. 429, pauses and cooldowns are the gateway's: rate_limited
   comes here with one retry_after for every client of the site, so there are no pauses here;
 - failed: HTTP 400 is a mistake in our request (GatewayRejected), HTTP 502 is a URL to retry
   later (HTTPFailure).
@@ -40,12 +41,15 @@ import urllib.parse
 import urllib.request
 from urllib.parse import urlsplit, urlunsplit
 
-from . import instance, telemetry
+from . import instance, paths, telemetry
 
 DEFAULT_GATEWAY_URL = "http://127.0.0.1:18890"
 FETCH_TIMEOUT = 600
 # The wait when an unavailable answer names no retry_after (or the gateway does not answer).
 BUSY_PAUSE = 60
+# Each unavailable answer of the gateway, one JSON line: time UTC, error and retry_after (the
+# gateway asked for these to match them with its own events; no URL, no body).
+UNAVAILABLE_LOG = paths.DATA_DIR / "gateway-unavailable.jsonl"
 
 
 class GatewayBusy(Exception):
@@ -55,10 +59,13 @@ class GatewayBusy(Exception):
     attempt is spent on it.
     """
 
-    def __init__(self, code, retry_after=None):
+    def __init__(self, code, retry_after=None, *, answered=False):
         super().__init__(code)
         self.code = code
+        self.retry_after = retry_after  # the gateway's own figure, None when it gave none
         self.retry_after_seconds = retry_after if retry_after is not None else BUSY_PAUSE
+        # True for a real 503 answer of the gateway, False when it did not answer at all.
+        self.answered = answered
 
 
 class HTTPFailure(RuntimeError):
@@ -143,7 +150,7 @@ def refusal(status, answer):
         retry_after = answer.get("retry_after")
         if type(retry_after) not in (int, float) or retry_after < 0:
             retry_after = None
-        return GatewayBusy(code, retry_after)
+        return GatewayBusy(code, retry_after, answered=True)
     if status == 400:
         return GatewayRejected("Gateway rejected: " + code, status_code=0)
     return HTTPFailure("Gateway: " + code, status_code=0)
@@ -170,6 +177,40 @@ def checked(status, url, body, headers, route=None, replaced=False):
     )
 
 
+# One pause for the whole process (gateway, 2026-12-07): after an unavailable answer no page
+# is asked for until its retry_after has passed, so parallel workers do not retry together.
+PAUSE_LOCK = threading.Lock()
+paused_until = 0.0
+
+
+def pause_left():
+    """Seconds until the gateway may be asked again; 0 when there is no pause."""
+    with PAUSE_LOCK:
+        return max(0.0, paused_until - time.time())
+
+
+def pause(error):
+    global paused_until
+    with PAUSE_LOCK:
+        paused_until = max(paused_until, time.time() + error.retry_after_seconds)
+
+
+def note_unavailable(url, error):
+    """Append one line to UNAVAILABLE_LOG; a log that cannot be written changes nothing."""
+    line = {
+        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "error": error.code,
+        "retry_after": error.retry_after,
+        "site": urlsplit(url).hostname,
+    }
+    try:
+        UNAVAILABLE_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(UNAVAILABLE_LOG, "a", encoding="utf-8") as log:
+            log.write(json.dumps(line) + "\n")
+    except OSError:
+        pass
+
+
 @telemetry.http_request
 def fetch(url, *, key=None, headers=None):
     """GET one page through the gateway; key pins consecutive requests to one gateway session.
@@ -183,7 +224,16 @@ def fetch(url, *, key=None, headers=None):
         payload["key"] = key
     if headers:
         payload["headers"] = dict(headers)
-    page = call("POST", "/v1/fetch", payload)
+    left = pause_left()
+    if left > 0:
+        raise GatewayBusy("gateway_paused", left)
+    try:
+        page = call("POST", "/v1/fetch", payload)
+    except GatewayBusy as error:
+        pause(error)
+        if error.answered:
+            note_unavailable(url, error)
+        raise
     if not isinstance(page, dict) or type(page.get("status")) is not int:
         raise GatewayBusy("invalid_gateway_answer")
     if "content_base64" in page:
