@@ -73,6 +73,10 @@ def parse(body, url):
     number = int(query.get("page", "1"))
     pagination = (data.get("appData") or {}).get("pagination") or {}
     size = pagination.get("page_size", (data.get("listingAttributes") or {}).get("pageSize"))
+    # The site's own result count, read from the page and not from a card: an empty filter
+    # result keeps num_found 0 instead of "unknown".
+    raw = data.get("rawListingData") or {}
+    total = raw.get("num_found", pagination.get("total"))
     cards = []
     for record in page.records:
         for appearance in record.data["appearances"]:
@@ -91,11 +95,7 @@ def parse(body, url):
         "url": url,
         "page": number,
         "page_size": size if type(size) is int and size > 0 else None,
-        "reported_total": (
-            record.data["reported_total"]
-            if page.records and type(page.records[0].data["reported_total"]) is int
-            else None
-        ),
+        "reported_total": total if type(total) is int and total >= 0 else None,
         "has_more": any(item.kind == "listing" for item in page.followups),
         "cards": cards,
         "next": [item.url for item in page.followups if item.kind == "listing"],
