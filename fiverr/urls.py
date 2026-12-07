@@ -154,7 +154,9 @@ def seller_url(value):
 # All reviews of a seller, every gig, newest first, page after page. The route and its cursor
 # (last_star_rating_id, last_review_id, last_score) are the ones the public seller page uses.
 REVIEWS_PATH = "/seller_page/api/reviews"
-REVIEWS_PAGE_SIZE = 100
+# The reviews API reads "limit" (page_size is ignored: 5 reviews a page); 50 is its most, a
+# larger limit answers {} with HTTP 200 (probe through the gateway, 07.12.2026, issue #148).
+REVIEWS_PAGE_SIZE = 50
 
 
 def seller_reviews_url(user_id, after=None):
@@ -168,7 +170,7 @@ def seller_reviews_url(user_id, after=None):
             ("last_review_id", after["id"]),
             ("last_score", after.get("score") if after.get("score") is not None else 0),
         ]
-    query.append(("page_size", REVIEWS_PAGE_SIZE))
+    query.append(("limit", REVIEWS_PAGE_SIZE))
     return BASE + REVIEWS_PATH + "?" + urlencode(query)
 
 

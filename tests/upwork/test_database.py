@@ -18,7 +18,7 @@ from fl_curiosity.upwork.kinds.search import search_key
 from fl_curiosity.tests.paths import REPO_ROOT
 from fl_curiosity.tests.upwork.test_server_data import nuxt
 
-SEARCH = parser.BASE + "/nx/search/jobs/?sort=recency&page=1"
+SEARCH = parser.BASE + "/nx/search/jobs/?sort=recency&per_page=50&page=1"
 JOB = parser.BASE + "/jobs/~01"
 
 
@@ -37,7 +37,7 @@ def search_body(jobs, total=10000, query=None, published="2026-12-05T10:00:00Z")
                 ],
                 paging=dict(total=total, offset=0, count=len(jobs)),
                 jobsPerPage=10,
-                searchQueryCache=dict(sort="recency", page="1", **(query or {})),
+                searchQueryCache=dict(sort="recency", per_page="50", page="1", **(query or {})),
             )
         )
     )
