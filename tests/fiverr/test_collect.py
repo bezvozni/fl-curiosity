@@ -220,8 +220,39 @@ class CollectTest(Database):
                 " ON f.version_id=c.version_id WHERE f.facet='seller_location' AND f.value='UA'"
             ).fetchone(),
         )
-        # Without counts every filtered listing is queued, as before.
-        self.assertEqual(10, len(kind.leads_to(dict(data, facets_known=False))))
+        # A facet the page does not list: its filters are all requested, the other one's by counts.
+        self.assertEqual(10, len(kind.leads_to(dict(data, facets=[]))))
+        leads = kind.leads_to(dict(data, facets=["seller_location"]))
+        self.assertEqual(8, len(leads))
+        self.assertFalse(any("BY" in lead for lead in leads))
+
+    def test_a_category_page_without_counts_queues_every_filter(self):
+        kind = BY_KIND["category"]
+        url = "https://www.fiverr.com/categories/video-animation/video-editing"
+        for facets in ("", '"facets": null,', '"facets": {"seller_language": []},'):
+            body = (
+                '<script id="perseus-initial-props">{'
+                + facets
+                + '"rawListingData": {"num_found": 5}}</script>'
+            ).encode()
+            data = kind.parse(body, url)
+            self.assertFalse(kind.complete(data))
+            expected = 6 if "seller_language" in facets else 10
+            self.assertEqual(expected, len(kind.leads_to(data)), facets)
+
+    def test_a_category_page_given_up_still_queues_its_filters(self):
+        url = "https://www.fiverr.com/categories/video-animation/video-editing"
+        self.queue(url)
+        for _ in range(len(RETRY_PAUSES) + 1):
+            self.db.execute("UPDATE queue SET ready_at=0 WHERE url=?", (url,))
+            self.db.commit()
+            self.run_site(Site({url: b"<html>no data</html>"}), max_requests=1)
+        self.assertEqual("failed", self.row(url)[0])
+        queued = {
+            row[0]
+            for row in self.db.execute("SELECT url FROM queue WHERE kind='listing'").fetchall()
+        }
+        self.assertEqual(set(directory.filtered(url)), queued)
 
     def count(self, table):
         return self.db.execute(f"SELECT count(*) FROM {table}").fetchone()[0]

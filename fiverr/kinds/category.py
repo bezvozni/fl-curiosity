@@ -27,26 +27,28 @@ def matches(url):
 
 def parse(body, url):
     address = category_page(url)
-    try:
-        data, _, canonical = _decode(body)
-    except ValueError as error:
-        raise ParseError("fiverr_" + str(error)) from error
+    data, _, canonical = _decode(body)
     if canonical and page_url(canonical) != address:
         raise ParseError("fiverr_category_url_mismatch")
     facets = data.get("facets")
+    if not isinstance(facets, dict):
+        facets = {}
+    # A facet the page lists (even with no values) is known; a missing one is not, and its
+    # filters are still requested.
+    known = [name for name in FACETS if isinstance(facets.get(name), list)]
     counts = {}
-    if isinstance(facets, dict):
-        for name in FACETS:
-            for item in facets.get(name) or []:
-                if isinstance(item, dict) and isinstance(item.get("id"), str):
-                    count = item.get("count")
-                    if type(count) is int and count >= 0:
-                        counts[(name, item["id"])] = count
+    for name in known:
+        for item in facets[name]:
+            if isinstance(item, dict) and isinstance(item.get("id"), str):
+                count = item.get("count")
+                if type(count) is int and count >= 0:
+                    counts[(name, item["id"])] = count
     total = (data.get("rawListingData") or {}).get("num_found")
     return {
         "url": address,
         "path": urlsplit(address).path,
-        "facets_known": isinstance(facets, dict) and any(name in facets for name in FACETS),
+        "facets": known,
+        "facets_known": len(known) == len(FACETS),
         "gigs_total": total if type(total) is int and total >= 0 else None,
         "counts": [
             {"facet": name, "value": value, "gigs": count}
@@ -73,11 +75,14 @@ save = saving(records)
 
 
 def leads_to(data):
-    """The filtered listings worth a request: count above zero, or every one when unknown."""
-    if not data["facets_known"]:
-        return filtered(data["url"])
+    """The filtered listings worth a request: count above zero, or every one whose facet the
+    page does not list."""
     urls = []
-    wanted = {(name, value) for name, value in FILTERS if gigs(data, name, value) > 0}
+    wanted = {
+        (name, value)
+        for name, value in FILTERS
+        if name not in data["facets"] or gigs(data, name, value) > 0
+    }
     for url in filtered(data["url"]):
         name, _, value = dict(parse_qsl(urlsplit(url).query))["ref"].partition(":")
         if (name, value) in wanted:

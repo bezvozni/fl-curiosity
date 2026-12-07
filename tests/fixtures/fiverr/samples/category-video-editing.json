@@ -2158,6 +2158,10 @@
     "value": "ZW"
    }
   ],
+  "facets": [
+   "seller_location",
+   "seller_language"
+  ],
   "facets_known": true,
   "gigs_total": 67374,
   "path": "/categories/video-animation/video-editing",

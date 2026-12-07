@@ -100,6 +100,9 @@ class Site:
     follow: Callable = follow_leads  # follow(kind, data, created) -> Follow
     media_wanted: Callable = no_media  # media_wanted(kind_name, data) -> file URLs
     media: Callable = None  # media(url) -> (bytes, content type)
+    # instead(kind_name, url) -> URLs queued when a page is given up (not gone), so what the
+    # page would have led to is not lost with it.
+    instead: Callable = None
 
     def key(self, url):
         if self.queue_url is not None:
@@ -440,6 +443,11 @@ class Collector:
                 task["url"],
                 (message or "error")[:300],
             )
+            if self.site.instead is not None:
+                urls = self.site.instead(task["kind"], task["url"])
+                if urls:
+                    with transaction(self.database) as db:
+                        add(self.site, db, urls, time.time())
         if error is not None:
             message += "\n" + "".join(traceback.format_exception(error)[-12:])
         if task["kind"] == MEDIA and body and is_binary(headers):

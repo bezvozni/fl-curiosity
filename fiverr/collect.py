@@ -32,6 +32,7 @@ from ..paths import FIVERR_DATA, FIVERR_DB, FIVERR_FILES
 from . import fetch, kinds
 from .db.core import prepare
 from .fetch import MEDIA_HOSTS
+from .kinds import directory
 from .urls import gig_url
 
 DIRECTORY = "https://www.fiverr.com/categories"
@@ -122,6 +123,13 @@ def media_wanted(kind, data):
     return sorted({url for _, url in items.values()})
 
 
+def instead(kind, url):
+    """A category page given up (no counts): its filtered listings are queued all the same."""
+    if kind == "category":
+        return directory.filtered(url)
+    return []
+
+
 def site(page=fetch.get, media=fetch.media):
     return Site(
         name="fiverr",
@@ -135,6 +143,7 @@ def site(page=fetch.get, media=fetch.media):
         follow=follow,
         media_wanted=media_wanted,
         media=media,
+        instead=instead,
     )
 
 
