@@ -170,7 +170,7 @@ CREATE TABLE IF NOT EXISTS gig_version (
     favorites INTEGER,                     -- buyers who saved the gig
     orders_in_queue INTEGER,
     is_pro INTEGER,
-    currency TEXT,                         -- 'USD'
+    currency TEXT,                         -- of the package prices: 'USD' (not the visitor's)
     min_price_cents INTEGER,               -- cheapest package
     ai_summary TEXT                        -- Fiverr's own summary of the reviews
 );
@@ -276,6 +276,14 @@ CREATE TABLE IF NOT EXISTS review_version (
 CREATE INDEX IF NOT EXISTS review_version_gig ON review_version(gig_id);
 
 -- Portfolio.
+
+CREATE TABLE IF NOT EXISTS seller_portfolio (
+    username TEXT PRIMARY KEY REFERENCES seller(username),
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,            -- last read of the seller's portfolio API
+    has_portfolio INTEGER,                 -- 0: the API answered 404, the seller has none
+    projects INTEGER                       -- projects the portfolio reports; 0 without one
+);
 
 CREATE TABLE IF NOT EXISTS portfolio_project (
     project_id TEXT PRIMARY KEY,

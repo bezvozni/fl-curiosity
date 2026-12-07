@@ -48,15 +48,15 @@ class VersionIndexes(unittest.TestCase):
                 self.check(database)
 
     def test_an_older_layout_is_refused(self):
-        # Layout 7 changed tables (issue #141): an older database starts again empty.
+        # Layout 8 changed tables (issues #141, #145): an older database starts again empty.
         core = importlib.import_module("fl_curiosity.freelancehunt.db.core")
         database = self.root / "freelancehunt.sqlite"
         core.prepare(database)
         db = sqlite3.connect(database)
-        db.execute("PRAGMA user_version=6")
+        db.execute("PRAGMA user_version=7")
         db.commit()
         db.close()
-        with self.assertRaisesRegex(ValueError, "not a layout 7 result database"):
+        with self.assertRaisesRegex(ValueError, "not a layout 8 result database"):
             core.prepare(database)
 
 

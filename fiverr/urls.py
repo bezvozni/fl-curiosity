@@ -213,3 +213,16 @@ def sitemap_url(value):
     if not match or parts.query:
         raise ParseError("discovery_expected_sitemap_url")
     return address, match[1]
+
+
+# The body the site adapter (fetch.py) gives for the index's 404: the seller has no portfolio
+# (seen 07.12.2026 for sellers without one); saved as seller_portfolio.has_portfolio = 0.
+NO_PORTFOLIO = b'{"fl_curiosity_no_portfolio": true}'
+
+
+def portfolio_index(url):
+    """True for a seller's portfolio index route (not one project of it)."""
+    parts = urlsplit(url)
+    return parts.hostname in DOMAINS and bool(
+        re.fullmatch(r"/portfolio/api/sellers/[^/]+/portfolio/?", parts.path)
+    )

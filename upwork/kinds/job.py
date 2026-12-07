@@ -14,6 +14,7 @@ from ...kind import Kind
 from ...model import ParseError, Record
 from ...results import Ref, Seen, unmapped
 from ..db.core import saving
+from ..countries import country_code
 from ..fields import FIELD_VERSION, contract_terms, parse_dom_detail
 from ..nuxt import state, timestamp
 from ..urls import job_link
@@ -103,7 +104,8 @@ def read(soup, url):
                 region[boundary.start() :].strip(),
             )
     native = sources[0] if sources else {}
-    title = native.get("title") or title
+    # The visible heading: JSON-LD appends " - Contract to Hire" to it (issue #145).
+    title = title or native.get("title")
     if native.get("description"):
         description = BeautifulSoup(native["description"], "html.parser").get_text("\n", strip=True)
     if not title or not description:
@@ -350,6 +352,7 @@ MAPPED = {
         "shouldHavePortfolio",
         "localMarket",
         "locationCheckRequired",
+        "minHoursWeek",
         "type",
     },
 }
@@ -479,6 +482,7 @@ def columns(data):
         "hired": activity.get("totalHired", visible.get("job_hires")),
         "client_last_active_at": activity.get("lastBuyerActivity"),
         "client_country": location.get("country"),
+        "client_country_code": country_code(location.get("country")),
         "client_city": location.get("city"),
         "client_timezone": location.get("countryTimezone"),
         "client_payment_verified": flag(
@@ -497,6 +501,7 @@ def columns(data):
         "client_is_top": flag(buyer.get("isTopClient")),
         "min_job_success_score": rules.get("minJobSuccessScore"),
         "min_hours": rules.get("minOdeskHours"),
+        "min_hours_week": rules.get("minHoursWeek"),
         "english_level": rules.get("prefEnglishSkill"),
         "rising_talent": flag(rules.get("risingTalent")),
         "portfolio_required": flag(rules.get("shouldHavePortfolio")),

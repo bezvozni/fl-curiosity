@@ -11,6 +11,7 @@ from ...results import Ref, Seen
 from ..db.core import saving
 from ...kind import Kind
 from ..parsing.page import parse as parse_page
+from ..urls import NO_PORTFOLIO
 
 
 def matches(url):
@@ -18,6 +19,17 @@ def matches(url):
 
 
 def parse(body, url):
+    if body == NO_PORTFOLIO:
+        # The adapter's 404 of the index (fetch.py): this seller has no portfolio.
+        return {
+            "url": url,
+            "username": urlsplit(url).path.split("/")[4],
+            "has_portfolio": False,
+            "index": None,
+            "projects": [],
+            "complete": True,
+            "followups": [],
+        }
     page = parse_page(body, url, "detail")
     index, projects = None, []
     for record in page.records:
@@ -37,6 +49,8 @@ def parse(body, url):
             )
     return {
         "url": url,
+        "username": urlsplit(url).path.split("/")[4],
+        "has_portfolio": True,
         "index": index,
         "projects": projects,
         "complete": page.complete,
@@ -96,8 +110,15 @@ def project_records(project):
 
 
 def records(data):
-    """Each project of the page; the index itself only leads to the projects."""
+    """The seller's portfolio (or that there is none) from the index; each project of a page."""
     items = []
+    if data["index"] is not None or not data["has_portfolio"]:
+        total = (data["index"] or {}).get("projects_total")
+        row = {
+            "has_portfolio": int(data["has_portfolio"]),
+            "projects": total if data["has_portfolio"] else 0,
+        }
+        items.append(Seen("seller_portfolio", data["username"], row))
     for project in data["projects"]:
         items.extend(project_records(project))
     return items
