@@ -1,0 +1,234 @@
+"""Upwork database and collector: jobs by Upwork's id, versions only on change, new jobs only."""
+
+import json
+from pathlib import Path
+import sqlite3
+import tempfile
+import time
+import unittest
+
+from fl_curiosity import collector
+from fl_curiosity.gateway import HTTPFailure, Response
+from fl_curiosity.upwork import collect, parser
+from fl_curiosity.upwork.db.core import prepare, transaction
+from fl_curiosity.upwork.kinds import kind_of
+from fl_curiosity.upwork.kinds.search import search_key
+from fl_curiosity.tests.upwork.test_server_data import nuxt
+
+SEARCH = parser.BASE + "/nx/search/jobs/?sort=recency&page=1"
+JOB = parser.BASE + "/jobs/~01"
+
+
+def search_body(jobs, total=10000, query=None, published="2026-12-05T10:00:00Z"):
+    root = dict(
+        vuex=dict(
+            jobsSearch=dict(
+                jobs=[
+                    dict(
+                        ciphertext=identity,
+                        title="Job " + identity,
+                        description="Description " + identity,
+                        publishedOn=published,
+                    )
+                    for identity in jobs
+                ],
+                paging=dict(total=total, offset=0, count=len(jobs)),
+                jobsPerPage=10,
+                searchQueryCache=dict(sort="recency", page="1", **(query or {})),
+            )
+        )
+    )
+    tiles = "".join(
+        f'<article><a href="/jobs/{identity}">Job {identity}</a>Hourly: $20 - $40</article>'
+        for identity in jobs
+    )
+    return ("<main>" + tiles + "</main>" + nuxt(root)).encode()
+
+
+def job_body(description="Description", applicants=0, identity="~01"):
+    body = (
+        '<script type="application/ld+json">'
+        + json.dumps({"@type": "JobPosting", "title": "Job", "description": description})
+        + "</script>"
+    )
+    details = dict(
+        job=dict(
+            ciphertext=identity,
+            publishTime="2026-12-05T10:00:00Z",
+            clientActivity=dict(totalApplicants=applicants),
+        ),
+        buyer=dict(isPaymentMethodVerified=True, stats=dict(hoursCount=0)),
+    )
+    return (body + nuxt(dict(vuex=dict(jobDetails=details)))).encode()
+
+
+GONE = b"<html><main><div>This job is no longer available.</div></main></html>"
+
+
+class UpworkDatabaseTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.database = self.folder / "upwork.sqlite"
+        prepare(self.database)
+
+    def save(self, url, body, at, task=None):
+        kind = kind_of(url, task)
+        data = kind.parse(body, url)
+        with transaction(self.database) as db:
+            return kind.save(db, data, at)
+
+    def rows(self, sql, *args):
+        db = sqlite3.connect(self.database)
+        try:
+            return db.execute(sql, args).fetchall()
+        finally:
+            db.close()
+
+    def test_urls_choose_their_kind(self):
+        self.assertEqual(kind_of(SEARCH).kind, "head")
+        self.assertEqual(kind_of(SEARCH.replace("page=1", "page=2")).kind, "search")
+        self.assertEqual(kind_of(SEARCH + "&category2_uid=1").kind, "search")
+        self.assertEqual(kind_of(JOB).kind, "job")
+        self.assertEqual(kind_of(parser.BASE + "/freelance-jobs/video-editing/").kind, "search")
+        self.assertIsNone(kind_of(parser.BASE + "/freelance-jobs/"))
+        self.assertEqual(
+            search_key(parser.BASE + "/nx/search/jobs/?page=3&sort=recency&q=video"),
+            (parser.BASE + "/nx/search/jobs/?q=video&sort=recency", 3),
+        )
+
+    def test_a_card_is_kept_once_and_the_job_page_is_the_job(self):
+        first = self.save(SEARCH, search_body(["~01", "~02"]), "2026-12-05T10:01:00+00:00")
+        self.assertEqual([("job", "~01"), ("job_card", "~01")], first["created"][:2])
+        again = self.save(SEARCH, search_body(["~01", "~02"], total=9), "2026-12-05T10:02:00+00:00")
+        self.assertEqual((0, 0), (again["new"], again["versions"]))
+        self.assertEqual(
+            [("~01", None), ("~02", None)],
+            self.rows("SELECT key,data_json FROM job ORDER BY key"),
+        )
+        self.assertEqual(2, self.rows("SELECT count(*) FROM job_card")[0][0])
+        self.save(JOB, job_body(), "2026-12-05T10:03:00+00:00", "detail")
+        row = self.rows(
+            "SELECT json_extract(data_json,'$.title'), json_extract(data_json,'$.availability'),"
+            "json_extract(data_json,'$.data.server_detail.buyer.isPaymentMethodVerified') "
+            "FROM job WHERE key='~01'"
+        )[0]
+        self.assertEqual(("Job", "available", 1), row)
+
+    def test_a_job_gets_a_version_only_when_its_page_changes(self):
+        self.save(JOB, job_body(applicants=0), "2026-12-05T10:00:00+00:00", "detail")
+        self.save(JOB, job_body(applicants=0), "2026-12-05T11:00:00+00:00", "detail")
+        self.save(JOB, job_body(applicants=5), "2026-12-05T12:00:00+00:00", "detail")
+        self.assertEqual(
+            self.rows("SELECT observed_at,last_seen_at FROM versions ORDER BY observed_at"),
+            [
+                ("2026-12-05T10:00:00+00:00", "2026-12-05T11:00:00+00:00"),
+                ("2026-12-05T12:00:00+00:00", "2026-12-05T12:00:00+00:00"),
+            ],
+        )
+
+    def test_closed_job_is_a_version_of_its_own_and_keeps_the_history(self):
+        self.save(JOB, job_body(), "2026-12-05T10:00:00+00:00", "detail")
+        self.save(JOB, GONE, "2026-12-06T10:00:00+00:00", "detail")
+        self.assertEqual(
+            [("no_longer_available",)],
+            self.rows("SELECT json_extract(data_json,'$.availability') FROM job"),
+        )
+        self.assertEqual(2, self.rows("SELECT count(*) FROM versions WHERE kind='job'")[0][0])
+
+    def test_kinds_and_db_stay_offline_and_registered(self):
+        import ast
+
+        from fl_curiosity.tests.paths import REPO_ROOT
+        from fl_curiosity.upwork.kinds import BY_KIND
+
+        forbidden = ("transport", "network", "gateway", "store", "watch", "details", "http")
+        for folder in ("kinds", "db"):
+            for path in (REPO_ROOT / "upwork" / folder).glob("*.py"):
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.ImportFrom) and node.module:
+                        last = node.module.split(".")[-1]
+                        self.assertNotIn(last, forbidden, f"{path.name} imports {node.module}")
+                if folder == "kinds" and path.stem != "__init__":
+                    self.assertIn(path.stem, BY_KIND, f"{path.name} is not registered")
+
+    def test_other_layouts_are_refused(self):
+        other = self.folder / "other.sqlite"
+        db = sqlite3.connect(other)
+        db.execute("CREATE TABLE x(y)")
+        db.commit()
+        db.close()
+        with self.assertRaises(ValueError):
+            prepare(other)
+
+
+class FakeUpwork:
+    def __init__(self, pages):
+        self.pages = pages
+        self.requests = []
+
+    def get(self, url):
+        self.requests.append(url)
+        if url in self.pages:
+            return Response(200, url, self.pages[url], {})
+        raise HTTPFailure("HTTP 404", body=b"gone", status_code=404)
+
+
+def page_url(number):
+    return SEARCH.replace("page=1", f"page={number}")
+
+
+class UpworkCollectTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.database = self.folder / "upwork.sqlite"
+
+    def run_site(self, pages):
+        site = FakeUpwork(pages)
+        run = collector.Collector(
+            collect.site(page=site.get), self.database, self.folder / "state", workers=1
+        )
+        run.run(until_idle=True)
+        return site.requests
+
+    def queue(self):
+        db = sqlite3.connect(self.database)
+        try:
+            return dict(db.execute("SELECT url,status FROM queue").fetchall())
+        finally:
+            db.close()
+
+    def test_new_jobs_are_queued_and_paging_stops_at_a_known_job(self):
+        head = search_body(["~01", "~02"]).replace(b'page="1"', b'page="1"')
+        pages = {SEARCH: head, JOB: job_body(), parser.BASE + "/jobs/~02": job_body(identity="~02")}
+        requests = self.run_site(pages)
+        self.assertIn(JOB, requests)
+        self.assertEqual("done", self.queue()[JOB])
+        # Both cards were new, so the head woke its next page (absent here: a 404).
+        self.assertEqual(requests.count(SEARCH), 1)
+
+    def test_refresh_times(self):
+        now = time.time()
+        self.assertEqual(collect.HEAD_POLL, collect.refresh("head", {}))
+        self.assertEqual(collector.NEVER, collect.refresh("search", {"page": 2}))
+        young = {"availability": "available", "published_at": "2000-01-01T00:00:00Z"}
+        self.assertEqual(collector.NEVER, collect.refresh("job", young))
+        hour_old = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 3600))
+        fresh = {"availability": "available", "published_at": hour_old}
+        self.assertAlmostEqual(900, collect.refresh("job", fresh), delta=5)
+        self.assertEqual(collector.NEVER, collect.refresh("job", {"availability": "private"}))
+
+    def test_follow_wakes_the_next_page_only_after_a_new_last_card(self):
+        kind = kind_of(SEARCH)
+        data = kind.parse(search_body(["~01", "~02"]), SEARCH)
+        data["next_url"] = page_url(2)
+        both = collect.follow(kind, data, [("job", "~01"), ("job", "~02")])
+        self.assertEqual([page_url(2)], both.wake)
+        self.assertEqual(2, len(both.add))
+        first_only = collect.follow(kind, data, [("job", "~01")])
+        self.assertEqual([], first_only.wake)
+        self.assertEqual([JOB], first_only.add)
+
+
+if __name__ == "__main__":
+    unittest.main()

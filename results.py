@@ -155,6 +155,7 @@ WHERE kind=? AND status<>'failed' AND ready_at<=?
 ORDER BY ready_at LIMIT 1
 """
 QUEUE_TAKE = "UPDATE queue SET ready_at=? WHERE url=?"
+QUEUE_WAKE = "UPDATE queue SET ready_at=min(ready_at, ?) WHERE url=? AND status<>'failed'"
 QUEUE_DONE = """
 UPDATE queue SET status='done',attempts=0,error=NULL,ready_at=?,done_at=? WHERE url=?
 """
@@ -166,12 +167,14 @@ class Seen:
     """An entity seen on a page: its kind, the site's id and, when the page has it, data.
 
     data None means the page only names the entity (a card, a link); it is noted in
-    entities without a version.
+    entities without a version. once: data is kept only the first time the entity is seen
+    (an Upwork search card: a job already in the database is skipped, Ars 2026-12-07).
     """
 
     kind: str
     key: object
     data: dict = None
+    once: bool = False
 
 
 @dataclass(frozen=True)
@@ -257,22 +260,25 @@ def transaction(database):
         db.close()
 
 
-def seen(db, kind, key, data, observed_at):
-    """Note an entity; with data, add a version when it changed. True when a version was added."""
+def seen(db, kind, key, data, observed_at, once=False):
+    """Note an entity; with data, add a version when it changed.
+
+    Returns (new, versioned): the entity was not in the database before; a version was added.
+    """
     key = str(key)
-    db.execute(TOUCH_ENTITY, (kind, key, observed_at, observed_at))
-    if data is None:
-        return False
-    digest = content_hash(data)
     latest = db.execute(
         "SELECT version_at, content_hash FROM entities WHERE kind=? AND key=?", (kind, key)
     ).fetchone()
-    if latest[1] == digest:
+    db.execute(TOUCH_ENTITY, (kind, key, observed_at, observed_at))
+    if data is None or (once and latest is not None):
+        return latest is None, False
+    digest = content_hash(data)
+    if latest is not None and latest[1] == digest:
         db.execute(TOUCH_VERSION, (observed_at, kind, key, latest[0]))
-        return False
+        return False, False
     db.execute(ADD_VERSION, (kind, key, observed_at, digest, encode(data), observed_at))
     db.execute(MARK_LATEST, (observed_at, digest, kind, key, observed_at))
-    return True
+    return latest is None, True
 
 
 def link(db, item, observed_at):
@@ -291,18 +297,35 @@ def link(db, item, observed_at):
 
 
 def write(db, items, observed_at):
-    """Save what a page saw; returns counts {seen, versions, links}."""
-    counts = {"seen": 0, "versions": 0, "links": 0}
+    """Save what a page saw; returns counts {seen, new, versions, links}.
+
+    new counts entities the database did not have; their (kind, key) pairs are in
+    the order they were seen in the returned "created" list.
+    """
+    counts = {"seen": 0, "new": 0, "versions": 0, "links": 0, "created": []}
     for item in items:
         if isinstance(item, Seen):
             counts["seen"] += 1
-            counts["versions"] += int(seen(db, item.kind, item.key, item.data, observed_at))
+            new, versioned = seen(db, item.kind, item.key, item.data, observed_at, item.once)
+            counts["versions"] += int(versioned)
+            if new:
+                counts["new"] += 1
+                counts["created"].append((item.kind, str(item.key)))
         elif isinstance(item, Link):
             link(db, item, observed_at)
             counts["links"] += 1
         else:
             raise TypeError(f"not a Seen or Link: {item!r}")
     return counts
+
+
+def saving(records):
+    """save(db, data, observed_at) for a kind whose records(data) lists what its page saw."""
+
+    def save(db, data, observed_at):
+        return write(db, records(data), observed_at)
+
+    return save
 
 
 def save_file(db, url, digest, path, size, content_type, observed_at):
@@ -315,6 +338,12 @@ def save_file(db, url, digest, path, size, content_type, observed_at):
 def queue_add(db, url, kind, now):
     """Queue a page not queued yet; 1 when it was new."""
     return db.execute(QUEUE_ADD, (url, kind, now, utc(now).isoformat())).rowcount
+
+
+def queue_wake(db, url, kind, now):
+    """Queue a page, or make a queued one ready now (a failed page stays failed)."""
+    db.execute(QUEUE_ADD, (url, kind, now, utc(now).isoformat()))
+    db.execute(QUEUE_WAKE, (now, url))
 
 
 def queue_take(database, now, kinds):

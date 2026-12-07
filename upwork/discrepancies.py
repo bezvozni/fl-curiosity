@@ -1,4 +1,4 @@
-"""Card vs page discrepancies in the v2 database (job_card_snapshots vs job_snapshots).
+"""Card vs page discrepancies in the Upwork database (latest job_card vs latest job).
 
 Read-only: the report opens the database with mode=ro and only selects. For every job id that
 has both a card snapshot and a page snapshot it compares the latest terms; HTML is rendered
@@ -14,10 +14,10 @@ import sqlite3
 TERMS = ("contract_model", "budget", "hourly_min", "hourly_max")
 
 
-def _latest(db, table, job_id):
+def _latest(db, kind, job_id):
     row = db.execute(
-        f"SELECT data_json FROM {table} WHERE job_id=? ORDER BY observed_at DESC LIMIT 1",
-        (job_id,),
+        "SELECT data_json FROM latest WHERE kind=? AND key=? AND data_json IS NOT NULL",
+        (kind, job_id),
     ).fetchone()
     return json.loads(row[0]) if row else None
 
@@ -35,14 +35,14 @@ def discrepancies(db):
     ids = [
         row[0]
         for row in db.execute(
-            "SELECT job_id FROM job_card_snapshots INTERSECT "
-            "SELECT job_id FROM job_snapshots ORDER BY job_id"
+            "SELECT key FROM versions WHERE kind='job_card' INTERSECT "
+            "SELECT key FROM versions WHERE kind='job' ORDER BY key"
         )
     ]
     result = []
     for job_id in ids:
-        card = _latest(db, "job_card_snapshots", job_id)
-        page = _latest(db, "job_snapshots", job_id)
+        card = _latest(db, "job_card", job_id)
+        page = _latest(db, "job", job_id)
         card_terms = _terms(card)
         page_terms = _terms(page)
         differences = {

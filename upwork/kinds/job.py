@@ -2,53 +2,14 @@
 
 Parsing is parser.parse(..., "detail"): JSON-LD JobPosting, the visible main text and the
 server (Nuxt) job details. A page that says the job is no longer available, or that it is
-private, is kept as such: the job row records it, its earlier data stays.
+private, is a version of its own ({"availability": ...}); the earlier versions stay.
 """
 
 from ...model import ParseError
-from ...snapshots import content_hash, encode
 from .. import parser
-from ..db.core import snapshot
+from ..db.core import saving
 from ...kind import Kind
-
-UPSERT_JOB = """
-INSERT INTO jobs(job_id,url,title,description,published_at,contract_model,budget,hourly_min,
-    hourly_max,data_json,content_hash,availability,first_seen_at,detail_observed_at,last_seen_at)
-VALUES(:job_id,:url,:title,:description,:published_at,:contract_model,:budget,:hourly_min,
-    :hourly_max,:data_json,:content_hash,'available',:observed_at,:observed_at,:observed_at)
-ON CONFLICT(job_id) DO UPDATE SET
-    url=excluded.url,
-    title=CASE WHEN coalesce(jobs.detail_observed_at,'') > excluded.detail_observed_at
-        THEN jobs.title ELSE excluded.title END,
-    description=CASE WHEN coalesce(jobs.detail_observed_at,'') > excluded.detail_observed_at
-        THEN jobs.description ELSE excluded.description END,
-    published_at=coalesce(excluded.published_at, jobs.published_at),
-    contract_model=coalesce(excluded.contract_model, jobs.contract_model),
-    budget=coalesce(excluded.budget, jobs.budget),
-    hourly_min=coalesce(excluded.hourly_min, jobs.hourly_min),
-    hourly_max=coalesce(excluded.hourly_max, jobs.hourly_max),
-    data_json=CASE WHEN coalesce(jobs.detail_observed_at,'') > excluded.detail_observed_at
-        THEN jobs.data_json ELSE excluded.data_json END,
-    content_hash=CASE WHEN coalesce(jobs.detail_observed_at,'') > excluded.detail_observed_at
-        THEN jobs.content_hash ELSE excluded.content_hash END,
-    availability=CASE WHEN coalesce(jobs.detail_observed_at,'') > excluded.detail_observed_at
-        THEN jobs.availability ELSE 'available' END,
-    detail_observed_at=max(coalesce(jobs.detail_observed_at,''), excluded.detail_observed_at),
-    first_seen_at=min(jobs.first_seen_at, excluded.first_seen_at),
-    last_seen_at=max(jobs.last_seen_at, excluded.last_seen_at)
-"""
-
-# The job's page is gone or private: keep the earlier data, record what the page says now.
-MARK_UNAVAILABLE = """
-INSERT INTO jobs(job_id,url,availability,first_seen_at,detail_observed_at,last_seen_at)
-VALUES(:job_id,:url,:availability,:observed_at,:observed_at,:observed_at)
-ON CONFLICT(job_id) DO UPDATE SET
-    availability=CASE WHEN coalesce(jobs.detail_observed_at,'') > excluded.detail_observed_at
-        THEN jobs.availability ELSE excluded.availability END,
-    detail_observed_at=max(coalesce(jobs.detail_observed_at,''), excluded.detail_observed_at),
-    first_seen_at=min(jobs.first_seen_at, excluded.first_seen_at),
-    last_seen_at=max(jobs.last_seen_at, excluded.last_seen_at)
-"""
+from ...results import Seen
 
 GONE = {parser.JOB_UNAVAILABLE: "no_longer_available", parser.JOB_PRIVATE: "private"}
 
@@ -86,15 +47,15 @@ def parse(body, url):
     }
 
 
-def save(db, data, observed_at):
+def records(data):
     if data["availability"] != "available":
-        db.execute(MARK_UNAVAILABLE, dict(data, observed_at=observed_at))
-        return {"jobs": 1}
-    content = {key: value for key, value in data.items() if key != "availability"}
-    row = dict(content, data_json=encode(content), content_hash=content_hash(content))
-    db.execute(UPSERT_JOB, dict(row, observed_at=observed_at))
-    added = snapshot(db, "job", data["job_id"], content, observed_at)
-    return {"jobs": 1, "job_snapshots": int(added)}
+        return [
+            Seen("job", data["job_id"], {"url": data["url"], "availability": data["availability"]})
+        ]
+    return [Seen("job", data["job_id"], data)]
+
+
+save = saving(records)
 
 
 def complete(data):

@@ -42,12 +42,11 @@ FREELANCEHUNT_DB = RESULTS_DIR / "freelancehunt.sqlite"
 # Version 2, keyed by the site's ids; the watch collector writes here.
 FREELANCEHUNT_V2_DB = RESULTS_DIR / "freelancehunt-v2.sqlite"
 FREELANCEHUNT_V2_WATCH = FREELANCEHUNT_DATA / "v2"
-# Upwork: orders.sqlite also holds the queue of the orders collector.
-UPWORK_ORDERS_DB = RESULTS_DIR / "upwork-orders.sqlite"
-UPWORK_DETAILS_DB = RESULTS_DIR / "upwork-project-details.sqlite"
+# Upwork: the one database in the shared layout of results.py, with its queue
+# (upwork/collect.py). The catalogue and API files belong to the offline tools.
+UPWORK_DB = RESULTS_DIR / "upwork.sqlite"
 UPWORK_CATALOGUE_DB = RESULTS_DIR / "upwork-catalogue.sqlite"
 UPWORK_API_DB = RESULTS_DIR / "upwork-api.sqlite"
-UPWORK_V2_DB = RESULTS_DIR / "upwork-v2.sqlite"
 # Fiverr: the one database in the shared layout of results.py (entities, versions, links,
 # files, queue); downloaded media files lie beside it in fiverr-files (Ars, 2026-12-06).
 FIVERR_DB = RESULTS_DIR / "fiverr.sqlite"

@@ -21,7 +21,7 @@ from .paths import FIVERR_DATA, FREELANCEHUNT_V2_WATCH, UPWORK_DATA
 
 # The receipt that names the top process of each collector, and the key of its PID.
 RECEIPTS = {
-    "upwork": (UPWORK_DATA / "all-orders" / "service.json", "pid"),
+    "upwork": (UPWORK_DATA / "collect" / "status.json", "pid"),
     "freelancehunt": (FREELANCEHUNT_V2_WATCH / "supervisor.json", "pid"),
     "fiverr": (FIVERR_DATA / "collect" / "status.json", "pid"),
 }

@@ -8,7 +8,8 @@ from fl_curiosity.model import ParseError
 from fl_curiosity.tests.fake import response
 from fl_curiosity.upwork import fetch, parser
 from fl_curiosity.upwork.observations import safe_reason
-from fl_curiosity.upwork.watch import SOURCE
+from fl_curiosity.upwork.kinds.head import SOURCE
+from fl_curiosity.upwork.kinds import job
 
 JOB = "https://www.upwork.com/jobs/~01"
 PRIVATE = (
@@ -18,14 +19,12 @@ PRIVATE = (
 
 
 class FetchTests(unittest.TestCase):
-    def test_private_listing_403_is_a_final_job_answer(self):
+    def test_private_listing_403_is_the_job_page(self):
         original = HTTPFailure("HTTP 403", body=PRIVATE, status_code=403)
         with patch.object(fetch, "fetch", side_effect=original):
-            with self.assertRaisesRegex(HTTPFailure, "^upwork_job_private_listing$") as caught:
-                fetch.get(JOB)
-        self.assertEqual(PRIVATE, caught.exception.body)
-        self.assertIn(parser.JOB_PRIVATE, parser.GONE_ERRORS)
-        self.assertEqual("upwork_job_private_listing", safe_reason(caught.exception))
+            page = fetch.get(JOB)
+        self.assertEqual((403, PRIVATE), (page.status, page.body))
+        self.assertEqual("private", job.parse(page.body, JOB)["availability"])
         with self.assertRaisesRegex(ParseError, "^upwork_job_private_listing$"):
             parser.parse(PRIVATE, JOB, "detail")
         self.assertFalse(parser.private_listing(PRIVATE, SOURCE))

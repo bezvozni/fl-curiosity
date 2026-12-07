@@ -8,7 +8,6 @@ from .telemetry import observe
 
 MODULES = {
     "fl_curiosity.freelancehunt": "freelancehunt",
-    "fl_curiosity.upwork.watch": "upwork",
 }
 TELEMETRY_NAMES = {}
 

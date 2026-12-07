@@ -35,7 +35,7 @@ class LayoutTests(unittest.TestCase):
         self.assertFalse((ROOT.parent / "parsing.py").exists())
 
     def test_native_cli_and_module_work_from_another_directory(self):
-        for arguments in (["--help"], ["--module", "fl_curiosity.upwork.watch", "--help"]):
+        for arguments in (["--help"], ["--module", "fl_curiosity.upwork.collect", "--help"]):
             result = subprocess.run(
                 [sys.executable, "-X", "utf8", "-B", str(ROOT / "run.py"), *arguments],
                 cwd=self.root,

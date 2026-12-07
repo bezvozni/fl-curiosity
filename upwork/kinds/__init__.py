@@ -1,14 +1,15 @@
 """Every kind of Upwork page, one module each.
 
-A module holds what is specific to its page: URL match, parse (on parser.parse), the SQL that
-saves it to the v2 database, what it leads to and when a page is complete, ending with a KIND
-row. A new kind is a new module here, its tables in db/schema_v2.sql and one line below.
+A module holds what is specific to its page: URL match, parse (on parser.parse),
+``records(data)`` - the entities the page saw (no SQL; the shared layout is results.py), what
+it leads to and when a page is complete, ending with a KIND row. A new page is a new module
+here and one line below; a new entity kind is one line in db/core.py KINDS.
 """
 
-from . import job, search
+from . import head, job, search
 
 # The order is the order in which a URL is matched: the first kind that matches wins.
-ENTITIES = (job.KIND, search.KIND)
+ENTITIES = (head.KIND, job.KIND, search.KIND)
 BY_KIND = {item.kind: item for item in ENTITIES}
 
 

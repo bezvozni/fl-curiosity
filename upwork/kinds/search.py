@@ -1,47 +1,65 @@
-"""Search and category pages: job cards in their order, paging and the next page.
+"""Search and category pages: job cards, the next page and finer searches.
 
-/nx/search/jobs/?...&page=N is the fresh-jobs source (server Nuxt state plus visible cards);
-/freelance-jobs/<category>/ is a public category sample. A search is its URL without the
-page number; every fetch adds its card positions, so rankings stay comparable over time.
+/nx/search/jobs/?...&page=N (newest first) is the fresh-jobs source (server Nuxt state plus
+visible cards); /freelance-jobs/<category>/ is a public category sample. A card is kept only
+the first time its job is seen (Ars, 2026-12-07: a job already in the database is skipped);
+its job page is the job's data. A search whose paging stops short of the site's total is
+split by the site's own categories and filters (splits), so every job stays reachable.
 """
 
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from ...model import ParseError
-from ...snapshots import encode
 from .. import parser
-from ..db.core import snapshot
+from ..db.core import saving
 from ...kind import Kind
+from ...results import Seen
 
-UPSERT_CARD = """
-INSERT INTO jobs(job_id,url,title,description,published_at,contract_model,budget,hourly_min,
-    hourly_max,card_json,first_seen_at,card_observed_at,last_seen_at)
-VALUES(:job_id,:url,:title,:description,:published_at,:contract_model,:budget,:hourly_min,
-    :hourly_max,:card_json,:observed_at,:observed_at,:observed_at)
-ON CONFLICT(job_id) DO UPDATE SET
-    title=coalesce(jobs.title, excluded.title),
-    description=coalesce(jobs.description, excluded.description),
-    published_at=coalesce(jobs.published_at, excluded.published_at),
-    contract_model=coalesce(jobs.contract_model, excluded.contract_model),
-    budget=coalesce(jobs.budget, excluded.budget),
-    hourly_min=coalesce(jobs.hourly_min, excluded.hourly_min),
-    hourly_max=coalesce(jobs.hourly_max, excluded.hourly_max),
-    card_json=CASE WHEN coalesce(jobs.card_observed_at,'') > excluded.card_observed_at
-        THEN jobs.card_json ELSE excluded.card_json END,
-    card_observed_at=max(coalesce(jobs.card_observed_at,''), excluded.card_observed_at),
-    first_seen_at=min(jobs.first_seen_at, excluded.first_seen_at),
-    last_seen_at=max(jobs.last_seen_at, excluded.last_seen_at)
-"""
+# Searches by client hires: the search page lists no hires facet, but the site accepts these
+# ranges (the Video & Animation routes in collection-scope.json use them).
+CLIENT_HIRES = ("0", "1-9", "10-")
+# Upwork pages a search up to this many pages; a larger total is split at once.
+PAGE_LIMIT = 500
 
-INSERT_PAGE = """
-INSERT OR REPLACE INTO search_pages(search_url,page,observed_at,total,per_page,card_count)
-VALUES(?,?,?,?,?,?)
-"""
 
-INSERT_POSITION = """
-INSERT OR REPLACE INTO search_positions(search_url,observed_at,position,job_id)
-VALUES(?,?,?,?)
-"""
+def search_url(params):
+    """A newest-first search with these parameters, first page."""
+    return parser.BASE + "/nx/search/jobs/?" + urlencode(dict(params, sort="recency", page="1"))
+
+
+def partition_sources(url, metadata):
+    """Split a capped search using the site's own taxonomy and filter values."""
+    params = {
+        key: values[0] for key, values in parse_qs(urlsplit(url).query).items() if key != "page"
+    }
+    groups = metadata.get("categories", [])
+    if not params.get("category2_uid") and not params.get("subcategory2_uid"):
+        return [search_url({**params, "category2_uid": group["value"]}) for group in groups]
+    if not params.get("subcategory2_uid"):
+        group = next((g for g in groups if g["value"] == params["category2_uid"]), None)
+        params.pop("category2_uid")
+        return (
+            [
+                search_url({**params, "subcategory2_uid": child["value"]})
+                for child in group["children"]
+            ]
+            if group
+            else []
+        )
+    for name in ("t", "contractor_tier"):
+        options = metadata.get("split_options", {}).get(name, [])
+        if name not in params and options:
+            return [search_url({**params, name: value}) for value in options]
+    if "client_hires" not in params:
+        return [search_url({**params, "client_hires": value}) for value in CLIENT_HIRES]
+    return []
+
+
+def capped_listing(metadata):
+    """The site stopped paging before its own total: the rest is only reachable by a split."""
+    paging = metadata.get("paging", {})
+    total = paging.get("total")
+    return total is not None and total > paging.get("offset", 0) + paging.get("count", 0)
 
 
 def _path(url):
@@ -73,8 +91,7 @@ def search_key(url):
 
 
 def card_data(data):
-    """A card's data without what only says where it stood: the position goes to
-    search_positions, so a job that moved in the results does not make a new card snapshot."""
+    """A card's data without what only says where it stood in the results."""
     data = {k: v for k, v in data.items() if k != "search_page"}
     server = data.get("server_source")
     if isinstance(server, dict) and "relevanceEncoded" in server:
@@ -104,6 +121,14 @@ def parse(body, url):
             }
         )
     following = [r.url for r in page.followups if r.kind == "listing"]
+    total = (meta.get("paging") or {}).get("total")
+    per_page = meta.get("per_page")
+    splits = []
+    if meta and (
+        (not following and capped_listing(meta))
+        or (number == 1 and total and per_page and total > per_page * PAGE_LIMIT)
+    ):
+        splits = partition_sources(url, meta)
     return {
         "search_url": search_url,
         "page": number,
@@ -111,32 +136,24 @@ def parse(body, url):
         "per_page": meta.get("per_page"),
         "cards": cards,
         "next_url": following[0] if following else None,
+        "splits": splits,
     }
 
 
-def save(db, data, observed_at):
-    db.execute(
-        INSERT_PAGE,
-        (
-            data["search_url"],
-            data["page"],
-            observed_at,
-            data["total"],
-            data["per_page"],
-            len(data["cards"]),
-        ),
-    )
-    offset = (data["page"] - 1) * (data["per_page"] or len(data["cards"]))
-    added = 0
-    for position, card in enumerate(data["cards"], start=offset + 1):
-        db.execute(UPSERT_CARD, dict(card, card_json=encode(card), observed_at=observed_at))
-        db.execute(INSERT_POSITION, (data["search_url"], observed_at, position, card["job_id"]))
-        added += snapshot(db, "job_card", card["job_id"], card, observed_at)
-    return {"search_pages": 1, "jobs": len(data["cards"]), "job_card_snapshots": added}
+def records(data):
+    items = []
+    for card in data["cards"]:
+        items.append(Seen("job", card["job_id"]))
+        items.append(Seen("job_card", card["job_id"], card, once=True))
+    return items
+
+
+save = saving(records)
 
 
 def leads_to(data):
-    urls = [card["url"] for card in data["cards"]]
+    """Every page this one names; the collector follows only new jobs (upwork/collect.py)."""
+    urls = [card["url"] for card in data["cards"]] + data["splits"]
     return urls + ([data["next_url"]] if data["next_url"] else [])
 
 
