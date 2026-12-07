@@ -94,7 +94,10 @@ def page_fields(payload):
         "reviews_count": reviews.get("total_count"),
         "favorites": (payload.get("topNav") or {}).get("gigCollectedCount"),
         "orders_in_queue": overview.get("ordersInQueue"),
-        "currency": (payload.get("currency") or {}).get("name"),
+        # Package prices are US dollars whatever the page shows: the page's own currency is
+        # the visitor's, chosen by the gateway's exit address (EUR, CHF ... on 07.12.2026,
+        # with the same numbers and JSON-LD priceCurrency USD; issue #145).
+        "currency": "USD",
         "ai_summary": text if summary.get("visible") else None,
         "tags": [
             {"tag_slug": tag["slug"], "name": tag.get("name")}

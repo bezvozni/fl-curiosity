@@ -38,8 +38,8 @@ import time
 
 from . import instance
 
-LAYOUT = 7  # PRAGMA user_version of this layout
-# Older layouts that opening upgrades in place (none: layout 7 changed tables, issue #141).
+LAYOUT = 8  # PRAGMA user_version of this layout
+# Older layouts that opening upgrades in place (none: 7 -> 8 added columns, issue #145).
 UPGRADES = ()
 # A taken page returns to the queue after this long if its worker never finished it.
 IN_WORK = 600

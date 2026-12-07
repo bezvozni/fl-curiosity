@@ -56,7 +56,8 @@ CREATE TABLE IF NOT EXISTS job_version (
     unanswered_invites INTEGER,
     hired INTEGER,
     client_last_active_at TEXT,
-    client_country TEXT,
+    client_country TEXT,                   -- as Upwork writes it: 'United States' or 'USA'
+    client_country_code TEXT,              -- ISO 3166 alpha-2 of client_country, e.g. 'US'
     client_city TEXT,
     client_timezone TEXT,
     client_payment_verified INTEGER,
@@ -73,6 +74,7 @@ CREATE TABLE IF NOT EXISTS job_version (
     client_is_top INTEGER,
     min_job_success_score INTEGER,         -- required JSS, 0 = none
     min_hours INTEGER,                     -- required Upwork hours, 0 = none
+    min_hours_week INTEGER,                -- hours a week the job needs (minHoursWeek)
     english_level INTEGER,                 -- required English level, 0 = any
     rising_talent INTEGER,
     portfolio_required INTEGER,

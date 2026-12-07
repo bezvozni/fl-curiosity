@@ -51,6 +51,8 @@
 
 Устройство 7 (07.12.2026, ревью сборщиков, [#141](https://github.com/bezvozni/fl-curiosity/issues/141)): колонки `raw_tail` (JSON) убраны у Upwork `job_version` и Fiverr `seller_version`, `gig_version`. Поля Upwork разложены: `job_segment`, `job_tool`, колонки `deadline`, `hiring_now`, `job_status`, `local_market`, `location_check_required`, `client_hours`, `client_assignments`, `client_utc_offset_minutes`. Общая служебная таблица `unmapped_field(entity, field, value_type, example)` называет поля страницы без колонки, значения-списки и объекты не хранятся. В очереди индекс `queue_new`: страница, ни разу не собранная, берётся раньше повторов своего вида. База устройства 6 не открывается: её откладывают, новая начинается пустой.
 
+Устройство 8 (07.12.2026, проверка живых баз, [#145](https://github.com/bezvozni/fl-curiosity/issues/145)): Upwork `client_country_code` (ISO 3166 alpha-2: Upwork пишет страну то названием, то кодом alpha-3) и `min_hours_week`; заголовок заказа — видимый, без приписки JSON-LD « - Contract to Hire»; у Fiverr `gig_version.currency` — валюта цен пакетов (USD), а не валюта показа посетителю. База 7 не открывается.
+
 ## Verification
 
 - `tests/fiverr/test_database.py`: гиг с пакетами, тегами, медиа и категориями; версии только при изменении; страница выдачи с гигами по рангу; отказ от базы другого устройства.

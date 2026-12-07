@@ -278,7 +278,7 @@ class Database(unittest.TestCase):
         db = sqlite3.connect(other)
         db.execute("CREATE TABLE observations(x)")
         db.close()
-        with self.assertRaisesRegex(ValueError, "not a layout 7 result database"):
+        with self.assertRaisesRegex(ValueError, "not a layout 8 result database"):
             prepare(other)
 
 

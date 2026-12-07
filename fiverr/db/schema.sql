@@ -170,7 +170,7 @@ CREATE TABLE IF NOT EXISTS gig_version (
     favorites INTEGER,                     -- buyers who saved the gig
     orders_in_queue INTEGER,
     is_pro INTEGER,
-    currency TEXT,                         -- 'USD'
+    currency TEXT,                         -- of the package prices: 'USD' (not the visitor's)
     min_price_cents INTEGER,               -- cheapest package
     ai_summary TEXT                        -- Fiverr's own summary of the reviews
 );

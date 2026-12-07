@@ -128,6 +128,19 @@ class UpworkDatabaseTests(unittest.TestCase):
             " client_utc_offset_minutes, client_country, job_status FROM job_current"
         )[0]
         self.assertEqual((61476363, 2230, 32102.67, 5039, -420, "United States", 1), row)
+        self.assertEqual([("US",)], self.rows("SELECT client_country_code FROM job_current"))
+
+    def test_the_title_is_the_visible_heading_and_hours_a_week_are_kept(self):
+        # Issue #145: JSON-LD appends " - Contract to Hire"; the page's heading does not.
+        sample = REPO_ROOT / "tests/fixtures/upwork/samples/job-022129927970999228222.json"
+        meta = json.loads(sample.read_text(encoding="utf-8"))
+        body = gzip.decompress((REPO_ROOT / "tests/fixtures" / meta["body"]).read_bytes())
+        self.save(meta["url"], body, "2026-12-07T14:00:00+00:00")
+        title, hire, country = self.rows(
+            "SELECT title, contract_to_hire, client_country_code FROM job_current"
+        )[0]
+        self.assertEqual("Shopify Product Upload Specialist – 800 Bulk Products", title)
+        self.assertEqual((1, "IN"), (hire, country))
         self.assertEqual(
             [("Employment", "One-time project", "EMPLOYMENT_PROJECT")],
             self.rows("SELECT name, label, value FROM job_segment"),
