@@ -45,6 +45,7 @@ from ..gateway import GatewayBusy, HTTPFailure, is_binary
 from .db.core import prepare, transaction
 from .kinds import BY_KIND, kind_of
 from . import fetch
+from .discovery import GIG_UNAVAILABLE, SELLER_IS_AGENCY
 from .fetch import MEDIA_HOSTS
 from .urls import gig_url
 
@@ -235,10 +236,16 @@ def save_media(database, directory, task, data, content_type, now):
     return {"bytes": len(data)}
 
 
+# Parse errors that are final answers about the page, like 404: a removed gig shown as its
+# category, a seller profile that now opens an agency.
+GONE_ERRORS = (GIG_UNAVAILABLE, SELLER_IS_AGENCY)
+
+
 def fail(database, task, error, status, now):
-    """A page that did not work: pending after a pause, or failed for good on 404/410."""
+    """A page that did not work: pending after a pause, or failed for good (404/410, GONE)."""
     attempts = task["attempts"] + 1
-    status_name = "failed" if status in GONE_STATUSES else "pending"
+    gone = status in GONE_STATUSES or error.rsplit(": ", 1)[-1] in GONE_ERRORS
+    status_name = "failed" if gone else "pending"
     with transaction(database) as db:
         db.execute(
             FAILED,

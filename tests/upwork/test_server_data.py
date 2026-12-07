@@ -108,6 +108,24 @@ class ServerTests(unittest.TestCase):
                 body.replace('href="/jobs/~01"', 'href="/jobs/~02"').encode(), url, "listing"
             )
 
+    def test_page_past_the_reported_total_is_the_end_not_an_error(self):
+        # Observed 07.12.2026: page=40 of a category whose total had shrunk to 36.
+        def body(total, jobs=()):
+            search = dict(
+                jobs=list(jobs),
+                paging=dict(total=total, offset=390, count=10),
+                jobsPerPage=10,
+                searchQueryCache=dict(sort="recency", category2_uid="7", page="40"),
+            )
+            return ("<main></main>" + nuxt(dict(vuex=dict(jobsSearch=search)))).encode()
+
+        url = parser.BASE + "/nx/search/jobs/?sort=recency&category2_uid=7&page=40"
+        page = parser.parse(body(36), url, "listing")
+        self.assertEqual(([], []), (page.records, page.followups))
+        # Inside the total an empty page is still a broken contract.
+        with self.assertRaisesRegex(ParseError, "paging_invalid"):
+            parser.parse(body(1000), url, "listing")
+
     def test_only_observed_facet_tag_is_preserved(self):
         self.assertEqual(
             {"facet": {"$type": "UsnFacet", "value": {"value": 0}}},
