@@ -175,11 +175,32 @@ class FetchTests(unittest.TestCase):
         with patch.object(gateway.time, "time", return_value=1102.0):
             with self.assertRaises(GatewayBusy):
                 self.fetch(TimeoutError())  # no answer: paused, but not a 503 to log
+        with patch.object(gateway.time, "time", return_value=1200.0):
+            with self.assertRaises(GatewayBusy):
+                # An answer without an error name keeps what the gateway said instead.
+                self.fetch(refusal(400, {"outcome": "unavailable", "detail": "x"}))
         lines = [json.loads(line) for line in self.log.read_text().splitlines()]
         self.assertEqual(
             [
-                {"error": "managed_lease_too_short", "retry_after": 42, "site": "www.upwork.com"},
-                {"error": "pool_busy", "retry_after": None, "site": "www.upwork.com"},
+                {
+                    "error": "managed_lease_too_short",
+                    "retry_after": 42,
+                    "site": "www.upwork.com",
+                    "status": 503,
+                },
+                {
+                    "error": "pool_busy",
+                    "retry_after": None,
+                    "site": "www.upwork.com",
+                    "status": 503,
+                },
+                {
+                    "error": "http_400",
+                    "retry_after": None,
+                    "site": "www.upwork.com",
+                    "status": 400,
+                    "answer": '{"status": 400, "outcome": "unavailable", "detail": "x"}',
+                },
             ],
             [{k: v for k, v in line.items() if k != "at"} for line in lines],
         )
