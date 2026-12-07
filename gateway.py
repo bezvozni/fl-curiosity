@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from http.client import HTTPException
 import ipaddress
 import json
+import logging
 import os
 import threading
 import time
@@ -41,7 +42,7 @@ import urllib.parse
 import urllib.request
 from urllib.parse import urlsplit, urlunsplit
 
-from . import instance, paths, telemetry
+from . import instance, paths
 
 DEFAULT_GATEWAY_URL = "http://127.0.0.1:18890"
 FETCH_TIMEOUT = 600
@@ -55,6 +56,7 @@ BUSY_PAUSE_MAX = 300
 # gateway's HTTP code and its answer (the gateway asked for these to match them with its own
 # events; no URL, no page body: a site's own 400 comes as a page and is never logged here).
 UNAVAILABLE_LOG = paths.DATA_DIR / "gateway-unavailable.jsonl"
+log = logging.getLogger("fl_curiosity.gateway")
 
 
 class GatewayBusy(Exception):
@@ -176,7 +178,6 @@ def ready():
 
 def checked(status, url, body, headers, route=None, replaced=False):
     """A Response for 2xx; HTTPFailure with the page for anything else."""
-    telemetry.check("http_status", "200..299", status, passed=200 <= status < 300)
     if not 200 <= status < 300:
         raise HTTPFailure(
             "HTTP " + str(status), body=body, status_code=status, headers=headers, url=url
@@ -208,7 +209,15 @@ def pause(error):
         if error.retry_after is None:
             error.retry_after_seconds = min(BUSY_PAUSE_MAX, BUSY_PAUSE * 2**busy_in_row)
             busy_in_row += 1
-        paused_until = max(paused_until, time.time() + error.retry_after_seconds)
+        now = time.time()
+        if paused_until <= now:
+            # One line per pause, not per worker that runs into it.
+            log.warning(
+                "gateway unavailable (%s): every worker waits %d s",
+                error.code,
+                error.retry_after_seconds,
+            )
+        paused_until = max(paused_until, now + error.retry_after_seconds)
 
 
 def served():
@@ -238,14 +247,12 @@ def note_unavailable(url, error):
         pass
 
 
-@telemetry.http_request
 def fetch(url, *, key=None, headers=None):
     """GET one page through the gateway; key pins consecutive requests to one gateway session.
 
     headers go to the site as they are (Range, Accept, X-Requested-With, ...); the gateway
     refuses Cookie, User-Agent and connection headers with 400 header_not_allowed.
     """
-    telemetry.stage("запрос через шлюз")
     payload = {"url": url}
     if key:
         payload["key"] = key

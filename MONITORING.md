@@ -1,177 +1,92 @@
-# Мониторы парсеров
+# Телеметрия сборщиков: OpenTelemetry
 
-Четыре отдельные страницы в проекте `D:/coding-agents/web-monitors`:
+С 07.12.2026 ([issue #139](https://github.com/bezvozni/fl-curiosity/issues/139),
+[ADR-0014](docs/adr/0014-opentelemetry.md)) сборщики Fiverr, Upwork и Freelancehunt шлют
+трассы, метрики и логи по стандарту OpenTelemetry. Правила взяты из общего навыка `telemetry`
+(`D:/coding-agents/telemetry/skills/telemetry`, `references/conventions.md`). Данные идут в
+общий стек на ПК: Alloy (`http://127.0.0.1:4318`), затем Tempo, Prometheus и Loki, смотреть в
+Grafana (`http://127.0.0.1:8890`). Прежняя самописная телеметрия удалена: `telemetry.observe`,
+`kit/track.py`, `state_snapshot`, события на каждый счётчик и `upwork/observations.py`.
 
-- Общая сводка: http://127.0.0.1:8883/ .
-- Freelancehunt: http://127.0.0.1:8884/ .
-- Upwork: http://127.0.0.1:8885/ .
-- Fiverr: http://127.0.0.1:8886/ .
+## Запуск
 
-Все страницы зарегистрированы в главном каталоге http://127.0.0.1:8880/ и общем
-автозапуске мониторов. Производители автоматически не запускаются.
-
-Телеметрия включается явно обёрткой над существующим Python CLI. Например,
-обычная команда `python fl-curiosity/run.py collect freelancehunt ...` получает вид:
-
-```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity collect freelancehunt --max-requests 1
-```
-
-Подробные команды запускаются тем же способом с исходным именем модуля:
+Код ставит отметки только через API OpenTelemetry (`telemetry.py`). SDK, отправку и
+автоинструментацию (`threading`, `urllib`, `logging`) включает обёртка запуска `opentelemetry-instrument`:
 
 ```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity.freelancehunt shot project URL --output FILE
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.monitored fl_curiosity.upwork.upwork collect --help
+$env:OTEL_SERVICE_NAME = "parser-fiverr"   # parser-upwork, parser-freelancehunt
+$env:OTEL_RESOURCE_ATTRIBUTES = "service.namespace=coding-agents,deployment.environment.name=prod,service.version=<коммит>"
+$env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318"
+$env:OTEL_EXPORTER_OTLP_PROTOCOL = "http/protobuf"
+$env:OTEL_BSP_SCHEDULE_DELAY = "1000"
+$env:OTEL_METRIC_EXPORT_INTERVAL = "5000"
+$env:OTEL_SEMCONV_STABILITY_OPT_IN = "http,database"
+$env:OTEL_EXPORTER_OTLP_TIMEOUT = "2"   # выключенный стек задерживает выход на секунды, а не на ~20 с
+<venv>\Scripts\opentelemetry-instrument.exe python -X utf8 -B run.py --module fl_curiosity.runs.fiverr_collect --workers 8 --media-workers 2
 ```
 
-Это примеры использования, не поручение запустить сбор. Обёртка сохраняет аргументы,
-выходные данные и код завершения исходной команды. Она не меняет лимиты, очереди,
-маршрутизацию, платные разрешения или политику повторов. Для библиотечного вызова
-можно явно открыть `fl_curiosity.telemetry.observe(platform, command)`.
+Пакеты закреплены в `requirements-parsing.txt`. Логи в Loki отправляет `opentelemetry-instrumentation-logging`; старую переменную `OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED` не ставить: с ней пакет отключается и логи не уходят (проверено на ПК 07.12.2026, версии 0.67b1). Автозапуск на ПК
+(`headless/autostart/start-collectors.ps1`) запускает так все три сборщика. Тестовая версия
+ставит `deployment.environment.name=test`.
 
-Обычные библиотечные вызовы и команды без `monitored` не публикуют события.
-Работающие до подключения процессы не перезапускаются и не получают телеметрию
-задним числом. Пустой монитор показывает «Нет телеметрии», а неизвестные числа —
-«—». Ошибка получения истории отличается от подтверждённого отсутствия событий.
+Без обёртки или с `OTEL_SDK_DISABLED=true` каждый вызов в `telemetry.py` ничего не делает, и
+сборщик работает так же. Если стек выключен, теряется только телеметрия: экспорт идёт в
+фоновых потоках SDK и сбор не ждёт его.
 
-Наблюдаются жизненный цикл команды, стадии общего сборщика и подробных workflows,
-HTTP-вызовы, успешные операции сохранения, ошибки HTTP и задания очереди. Счётчик
-записей относится только к `Page.records` после транзакции общего Store: повторные
-наблюдения считаются повторно, уникальные сущности не выводятся из этого числа.
-Подробные сейверы не выдумывают отсутствующий счётчик записей. Ошибки HTTP и задания
-могут описывать одну причину, поэтому показаны отдельно. Сохранений — успешных
-вызовов поддержанных сейверов, включая идемпотентный повтор; обычная запись JSON
-сама по себе не считается транзакцией сейвера.
+## Карта отметок
 
-Наблюдатель использует общий `web-monitors/kit/track.py`, без собственной копии
-транспорта. Публичные страницы и поисковые фразы Upwork входят только через явную
-проекцию `upwork/observations.py`, уточнённую поручением пользователя 23.11.2026.
-Произвольные URL/query, ответы, пути БД, credentials и исходные тексты исключений
-в контракт не входят. Отсутствие SDK/доставки не блокирует парсер.
-Очередь SDK до приёма ограничена памятью; только подтверждённая история event_bus
-сохраняется независимо от браузера. Пульс процесса не означает прогресс работника,
-а завершение команды не доказывает полноту площадки.
+| Место (файл:функция) | Что происходит | Сигнал | Имя | Атрибуты |
+|---|---|---|---|---|
+| `collector.py:Collector.one` | одна страница очереди от взятия до записи | span (корень трассы) | `collect page` (`collect file` для медиа) | `parser.platform`, `parser.task.kind`, `parser.task.attempt`, `url.full`; итог: `parser.outcome`, `parser.records`, `parser.records.new`, `parser.versions`, `parser.queued`, `parser.file.bytes`, `http.response.status_code`, `error.type` |
+| `collector.py:Collector.step` | взять страницу из очереди | span | `take task` | время взятия (пишется после, когда задание нашлось; пустой опрос трассы не даёт) |
+| `collector.py:Collector.attempt` | запрос страницы через адаптер и шлюз | span | `fetch page` / `fetch file` | `http.response.status_code` |
+| `gateway.py:call` | POST в шлюз `/v1/fetch` | авто (urllib) | `POST` | ставит инструментация, с заголовком `traceparent` (шлюз продолжит трассу, когда сам будет слать OTel) |
+| `collector.py:save` | разбор страницы видом из `kinds/` | span | `parse page` | ошибка разбора: исключение и статус ERROR |
+| `collector.py:save` | запись в базу одной транзакцией | span | `save records` / `save file` | |
+| `collector.py:Collector.step` | шлюз сказал «недоступен», ждут все работники | span | `wait gateway` | `parser.platform`, `parser.wait.reason=gateway_unavailable`, `parser.wait.seconds` |
+| `collector.py:Collector.idle` | готовых страниц нет | span | `wait queue` | `parser.platform`, `parser.wait.reason=queue_empty`, `parser.wait.seconds` |
+| `telemetry.py:Work.end` | страница закончена | счётчик | `parser.tasks` | `parser.platform`, `parser.task.kind`, `parser.outcome`, `error.type` |
+| там же | её время, от взятия до конца | гистограмма | `parser.task.duration` (s) | `parser.platform`, `parser.task.kind`, `parser.outcome` |
+| `telemetry.py:Work.saved` | новые версии в базе | счётчик | `parser.records.saved` | `parser.platform`, `parser.task.kind` |
+| `telemetry.py:queue_sizes` | очередь сейчас (читается при каждой отправке, только чтение) | наблюдаемый gauge | `parser.queue.size` | `parser.platform`, `parser.queue.status` (`pending`, `done`, `failed`, `gone`) |
+| `telemetry.py:waiting` | ожидания работников | счётчик и гистограмма | `parser.waits`, `parser.wait.duration` (s) | `parser.platform`, `parser.wait.reason` |
+| `collector.py:Collector.run` | сборщик запущен | лог INFO | | площадка, число работников, база |
+| `gateway.py:pause` | шлюз недоступен, начата общая пауза (одна строка на паузу) | лог WARNING | | код шлюза, секунды |
+| `collector.py:Collector.failed` | страница брошена после последней попытки | лог WARNING | | площадка, вид, URL, ошибка |
+| `collector.py:Collector.work` | ошибка вокруг очереди (база занята и т.п.) | лог ERROR | | площадка, ошибка |
+| `collector.py:run_forever` | падение всего прогона и перезапуск, или все работники вышли | лог ERROR / WARNING | | площадка, пауза |
 
-Проверка инструментирования:
+Имя трассировщика и метра — `fl_curiosity.collector`, логгер — `fl_curiosity`.
 
-```powershell
-python -X utf8 -B fl-curiosity/run.py --tests fl_curiosity.test_telemetry fl_curiosity.test_upwork_telemetry
-```
+## Исход страницы (`parser.outcome`)
 
-Тесты используют собственные БД в `fl-curiosity/data/telemetry-tests`, сохранённый
-реальный ответ Freelancehunt и подменённый publisher. Рабочая история не засоряется
-искусственными событиями. Сервер, контракт, интерфейс и изолированная проверка
-доставки описаны в [README мониторов](D:/coding-agents/web-monitors/earnings/fl-parsing/parsers/README.md).
+| Значение | Когда | Статус span |
+|---|---|---|
+| `done` | страница сохранена, есть новое: новая сущность или новая версия | OK |
+| `unchanged` | страница сохранена, нового нет: содержимое совпало с последней версией (новое значение словаря, описано здесь) | OK |
+| `unavailable` | 404/410: страницы больше нет, в очереди `gone` | OK |
+| `retry` | сбой, страница будет повторена после паузы (`error.type` — HTTP-статус или класс ошибки: `503`, `ParseError`, `GatewayRejected`) | ERROR |
+| `retry` + `parser.wait.reason=gateway_unavailable` | шлюз недоступен: до сайта ничего не дошло, попытка не потрачена, страница ждёт | OK, это ожидание |
+| `failed` | сбой на последней попытке, страница брошена (`failed` в очереди), плюс лог WARNING | ERROR |
 
-## Содержательные данные работников: первый контракт Upwork
+Подробности сбоя (тело ответа, заголовки, трассировка) по-прежнему пишутся в файл
+`incidents/` папки сборщика. В телеметрию тела и заголовки не попадают.
 
-Владелец данных — производитель в earnings; владелец отображения — отдельный
-монитор. Наличие полей здесь не означает, что прежний UI уже показывает их.
-При новых полях работника владелец парсера описывает контракт, смысл пустых
-значений, пример события и критерии проверки в теме парсеров. Владельцу
-отображения передаёт действие и ссылку по [правилам парсеров](AGENTS.md).
-После проверки отображения в теме остаются результат и доказательство.
-Изменение opt-in, версия контракта `semantic_version=1`. Общие счётчики и их
-прежний смысл сохраняются. Ниже описан общий runner/CLI `parsing collect/monitor
-upwork`; подробные workflows пока получают прежние счётчики и доступные HTTP-проверки,
-но не объявляются полностью оснащёнными этим контрактом.
+## Что не передаётся
 
-`collector.values` содержит полный выбранный контекст на каждом `step`,
-`state_snapshot`, `saved`, `task_failed` и при завершении. HTTP-работник получает
-копию контекста коллектора. События `http_response` и `check` сохраняют факты
-каждого полученного ответа, включая challenge перед решением и ответ после него.
-Это логическая операция HTTP: повтор после решения не увеличивает прежний
-счётчик requests второй раз. Заголовки, redirect Location и HTML не передаются.
+Тела ответов и HTML, заголовки, cookie, секреты, накопленное состояние и списки ошибок. URL
+страниц — публичные адреса сайтов. Атрибуты метрик — только площадка, вид, исход, причина
+ожидания, статус очереди.
 
-| Поле | Источник и смысл |
-| --- | --- |
-| `page_context` | Проекция URL реально взятого задания; новая задача заменяет контекст целиком. |
-| `page_context.public_url` | HTTPS Upwork: каталог категорий, категория, поиск заказов или каноническая карточка `/jobs/~ID`. Slug названия карточки и fragment удаляются. |
-| `object_type`, `object_id`, `category` | Внутри page_context: тип `category_directory/category/job_search/job`, ID заказа либо slug/числовой фильтр категории. |
-| `keywords`, `page_number`, `page_size`, `sort` | Внутри page_context: только `q`, `page`, `per_page`, `sort`; фильтры категории поиска — `category2/category2_uid/subcategory2_uid`; `category_filters` хранит их точные имена и значения. Числовой UID не подменяется выдуманным названием категории. Остальные query-поля удаляются. |
-| `task_kind`, `task_id`, `attempt`, `cycle` | Реальные kind/ID/attempts после Store.claim и номер цикла CLI с единицы. Библиотечный collect без CLI не выдумывает цикл. |
-| `operation`, `stage` | `collect_page` и реальная стадия: маршрут, HTTP, решение challenge, разбор, сохранение, подтверждённое сохранение. |
-| `http_status`, `effective_page`, `response_bytes` | Фактический статус, безопасная проекция конечной страницы и размер ответа. Без полученного ответа — null, транспортный 0 не является HTTP-кодом. |
-| `check`, `checks` | Последняя проверка и до 8 последних проверок текущей страницы. `name/expected/actual/outcome/markers/at`; at — UTC ISO 8601. |
-| `parsed_records`, `discovered_requests` | Результат чистого разбора до фильтрации followups политикой сбора; не подтверждение commit или полноты площадки. |
-| `last_errors` | До 5 последних ошибок задания в текущем запуске: UTC-время, безопасная причина, тип исключения, HTTP-код, собственный контекст страницы/задания/цикла/стадии и проверок. Следующие события и успешная страница ошибки не стирают. |
-| `last_save` | Только после успешного saver/Store commit: время, контекст, task ID, цикл, число записей при наличии. `record_sample` содержит не более 10 публичных ID/канонических URL заказов; это выборка, не все записи. |
-| `wait` | Реальное ожидание: reason, seconds, since, next_at. Между циклами отсчёт начинается после завершения цикла; монотонные часы CLI управляют паузой. После ожидания поле снова null. |
+## Файл пульса
 
-`null` означает неизвестное/неприменимое; `q=` означает известную пустую фразу;
-`page=0/per_page=0` сохраняются как ноль, не как отсутствие. Категория без q не
-получает выдуманный keyword. Отсутствующий номер страницы не подменяется единицей,
-а отсутствие per_page не подменяется числом разобранных карточек. Цикл и новая
-задача очищают текущие проверки/HTTP/результат предыдущей страницы; last_errors
-и last_save сохраняют собственный исторический контекст.
+`status.json` в папке сборщика остаётся: утренний отчёт читает его возраст. Это не телеметрия.
 
-Проверки берутся из действующих детекторов. Транспорт сообщает точные совпавшие
-литералы `cf-mitigated=challenge`, известные challenge-title и `id=...`.
-HTML-парсер сообщает свои challenge-title/DOM-ID и явные `data-test=no-results/no-jobs`.
-Второй расходящийся детектор не вводится. `page_contract` фиксирует принятие
-существующим parser.parse либо отказ; actual при успехе содержит число записей,
-следующих запросов и Page.complete. Успешная пустота требует прежнего явного
-маркера; неизвестная оболочка остаётся ошибкой. Полный title/HTML и произвольный
-текст исключения не становятся «проверочным текстом».
+## Проверка
 
-Проекция ограничивает фразу 200 символами, slug категории 120, ID 40 цифрами,
-page/per_page шестью цифрами; UID категории — 30 цифрами, до 6 значений в одном фильтре. Ссылки с credentials, чужие домены, неизвестные
-пути и подозрительные фразы с URL/email/присваиванием секрета исключаются. Известные
-публичные причины ошибок проходят точный allowlist; прочие получают общий код.
-Cookies, авторизация, lease/proxy URL, solver payload и все locals запрещены.
-Снимок ограничен малыми выборками; лимит общего SDK — 64 КиБ. Принятая история
-приёмника остаётся общей постоянной историей: производитель её не обрезает.
-
-Минимум для следующего работника: публичный объект и тип задания, реальные стадия
-и попытка, фактический результат HTTP/проверки, безопасная причина ошибки с временем,
-последний commit и срок реального ожидания. Доменная проекция принадлежит площадке;
-общие SDK/транспорт/транзакции не дублировать. Добавлять поля по фактическим
-источникам, проверять ноль/пустоту/неизвестное и смену объекта регрессией.
-
-Новые проверки используют сохранённую реальную категорию Upwork, управляемые
-403/429/challenge и неизвестную/явно пустую страницу. Настоящие track.py и intake
-загружаются отдельными экземплярами с disposable ROOT и SQLite внутри
-`fl-curiosity/data/telemetry-tests`; HTTP слушает случайный loopback-порт, без Mercure
-и production endpoint. Проверяется сохранение истории после повторного открытия
-БД, полей после step/snapshot/wait, неизменность времени шага от heartbeat и
-продолжение парсера при сломанном publisher. Искусственные события в рабочую
-историю не публикуются. Живой сбор/платные задачи для этой проверки не нужны.
-
-Работающий Python-процесс сохраняет ранее импортированный код. Применение:
-эксплуатационный владелец убивает его (`fl_curiosity.stop`), дожидается
-выхода процесса, затем запускает прежнюю команду
-с той же БД. Этот документ не разрешает прерывать текущую работу или запускать
-второй экземпляр. Исторические бедные события задним числом не обогащаются.
-
-## Пул HTTP-работников Upwork
-
-Параллельный collect/monitor и collect_run используют тот же semantic_version=1. Корневой `collector` сообщает `workers` (запрошенный предел, 1–64), `in_flight` (захваченные, ещё не сохранённые задания), общие счётчики и последние ошибки/сохранение. Ноль in_flight означает отсутствие собственных активных заданий, а не полноту каталога. Отсутствие поля у прежнего процесса остаётся неизвестным; его нельзя выдавать за ноль. Поле результата `workers_used` считает реально созданные транспорты, не число уникальных IP. CAPTCHA решает шлюз; счётчика решений у сборщика нет.
-
-Отдельные работники называются `queue:1`…`queue:N`, role=`queue_worker`. Каждый получает независимые page_context/task_id/task_kind/attempt/http_status/checks/wait/last_errors/last_save и счётчики. Новый объект очищает текущий контекст тем же прежним task_started. Корневой last_save/last_errors сохраняет контекст того работника, который создал запись; параллельные страницы не перетирают друг друга. Число сохранённых наблюдений не превращается в число уникальных заказов. Существующие `http:<thread ID>` остаются логическими HTTP-операциями; не складывать их со счётчиками collector второй раз.
-
-В начале следующего пула/цикла контексты queue:N создаются заново; cycle отличает итерацию, общая последняя ошибка/сохранение сохраняется в collector. Завершение queue:N означает закрытие принадлежащего ему транспорта. При ошибке задания его итог failed; результат пула и полнота очереди берутся отдельно. Ошибка прекращает выдачу новой работы, уже активные операции заканчиваются перед закрытием lease; остановка сборщика — убийство его процессов (issue #85).
-
-Регрессия `fl_curiosity.test_parallel.ParallelTests.test_parallel_contexts_persist_through_real_sdk_and_isolated_intake` проверяет два конкурентных публичных объекта через настоящий SDK и отдельный intake с постоянной SQLite в fl-curiosity/data/tests, после повторного открытия БД. Production-событий тест не отправляет. Рабочий последовательный процесс автоматически не получает этот контракт; включение нового пула — отдельное эксплуатационное действие после завершения старых solver-сессий.
-
-## Подробные заказы Upwork
-
-Производитель fl_curiosity.upwork.details использует project=upwork, semantic_version=1, enrichment_role=project_details и source_scope=discovered_upwork_ids. Поиск свежих карточек и подробные заказы являются отдельными producer/run в одном project: их нельзя перетирать одним «последним состоянием Upwork» или повторно складывать одни и те же ID.
-
-Collector передаёт точные числовые счётчики БД: source_jobs (обнаруженные ID), detailed_jobs (валидные detail), rich_detail_jobs (из них со строгим разбором расширенных DOM-секций), pending_jobs (pending + running), retrying_jobs (из них ждут повтора после ошибки), failed_jobs, not_found_jobs (HTTP404/410) и unavailable_jobs (явная снятая вакансия при HTTP200). Последние два являются подмножествами failed_jobs; не складывать их дважды. Отсутствующее поле старого производителя остаётся неизвестным, не нулём. detailed/rich не доказывают полноту каталога, истории или каждого необязательного поля; full_catalogue_complete=false и dynamic_expansion_supported=false сохраняются.
-
-Существующие queue:N/HTTP-работники сохраняют отдельные контексты страницы, проверок, ошибок и сохранения. Проверка job_availability использует действующий детектор parser.py: expected=available_job, actual=no_longer_available, marker=This job is no longer available. У настоящего ответа HTTP200 сохраняется 200; причина upwork_job_no_longer_available не маскируется под HTTP404/410. Это failed acquisition, а не успешный пустой проект. Controller продолжает другие ID, но неизвестная схема и неизвестный исход оплаты остаются основаниями остановки.
-
-События содержат публичные URL/ID, проверки и счётчики, без полных описаний/HTML/solver payload. Истина записи — транзакция в orders.sqlite; Catalogue является идемпотентной проекцией. Runtime PID/пути и реальный принятый пример сохраняются в существующей coordination и приватном fl-curiosity/data/details-probe. Новый этап не меняет полномочия монитора: отображение и история, без управления производителем/Hub.
-
-
-## Upwork: сборщик на одной базе
-
-С 07.12.2026 (ADR-0011) Upwork собирает общий сборщик (`collector.py`, `upwork/collect.py`), как Fiverr: команда `python fl-curiosity/run.py --module fl_curiosity.runs.upwork_collect`, производитель `upwork`, `command=fl_curiosity.upwork.collect`. Раз в 30 секунд в `collector.values` уходят `fetched`, `saved`, `failed`, `media` (у Upwork 0), `troubles` (сбои вокруг очереди) и `queue_pending`/`queue_done`/`queue_failed` из таблицы `queue` в `upwork.sqlite`; тот же снимок с `updated_at` пишется в `status.json` папки `data/upwork/collect`. Прежние поля глобального watch (`head_cycles`, `poll_interval_seconds`, `partitions_total`, `source_jobs`, `detailed_jobs` и др.) больше не публикуются: их не подменять нулями. Давность свежей выдачи и покрытие заказов считает утренний отчёт по базе (`report.py`: `head_age_seconds`, `new_jobs`, `with_job_page`).
-
-## Fiverr: сборщик на одной базе
-
-Команда `python fl-curiosity/run.py --module fl_curiosity.runs.fiverr_collect` (`fiverr/collect.py`) сама открывает `telemetry.observe`; производитель `fiverr`, `command=fl_parsing.fiverr.collect`. Раз в 30 секунд в `collector.values` уходят `fetched`, `saved`, `failed`, `media` (счётчики этого запуска) и `queue_pending`/`queue_done`/`queue_failed` (таблица `queue` в `fiverr.sqlite`; состояния `running` больше нет). Тот же снимок с `updated_at` пишется в `status.json` папки сборщика (`data/fiverr/collect`); утренний отчёт считает его возраст пульсом. Ноль — измеренный ноль. `queue_failed` — только 404/410; остальные сбои ждут повтора в `queue_pending` (ADR-0008), их подробности — в `incidents/`. Публичный URL, ответы, пути файлов, credentials и solver payload в этот контракт не входят.
-
-## Имя команды в телеметрии
-
-Пакет переименован из `fl_parsing` в `fl_curiosity` 05.12.2026. Мониторы в web-monitors узнают воркеры по `collector.values.command` со старым именем, поэтому телеметрия по-прежнему публикует `fl_parsing.<модуль>` (`telemetry.reported_command`). Новое имя модуля передаётся в поле `module`. Когда мониторы перейдут на новое имя, `LEGACY_COMMAND_PACKAGE` можно убрать.
+- Офлайн: `tests/core/test_telemetry.py` (экспорт в память: имена и вложенность spans, исходы,
+  статус ERROR, метрики).
+- На ПК (шаг 8 навыка):
+  - Loki: `curl -sG http://127.0.0.1:3100/loki/api/v1/query_range --data-urlencode 'query={service_name="parser-fiverr"}' --data-urlencode limit=20`;
+  - Prometheus: `curl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query={job="coding-agents/parser-fiverr"}'`;
+  - трассы: Grafana, Traces Drilldown, сервис `parser-fiverr`.

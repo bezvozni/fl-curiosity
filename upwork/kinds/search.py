@@ -12,7 +12,6 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
-from ... import telemetry
 from ...kind import Kind
 from ...model import ParseError, Record
 from ...results import Seen
@@ -331,12 +330,6 @@ def check_empty(soup):
     empty = soup.select_one('[data-test="no-results"], [data-test="no-jobs"]')
     if empty is None:
         raise ParseError("upwork_listing_contract_missing")
-    telemetry.check(
-        "upwork_empty_listing",
-        "explicit_empty_marker",
-        "explicit_empty_marker",
-        markers=['data-test="' + empty["data-test"] + '"'],
-    )
 
 
 def read(soup, url):
@@ -344,7 +337,6 @@ def read(soup, url):
     try:
         jobs = server_search(soup, url, html_cards(soup, url))
     except PastEnd:
-        telemetry.check("upwork_empty_listing", "end_of_results", "past_reported_total")
         return [], None
     if not jobs:
         check_empty(soup)

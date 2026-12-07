@@ -6,7 +6,7 @@
 
 05.12.2026 проект переименован из fl-parsing в fl-curiosity: папка `headless/fl-curiosity`, пакет Python `fl_curiosity`, переменные окружения `FL_CURIOSITY_DATA_DIR` и `FL_CURIOSITY_RESULTS_DIR`, репозиторий `bezvozni/fl-curiosity`.
 
-- Старое имя осталось намеренно в трёх местах. Телеметрия публикует `command` как `fl_parsing.<модуль>`, потому что по нему мониторы web-monitors узнают воркеры (см. MONITORING.md). Релизы Freelancehunt до переименования (`fh-2026.12.04-6` и раньше) deploy запускает под их пакетом `fl_parsing` и передаёт им обе пары переменных окружения. `RECOVERY-MODULES.json` и `RECOVERED-SOURCES.json` — история восстановления, их не меняли.
+- Старое имя осталось намеренно в двух местах. Релизы Freelancehunt до переименования (`fh-2026.12.04-6` и раньше) deploy запускает под их пакетом `fl_parsing` и передаёт им обе пары переменных окружения. `RECOVERY-MODULES.json` и `RECOVERED-SOURCES.json` — история восстановления, их не меняли.
 - Ветки, начатые до переименования, конфликтуют с `main` почти в каждом файле, где есть импорты `fl_parsing`. На 05.12.2026 не влиты ветки `codex/*`: 1/32-readable-project-bids, 11-fiverr-retire-old-search, agent-run-marks, ci-distinct-queue-claims, ci-external-telemetry-tests, ci-freelancehunt-monitor-lock, ci-freelancehunt-priority-order, drop-task-timer, fh-file-layout, fh-frozen-context, fh-http-preparation, fiverr-category-reference, fiverr-category-run, fiverr-discovery-sdk, fiverr-entities, fiverr-readable, fiverr-reference-update, fiverr-runs-map, fl-parsing-developer-adhd, freelancehunt-queue-order, parser-core, standing-agent-workflow; а также `claude/main-test-versions` и `claude/project-thread-a5l36k`. Проще всего перед слиянием заменить в ветке `fl_parsing`→`fl_curiosity`, `fl-parsing`→`fl-curiosity` и `FL_PARSING`→`FL_CURIOSITY`, а затем решать оставшиеся конфликты.
 - Саму папку переименовывает скрипт `D:\coding-agents\earnings
 ename-to-fl-curiosity.ps1`, а не код репозитория.
@@ -14,6 +14,10 @@ ename-to-fl-curiosity.ps1`, а не код репозитория.
 ## Команды
 
 Всё, что запускает пользователь, лежит в [`runs/`](runs/): по короткому файлу на команду с примером вызова. Freelancehunt: `runs/freelancehunt_collect.py` (одна база `freelancehunt.sqlite` с очередью и файлами в `downloads/freelancehunt/`, [ADR-0013](docs/adr/0013-freelancehunt-on-the-shared-collector.md)). Upwork: `runs/upwork_collect.py` (одна база `upwork.sqlite` с очередью). Fiverr: `runs/fiverr_collect.py` (одна база `fiverr.sqlite` с очередью и списком медиа, общее устройство `results.py`). Утренний отчёт по Upwork и Fiverr: `runs/morning_report.py` (прирост за ночь, свежесть, причины остановки, решённые CAPTCHA и их оценочная цена; без запросов).
+
+## Телеметрия
+
+Сборщики шлют трассы, метрики и логи OpenTelemetry в общий стек на ПК (сервисы `parser-fiverr`, `parser-upwork`, `parser-freelancehunt`); запуск через `opentelemetry-instrument`, переменные и карта отметок — в [MONITORING.md](MONITORING.md), решение — [ADR-0014](docs/adr/0014-opentelemetry.md).
 
 ## Тесты, CI и архитектурные решения (ADR)
 
