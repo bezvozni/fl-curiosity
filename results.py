@@ -127,6 +127,9 @@ QUEUE_DUE = (
 QUEUE_DONE = """
 UPDATE queue SET status='done',attempts=0,error=NULL,ready_at=?,done_at=? WHERE url=?
 """
+QUEUE_REVIVE = """
+UPDATE queue SET status='pending',attempts=0,ready_at=? WHERE url=? AND status IN ('failed','gone')
+"""
 QUEUE_FAIL = "UPDATE queue SET status=?,attempts=?,error=?,ready_at=? WHERE url=?"
 
 
@@ -513,6 +516,11 @@ def queue_wake(db, url, kind, now):
     db.execute(QUEUE_WAKE, (now, url))
 
 
+def queue_revive(db, url, now):
+    """Make a given-up page pending and ready now, its attempts counted from zero."""
+    db.execute(QUEUE_REVIVE, (now, url))
+
+
 def queue_rest(db, prefix, until):
     """Queued pages not wanted until then (a filter with no gigs, all its pages): every one
     whose URL starts with prefix waits; nothing else changes."""
@@ -552,19 +560,21 @@ def queue_later(database, url, ready_at):
         db.execute(QUEUE_TAKE, (ready_at, url))
 
 
-def queue_fail(database, task, error, status, now, instead=()):
+def queue_fail(database, task, error, status, now, instead=(), *, keep=False):
     """A page that did not work: pending after a pause, or given up (404/410, last attempt).
 
     instead(db) runs in the same transaction when the page is given up (not gone), so what
-    replaces the page is queued together with its failure. Returns the attempts made.
+    replaces the page is queued together with its failure. keep: a page collection starts
+    from (a seed) is never given up; after the last pause it is tried again at that pause
+    (issue #148: a dead seed stops a platform's discovery). Returns the attempts made.
     """
     attempts = task["attempts"] + 1
-    final = status in GONE_STATUSES or given_up(attempts)
+    final = not keep and (status in GONE_STATUSES or given_up(attempts))
     with transaction(database) as db:
         db.execute(
             QUEUE_FAIL,
             (
-                "gone" if status in GONE_STATUSES else "failed" if final else "pending",
+                "pending" if not final else "gone" if status in GONE_STATUSES else "failed",
                 attempts,
                 (error or "error")[:500],
                 now + retry_pause(attempts),

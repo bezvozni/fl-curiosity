@@ -10,6 +10,7 @@ import unittest
 
 from fl_curiosity import collector
 from fl_curiosity.gateway import HTTPFailure, Response
+from fl_curiosity.results import RETRY_PAUSES
 from fl_curiosity.upwork import collect, parser
 from fl_curiosity.results import transaction
 from fl_curiosity.upwork.db.core import prepare
@@ -18,7 +19,7 @@ from fl_curiosity.upwork.kinds.search import search_key
 from fl_curiosity.tests.paths import REPO_ROOT
 from fl_curiosity.tests.upwork.test_server_data import nuxt
 
-SEARCH = parser.BASE + "/nx/search/jobs/?sort=recency&page=1"
+SEARCH = parser.BASE + "/nx/search/jobs/?sort=recency&per_page=50&page=1"
 JOB = parser.BASE + "/jobs/~01"
 
 
@@ -37,7 +38,7 @@ def search_body(jobs, total=10000, query=None, published="2026-12-05T10:00:00Z")
                 ],
                 paging=dict(total=total, offset=0, count=len(jobs)),
                 jobsPerPage=10,
-                searchQueryCache=dict(sort="recency", page="1", **(query or {})),
+                searchQueryCache=dict(sort="recency", per_page="50", page="1", **(query or {})),
             )
         )
     )
@@ -254,6 +255,32 @@ class UpworkCollectTests(unittest.TestCase):
         # Both cards were new, so the head woke its next page (absent here: a 404).
         self.assertEqual(requests.count(SEARCH), 1)
 
+    def test_the_seed_is_never_given_up_and_a_start_revives_it(self):
+        # Issue #148: a dead head would stop the discovery of new jobs for good.
+        self.run_site({})
+        db = sqlite3.connect(self.database)
+        try:
+            for _ in range(len(RETRY_PAUSES) + 2):
+                db.execute("UPDATE queue SET ready_at=0 WHERE url=?", (collect.SOURCE,))
+                db.commit()
+                self.run_site({})
+            status, attempts = db.execute(
+                "SELECT status,attempts FROM queue WHERE url=?", (collect.SOURCE,)
+            ).fetchone()
+            self.assertEqual("pending", status)
+            self.assertGreater(attempts, len(RETRY_PAUSES))
+            # A seed given up by an older collector is ready again after a start.
+            db.execute("UPDATE queue SET status='failed' WHERE url=?", (collect.SOURCE,))
+            db.commit()
+            collector.start(collect.site(), self.database)
+            status, attempts, ready_at = db.execute(
+                "SELECT status,attempts,ready_at FROM queue WHERE url=?", (collect.SOURCE,)
+            ).fetchone()
+            self.assertEqual(("pending", 0), (status, attempts))
+            self.assertLessEqual(ready_at, time.time())
+        finally:
+            db.close()
+
     def test_refresh_times(self):
         self.assertEqual(collect.HEAD_POLL, collect.refresh("head", {}))
         self.assertEqual(collect.DAY, collect.refresh("search", {"page": 1}))
@@ -270,10 +297,28 @@ class UpworkCollectTests(unittest.TestCase):
         data["next_url"] = page_url(2)
         both = collect.follow(kind, data, [("job", "~01"), ("job", "~02")])
         self.assertEqual([page_url(2)], both.wake)
-        self.assertEqual(2, len(both.add))
+        self.assertEqual(3, len(both.add))
         first_only = collect.follow(kind, data, [("job", "~01")])
         self.assertEqual([], first_only.wake)
-        self.assertEqual([JOB], first_only.add)
+        # The first walk still reads the next page once (queued once, not woken).
+        self.assertEqual([JOB, page_url(2)], first_only.add)
+
+    def test_a_search_split_late_walks_past_known_jobs_once(self):
+        # Issue #148: a finer search starts on jobs its parent has seen; its older pages are
+        # read on the first walk, a re-read stops at a known job.
+        kind = kind_of(SEARCH)
+        data = kind.parse(search_body(["~01", "~02"]), SEARCH)
+        data["next_url"] = page_url(2)
+        known = collect.follow(kind, data, [])
+        self.assertEqual(([page_url(2)], []), (known.add, known.wake))
+
+    def test_a_search_split_at_once_leaves_its_pages_to_the_splits(self):
+        kind = kind_of(SEARCH)
+        data = kind.parse(search_body(["~01", "~02"]), SEARCH)
+        data["next_url"] = page_url(2)
+        data["splits"] = [SEARCH + "&t=0"]
+        split = collect.follow(kind, data, [])
+        self.assertEqual([SEARCH + "&t=0"], split.add)
 
 
 if __name__ == "__main__":
