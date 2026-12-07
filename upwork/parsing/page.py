@@ -777,7 +777,6 @@ def parse(body: bytes, url: str, kind="listing"):
                 "description": description.get_text(" ", strip=True) if description else None,
                 "raw_text": raw_text,
                 "contract_text": contract_text,
-                "source_html": str(element),
                 "native_url": native_url,
             }
         )

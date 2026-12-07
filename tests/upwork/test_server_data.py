@@ -147,6 +147,18 @@ class ServerTests(unittest.TestCase):
         with self.assertRaisesRegex(ParseError, "paging_invalid"):
             parser.parse(body.encode(), url, "listing")
 
+    def test_a_card_that_only_moved_in_the_results_is_the_same_card(self):
+        from fl_curiosity.upwork.kinds.search import card_data
+
+        def card(position):
+            return dict(
+                search_page={"paging": {}},
+                server_source=dict(ciphertext="~01", relevanceEncoded={"position": position}),
+            )
+
+        self.assertEqual(card_data(card(16)), card_data(card(29)))
+        self.assertEqual({"server_source": {"ciphertext": "~01"}}, card_data(card(16)))
+
     def test_only_observed_facet_tag_is_preserved(self):
         self.assertEqual(
             {"facet": {"$type": "UsnFacet", "value": {"value": 0}}},

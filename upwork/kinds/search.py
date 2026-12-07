@@ -72,6 +72,16 @@ def search_key(url):
     return (address + "?" + urlencode(flat) if flat else address), page
 
 
+def card_data(data):
+    """A card's data without what only says where it stood: the position goes to
+    search_positions, so a job that moved in the results does not make a new card snapshot."""
+    data = {k: v for k, v in data.items() if k != "search_page"}
+    server = data.get("server_source")
+    if isinstance(server, dict) and "relevanceEncoded" in server:
+        data["server_source"] = {k: v for k, v in server.items() if k != "relevanceEncoded"}
+    return data
+
+
 def parse(body, url):
     page = parser.parse(body, url, "listing")
     search_url, number = search_key(url)
@@ -90,7 +100,7 @@ def parse(body, url):
                 "budget": terms.get("budget"),
                 "hourly_min": terms.get("hourly_min"),
                 "hourly_max": terms.get("hourly_max"),
-                "data": {k: v for k, v in record.data.items() if k != "search_page"},
+                "data": card_data(record.data),
             }
         )
     following = [r.url for r in page.followups if r.kind == "listing"]
