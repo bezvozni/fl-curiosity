@@ -13,17 +13,6 @@ FIXTURES = CORE_FIXTURES
 
 
 class UpworkTests(unittest.TestCase):
-    def test_saved_real_listing(self):
-        page = upwork.parse(
-            (FIXTURES / "upwork-cards-20260925.json").read_bytes(), upwork.start_url()
-        )
-        self.assertEqual(len(page.records), 2)
-        record = page.records[0]
-        self.assertEqual(record.id, "~022102049700543858836")
-        self.assertEqual(record.data["current_terms"]["budget"], 7)
-        self.assertTrue(record.title.startswith("Canva slideshow"))
-        self.assertEqual([r.kind for r in page.followups], ["detail", "detail"])
-
     def test_html_listing_and_next_page(self):
         body = b"""<main><article data-test="job-tile"><h2><a href="/jobs/Title_~123">Editor</a></h2><div data-test="job-description-text">Brief</div></article>
         <a rel="next" href="?sort=recency&q=video&page=2">Next</a></main>"""

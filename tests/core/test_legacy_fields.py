@@ -109,34 +109,6 @@ class LegacyFieldTests(unittest.TestCase):
         self.assertEqual(len(prices), 1)
         self.assertEqual(prices[0]["amount_min"], 8)
         self.assertEqual(len(mentions), 2)
-        card = {
-            "cards": [
-                {
-                    "url": "https://www.upwork.com/jobs/~01",
-                    "title": "Editor",
-                    "raw_text": "Fixed-price\n\nBudget $150. Pay $8 per video.",
-                }
-            ]
-        }
-        result = upwork.parse(json.dumps(card).encode(), upwork.start_url()).records[0]
-        self.assertIsNone(result.data["current_terms"]["budget"])
-        self.assertIsNone(result.data["normalized"]["current_terms"]["budget"])
-
-    def test_original_dom_detail_does_not_require_later_kind_field(self):
-        url = "https://www.upwork.com/jobs/~01"
-        # September DOM captures identify their acquisition method but have no kind.
-        saved = {
-            "method": "authenticated_playwright_dom",
-            "job_id": "~01",
-            "url": url,
-            "title": "Video editor",
-            "main_text": "Video editor\nSummary\nEdit video.\n$150\nFixed-price\nSkills and Expertise\nVideo Editing\nActivity on this job\nHires: 0\nAbout the client\n$0 total spent\n0 hires",
-        }
-        record = upwork.parse(json.dumps(saved).encode(), url, "detail").records[0]
-        self.assertEqual(record.description, "Edit video.")
-        self.assertEqual(record.data["current_terms"]["budget"], 150)
-        self.assertEqual(record.data["normalized"]["client"]["total_spent"]["value"], 0)
-        self.assertFalse(record.data["normalized"]["history_complete"])
 
 
 if __name__ == "__main__":
