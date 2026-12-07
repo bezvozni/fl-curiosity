@@ -116,6 +116,61 @@ class Database(unittest.TestCase):
         self.assertNotEqual(first[0], listing_key(CATEGORY + "&filter=rating")[0])
         self.assertNotIn("page=", first[0])
 
+    def agency_page(self, username, slug):
+        """The profile of an agency owner as Fiverr serves it at /agencies/<slug> (07.12.2026):
+        the gigs are in "gigs", there is no gigsData. Shape from a live incident (user999)."""
+        props = {
+            "username": username,
+            "agency": {"slug": slug},
+            "seller": {
+                "user": {"id": "87659224", "name": username, "profile": {"displayName": "Shop"}},
+                "approvedGigsCount": 1,
+            },
+            "gigs": [
+                {
+                    "gig_id": 264505893,
+                    "title": "be your shopify virtual assistant",
+                    "seller_name": username,
+                    "gig_url": f"/{username}/be-your-shopify-virtual-assistant",
+                }
+            ],
+        }
+        return (
+            f'<html><head><link rel="canonical" href="https://www.fiverr.com/agencies/{slug}">'
+            '</head><body><script id="perseus-initial-props" type="application/json">'
+            + json.dumps(props)
+            + "</script></body></html>"
+        ).encode()
+
+    def test_agency_owner_profile_is_the_requested_seller(self):
+        kind = BY_KIND["seller"]
+        data = kind.parse(
+            self.agency_page("user999", "ecomdreamz"),
+            SELLER.replace("user134", "user999"),
+        )
+        self.assertEqual("user999", data["username"])
+        self.assertEqual(["264505893"], [gig["gig_id"] for gig in data["gigs"]])
+        # Another seller's agency page is still refused.
+        with self.assertRaises(ParseError):
+            kind.parse(
+                self.agency_page("someoneelse", "ecomdreamz"),
+                SELLER.replace("user134", "user999"),
+            )
+
+    def test_null_attribute_options_are_skipped(self):
+        # Fiverr left null options in metadataAttributes (07.12.2026, two live gigs).
+        from fl_curiosity.fiverr.kinds.gig import page_fields
+
+        payload = {
+            "description": {
+                "metadataAttributes": [
+                    {"name": "industry", "options": [{"value": "business"}, None]},
+                    None,
+                ]
+            }
+        }
+        self.assertEqual(["business"], [a["value"] for a in page_fields(payload)["attributes"]])
+
     def test_gig_page_saves_by_gig_id_with_categories_and_media(self):
         prepare(self.database)
         data = BY_KIND["gig"].parse(GIG_BODY, GIG)
