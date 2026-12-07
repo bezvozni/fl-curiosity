@@ -560,7 +560,7 @@ def queue_later(database, url, ready_at):
         db.execute(QUEUE_TAKE, (ready_at, url))
 
 
-def queue_fail(database, task, error, status, now, instead=(), *, keep=False):
+def queue_fail(database, task, error, status, now, instead=None, *, keep=False):
     """A page that did not work: pending after a pause, or given up (404/410, last attempt).
 
     instead(db) runs in the same transaction when the page is given up (not gone), so what
@@ -581,7 +581,7 @@ def queue_fail(database, task, error, status, now, instead=(), *, keep=False):
                 task["url"],
             ),
         )
-        if final and status not in GONE_STATUSES and instead:
+        if final and status not in GONE_STATUSES and instead is not None:
             instead(db)
     return attempts
 
