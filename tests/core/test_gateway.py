@@ -2,6 +2,8 @@
 
 import io
 import json
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 import urllib.error
@@ -31,6 +33,15 @@ def refusal(status, value):
 
 
 class FetchTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.log = Path(folder.name) / "gateway-unavailable.jsonl"
+        for name, value in (("UNAVAILABLE_LOG", self.log), ("paused_until", 0.0)):
+            patcher = patch.object(gateway, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def fetch(self, answer, url="https://www.upwork.com/jobs/~01", **options):
         opened = []
 
@@ -138,10 +149,41 @@ class FetchTests(unittest.TestCase):
             (TimeoutError(), "gateway_no_answer", 60),
         )
         for answer, code, seconds in cases:
+            gateway.paused_until = 0.0
             with self.subTest(code=code), self.assertRaises(GatewayBusy) as caught:
                 self.fetch(answer)
             self.assertEqual(code, caught.exception.code)
             self.assertEqual(seconds, caught.exception.retry_after_seconds)
+
+    def test_unavailable_pauses_every_worker_and_is_logged_without_url(self):
+        busy = {"error": "managed_lease_too_short", "outcome": "unavailable", "retry_after": 42}
+        with patch.object(gateway.time, "time", return_value=1000.0):
+            with self.assertRaises(GatewayBusy):
+                self.fetch(refusal(503, busy))
+            self.assertEqual(42, gateway.pause_left())
+            # Another worker in the pause: nothing goes to the gateway, no attempt is spent.
+            with self.assertRaises(GatewayBusy) as caught:
+                self.fetch(AssertionError("asked the gateway in its pause"))
+            self.assertEqual(
+                ("gateway_paused", 42),
+                (caught.exception.code, caught.exception.retry_after_seconds),
+            )
+        with patch.object(gateway.time, "time", return_value=1042.0):
+            self.assertEqual(0, gateway.pause_left())
+            with self.assertRaises(GatewayBusy):
+                self.fetch(refusal(503, {"error": "pool_busy", "outcome": "unavailable"}))
+        with patch.object(gateway.time, "time", return_value=1102.0):
+            with self.assertRaises(GatewayBusy):
+                self.fetch(TimeoutError())  # no answer: paused, but not a 503 to log
+        lines = [json.loads(line) for line in self.log.read_text().splitlines()]
+        self.assertEqual(
+            [
+                {"error": "managed_lease_too_short", "retry_after": 42, "site": "www.upwork.com"},
+                {"error": "pool_busy", "retry_after": None, "site": "www.upwork.com"},
+            ],
+            [{k: v for k, v in line.items() if k != "at"} for line in lines],
+        )
+        self.assertRegex(lines[0]["at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 
     def test_failed_400_is_our_request_and_502_a_url_to_retry_later(self):
         with self.assertRaises(GatewayRejected) as caught:

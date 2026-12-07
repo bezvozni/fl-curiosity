@@ -14,7 +14,7 @@ from pathlib import Path
 from ... import telemetry
 from ...artifacts import run_lock, write_json
 from ...paths import FREELANCEHUNT_DATA, FREELANCEHUNT_V2_DB, FREELANCEHUNT_V2_WATCH
-from ...gateway import HTTPFailure
+from ...gateway import HTTPFailure, pause_left
 from .. import fetch
 from .failures import StopRequested, failure_info
 from .jobs import WatchStore
@@ -154,6 +154,10 @@ def run(
         def jobs():
             while not stopping():
                 tick()
+                if pause_left() > 0:
+                    # The gateway said unavailable: no worker gets a page until the pause ends.
+                    yield None
+                    continue
                 job = queue.next_job()
                 if job is not None and queue.capture_path(job["task"]).exists():
                     try:

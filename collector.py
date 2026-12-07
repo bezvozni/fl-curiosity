@@ -28,7 +28,7 @@ from typing import Callable
 
 from . import telemetry
 from .artifacts import write_json
-from .gateway import GatewayBusy, HTTPFailure, is_binary
+from .gateway import GatewayBusy, HTTPFailure, is_binary, pause_left
 from .model import ParseError
 from .results import (
     GONE_STATUSES,
@@ -297,6 +297,12 @@ class Collector:
         with self.lock:
             if self.budget is not None and self.budget <= 0:
                 return False
+        left = pause_left()
+        if left > 0:
+            # The gateway said unavailable: every worker waits, none retries meanwhile.
+            self.stopping.wait(left)
+            return True
+        with self.lock:
             self.busy += 1
         try:
             task = queue_take(self.database, time.time(), kinds)
@@ -347,9 +353,9 @@ class Collector:
             self.count("fetched")
             save(self.site, self.database, task, body, time.time())
         except GatewayBusy as error:
-            # Nothing reached the site: the page waits the gateway's retry_after, no attempt.
+            # Nothing reached the site: the page waits the gateway's retry_after, no attempt
+            # spent; step() holds every worker until the gateway's pause is over.
             queue_later(self.database, task["url"], time.time() + error.retry_after_seconds)
-            self.stopping.wait(error.retry_after_seconds)
             return False
         except HTTPFailure as error:
             body = error.body if error.body is not None else body
