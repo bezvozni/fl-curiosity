@@ -228,3 +228,15 @@ def portfolio_index(url):
     return parts.hostname in DOMAINS and bool(
         re.fullmatch(r"/portfolio/api/sellers/[^/]+/portfolio/?", parts.path)
     )
+
+
+def category_page(value):
+    """A category's own page without filters (/categories/<vertical>/<category>[/<nested>]),
+    or None: a landing page (/categories/<vertical>), a query or another path."""
+    parts = urlsplit(value)
+    if not _on_fiverr(parts) or parts.query or parts.fragment:
+        return None
+    path = parts.path.rstrip("/")
+    if not re.fullmatch(r"/categories(?:/[A-Za-z0-9-]+){2,}", path):
+        return None
+    return BASE + path

@@ -39,6 +39,8 @@ from .results import (
     queue_counts,
     queue_done,
     queue_fail,
+    queue_rest,
+    queue_due,
     queue_later,
     queue_next_ready,
     queue_revive,
@@ -77,10 +79,15 @@ def no_media(kind, data):
 
 @dataclass(frozen=True)
 class Follow:
-    """Pages a saved page leads to: add queues new URLs only; wake also makes known ones ready."""
+    """Pages a saved page leads to: add queues new URLs only; wake also makes known ones ready;
+    rest maps URL prefixes not wanted now to the seconds every queued URL that starts with one
+    waits (nothing new is queued); due maps URL prefixes to the seconds by which every queued
+    URL that starts with one is ready (a page wanted again after a rest)."""
 
     add: list = field(default_factory=list)
     wake: list = field(default_factory=list)
+    rest: dict = field(default_factory=dict)
+    due: dict = field(default_factory=dict)
 
 
 def follow_leads(kind, data, created):
@@ -101,6 +108,9 @@ class Site:
     follow: Callable = follow_leads  # follow(kind, data, created) -> Follow
     media_wanted: Callable = no_media  # media_wanted(kind_name, data) -> file URLs
     media: Callable = None  # media(url) -> (bytes, content type)
+    # instead(kind_name, url) -> URLs queued, in the same transaction, when a page is given up
+    # (not gone), so what the page would have led to is not lost with it.
+    instead: Callable = None
 
     def seed_urls(self):
         """The queue URLs of the seeds: the pages collection starts from, never given up."""
@@ -151,6 +161,10 @@ def save(site, database, task, body, now):
         following = site.follow(kind, data, saved.pop("created", []))
         saved["queued"] = add(site, db, following.add, now)
         add(site, db, following.wake, now, wake=True)
+        for prefix, seconds in following.rest.items():
+            queue_rest(db, prefix, now + seconds)
+        for prefix, seconds in following.due.items():
+            queue_due(db, prefix, now + seconds)
         saved["media_queued"] = add(site, db, site.media_wanted(kind.kind, data), now, kind=MEDIA)
         saved["complete"] = bool(kind.complete(data))
         queue_done(db, task["url"], now + site.refresh(kind.kind, data), observed_at)
@@ -440,9 +454,20 @@ class Collector:
     def failed(self, work, reason, task, message, status, body, headers, error=None, *, url=None):
         """A page that did not work: queue it again (or give it up) and write the incident."""
         self.count("failed")
+        now = time.time()
         keep = task["url"] in self.seed_urls
+        instead = ()
+        if self.site.instead is not None and not keep and given_up(task["attempts"] + 1):
+
+            def instead(db):
+                # The failure is recorded even if this goes wrong.
+                try:
+                    add(self.site, db, self.site.instead(task["kind"], task["url"]), now)
+                except Exception:
+                    log.exception("%s instead of %s failed", self.site.name, task["url"])
+
         attempts = queue_fail(
-            self.database, task, message or "error", status, time.time(), keep=keep
+            self.database, task, message or "error", status, now, instead, keep=keep
         )
         gone = status in GONE_STATUSES and not keep
         final = not keep and (gone or given_up(attempts))
