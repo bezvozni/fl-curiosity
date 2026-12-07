@@ -1,33 +1,14 @@
 """Canonical Fiverr entry point (ADR-0002): parse(body, url, kind) -> Page.
 
-The parsing itself lives in parsing/page.py and kinds/, URL rules in urls.py. This module names the public interface and the parsing
-functions that collectors call by parser.<name>.
+The parsing itself lives in parsing/page.py and kinds/, URL rules in urls.py; the collector
+uses kinds/ directly. This module names the public interface only.
 """
 
 from ..model import Page, ParseError, Record, Request
 
-from .parsing.page import (
-    GIG_PARSER_VERSION,
-    MINIMAL_FIELDS,
-    SEARCH_PARSER_VERSION,
-    PageError,
-    _decode,
-    _listing_model,
-    card_displays,
-    card_fields,
-    detail_fields,
-    extract_json,
-    listing_fields,
-    media_references,
-    parse as parse_page_body,
-    parse_category,
-    parse_page,
-    parse_page_research,
-    public_page_metadata,
-    required,
-)
+from .parsing.page import parse as parse_page_body
 from .kinds import kind_of
-from .urls import BASE, DOMAINS, canonical_fiverr_url, category_path, seller_of_gig, start_url
+from .urls import BASE, DOMAINS, seller_of_gig, start_url
 
 NAME = "fiverr"
 
@@ -85,27 +66,4 @@ def parse(body, url, kind="listing"):
     return page
 
 
-__all__ = (
-    "NAME",
-    "DOMAINS",
-    "BASE",
-    "start_url",
-    "parse",
-    "GIG_PARSER_VERSION",
-    "MINIMAL_FIELDS",
-    "SEARCH_PARSER_VERSION",
-    "PageError",
-    "card_displays",
-    "card_fields",
-    "detail_fields",
-    "extract_json",
-    "listing_fields",
-    "media_references",
-    "parse_category",
-    "parse_page",
-    "parse_page_research",
-    "public_page_metadata",
-    "required",
-    "canonical_fiverr_url",
-    "category_path",
-)
+__all__ = ("NAME", "DOMAINS", "BASE", "start_url", "parse")

@@ -10,9 +10,6 @@ from ... import results
 
 SCHEMA = (Path(__file__).with_name("schema.sql")).read_text(encoding="utf-8")
 
-saving = results.saving
-transaction = results.transaction
-
 
 def prepare(database):
     results.prepare(database, SCHEMA)

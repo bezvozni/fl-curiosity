@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from ...kind import Kind
 from ...model import ParseError
 from ...results import Ref, Seen
-from ..db.core import saving
+from ...results import saving
 from ..fields import cents, flag, utc
 from ..urls import feed_page, profile, project_url
 

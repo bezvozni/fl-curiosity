@@ -11,7 +11,8 @@ import unittest
 from fl_curiosity import collector
 from fl_curiosity.gateway import HTTPFailure, Response
 from fl_curiosity.upwork import collect, parser
-from fl_curiosity.upwork.db.core import prepare, transaction
+from fl_curiosity.results import transaction
+from fl_curiosity.upwork.db.core import prepare
 from fl_curiosity.upwork.kinds import kind_of
 from fl_curiosity.upwork.kinds.search import search_key
 from fl_curiosity.tests.paths import REPO_ROOT

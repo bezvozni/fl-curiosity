@@ -12,7 +12,8 @@ from urllib.parse import parse_qsl, urlsplit
 from fl_curiosity.fiverr import parser
 from fl_curiosity.fiverr.urls import seller_reviews_url
 from fl_curiosity.model import ParseError, Request
-from fl_curiosity.fiverr.db.core import prepare, transaction
+from fl_curiosity.fiverr.db.core import prepare
+from fl_curiosity.results import transaction
 from fl_curiosity.fiverr.kinds import BY_KIND, kind_of
 from fl_curiosity.fiverr.kinds.listing import listing_key
 from fl_curiosity.tests.paths import REPO_ROOT

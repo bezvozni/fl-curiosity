@@ -1,5 +1,4 @@
 from dataclasses import dataclass, field
-from urllib.parse import urlsplit
 
 
 class ParseError(ValueError):
@@ -28,17 +27,3 @@ class Page:
     records: list[Record]
     followups: list[Request]
     complete: bool = True
-
-
-def validate_url(url, domains):
-    """An https URL on one of the platform's hosts, with no credentials or odd port."""
-    parts = urlsplit(url)
-    if (
-        parts.scheme != "https"
-        or parts.hostname not in domains
-        or parts.username
-        or parts.password
-        or parts.port not in (None, 443)
-    ):
-        raise ParseError("Request URL is outside the platform HTTPS allowlist")
-    return url

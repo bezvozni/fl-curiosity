@@ -1,6 +1,5 @@
-"""Shared JSON artifact IO and process locks; no network or database access."""
+"""Shared JSON file IO (read, atomic write); no network or database access."""
 
-from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -15,17 +14,6 @@ def read_json(path):
         if str(path) == "-"
         else json.loads(Path(path).read_text(encoding="utf-8-sig"))
     )
-
-
-def absolute_path(path):
-    # Windows realpath can expose its extended prefix while another thread creates
-    # a parent directory. Keep the public filename stable across that race.
-    value = str(Path(path).resolve())
-    if os.name == "nt" and value.startswith("\\\\?\\UNC\\"):
-        value = "\\\\" + value[8:]
-    elif os.name == "nt" and value.startswith("\\\\?\\"):
-        value = value[4:]
-    return Path(value)
 
 
 def write_json(path, value):
@@ -55,43 +43,3 @@ def write_json(path, value):
     finally:
         if temp.exists():
             temp.unlink()
-
-
-@contextmanager
-def run_lock(directory, wait_seconds=0):
-    directory = Path(directory)
-    directory.mkdir(parents=True, exist_ok=True)
-    handle = (directory / ".lock").open("a+b")
-    try:
-        if os.name == "nt":
-            import msvcrt
-
-            end = time.monotonic() + wait_seconds
-            while True:
-                try:
-                    handle.seek(0)
-                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-                    break
-                except OSError:
-                    if time.monotonic() >= end:
-                        raise
-                    time.sleep(0.025)
-            # Byte zero can be locked beyond EOF; initialize only while owning it.
-            if handle.seek(0, 2) == 0:
-                handle.write(b"0")
-                handle.flush()
-        else:
-            import fcntl
-
-            end = time.monotonic() + wait_seconds
-            while True:
-                try:
-                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    if time.monotonic() >= end:
-                        raise
-                    time.sleep(0.025)
-        yield
-    finally:
-        handle.close()

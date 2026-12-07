@@ -10,27 +10,10 @@ from urllib.parse import urljoin
 from bs4 import BeautifulSoup
 
 from ..model import Page, Request
-from .fields import (
-    DOM_VERSION,
-    FIELD_VERSION,
-    MONEY,
-    client_fields,
-    match,
-    money_display,
-    num,
-    parse_dom_card,
-    parse_dom_detail,
-    price_mentions,
-    section_between,
-    terms,
-)
 from .kinds import category, directory, job, search
-from .kinds.job import JOB_PRIVATE, JOB_UNAVAILABLE, private_listing
-from .urls import BASE, DOMAINS, category_link, job_id, job_link, start_url
+from .urls import BASE, DOMAINS, start_url
 
 NAME = "upwork"
-# A closed or private job is the site's final answer: the queue never retries it.
-GONE_ERRORS = frozenset({JOB_UNAVAILABLE, JOB_PRIVATE})
 
 
 def parse(body: bytes, url: str, kind="listing"):
@@ -57,29 +40,4 @@ def parse(body: bytes, url: str, kind="listing"):
     return Page(records=jobs, followups=followups)
 
 
-__all__ = (
-    "NAME",
-    "GONE_ERRORS",
-    "DOMAINS",
-    "BASE",
-    "start_url",
-    "parse",
-    "job_id",
-    "job_link",
-    "category_link",
-    "MONEY",
-    "DOM_VERSION",
-    "FIELD_VERSION",
-    "JOB_UNAVAILABLE",
-    "JOB_PRIVATE",
-    "num",
-    "match",
-    "money_display",
-    "terms",
-    "client_fields",
-    "section_between",
-    "price_mentions",
-    "parse_dom_detail",
-    "parse_dom_card",
-    "private_listing",
-)
+__all__ = ("NAME", "DOMAINS", "BASE", "start_url", "parse")

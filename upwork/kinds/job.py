@@ -13,7 +13,7 @@ from bs4 import BeautifulSoup
 from ...kind import Kind
 from ...model import ParseError, Record
 from ...results import Ref, Seen, unmapped
-from ..db.core import saving
+from ...results import saving
 from ..countries import country_code
 from ..fields import FIELD_VERSION, contract_terms, parse_dom_detail
 from ..nuxt import state, timestamp

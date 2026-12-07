@@ -6,7 +6,7 @@ the same perseus JSON). Also the discovery call for related gigs on the same pag
 
 from ...model import ParseError
 from ...results import Ref, Seen
-from ..db.core import saving
+from ...results import saving
 from ..discovery import (
     DiscoveryResult,
     Followup,

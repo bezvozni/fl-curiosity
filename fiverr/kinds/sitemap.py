@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from ...model import ParseError
 from ..urls import SITEMAP_PATH, gig_url, public_url, search_url, seller_url, sitemap_url
 from ..discovery import DiscoveryResult, Followup, Gig, unique_gigs
-from ..db.core import saving
+from ...results import saving
 from ...kind import Kind
 
 NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"

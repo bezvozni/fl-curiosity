@@ -29,7 +29,6 @@ DATA_DIR = Path(
 FIVERR_DATA = DATA_DIR / "fiverr"
 FREELANCEHUNT_DATA = DATA_DIR / "freelancehunt"
 UPWORK_DATA = DATA_DIR / "upwork"
-DEV_TOOLS = DATA_DIR / "dev-tools"
 TMP_DIR = DATA_DIR / "tmp"
 
 RESULTS_DIR = Path(
@@ -41,7 +40,6 @@ FREELANCEHUNT_DB = RESULTS_DIR / "freelancehunt.sqlite"
 # Upwork: the one database in the shared layout of results.py, with its queue
 # (upwork/collect.py). The catalogue and API files belong to the offline tools.
 UPWORK_DB = RESULTS_DIR / "upwork.sqlite"
-UPWORK_CATALOGUE_DB = RESULTS_DIR / "upwork-catalogue.sqlite"
 # Fiverr: the one database in the shared layout of results.py (tables, files, queue).
 FIVERR_DB = RESULTS_DIR / "fiverr.sqlite"
 # Downloaded files beside the databases, one folder per platform (Ars, 2026-12-06; issue #101).

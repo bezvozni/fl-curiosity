@@ -40,10 +40,6 @@ def bare(url):
     return urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
 
 
-def without_language(url):
-    return re.sub(r"^https://freelancehunt\.com/(?:ua|en|ru)/", SITE + "/", url)
-
-
 def project_url(url):
     """(canonical project URL, project id); ValueError for any other URL."""
     match = PROJECT_URL.fullmatch(bare(url)) if isinstance(url, str) else None

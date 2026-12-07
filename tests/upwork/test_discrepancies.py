@@ -26,7 +26,7 @@ class DiscrepancyTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
 
     def save(self, *items):
-        with core.transaction(self.database) as db:
+        with results.transaction(self.database) as db:
             results.write(db, items, "2026-12-07T00:00:00+00:00")
 
     def open_readonly(self):

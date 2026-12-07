@@ -22,7 +22,7 @@ import tempfile
 import unittest
 
 from fl_curiosity import kind as contract
-from fl_curiosity import samples
+from fl_curiosity import results, samples
 from fl_curiosity.tests.paths import REPO_ROOT
 
 PLATFORMS = ("fiverr", "upwork", "freelancehunt")
@@ -108,9 +108,7 @@ class EntityContractTests(unittest.TestCase):
     def test_samples_parse_save_and_lead_to_known_entities(self):
         for platform in samples.PLATFORMS:
             kinds = samples.registry(platform)
-            database_module = __import__(
-                f"fl_curiosity.{platform}.db.core", fromlist=["prepare", "transaction"]
-            )
+            database_module = __import__(f"fl_curiosity.{platform}.db.core", fromlist=["prepare"])
             for path, sample in samples.load(platform):
                 with self.subTest(sample=f"{platform}/{path.name}"):
                     item = kinds.BY_KIND[sample["kind"]]
@@ -129,7 +127,7 @@ class EntityContractTests(unittest.TestCase):
                     with tempfile.TemporaryDirectory() as folder:
                         database = Path(folder) / "sample.sqlite"
                         database_module.prepare(database)
-                        with database_module.transaction(database) as db:
+                        with results.transaction(database) as db:
                             receipt = item.save(db, data, "2026-12-05T00:00:00+00:00")
                     self.assertIsInstance(receipt, dict)
 

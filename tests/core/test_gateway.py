@@ -282,55 +282,5 @@ class FetchTests(unittest.TestCase):
             self.assertFalse(gateway.ready())
 
 
-class ProxyTests(unittest.TestCase):
-    def test_docker_proxy_host_is_reached_on_loopback(self):
-        with patch.dict("os.environ", {"REQUEST_GATEWAY_URL": "http://127.0.0.1:18890"}):
-            self.assertEqual(
-                "http://u:p@127.0.0.1:18888", gateway.local_proxy("http://u:p@routes:18888")
-            )
-            self.assertEqual(
-                "http://u:p@127.0.0.1:18888", gateway.local_proxy("http://u:p@127.0.0.1:18888")
-            )
-        with patch.dict("os.environ", {"REQUEST_GATEWAY_PROXY_HOST": "10.0.0.5"}):
-            self.assertEqual(
-                "http://u:p@10.0.0.5:18888", gateway.local_proxy("http://u:p@routes:18888")
-            )
-
-
-class ProxyStubTests(unittest.TestCase):
-    def setUp(self):
-        gateway.PROXIES.clear()
-
-    def tearDown(self):
-        gateway.PROXIES.clear()
-
-    def test_session_proxy_is_reused_and_closed_at_exit(self):
-        calls = []
-
-        def call(method, path, payload=None, **options):
-            calls.append((method, path, payload))
-            if method == "POST":
-                return {"session_id": "s1", "proxy_url": "http://u:p@routes:1", "expires_at": 1e12}
-            return {}
-
-        with patch.object(gateway, "call", side_effect=call):
-            first = gateway.session_proxy("freelancehunt", domains=("youtube.com",), key="k")
-            second = gateway.session_proxy("freelancehunt", domains=("youtube.com",), key="k")
-            gateway.close_sessions()
-        self.assertEqual("http://u:p@127.0.0.1:1", first)
-        self.assertEqual(first, second)
-        self.assertEqual(
-            [
-                (
-                    "POST",
-                    "/v1/sessions",
-                    {"site": "freelancehunt", "ttl_seconds": 900, "domains": ["youtube.com"]},
-                ),
-                ("DELETE", "/v1/sessions/s1", None),
-            ],
-            calls,
-        )
-
-
 if __name__ == "__main__":
     unittest.main()

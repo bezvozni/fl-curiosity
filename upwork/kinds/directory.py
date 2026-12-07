@@ -9,7 +9,7 @@ from bs4 import BeautifulSoup
 
 from ...kind import Kind
 from ...model import ParseError
-from ..db.core import saving
+from ...results import saving
 from ..urls import DOMAINS, category_link
 
 

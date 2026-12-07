@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from ...model import ParseError
 from ...results import Ref, Seen, unmapped
-from ..db.core import saving
+from ...results import saving
 from ..discovery import DiscoveryResult, Gig, native_id, unique_gigs
 from ..parsing.page import _decode
 from ...kind import Kind

@@ -22,7 +22,7 @@ NETWORK_LIBRARY_RE = re.compile(
     r"^\s*(?:import|from)\s+(?:requests|curl_cffi|httpx|aiohttp|urllib3|yt_dlp|playwright"
     r"|socket|http\.client|urllib\.request)\b|^\s*from\s+urllib\s+import\s+.*\brequest\b"
 )
-GATEWAY_FETCH_RE = re.compile(r"^\s*from\s+\.+gateway\s+import\s+.*\b(?:fetch|session_proxy)\b")
+GATEWAY_FETCH_RE = re.compile(r"^\s*from\s+\.+gateway\s+import\s+.*\bfetch\b")
 SECRET_PATTERNS = (
     ("private_key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
     ("github_token", re.compile(r"\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b")),

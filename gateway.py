@@ -26,12 +26,10 @@ around. Things the gateway cannot do yet are stubs here, each named STUB with wh
 has to add (docs/gateway-requests.md); when the gateway has it, the stub goes.
 """
 
-import atexit
 import base64
 from contextlib import closing
 from dataclasses import dataclass, field
 from http.client import HTTPException
-import ipaddress
 import json
 import logging
 import os
@@ -40,7 +38,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlsplit
 
 from . import instance, paths
 
@@ -289,87 +287,6 @@ def fetch(url, *, key=None, headers=None):
         page.get("route"),
         page.get("replaced") is True,
     )
-
-
-# --- STUB: a proxy for a tool that downloads by itself ------------------------------------
-# yt-dlp fetches YouTube on its own, so it needs a proxy rather than /v1/fetch. Until the
-# gateway offers one (gateway request 3 in docs/gateway-requests.md) it gets the proxy of a
-# gateway session opened with the YouTube hosts. Sessions are closed when the process ends.
-
-PROXIES = {}
-PROXIES_LOCK = threading.Lock()
-
-
-def session_proxy(site, *, domains=(), key=None):
-    """STUB: a proxy URL of a gateway session for a tool that downloads by itself (yt-dlp)."""
-    key = key or f"{site}:proxy:{threading.get_ident()}"
-    with PROXIES_LOCK:
-        current = PROXIES.get(key)
-    if current is not None and current["expires"] - time.time() > 300:
-        return current["proxy"]
-    if current is not None:
-        close_session(current["id"])
-    answer = call(
-        "POST", "/v1/sessions", {"site": site, "ttl_seconds": 900, "domains": list(domains)}
-    )
-    if not isinstance(answer, dict) or not answer.get("session_id"):
-        raise GatewayBusy("invalid_gateway_session")
-    created = {
-        "id": answer["session_id"],
-        "proxy": local_proxy(answer.get("proxy_url")),
-        "expires": float(answer.get("expires_at") or time.time() + 900),
-    }
-    with PROXIES_LOCK:
-        PROXIES[key] = created
-    return created["proxy"]
-
-
-def close_session(session_id):
-    try:
-        call("DELETE", f"/v1/sessions/{session_id}", timeout=15)
-    except (GatewayBusy, HTTPFailure):
-        pass
-
-
-@atexit.register
-def close_sessions():
-    with PROXIES_LOCK:
-        sessions = list(PROXIES.values())
-        PROXIES.clear()
-    for item in sessions:
-        close_session(item["id"])
-
-
-def local_proxy(url):
-    """The gateway names its proxy by the Docker host 'routes'; from this machine it is 127.0.0.1."""
-    if not isinstance(url, str) or not url:
-        raise GatewayBusy("invalid_gateway_session")
-    parts = urlsplit(url)
-    host = (os.environ.get("REQUEST_GATEWAY_PROXY_HOST") or "").strip()
-    if not host:
-        api_host = urlsplit(api_url()).hostname
-        if api_host not in LOOPBACK:
-            host = api_host
-        elif parts.hostname in LOOPBACK or ip_literal(parts.hostname):
-            return url
-        else:
-            host = "127.0.0.1"
-    if not parts.hostname or parts.hostname == host:
-        return url
-    userinfo, _, _ = parts.netloc.rpartition("@")
-    address = f"{host}:{parts.port}" if parts.port else host
-    return urlunsplit(parts._replace(netloc=f"{userinfo}@{address}" if userinfo else address))
-
-
-LOOPBACK = (None, "", "127.0.0.1", "localhost", "::1")
-
-
-def ip_literal(host):
-    try:
-        ipaddress.ip_address(host)
-        return True
-    except (TypeError, ValueError):
-        return False
 
 
 BINARY_TYPES = ("image/", "video/", "audio/", "application/pdf", "application/octet-stream")
