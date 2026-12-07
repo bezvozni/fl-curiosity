@@ -150,7 +150,10 @@ def refusal(status, answer):
         retry_after = answer.get("retry_after")
         if type(retry_after) not in (int, float) or retry_after < 0:
             retry_after = None
-        return GatewayBusy(code, retry_after, answered=True)
+        error = GatewayBusy(code, retry_after, answered=True)
+        # For the 503 log: the gateway's own error answer (no page body is in it), cut short.
+        error.answer = {"status": status, **answer}
+        return error
     if status == 400:
         return GatewayRejected("Gateway rejected: " + code, status_code=0)
     return HTTPFailure("Gateway: " + code, status_code=0)
@@ -203,6 +206,11 @@ def note_unavailable(url, error):
         "retry_after": error.retry_after,
         "site": urlsplit(url).hostname,
     }
+    answer = getattr(error, "answer", None) or {}
+    line["status"] = answer.get("status")
+    if not answer.get("error"):
+        # No error name: keep what the gateway did say, to show it to its owner.
+        line["answer"] = json.dumps(answer, ensure_ascii=False)[:500]
     try:
         UNAVAILABLE_LOG.parent.mkdir(parents=True, exist_ok=True)
         with open(UNAVAILABLE_LOG, "a", encoding="utf-8") as log:
