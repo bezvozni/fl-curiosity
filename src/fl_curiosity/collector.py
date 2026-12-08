@@ -1,17 +1,17 @@
 """The collector every platform runs: queue, page and media workers, incidents, heartbeat.
 
-One database per platform (results.py) holds the results and the queue. Each worker thread
+One database per platform (storage) holds the results and the queue. Each worker thread
 takes the next ready page in the platform's order, gets it from the site adapter, parses it
 with its kind (kinds/), writes what the page saw and queues the pages it leads to, all in one
 transaction, and marks the page done until its refresh time. Nothing else is written there,
 and no raw page is kept: a page that fails is kept as a debug file in incidents/ (Ars,
-2026-12-05) and tried again later (results.RETRY_PAUSES, ADR-0008).
+2026-12-05) and tried again later (storage.RETRY_PAUSES, ADR-0008).
 
 What differs between platforms is a ``Site``: the seeds, the order of page kinds, refresh
 times, which pages a saved page leads to, and media. Workers are kept apart by nothing but
-the queue's ready_at (results.IN_WORK): a page fetched twice makes no new version.
+the queue's ready_at (storage.IN_WORK): a page fetched twice makes no new version.
 
-Data checks (integrity.py): the rules of a platform's database reject a row that cannot be
+Data checks (storage/integrity.py): the rules of a platform's database reject a row that cannot be
 right, so its page is an incident like any other; every INTEGRITY_SECONDS a read-only report
 of the whole database goes to integrity.json beside status.json (the morning report reads it).
 
@@ -33,27 +33,22 @@ import time
 import traceback
 from typing import Callable
 
-from . import integrity, telemetry
+from . import telemetry
 from .artifacts import write_json
 from .gateway import GatewayBusy, HTTPFailure, is_binary, pause_left
-from .results import (
-    GONE_STATUSES,
-    connect,
-    given_up,
+from .storage import GONE_STATUSES, connect, given_up, integrity, save_file, transaction, utc
+from .storage.queue import (
     queue_add,
     queue_counts,
     queue_done,
-    queue_fail,
-    queue_rest,
     queue_due,
+    queue_fail,
     queue_later,
     queue_next_ready,
+    queue_rest,
     queue_revive,
     queue_take,
     queue_wake,
-    save_file,
-    transaction,
-    utc,
 )
 
 IDLE_SLEEP_MAX = 60

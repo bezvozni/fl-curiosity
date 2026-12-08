@@ -30,12 +30,12 @@ URL-признак, чистый разбор, `records` (что страниц�
 |---|---|
 | `collector.py` | общий сборщик: очередь в той же базе, работники страниц и файлов, отчёты сбоев в `incidents/`, пульс `status.json`, самовосстановление |
 | `<площадка>/collect.py` | правила площадки для сборщика (`Site`): начальные адреса, порядок видов, частота пересбора, что за чем идёт, какие файлы качать |
-| `results.py` | общее устройство баз ([ADR-0012](docs/adr/0012-relational-results.md)): таблица `X` по id сайта, версии `X_version` (новая только при изменении), списки и справочники, `X_current`, очередь, файлы |
+| `storage/records.py` | общее устройство баз ([ADR-0012](docs/adr/0012-relational-results.md)): таблица `X` по id сайта, версии `X_version` (новая только при изменении), списки и справочники, `X_current`, очередь, файлы |
 | `gateway.py`, `files.py` | единственный сетевой код; скачивание файла кусками через адаптер |
 | `model.py`, `<площадка>/parser.py` | канонический `parse(body, url, kind) -> Page` каждой площадки (ADR-0002) |
 | `samples.py` | образцы реальных страниц `tests/fixtures/<площадка>/samples/`; `--from-incident` делает образец из отчёта сбоя |
 | `telemetry.py` | трассы, метрики и логи OpenTelemetry ([MONITORING.md](MONITORING.md), [ADR-0014](docs/adr/0014-opentelemetry.md)) |
-| `integrity.py`, `<площадка>/db/rules.py` | правильность и полнота данных: правила, без которых строка не пишется (страница становится сбоем), и отчёт по всей базе `integrity.json` |
+| `storage/integrity.py`, `<площадка>/db/rules.py` | правильность и полнота данных: правила, без которых строка не пишется (страница становится сбоем), и отчёт по всей базе `integrity.json` |
 | `report.py` | утренний отчёт: прирост за ночь, свежесть, причины остановки, нарушения данных; без запросов |
 | `instance.py`, `paths.py` | основная или тестовая версия ([docs/main-and-test-versions.md](docs/main-and-test-versions.md)) и пути данных |
 | `stop.py` | остановка сборщика убийством дерева процессов |
@@ -74,7 +74,7 @@ python -X utf8 -B fl-curiosity/run.py collect upwork
 python -X utf8 -B fl-curiosity/run.py collect freelancehunt
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.stop upwork      # остановка
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.runs.morning_report --hours 12
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.integrity --platform fiverr   # проверка базы
+python -X utf8 -B fl-curiosity/run.py integrity --platform fiverr   # проверка базы
 ```
 
 Опции сборщика — `--help` (`--db`, `--directory`, `--workers`, `--max-requests N` для пробы;

@@ -24,5 +24,5 @@
 - `tests/fiverr/test_collect.py` (до ADR-0013: tests/core/test_core.py) — атомарность транзакций, rollback при ошибке, отсутствие дублей при повторе, офлайн `replay`.
 - `tests/core/test_platforms.py` — чистый разбор реальных сохранённых фикстур Fiverr и Upwork без сети.
 - `tests/core/test_legacy_fields.py` — сохранение нулей, `None`, совпадение ID и нативных полей.
-- `tests/fiverr/test_database.py` — Fiverr: версии сущностей не теряют прежние наблюдения; новая версия только при изменении (общее устройство баз `results.py`, issue #123).
+- `tests/fiverr/test_database.py` — Fiverr: версии сущностей не теряют прежние наблюдения; новая версия только при изменении (общее устройство баз `storage/records.py`, issue #123).
 - `tests/upwork/test_database.py` — Upwork: заказы по id сайта, версии только при изменении (прежний сборщик Upwork с очередью Store удалён 07.12.2026, ADR-0011).

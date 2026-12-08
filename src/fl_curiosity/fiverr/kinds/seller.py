@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from ...model import ParseError
-from ...results import Ref, Seen, flag, saving, unmapped
+from ...storage import Ref, Seen, flag, saving, unmapped
 from ..parsing.page import _decode
 from ...kind import Kind
 from ..urls import gig_url, public_url, seller_reviews_url, seller_url
@@ -103,7 +103,7 @@ def moment(value):
 
 
 # Profile fields that have a column or a list of their own; the rest is named in unmapped_field
-# (results.unmapped) for a parser fix, never kept as JSON (issue #141).
+# (storage.unmapped) for a parser fix, never kept as JSON (issue #141).
 KNOWN = {
     "user",
     "description",

@@ -1,4 +1,4 @@
--- Freelancehunt result database (freelancehunt.sqlite). Layout: results.py; meaning of every
+-- Freelancehunt result database (freelancehunt.sqlite). Layout: storage/records.py; meaning of every
 -- column below. Money is integer cents (kopiykas, groszy ...) with its ISO currency code;
 -- times are ISO 8601 UTC text, dates YYYY-MM-DD. NULL means the page did not say; 0 is a real
 -- zero. Read the *_current views for the latest state: one row per id.

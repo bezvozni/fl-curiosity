@@ -12,7 +12,7 @@ from bs4 import BeautifulSoup
 
 from ...kind import Kind
 from ...model import ParseError, Record
-from ...results import Ref, Seen, flag, saving, unmapped
+from ...storage import Ref, Seen, flag, saving, unmapped
 from ..countries import country_code
 from ..fields import FIELD_VERSION, contract_terms, parse_dom_detail
 from ..nuxt import state, timestamp

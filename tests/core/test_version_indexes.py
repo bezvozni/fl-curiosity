@@ -6,7 +6,7 @@ import sqlite3
 import tempfile
 import unittest
 
-from fl_curiosity import results
+from fl_curiosity import storage
 from tests.paths import REPO_ROOT
 
 PLATFORMS = ("fiverr", "upwork", "freelancehunt")
@@ -23,7 +23,7 @@ class VersionIndexes(unittest.TestCase):
     def check(self, database):
         db = sqlite3.connect(database)
         try:
-            schema = results.Schema(db)
+            schema = storage.Schema(db)
             versions = 0
             for name, table in schema.tables.items():
                 if name + "_version" not in schema.tables or not schema.is_entity(name):
@@ -31,11 +31,11 @@ class VersionIndexes(unittest.TestCase):
                 versions += 1
                 for columns in ((table.key[0], "observed_at"), ("observed_at",)):
                     self.assertTrue(
-                        results.has_index(db, name + "_version", columns),
+                        storage.database.has_index(db, name + "_version", columns),
                         f"{name}_version has no index on {columns}",
                     )
             self.assertGreater(versions, 0)
-            self.assertEqual(results.LAYOUT, db.execute("PRAGMA user_version").fetchone()[0])
+            self.assertEqual(storage.LAYOUT, db.execute("PRAGMA user_version").fetchone()[0])
         finally:
             db.close()
 

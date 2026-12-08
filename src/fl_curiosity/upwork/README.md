@@ -9,11 +9,11 @@
 | Серверное состояние страницы (`__NUXT_DATA__`) без исполнения JS, проверка времени | `nuxt.py` |
 | Правила URL: id заказа, стартовые адреса | `urls.py` |
 | Адаптер сайта: как просить у шлюза страницы Upwork (хосты, приватный заказ) | `fetch.py` ([ADR-0010](../docs/adr/0010-site-adapters.md)) |
-| Сбор всего Upwork: свежая выдача, страницы заказов, разделы поиска | `collect.py` на общем сборщике `../collector.py` и базе `../results.py` |
+| Сбор всего Upwork: свежая выдача, страницы заказов, разделы поиска | `collect.py` на общем сборщике `../collector.py` и базе `../storage/` |
 
 ## База и сбор (07.12.2026, [ADR-0011](../docs/adr/0011-one-results-layout.md))
 
-Одна база `D:/coding-agents/earnings/upwork.sqlite` (`paths.UPWORK_DB`) в общем устройстве `../results.py`, как у Fiverr: результаты и очередь вместе. Прежние `upwork-orders.sqlite` (очередь `Store`, 36 ГБ), `upwork-v2.sqlite`, `upwork-project-details.sqlite` код не читает; их можно удалить.
+Одна база `D:/coding-agents/earnings/upwork.sqlite` (`paths.UPWORK_DB`) в общем устройстве `../storage/`, как у Fiverr: результаты и очередь вместе. Прежние `upwork-orders.sqlite` (очередь `Store`, 36 ГБ), `upwork-v2.sqlite`, `upwork-project-details.sqlite` код не читает; их можно удалить.
 
 Таблицы с колонками ([ADR-0012](../docs/adr/0012-relational-results.md)). Схема и смысл каждой колонки описаны в `db/schema.sql`:
 - `job` и `job_version`: страница заказа по id Upwork (`~0…` из URL). Колонки: условия, бюджет в центах, уровень, категория, активность (отклики, интервью, приглашения), сведения о клиенте и требования. Новая версия пишется только при изменении; страница заказа читается один раз, так что обычно версия одна. Закрытый или приватный заказ — версия с `availability` `no_longer_available` или `private`, прежние версии остаются.
@@ -37,7 +37,7 @@ FROM job_current WHERE availability = 'available' ORDER BY published_at DESC;
 | `kinds/search.py` | выдача поиска: карточки (HTML и серверное состояние), следующая страница, разделы (`splits`) поиска, который сайт обрывает раньше своего total |
 | `kinds/job.py` | страница заказа: JSON-LD, видимый текст, серверные подробности; закрытый и приватный заказ |
 | `kinds/__init__.py`, `../kind.py` | реестр `ENTITIES` и общий контракт `Kind`; образцы — `tests/fixtures/upwork/samples/` |
-| `db/schema.sql`, `db/core.py` | таблицы Upwork с комментарием к каждой колонке; запись, версии и очередь — общие в `../results.py` |
+| `db/schema.sql`, `db/core.py` | таблицы Upwork с комментарием к каждой колонке; запись, версии и очередь — общие в `../storage/` |
 | `collect.py` | правила Upwork для общего сборщика: порядок, обновление, что за чем идёт |
 
 Правила сбора (`collect.py`):

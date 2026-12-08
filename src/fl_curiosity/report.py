@@ -81,7 +81,7 @@ def growth(db, since):
 
 
 def layout_growth(db, since, tables):
-    """The shared layout (results.py): new entities and new versions per entity table."""
+    """The shared layout (storage): new entities and new versions per entity table."""
     added = {}
     for table in sorted(tables):
         columns = {row[1] for row in db.execute(f'PRAGMA table_info("{table}")')}
@@ -165,7 +165,7 @@ def collector(name, config, now):
         media=result.get("media"),
         troubles=result.get("troubles"),
     )
-    # integrity.json: the collector's last check of the whole database (integrity.py).
+    # integrity.json: the collector's last check of the whole database (storage/integrity.py).
     checked = load(state / "integrity.json")
     if checked:
         status.update(

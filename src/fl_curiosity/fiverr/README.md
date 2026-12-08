@@ -1,6 +1,6 @@
 # Fiverr
 
-Одна база (Ars, 06.12.2026): `D:/coding-agents/earnings/fiverr.sqlite` хранит и результаты, и очередь сборщика, и список скачанных медиа; сами файлы — рядом с базами, в `downloads/fiverr/`. Устройство базы общее для всех площадок (`../results.py`, [ADR-0011](../docs/adr/0011-one-results-layout.md), 07.12.2026). Прежние базы (`queue.sqlite`, v6 `fiverr-catalogue.sqlite`, `fiverr-v7.sqlite`) код не читает; их можно удалить.
+Одна база (Ars, 06.12.2026): `D:/coding-agents/earnings/fiverr.sqlite` хранит и результаты, и очередь сборщика, и список скачанных медиа; сами файлы — рядом с базами, в `downloads/fiverr/`. Устройство базы общее для всех площадок (`../storage/`, [ADR-0011](../docs/adr/0011-one-results-layout.md), 07.12.2026). Прежние базы (`queue.sqlite`, v6 `fiverr-catalogue.sqlite`, `fiverr-v7.sqlite`) код не читает; их можно удалить.
 
 ## Карта файлов (ADR-0006: удобно править)
 
@@ -9,14 +9,14 @@
 | `../runs/fiverr_collect.py` → `collect.py` | сборщик: очередь `queue` в базе, работники страниц и медиа, разбор и сохранение через `kinds/`, отладочные файлы сбоев в `incidents/`, пульс `status.json`; сети не знает |
 | `kinds/<сущность>.py` | всё об одной сущности Fiverr: URL-признак её страницы, разбор, `records` — что страница видела (сущности и связи, без SQL), к каким сущностям ведёт, полнота. Сущности: `directory` (справочник категорий), `category` (счётчики фильтров категории), `listing` (выдачи и ранги по группам фильтров), `gig`, `seller`, `reviews` (все отзывы продавца по страницам), `portfolio`. Что пишет каждая — в [карте сущностей Fiverr](../entity-map/fiverr.md) |
 | `kinds/__init__.py`, `../kind.py` | реестр сущностей `ENTITIES` и общий контракт строки `Kind`; образцы страниц — `tests/fixtures/fiverr/samples/` (`../samples.py`) |
-| `db/schema.sql`, `db/core.py` | таблицы Fiverr с комментарием к каждой колонке и `saving(records)`; запись, версии, очередь и файлы — общие в `../results.py` |
+| `db/schema.sql`, `db/core.py` | таблицы Fiverr с комментарием к каждой колонке и `saving(records)`; запись, версии, очередь и файлы — общие в `../storage/` |
 | `fetch.py` | адаптер сайта ([ADR-0010](../docs/adr/0010-site-adapters.md)): `get(url)` — страница через шлюз, `media(url)` — файл CDN кусками по 8 МБ (`Range`): сеть, паузы, защиту и CAPTCHA делает шлюз |
 | `parsing/page.py`, `parsing/portfolio.py` | общий декодер perseus JSON и модели гига, выдачи и портфолио (одни на все сущности) |
 | `parser.py`, `urls.py` | канонический `parse()` (ADR-0002); все URL-правила |
 
 ## База
 
-Таблицы с колонками ([ADR-0012](../docs/adr/0012-relational-results.md)). Схема и смысл каждой колонки описаны в `db/schema.sql`, а общая запись — в `../results.py`. Деньги хранятся в центах, время в ISO UTC, `NULL` значит «страница не сказала».
+Таблицы с колонками ([ADR-0012](../docs/adr/0012-relational-results.md)). Схема и смысл каждой колонки описаны в `db/schema.sql`, а общая запись — в `../storage/`. Деньги хранятся в центах, время в ISO UTC, `NULL` значит «страница не сказала».
 
 | Сущность | Таблицы | Списки версии |
 |---|---|---|

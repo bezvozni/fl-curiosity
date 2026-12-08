@@ -195,7 +195,7 @@ class Work:
         self.error = None
 
     def saved(self, counts):
-        """The page was saved; counts as results.write gives them (seen, new, versions)."""
+        """The page was saved; counts as storage.write gives them (seen, new, versions)."""
         versions = int(counts.get("versions") or 0)
         new = int(counts.get("new") or 0)
         self.span.set_attribute("parser.records", int(counts.get("seen") or 0))

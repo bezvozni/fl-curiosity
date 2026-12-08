@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 from ...kind import Kind
 from ...model import ParseError
-from ...results import Ref, Seen, flag, saving
+from ...storage import Ref, Seen, flag, saving
 from ..fields import cents, utc
 from ..urls import feed_page, profile, project_url
 

@@ -10,7 +10,7 @@ Nothing of the directory itself is saved.
 
 from urllib.parse import urlencode, urlsplit
 
-from ...results import saving
+from ...storage import saving
 from ...kind import Kind
 from ..parsing.page import parse as parse_page
 from ..urls import page_url

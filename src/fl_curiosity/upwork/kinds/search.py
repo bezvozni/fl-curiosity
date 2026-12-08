@@ -14,7 +14,7 @@ from bs4 import BeautifulSoup
 
 from ...kind import Kind
 from ...model import ParseError, Record
-from ...results import Seen, saving
+from ...storage import Seen, saving
 from ..fields import FIELD_VERSION, contract_terms, parse_dom_card
 from ..nuxt import state, timestamp
 from ..urls import BASE, DOMAINS, job_link

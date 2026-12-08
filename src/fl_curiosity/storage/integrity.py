@@ -20,7 +20,7 @@ entity's, columns no row ever filled (a parser that lost a field), fields withou
 (unmapped_field) and pages given up or retrying in the queue. The collector writes it to
 ``integrity.json`` beside status.json (collector.INTEGRITY_SECONDS); by hand:
 
-    python -X utf8 -B run.py --module fl_curiosity.integrity --platform fiverr
+    python -X utf8 -B run.py integrity --platform fiverr
 """
 
 import argparse
@@ -329,18 +329,18 @@ def text(result):
 
 def platform(name):
     """(database, rules, checks) of a platform by name."""
-    from . import paths
+    from .. import paths
 
     if name == "fiverr":
-        from .fiverr.db import rules as module
+        from ..fiverr.db import rules as module
 
         return paths.FIVERR_DB, module.RULES, module.CHECKS
     if name == "upwork":
-        from .upwork.db import rules as module
+        from ..upwork.db import rules as module
 
         return paths.UPWORK_DB, module.RULES, module.CHECKS
     if name == "freelancehunt":
-        from .freelancehunt.db import rules as module
+        from ..freelancehunt.db import rules as module
 
         return paths.FREELANCEHUNT_DB, module.RULES, module.CHECKS
     raise ValueError(f"unknown platform: {name}")

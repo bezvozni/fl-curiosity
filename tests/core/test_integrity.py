@@ -6,9 +6,10 @@ import sqlite3
 import tempfile
 import unittest
 
-from fl_curiosity import collector, integrity, report, results
-from fl_curiosity.integrity import Check, Rule
-from fl_curiosity.results import Seen, transaction
+from fl_curiosity import collector, report, storage
+from fl_curiosity.storage import integrity
+from fl_curiosity.storage.integrity import Check, Rule
+from fl_curiosity.storage import Seen, transaction
 from tests.upwork.test_database import JOB, SEARCH, FakeUpwork, job_body, search_body
 from fl_curiosity.upwork import collect
 from fl_curiosity.upwork.db import rules as upwork_rules
@@ -43,11 +44,11 @@ class RuleTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
         self.database = self.folder / "items.sqlite"
-        results.prepare(self.database, SCHEMA, RULES)
+        storage.prepare(self.database, SCHEMA, RULES)
 
     def save(self, *items):
         with transaction(self.database) as db:
-            return results.write(db, items, AT)
+            return storage.write(db, items, AT)
 
     def rows(self, query):
         db = sqlite3.connect(self.database)
@@ -70,7 +71,7 @@ class RuleTests(unittest.TestCase):
         self.assertEqual([(1,), (5,)], self.rows("SELECT item_id FROM item ORDER BY item_id"))
 
     def test_a_start_replaces_the_rules_without_a_new_layout(self):
-        results.prepare(self.database, SCHEMA, RULES[:1])
+        storage.prepare(self.database, SCHEMA, RULES[:1])
         self.save(Seen("item", 1, {"title": "One", "rating": 9}))
         names = {
             name for (name,) in self.rows("SELECT name FROM sqlite_master WHERE type='trigger'")
@@ -79,7 +80,7 @@ class RuleTests(unittest.TestCase):
             {"rule_item_version_title_insert", "rule_item_version_title_update"}, names
         )
         # The row written while the rule was off is what the report shows.
-        results.prepare(self.database, SCHEMA, RULES)
+        storage.prepare(self.database, SCHEMA, RULES)
         found = by_name(integrity.report(self.database, RULES))
         self.assertEqual(1, found["rule:item_version.rating"]["count"])
         self.assertEqual("broken", found["rule:item_version.rating"]["kind"])

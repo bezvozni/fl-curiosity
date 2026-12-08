@@ -36,11 +36,11 @@ RESULTS_DIR = Path(
     os.environ.get("FL_CURIOSITY_RESULTS_DIR")
     or (DATA_DIR if instance.is_test() else earnings_root())
 ).resolve()
-# Freelancehunt: the one database in the shared layout of results.py (freelancehunt/collect.py).
+# Freelancehunt: the one database in the shared layout of storage (freelancehunt/collect.py).
 FREELANCEHUNT_DB = RESULTS_DIR / "freelancehunt.sqlite"
-# Upwork: the one database in the shared layout of results.py, with its queue (upwork/collect.py).
+# Upwork: the one database in the shared layout of storage, with its queue (upwork/collect.py).
 UPWORK_DB = RESULTS_DIR / "upwork.sqlite"
-# Fiverr: the one database in the shared layout of results.py (tables, files, queue).
+# Fiverr: the one database in the shared layout of storage (tables, files, queue).
 FIVERR_DB = RESULTS_DIR / "fiverr.sqlite"
 # Downloaded files beside the databases, one folder per platform (Ars, 2026-12-06; issue #101).
 DOWNLOADS_DIR = RESULTS_DIR / "downloads"

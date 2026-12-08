@@ -9,7 +9,7 @@ import json
 
 from ...kind import Kind
 from ...model import ParseError
-from ...results import Seen, flag, saving
+from ...storage import Seen, flag, saving
 from ..fields import cents, utc
 from ..urls import reviews_page, reviews_url
 
