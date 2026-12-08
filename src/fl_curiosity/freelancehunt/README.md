@@ -1,28 +1,24 @@
 # Freelancehunt
 
-Сбор в одну реляционную базу `freelancehunt.sqlite` в корне заработка общим сборщиком
-`collection/collector.py` ([ADR-0013](../docs/adr/0013-freelancehunt-on-the-shared-collector.md)).
-Устройство то же, что у Fiverr и Upwork ([ADR-0012](../docs/adr/0012-relational-results.md)):
-сущность = файл `kinds/`, таблица `X` по id сайта и версии строками в `X_version`.
+Collected into `freelancehunt.sqlite` by the shared collector
+([ADR-0013](../../../docs/adr/0013-freelancehunt-on-the-shared-collector.md)), with the same layout as
+Fiverr and Upwork ([ADR-0012](../../../docs/adr/0012-relational-results.md)).
 
-| Файл | Что делает |
+| File | What it does |
 |---|---|
-| `../runs/freelancehunt_collect.py`, `collect.py` | запуск; `Site`: виды, порядок, частота пересбора, какие файлы качать |
-| `kinds/feed.py` | лента API `v2/projects` (50 на страницу): проекты, навыки, теги, статусы |
-| `kinds/project.py` | страница проекта: просмотры, вложения, ставки (`bid`) |
-| `kinds/employer.py`, `kinds/freelancer.py` | профили: показатели, оценки, навыки, специализации, языки, работы |
-| `kinds/reviews.py` | отзывы профиля (JSON `dofetchreviews`, постранично) |
-| `kinds/work.py` | работа портфолио и её файлы (картинки, видео, ссылки YouTube) |
-| `fields.py`, `urls.py` | разбор полей (деньги в центах + валюта, время UTC) и адреса |
-| `db/schema.sql`, `db/core.py` | схема с комментариями для SQL-агентов и запись |
-| `fetch.py` | адаптер сайта: заголовки XHR для отзывов, проверка хоста, файлы по 8 МБ |
+| `collect.py` | `Site`: kinds, order, refresh times, which files to download |
+| `kinds/feed.py` | the `v2/projects` API feed (50 per page): projects, skills, tags, statuses |
+| `kinds/project.py` | a project page: views, attachments, bids |
+| `kinds/employer.py`, `kinds/freelancer.py` | profiles: figures, grades, skills, specialisations, languages, works |
+| `kinds/reviews.py` | a profile's reviews (the `dofetchreviews` JSON, page by page) |
+| `kinds/work.py` | a portfolio work and its files (images, video, YouTube links) |
+| `fields.py`, `urls.py` | field parsing (money in cents with a currency, UTC times) and addresses |
+| `db/schema.sql`, `db/core.py`, `db/rules.py` | the schema, commented for SQL agents; integrity rules |
+| `fetch.py` | the site adapter: XHR headers for reviews, host checks, files in 8 MB ranges |
 
-Пересбор: страница 1 ленты — раз в минуту, остальные — раз в час; открытый проект — раз в 6 ч,
-закрытый — никогда; профили и отзывы — раз в неделю; работы — раз в месяц.
-Файлы вложений и портфолио — в `downloads/freelancehunt/` рядом с базами.
+Refresh: feed page 1 every minute, other pages hourly; an open project every 6 h, a closed one
+never; profiles and reviews weekly; works monthly. Attachment and portfolio files go to
+`downloads/freelancehunt/`.
 
-Неполнота честная: гостю видны не все ставки (`project_page_version.bids_shown` против
-`bids_count`), YouTube не скачивается (ссылка остаётся в `work_media`).
-
-Образцы реальных страниц — `../tests/fixtures/freelancehunt/samples/`, проверки —
-`../tests/freelancehunt/test_collect.py`, карта сущностей — `../entity-map/freelancehunt.md`.
+Incompleteness is explicit: a guest does not see every bid (`project_page_version.bids_shown`
+against `bids_count`), YouTube videos are not downloaded (their links stay in `work_media`).

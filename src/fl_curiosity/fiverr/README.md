@@ -1,32 +1,39 @@
 # Fiverr
 
-Одна база (Ars, 06.12.2026): `D:/coding-agents/earnings/fiverr.sqlite` хранит и результаты, и очередь сборщика, и список скачанных медиа; сами файлы — рядом с базами, в `downloads/fiverr/`. Устройство базы общее для всех площадок (`../storage/`, [ADR-0011](../docs/adr/0011-one-results-layout.md), 07.12.2026). Прежние базы (`queue.sqlite`, v6 `fiverr-catalogue.sqlite`, `fiverr-v7.sqlite`) код не читает; их можно удалить.
+One database, `fiverr.sqlite` in the results folder, holds the results, the collector's queue and
+the list of downloaded media; the files themselves go to `downloads/fiverr/` beside it. The layout
+is shared by every site ([`../storage/`](../storage/__init__.py),
+[ADR-0011](../../../docs/adr/0011-one-results-layout.md)).
 
-## Карта файлов (ADR-0006: удобно править)
+## Files
 
-| Где | Что |
+| Where | What |
 |---|---|
-| `../runs/fiverr_collect.py` → `collect.py` | сборщик: очередь `queue` в базе, работники страниц и медиа, разбор и сохранение через `kinds/`, отладочные файлы сбоев в `incidents/`, пульс `status.json`; сети не знает |
-| `kinds/<сущность>.py` | всё об одной сущности Fiverr: URL-признак её страницы, разбор, `records` — что страница видела (сущности и связи, без SQL), к каким сущностям ведёт, полнота. Сущности: `directory` (справочник категорий), `category` (счётчики фильтров категории), `listing` (выдачи и ранги по группам фильтров), `gig`, `seller`, `reviews` (все отзывы продавца по страницам), `portfolio`. Что пишет каждая — в [карте сущностей Fiverr](../entity-map/fiverr.md) |
-| `kinds/__init__.py`, `../kind.py` | реестр сущностей `ENTITIES` и общий контракт строки `Kind`; образцы страниц — `tests/fixtures/fiverr/samples/` (`../samples.py`) |
-| `db/schema.sql`, `db/core.py` | таблицы Fiverr с комментарием к каждой колонке и `saving(records)`; запись, версии, очередь и файлы — общие в `../storage/` |
-| `fetch.py` | адаптер сайта ([ADR-0010](../docs/adr/0010-site-adapters.md)): `get(url)` — страница через шлюз, `media(url)` — файл CDN кусками по 8 МБ (`Range`): сеть, паузы, защиту и CAPTCHA делает шлюз |
-| `parsing/page.py`, `parsing/portfolio.py` | общий декодер perseus JSON и модели гига, выдачи и портфолио (одни на все сущности) |
-| `parser.py`, `urls.py` | канонический `parse()` (ADR-0002); все URL-правила |
+| `collect.py` | Fiverr's rules for the shared collector: seeds, order of kinds, refresh times, what leads where, which media to download |
+| `kinds/<kind>.py` | one page kind: its URL test, parsing, `records` (what the page saw, without SQL), the pages it leads to, completeness. Kinds: `directory` (the category directory), `category` (a category's filter counts), `listing` (listing pages and ranks per filter group), `gig`, `seller`, `reviews` (all of a seller's reviews, page by page), `portfolio`. What each writes: [entity map](../../../entity-map/fiverr.md) |
+| `kinds/__init__.py` | the registry `ENTITIES`; the contract is [`../collection/kind.py`](../collection/kind.py); samples in `tests/fixtures/fiverr/samples/` |
+| `db/schema.sql`, `db/core.py`, `db/rules.py` | Fiverr's tables with a comment on every column; integrity rules and completeness checks |
+| `fetch.py` | the site adapter ([ADR-0010](../../../docs/adr/0010-site-adapters.md)): `get(url)` is a page through the gateway, `media(url)` a CDN file in 8 MB ranges |
+| `parsing/page.py`, `parsing/portfolio.py` | the shared decoder of Fiverr's embedded JSON and the gig, listing and portfolio models |
+| `parser.py`, `urls.py` | the legacy `parse(body, url, kind)` entry point (ADR-0002); every URL rule |
 
-## База
+## Database
 
-Таблицы с колонками ([ADR-0012](../docs/adr/0012-relational-results.md)). Схема и смысл каждой колонки описаны в `db/schema.sql`, а общая запись — в `../storage/`. Деньги хранятся в центах, время в ISO UTC, `NULL` значит «страница не сказала».
+Every fact has a typed column ([ADR-0012](../../../docs/adr/0012-relational-results.md)); the meaning
+of each column is in `db/schema.sql`. Money is in cents, times are ISO 8601 UTC, `NULL` means the
+page did not say.
 
-| Сущность | Таблицы | Списки версии |
+| Entity | Tables | Lists of a version |
 |---|---|---|
-| продавец | `seller` (username), `seller_version` | `seller_language`, `seller_skill`, `seller_certification`, `seller_education`, `seller_work_experience`, `seller_gig` |
-| гиг | `gig` (gig_id), `gig_version` | `gig_package`, `gig_package_feature`, `gig_tag`, `gig_faq`, `gig_attribute`, `gig_media` |
-| отзыв | `review` (id отзыва), `review_version` | — |
-| проект портфолио | `portfolio_project` (id проекта), `portfolio_project_version` | `portfolio_item`, `portfolio_industry` |
-| страница выдачи | `listing_page` (адрес с фильтрами и номером), `listing_page_version` | `listing_page_gig` (ранг, гиг) |
+| seller | `seller` (username), `seller_version` | `seller_language`, `seller_skill`, `seller_certification`, `seller_education`, `seller_work_experience`, `seller_gig` |
+| gig | `gig` (gig_id), `gig_version` | `gig_package`, `gig_package_feature`, `gig_tag`, `gig_faq`, `gig_attribute`, `gig_media` |
+| review | `review` (review id), `review_version` | — |
+| portfolio project | `portfolio_project` (project id), `portfolio_project_version` | `portfolio_item`, `portfolio_industry` |
+| listing page | `listing_page` (URL with filters and page number), `listing_page_version` | `listing_page_gig` (rank, gig) |
 
-Справочники: `category`, `subcategory`, `nested_subcategory` (номера уровней пересекаются, поэтому таблицы разные), `skill`, `tag`, `industry`. Отзывы пишет только API отзывов продавца, не страница гига. Ещё есть `files` (скачанные медиа, `downloads/fiverr/`) и `queue`. Новая версия пишется только при изменении содержимого, иначе сдвигается `last_seen_at`. `X_current` даёт одну строку на id с текущей версией:
+Lookups: `category`, `subcategory`, `nested_subcategory` (their ids overlap, so the tables are
+apart), `skill`, `tag`, `industry`. Reviews are written only from the seller reviews API, not from
+a gig page. `X_current` gives one row per id with its current version:
 
 ```sql
 SELECT g.gig_id, g.title, g.rating, g.ratings_count, g.min_price_cents, s.level, s.country_code
@@ -34,20 +41,30 @@ FROM gig_current g LEFT JOIN seller_current s ON s.username = g.seller_username
 WHERE g.subcategory_id = 99 ORDER BY g.ratings_count DESC;
 ```
 
-Сущность, известная только по id (гиг с карточки выдачи), есть в `X_current` с `version_id` NULL, пока не прочитана её страница. Миграций нет: новое устройство строится с нуля. Сырые страницы не храним (Ars, 05.12.2026): если чего-то не хватает, правим разбор на будущее.
+An entity known only by its id (a gig on a listing card) is in `X_current` with a NULL
+`version_id` until its own page is read.
 
-## Сборщик (`collect.py`)
+## Collector
 
-```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.runs.fiverr_collect --workers 4 --media-workers 2
+```bash
+fl-curiosity collect fiverr --workers 4 --media-workers 2
 ```
 
-Опции: `--db` (по умолчанию `fiverr.sqlite` в корне earnings), `--files` (медиа, по умолчанию `downloads/fiverr` рядом с базами), `--directory` (папка сборщика, по умолчанию `data/fiverr/collect`: `incidents/`, `status.json`), `--workers`, `--media-workers`, `--max-requests N` (проба: остановится после N запросов или когда делать нечего).
+Options: `--db`, `--files` (media, default `downloads/fiverr` beside the database), `--directory`
+(default `data/fiverr/collect`: `incidents/`, `status.json`), `--workers`, `--media-workers`,
+`--max-requests N` (a probe: stops after N requests or when idle).
 
-- Очередь `queue`: каждый URL один раз. `pending` ждёт `ready_at`; `done` снова берётся, когда наступит `ready_at` = время обновления из `REFRESH` (выдачи раз в сутки, справочник, гиги, продавцы и отзывы раз в неделю, портфолио раз в месяц, файл — никогда); `failed` — 404/410 сразу, а любая другая ошибка (переход на чужую страницу, незнакомая разметка, странный статус) — после последней паузы повторов; инцидент со ссылками, статусом и телом остаётся в `incidents/`. Ссылка на уже известную страницу её не сбрасывает, так что гиг ждёт своего обновления. Работник, взяв страницу, отодвигает её `ready_at` на 10 минут; больше ничего работников не разводит, а лишняя загрузка не даёт новой версии (Ars, 07.12.2026).
-- Начало — справочник `/categories`; `kinds/directory.py` ведёт к странице каждой категории (от `/categories/a/b`), а `kinds/category.py` по счётчикам самого сайта ставит в очередь только те из пяти фильтров продавца (`seller_language` uk/ru, `seller_location` UA/RU/BY) с двумя сортировками (`rating`, `new`), где есть гиги. Выдача ведёт к следующей странице и гигам, гиг — к продавцу и портфолио, продавец — к своим гигам и отзывам (следующая страница отзывов — пока все отзывы страницы новые).
-- Сначала берутся страницы деталей (отзывы, портфолио, продавцы, гиги), потом выдачи. Медиа качают отдельные работники.
-- Медиа: из каждого слайда галереи гига, работы, видео-визитки продавца и проекта портфолио берётся один лучший вариант (`videoSrc`, `mediaUrl`, `media.original`, `src`, `media.medium`); адаптер скачивает файл кусками по 8 МБ, он ложится в `downloads/fiverr/<sha256>.<расширение>` и записывается в `files`. Куски — обычный `/v1/fetch` с заголовком `Range` (CDN `fiverr-res.cloudinary.com` — домен Fiverr в шлюзе).
-- Сбой — пауза `results.RETRY_PAUSES` (1 мин … сутки) и новая попытка (ADR-0008); тело ответа, заголовки и ошибка — в `incidents/<время>-<хеш>.json` + `.body.gz` (из него делается образец: `samples.py --from-incident`). Занятый шлюз (`503 pool_busy`, недоступен) попытку не тратит: задание ждёт 30 с.
+- Collection starts at `/categories`; `kinds/directory.py` leads to every category page, and
+  `kinds/category.py` queues — by the site's own counts — only those seller filters
+  (`seller_language` uk/ru, `seller_location` UA/RU/BY, two sorts `rating` and `new`) that have
+  gigs. A listing leads to its next page and its gigs, a gig to its seller and portfolio, a seller
+  to their gigs and reviews (the next reviews page while every review on the page is new).
+- Refresh: listings daily; directory, gigs, sellers and reviews weekly; portfolios monthly; files
+  never. Detail pages are taken before listings; media has its own workers.
+- Media: one best variant of each gallery slide, work sample, seller video and portfolio project
+  (`videoSrc`, `mediaUrl`, `media.original`, `src`, `media.medium`), downloaded in 8 MB `Range`
+  requests to `downloads/fiverr/<sha256>.<ext>` and recorded in `files`.
 
-Новая страница: скопировать ближайший файл из `kinds/`, поменять разбор и `records`; новое поле — колонка в `db/schema.sql` и строка в `records`; URL-правило — в `urls.py`, строку — в `ENTITIES`. Изменился сайт: страница из `incidents/` → образец (`samples.py --from-incident`) → правка разбора → `samples.py --refresh`.
+A new page kind: copy the closest module in `kinds/`, change parsing and `records`, add the URL
+rule to `urls.py` and a line to `ENTITIES`. When the site changes: incident → sample
+(`samples --from-incident`) → parser fix → `samples --refresh`.
