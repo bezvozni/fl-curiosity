@@ -7,9 +7,10 @@ module in kinds/ returns what its page saw (``records(data)``) and results.savin
 from pathlib import Path
 
 from ... import results
+from .rules import RULES
 
 SCHEMA = (Path(__file__).with_name("schema.sql")).read_text(encoding="utf-8")
 
 
 def prepare(database):
-    results.prepare(database, SCHEMA)
+    results.prepare(database, SCHEMA, RULES)

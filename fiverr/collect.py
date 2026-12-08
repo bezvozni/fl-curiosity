@@ -29,6 +29,7 @@ from .. import collector
 from ..collector import DAY, HOUR, NEVER, Follow, Site, follow_leads
 from ..paths import FIVERR_DATA, FIVERR_DB, FIVERR_FILES
 from . import fetch, kinds
+from .db import rules
 from .db.core import prepare
 from .fetch import MEDIA_HOSTS
 from .kinds import category, directory
@@ -141,6 +142,7 @@ def site(page=fetch.get, media=fetch.media):
     return Site(
         name="fiverr",
         prepare=prepare,
+        integrity=rules,
         kinds=kinds,
         seeds=(DIRECTORY,),
         order=ORDER,

@@ -17,6 +17,8 @@ from fl_curiosity.fiverr.kinds import BY_KIND, kind_of
 from fl_curiosity.fiverr.kinds.listing import listing_key
 from fl_curiosity.tests.paths import REPO_ROOT
 
+AT = "2026-12-01T10:00:00Z"  # a review's created_at
+
 FIXTURES = REPO_ROOT / "tests" / "fixtures" / "fiverr"
 GIG = "https://www.fiverr.com/user173/do-professional-video-editing-or-whatever-you-want"
 GIG_BODY = (
@@ -67,8 +69,22 @@ class Database(unittest.TestCase):
         first = seller_reviews_url(134083684)
         page = {
             "reviews": [
-                {"id": "a1", "gig_id": 7, "username": "buyer", "value": 5, "comment": "Good"},
-                {"id": "a2", "gig_id": 8, "username": "other", "score": 4, "star_rating_id": "s2"},
+                {
+                    "id": "a1",
+                    "gig_id": 7,
+                    "username": "buyer",
+                    "value": 5,
+                    "comment": "Good",
+                    "created_at": AT,
+                },
+                {
+                    "id": "a2",
+                    "gig_id": 8,
+                    "username": "other",
+                    "score": 4,
+                    "star_rating_id": "s2",
+                    "created_at": AT,
+                },
                 {"id": "a3", "username": "no-gig", "value": 3},
             ],
             "has_next": True,

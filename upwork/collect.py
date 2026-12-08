@@ -21,6 +21,7 @@ from .. import collector
 from ..collector import DAY, NEVER, Follow, Site
 from ..paths import UPWORK_DATA, UPWORK_DB
 from . import fetch, kinds
+from .db import rules
 from .db.core import prepare
 from .kinds.head import SOURCE
 
@@ -60,6 +61,7 @@ def site(page=fetch.get):
     return Site(
         name="upwork",
         prepare=prepare,
+        integrity=rules,
         kinds=kinds,
         seeds=(SOURCE,),
         order=ORDER,

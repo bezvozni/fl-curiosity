@@ -35,7 +35,8 @@ URL-признак, чистый разбор, `records` (что страниц�
 | `model.py`, `<площадка>/parser.py` | канонический `parse(body, url, kind) -> Page` каждой площадки (ADR-0002) |
 | `samples.py` | образцы реальных страниц `tests/fixtures/<площадка>/samples/`; `--from-incident` делает образец из отчёта сбоя |
 | `telemetry.py` | трассы, метрики и логи OpenTelemetry ([MONITORING.md](MONITORING.md), [ADR-0014](docs/adr/0014-opentelemetry.md)) |
-| `report.py` | утренний отчёт: прирост за ночь, свежесть, причины остановки; без запросов |
+| `integrity.py`, `<площадка>/db/rules.py` | правильность и полнота данных: правила, без которых строка не пишется (страница становится сбоем), и отчёт по всей базе `integrity.json` |
+| `report.py` | утренний отчёт: прирост за ночь, свежесть, причины остановки, нарушения данных; без запросов |
 | `instance.py`, `paths.py` | основная или тестовая версия ([docs/main-and-test-versions.md](docs/main-and-test-versions.md)) и пути данных |
 | `stop.py` | остановка сборщика убийством дерева процессов |
 | `check.py`, `check_style.py`, `verify_recovery.py` | guards, Black, все офлайн-тесты |
@@ -52,6 +53,17 @@ CAPTCHA целиком задача шлюза ([ADR-0009](docs/adr/0009-captcha
 `FL_CURIOSITY_RESULTS_DIR`), а не в репозитории. Отчёты сбоев, пульс и служебные файлы — в
 `data/<площадка>/collect/`. Миграций нет: новое устройство базы строится с нуля.
 
+Правильность данных (Ars, 08.12.2026). Правила площадки (`<площадка>/db/rules.py`, `Rule`) —
+триггеры базы: строка, которая не может быть верной (открытый заказ без заголовка, оценка вне
+0..5, отрицательная цена), не пишется, вся страница откатывается и становится сбоем с телом в
+`incidents/` и повтором по общему правилу; сбор идёт дальше. Правила ставятся заново при каждом
+запуске, новое правило не требует нового устройства базы. Раз в 6 ч сборщик пишет
+`integrity.json` рядом с `status.json`: `broken` — база неверна (файл SQLite, ключи, строки
+против правил, версия чужой сущности); `gap` — чего-то не хватает (столбец, который никто не
+заполняет, поле без столбца `unmapped_field`, сданные и повторяемые страницы, проверки полноты
+площадки `Check`: отзывов меньше заявленного, заказ из выдачи без своей страницы). Утренний
+отчёт показывает и то, и другое.
+
 ## Команды
 
 Из корня earnings:
@@ -62,6 +74,7 @@ python -X utf8 -B fl-curiosity/run.py collect upwork
 python -X utf8 -B fl-curiosity/run.py collect freelancehunt
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.stop upwork      # остановка
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.runs.morning_report --hours 12
+python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.integrity --platform fiverr   # проверка базы
 ```
 
 Опции сборщика — `--help` (`--db`, `--directory`, `--workers`, `--max-requests N` для пробы;

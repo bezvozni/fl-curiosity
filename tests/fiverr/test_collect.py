@@ -19,6 +19,8 @@ from fl_curiosity.results import IN_WORK, RETRY_PAUSES
 from fl_curiosity.tests.paths import REPO_ROOT
 from fl_curiosity.gateway import GatewayBusy, HTTPFailure, Response
 
+AT = "2026-12-01T10:00:00Z"  # a review's created_at
+
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
 CATEGORY = "https://www.fiverr.com/categories/programming-tech/website-development?page=1"
 GIG = "https://www.fiverr.com/user173/do-professional-video-editing-or-whatever-you-want"
@@ -130,7 +132,15 @@ class CollectTest(Database):
         # walk stops at the first known review, so a new review does not re-walk the seller.
         def page(ids, more):
             reviews = [
-                {"id": i, "gig_id": 7, "username": "b", "value": 5, "comment": "ok"} for i in ids
+                {
+                    "id": i,
+                    "gig_id": 7,
+                    "username": "b",
+                    "value": 5,
+                    "comment": "ok",
+                    "created_at": AT,
+                }
+                for i in ids
             ]
             return json.dumps({"reviews": reviews, "has_next": more}).encode()
 

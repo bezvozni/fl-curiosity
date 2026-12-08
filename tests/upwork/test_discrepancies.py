@@ -8,7 +8,21 @@ from fl_curiosity.upwork.db import core
 from fl_curiosity.results import Seen
 from fl_curiosity.upwork.discrepancies import discrepancies, render_html
 
-PAGE = {"availability": "available", "url": "https://www.upwork.com/jobs/~1"}
+
+def page(job_id, **fields):
+    """A job page's row with what an open job always has (upwork/db/rules.py)."""
+    return {
+        "availability": "available",
+        "url": "https://www.upwork.com/jobs/" + job_id,
+        "title": "Job",
+        "description": "Text",
+        "posted_at": "2026-12-06T00:00:00Z",
+        **fields,
+    }
+
+
+def card(**fields):
+    return {"title": "Job", **fields}
 
 
 class DiscrepancyTests(unittest.TestCase):
@@ -17,11 +31,11 @@ class DiscrepancyTests(unittest.TestCase):
         self.database = Path(self.tmp.name) / "upwork.sqlite"
         core.prepare(self.database)
         self.save(
-            Seen("job_card", "~1", {"contract_type": "fixed", "budget_cents": 5000}),
-            Seen("job", "~1", PAGE | {"contract_type": "fixed", "budget_cents": 15000}),
-            Seen("job_card", "~2", {"contract_type": "hourly", "hourly_min_cents": 1000}),
-            Seen("job", "~2", PAGE | {"contract_type": "hourly", "hourly_min_cents": 1000}),
-            Seen("job_card", "~3", {"contract_type": "fixed", "budget_cents": 100}),
+            Seen("job_card", "~1", card(contract_type="fixed", budget_cents=5000)),
+            Seen("job", "~1", page("~1", contract_type="fixed", budget_cents=15000)),
+            Seen("job_card", "~2", card(contract_type="hourly", hourly_min_cents=1000)),
+            Seen("job", "~2", page("~2", contract_type="hourly", hourly_min_cents=1000)),
+            Seen("job_card", "~3", card(contract_type="fixed", budget_cents=100)),
         )
         self.addCleanup(self.tmp.cleanup)
 
@@ -42,7 +56,7 @@ class DiscrepancyTests(unittest.TestCase):
         self.assertEqual(rows[0]["differences"]["budget_cents"], (5000, 15000))
 
     def test_current_page_wins(self):
-        self.save(Seen("job", "~1", PAGE | {"contract_type": "fixed", "budget_cents": 5000}))
+        self.save(Seen("job", "~1", page("~1", contract_type="fixed", budget_cents=5000)))
         db = self.open_readonly()
         try:
             rows = discrepancies(db)

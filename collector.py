@@ -11,6 +11,10 @@ What differs between platforms is a ``Site``: the seeds, the order of page kinds
 times, which pages a saved page leads to, and media. Workers are kept apart by nothing but
 the queue's ready_at (results.IN_WORK): a page fetched twice makes no new version.
 
+Data checks (integrity.py): the rules of a platform's database reject a row that cannot be
+right, so its page is an incident like any other; every INTEGRITY_SECONDS a read-only report
+of the whole database goes to integrity.json beside status.json (the morning report reads it).
+
 The collector recovers by itself (Ars, 2026-12-06): an error in a page is an incident and the
 next page; an error around the queue is an incident and a pause; a crash of the whole run is
 an incident and a restart. Stopping is killing the process (fl_curiosity.stop).
@@ -29,7 +33,7 @@ import time
 import traceback
 from typing import Callable
 
-from . import telemetry
+from . import integrity, telemetry
 from .artifacts import write_json
 from .gateway import GatewayBusy, HTTPFailure, is_binary, pause_left
 from .results import (
@@ -55,6 +59,8 @@ from .results import (
 IDLE_SLEEP_MAX = 60
 INCIDENTS = "incidents"
 STATUS = "status.json"
+INTEGRITY = "integrity.json"
+INTEGRITY_SECONDS = 6 * 3600
 HEARTBEAT_SECONDS = 30
 TROUBLE_PAUSE = 5  # after an error around the queue (a locked database ...)
 RESTART_PAUSE = 30  # after a crash of the whole run
@@ -114,6 +120,8 @@ class Site:
     # instead(kind_name, url) -> URLs queued, in the same transaction, when a page is given up
     # (not gone), so what the page would have led to is not lost with it.
     instead: Callable = None
+    # The platform's data checks: a module with RULES and CHECKS (<platform>/db/rules.py).
+    integrity: object = None
 
     def seed_urls(self):
         """The queue URLs of the seeds: the pages collection starts from, never given up."""
@@ -289,6 +297,8 @@ class Collector:
             threading.Thread(target=self.work, args=((MEDIA,),), name=f"media-{n}")
             for n in range(self.media_workers)
         ]
+        if self.site.integrity is not None and not until_idle:
+            threads.append(threading.Thread(target=self.check_data, name="integrity"))
         for thread in threads:
             thread.daemon = True
             thread.start()
@@ -318,6 +328,27 @@ class Collector:
             self.count("troubles")
             log.warning("%s heartbeat failed: %s", self.site.name, error)
             trouble(self.directory, "heartbeat", error)
+
+    def check_data(self):
+        """integrity.json every INTEGRITY_SECONDS: what is broken or missing in the database."""
+        while not self.stopping.is_set():
+            try:
+                result = integrity.report(
+                    self.database, self.site.integrity.RULES, self.site.integrity.CHECKS
+                )
+                write_json(self.directory / INTEGRITY, result)
+                found = [
+                    f"{item['name']} {item['count']}"
+                    for item in result["findings"]
+                    if item["kind"] == "broken" and item["count"] != 0
+                ]
+                if found:
+                    log.warning("%s data broken: %s", self.site.name, ", ".join(found))
+            except Exception as error:  # a check never stops collection
+                self.count("troubles")
+                log.warning("%s data check failed: %s", self.site.name, error)
+                trouble(self.directory, "integrity", error)
+            self.stopping.wait(INTEGRITY_SECONDS)
 
     def summary(self):
         with self.lock:

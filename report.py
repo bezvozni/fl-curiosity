@@ -165,6 +165,22 @@ def collector(name, config, now):
         media=result.get("media"),
         troubles=result.get("troubles"),
     )
+    # integrity.json: the collector's last check of the whole database (integrity.py).
+    checked = load(state / "integrity.json")
+    if checked:
+        status.update(
+            data_checked_at=checked.get("checked_at"),
+            data_broken={
+                item["name"]: item["count"]
+                for item in checked.get("findings", [])
+                if item.get("kind") == "broken" and item.get("count") != 0
+            },
+            data_gaps={
+                item["name"]: item["count"]
+                for item in checked.get("findings", [])
+                if item.get("kind") == "gap" and item.get("count")
+            },
+        )
     return status
 
 
@@ -177,6 +193,9 @@ def problems(name, section):
         found.append(f"нет пульса {round(run['heartbeat_seconds_ago'] / 60)} мин")
     if (run.get("tasks") or {}).get("failed"):
         found.append(f"{run['tasks']['failed']} страниц не разобраны или удалены на сайте")
+    if run.get("data_broken"):
+        broken = ", ".join(f"{name} {count}" for name, count in run["data_broken"].items())
+        found.append(f"данные нарушены: {broken} (integrity.json)")
     if run.get("troubles"):
         found.append(f"{run['troubles']} сбоев вокруг очереди (файлы в incidents/)")
     if name == "upwork":
@@ -221,12 +240,20 @@ def text(report):
     for name, section in report["platforms"].items():
         run = section["collector"]
         lines += ["", name.capitalize() + ": " + ("; ".join(section["problems"]) or "в порядке")]
-        details = {k: v for k, v in run.items() if v not in (None, False, {}, [])}
+        details = {
+            k: v
+            for k, v in run.items()
+            if v not in (None, False, {}, []) and k not in ("data_broken", "data_gaps")
+        }
         lines.append("  сборщик: " + ", ".join(f"{k}={v}" for k, v in details.items()))
         lines.append(
             "  прирост: "
             + (", ".join(f"{k} {v}" for k, v in section["growth"].items() if v) or "нет")
         )
+        if run.get("data_gaps"):
+            lines.append(
+                "  пробелы данных: " + ", ".join(f"{k} {v}" for k, v in run["data_gaps"].items())
+            )
         if section.get("coverage"):
             lines.append(
                 "  заказы: " + ", ".join(f"{k} {v}" for k, v in section["coverage"].items())

@@ -17,6 +17,7 @@ from .. import collector
 from ..collector import DAY, NEVER, Site
 from ..paths import FREELANCEHUNT_DATA, FREELANCEHUNT_DB, FREELANCEHUNT_FILES
 from . import fetch, kinds
+from .db import rules
 from .db.core import prepare
 from .kinds import work
 from .urls import FEED, canonical
@@ -65,6 +66,7 @@ def site(page=fetch.get, media=fetch.media):
     return Site(
         name="freelancehunt",
         prepare=prepare,
+        integrity=rules,
         kinds=kinds,
         seeds=(FEED,),
         order=ORDER,
