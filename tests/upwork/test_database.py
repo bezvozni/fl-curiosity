@@ -312,6 +312,11 @@ class UpworkCollectTests(unittest.TestCase):
         days = {"cards": [{"published_at": "2026-12-08T10:00:00Z"}]}
         days["cards"].append({"published_at": "2026-12-01T10:00:00+00:00"})
         self.assertEqual(collector.DAY, collect.refresh("head", days))
+        # An old job among fresh ones (issue #162): 10 jobs a minute apart and 3 from days
+        # before; the pause follows the fresh jobs, not the whole span.
+        mixed = page(range(10))
+        mixed["cards"] += [{"published_at": "2026-12-0%dT09:00:00Z" % d} for d in (5, 6, 7)]
+        self.assertEqual(360, collect.refresh("head", mixed))
         # One publication time or none tells no rate.
         self.assertEqual(collect.HEAD_POLL, collect.refresh("head", page([0])))
         self.assertEqual(collect.HEAD_POLL, collect.refresh("head", {"cards": [{}, {}]}))

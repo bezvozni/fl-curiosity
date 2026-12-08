@@ -22,6 +22,7 @@ One database (upwork.sqlite, layout of results.py) holds the jobs and the queue.
 """
 
 from datetime import datetime
+from statistics import median
 
 from .. import collector
 from ..collector import DAY, NEVER, Follow, Site
@@ -42,9 +43,11 @@ ORDER = ("head", "job", "search")
 def head_pause(data):
     """Seconds until the newest jobs page is read again: half the time its jobs took to appear.
 
-    A page of n jobs published over a span tells the rate of new jobs; after half that span
-    about half a page is new. Missed jobs are not the price of a long pause: the next pages are
-    read while their last card is new (follow).
+    A page of n jobs published one gap apart tells the rate of new jobs; after half the page's
+    gaps about half a page is new. The gap is the median one between neighbouring publication
+    times: the recency page sometimes carries a job published hours or days before the rest
+    (issue #162), and the whole span would stretch the pause to hours. Missed jobs are not the
+    price of a long pause: the next pages are read while their last card is new (follow).
     """
     times = []
     for card in data.get("cards", []):
@@ -52,8 +55,9 @@ def head_pause(data):
             times.append(datetime.fromisoformat(card["published_at"].replace("Z", "+00:00")))
     if len(times) < 2:
         return HEAD_POLL
-    span = (max(times) - min(times)).total_seconds()
-    return min(max(span / 2, HEAD_MIN), DAY)
+    times.sort()
+    gap = median((b - a).total_seconds() for a, b in zip(times, times[1:]))
+    return min(max(gap * (len(times) - 1) / 2, HEAD_MIN), DAY)
 
 
 def refresh(kind, data):
