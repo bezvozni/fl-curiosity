@@ -29,7 +29,6 @@ SEARCH_BODY = (
     FIXTURES / "scraperapi-probes" / "20260930T131310Z" / "response.sanitized.html"
 ).read_bytes()
 CATEGORY = "https://www.fiverr.com/categories/programming-tech/website-development?page=1"
-CATEGORY_BODY = (FIXTURES / "discovery" / "category.json").read_bytes()
 SELLER = "https://www.fiverr.com/user134"
 SELLER_BODY = (FIXTURES / "discovery" / "seller.json").read_bytes()
 
