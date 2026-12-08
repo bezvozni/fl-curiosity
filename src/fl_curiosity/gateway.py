@@ -22,8 +22,7 @@ are passed on. Every answer is one of three outcomes (gateway D-135, D-136):
 
 Protection is the gateway's too: a CAPTCHA or block page never comes as a page, so nothing here
 or in a parser looks for one. If one does come, that is a gateway bug to report, not to work
-around. Things the gateway cannot do yet are stubs here, each named STUB with what the gateway
-has to add (docs/gateway-requests.md); when the gateway has it, the stub goes.
+around (docs/gateway-contract.md).
 """
 
 import base64

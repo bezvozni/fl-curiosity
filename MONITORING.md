@@ -1,97 +1,84 @@
-# Телеметрия сборщиков: OpenTelemetry
+# Collector telemetry: OpenTelemetry
 
-С 07.12.2026 ([issue #139](https://github.com/bezvozni/fl-curiosity/issues/139),
-[ADR-0014](docs/adr/0014-opentelemetry.md)) сборщики Fiverr, Upwork и Freelancehunt шлют
-трассы, метрики и логи по стандарту OpenTelemetry. Правила взяты из общего навыка `telemetry`
-(`D:/coding-agents/telemetry/skills/telemetry`, `references/conventions.md`). Данные идут в
-общий стек на ПК: Alloy (`http://127.0.0.1:4318`), затем Tempo, Prometheus и Loki, смотреть в
-Grafana (`http://127.0.0.1:8890`). Прежняя самописная телеметрия удалена: `telemetry.observe`,
-`kit/track.py`, `state_snapshot`, события на каждый счётчик и `upwork/observations.py`.
+The Fiverr, Upwork and Freelancehunt collectors send traces, metrics and logs with OpenTelemetry
+([ADR-0014](docs/adr/0014-opentelemetry.md)). The code uses only the OpenTelemetry API
+([`telemetry.py`](src/fl_curiosity/telemetry.py)); the SDK, the OTLP export and the
+instrumentations (`threading`, `urllib`, `logging`) come from the `opentelemetry-instrument` wrapper.
+Without the wrapper, or with `OTEL_SDK_DISABLED=true`, every telemetry call does nothing and the
+collector works the same. If the backend is down only telemetry is lost: export runs in the SDK's
+background threads.
 
-## Запуск
+## Launch
 
-Код ставит отметки только через API OpenTelemetry (`telemetry.py`). SDK, отправку и
-автоинструментацию (`threading`, `urllib`, `logging`) включает обёртка запуска `opentelemetry-instrument`:
-
-```powershell
-$env:OTEL_SERVICE_NAME = "parser-fiverr"   # parser-upwork, parser-freelancehunt
-$env:OTEL_RESOURCE_ATTRIBUTES = "service.namespace=coding-agents,deployment.environment.name=prod,service.version=<коммит>"
-$env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318"
-$env:OTEL_EXPORTER_OTLP_PROTOCOL = "http/protobuf"
-$env:OTEL_BSP_SCHEDULE_DELAY = "200"       # трассы раз в 0,2 с: стек на том же ПК
-$env:OTEL_BLRP_SCHEDULE_DELAY = "200"      # логи раз в 0,2 с
-$env:OTEL_METRIC_EXPORT_INTERVAL = "1000"  # метрики раз в 1 с
-$env:OTEL_SEMCONV_STABILITY_OPT_IN = "http,database"
-$env:OTEL_EXPORTER_OTLP_TIMEOUT = "2"   # выключенный стек задерживает выход на секунды, а не на ~20 с
-<venv>\Scripts\opentelemetry-instrument.exe python -X utf8 -B run.py --module fl_curiosity.runs.fiverr_collect --workers 8 --media-workers 2
+```bash
+pip install -e ".[telemetry]"
+export OTEL_SERVICE_NAME=parser-fiverr          # parser-upwork, parser-freelancehunt
+export OTEL_RESOURCE_ATTRIBUTES="deployment.environment.name=prod,service.version=<commit>"
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+export OTEL_BSP_SCHEDULE_DELAY=200              # traces every 0.2 s
+export OTEL_BLRP_SCHEDULE_DELAY=200             # logs every 0.2 s
+export OTEL_METRIC_EXPORT_INTERVAL=1000         # metrics every second
+export OTEL_SEMCONV_STABILITY_OPT_IN=http,database
+export OTEL_EXPORTER_OTLP_TIMEOUT=2             # a stopped backend delays exit by seconds, not ~20 s
+opentelemetry-instrument fl-curiosity collect fiverr --workers 8 --media-workers 2
 ```
 
-Пакеты закреплены в `requirements-parsing.txt`. Логи в Loki отправляет `opentelemetry-instrumentation-logging`; старую переменную `OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED` не ставить: с ней пакет отключается и логи не уходят (проверено на ПК 07.12.2026, версии 0.67b1). Автозапуск на ПК
-(`headless/autostart/start-collectors.ps1`) запускает так все три сборщика. Тестовая версия
-ставит `deployment.environment.name=test`.
+Logs are sent by `opentelemetry-instrumentation-logging`; do not set the old
+`OTEL_PYTHON_LOGGING_AUTO_INSTRUMENTATION_ENABLED`, which disables it (version 0.67b1). A test
+version sets `deployment.environment.name=test`.
 
-Без обёртки или с `OTEL_SDK_DISABLED=true` каждый вызов в `telemetry.py` ничего не делает, и
-сборщик работает так же. Если стек выключен, теряется только телеметрия: экспорт идёт в
-фоновых потоках SDK и сбор не ждёт его.
+## Signals
 
-## Карта отметок
-
-| Место (файл:функция) | Что происходит | Сигнал | Имя | Атрибуты |
+| Where (file:function) | What happens | Signal | Name | Attributes |
 |---|---|---|---|---|
-| `collection/collector.py:Collector.one` | одна страница очереди от взятия до записи | span (корень трассы) | `collect page` (`collect file` для медиа) | `parser.platform`, `parser.task.kind`, `parser.task.attempt`, `url.full`; итог: `parser.outcome`, `parser.records`, `parser.records.new`, `parser.versions`, `parser.queued`, `parser.file.bytes`, `http.response.status_code`, `error.type`, при ожидании шлюза `parser.wait.reason`, `parser.wait.seconds`, `parser.gateway.error` |
-| `collection/collector.py:Collector.step` | взять страницу из очереди | span | `take task` | время взятия (пишется после, когда задание нашлось; пустой опрос трассы не даёт) |
-| `collection/collector.py:Collector.attempt` | запрос страницы через адаптер и шлюз | span | `fetch page` / `fetch file` | `http.response.status_code`; сбой — событие exception и ERROR; шлюз недоступен — без ERROR, только `parser.gateway.error` (код шлюза) |
-| `gateway.py:call` | POST в шлюз `/v1/fetch` | авто (urllib) | `POST` | ставит инструментация, с заголовком `traceparent` (шлюз продолжит трассу, когда сам будет слать OTel) |
-| `collection/collector.py:save` | разбор страницы видом из `kinds/` | span | `parse page` | ошибка разбора: исключение и статус ERROR |
-| `collection/collector.py:save` | запись в базу одной транзакцией | span | `save records` / `save file` | |
-| `collection/collector.py:Collector.step` | шлюз сказал «недоступен», ждут все работники | span | `wait gateway` | `parser.platform`, `parser.wait.reason=gateway_unavailable`, `parser.wait.seconds` |
-| `collection/collector.py:Collector.idle` | готовых страниц нет | span | `wait queue` | `parser.platform`, `parser.wait.reason=queue_empty`, `parser.wait.seconds` |
-| `telemetry.py:Work.end` | страница закончена | счётчик | `parser.tasks` | `parser.platform`, `parser.task.kind`, `parser.outcome`, `error.type` |
-| там же | её время, от взятия до конца | гистограмма | `parser.task.duration` (s; границы 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128) | `parser.platform`, `parser.task.kind`, `parser.outcome` |
-| `telemetry.py:Work.saved` | новые версии в базе | счётчик | `parser.records.saved` | `parser.platform`, `parser.task.kind` |
-| `telemetry.py:queue_sizes` | очередь (читается фоновым потоком раз в 15 с, только чтение; не при отправке: подсчёт занимал до 1,3 с и задерживал экспорт, #159) | наблюдаемый gauge | `parser.queue.size` | `parser.platform`, `parser.task.kind`, `parser.queue.status` (`pending` — ещё не собрана, `done` — собрана и ждёт обновления, `failed`, `gone`) |
-| `telemetry.py:queue_ready` | сколько страниц можно брать прямо сейчас (новые и подошедшие обновления/повторы) — настоящий хвост работы | наблюдаемый gauge | `parser.queue.ready` | `parser.platform`, `parser.task.kind` |
-| `telemetry.py:waiting` | ожидания работников | счётчик и гистограмма | `parser.waits`, `parser.wait.duration` (s) | `parser.platform`, `parser.wait.reason` |
-| `collection/collector.py:Collector.run` | сборщик запущен | лог INFO | | площадка, число работников, база |
-| `gateway.py:pause` | шлюз недоступен, начата общая пауза (одна строка на паузу) | лог WARNING | | код шлюза, секунды |
-| `collection/collector.py:Collector.failed` | страница брошена после последней попытки | лог WARNING | | площадка, вид, URL, ошибка |
-| `collection/collector.py:Collector.work` | ошибка вокруг очереди (база занята и т.п.) | лог ERROR | | площадка, ошибка |
-| `collection/collector.py:run_forever` | падение всего прогона и перезапуск, или все работники вышли | лог ERROR / WARNING | | площадка, пауза |
+| `collection/collector.py:Collector.one` | one queued page from taking to saving | span (trace root) | `collect page` (`collect file` for media) | `parser.platform`, `parser.task.kind`, `parser.task.attempt`, `url.full`; result: `parser.outcome`, `parser.records`, `parser.records.new`, `parser.versions`, `parser.queued`, `parser.file.bytes`, `http.response.status_code`, `error.type`; while the gateway is unavailable `parser.wait.reason`, `parser.wait.seconds`, `parser.gateway.error` |
+| `collection/collector.py:Collector.step` | take a page from the queue | span | `take task` | the time it took (written once a task is found; an empty poll makes no trace) |
+| `collection/collector.py:Collector.attempt` | fetch the page through the adapter and gateway | span | `fetch page` / `fetch file` | `http.response.status_code`; a failure is an exception event and ERROR; an unavailable gateway is not an ERROR, only `parser.gateway.error` |
+| `gateway.py:call` | POST to the gateway's `/v1/fetch` | automatic (urllib) | `POST` | set by the instrumentation, with a `traceparent` header |
+| `collection/pages.py:save` | parse the page with its kind | span | `parse page` | a parse error: exception and ERROR |
+| `collection/pages.py:save` | write to the database in one transaction | span | `save records` / `save file` | |
+| `collection/collector.py:Collector.step` | the gateway is unavailable, every worker waits | span | `wait gateway` | `parser.platform`, `parser.wait.reason=gateway_unavailable`, `parser.wait.seconds` |
+| `collection/collector.py:Collector.idle` | no ready pages | span | `wait queue` | `parser.platform`, `parser.wait.reason=queue_empty`, `parser.wait.seconds` |
+| `telemetry.py:Work.end` | a page is finished | counter | `parser.tasks` | `parser.platform`, `parser.task.kind`, `parser.outcome`, `error.type` |
+| same | its time from taking to the end | histogram | `parser.task.duration` (s; buckets 0.05 … 128) | `parser.platform`, `parser.task.kind`, `parser.outcome` |
+| `telemetry.py:Work.saved` | new versions in the database | counter | `parser.records.saved` | `parser.platform`, `parser.task.kind` |
+| `telemetry.py:queue_sizes` | the queue, read by a background thread every 15 s (read-only, not at export time) | observable gauge | `parser.queue.size` | `parser.platform`, `parser.task.kind`, `parser.queue.status` (`pending` not collected yet, `done` collected and waiting for its refresh, `failed`, `gone`) |
+| `telemetry.py:queue_ready` | pages a worker may take right now | observable gauge | `parser.queue.ready` | `parser.platform`, `parser.task.kind` |
+| `telemetry.py:waiting` | worker waits | counter and histogram | `parser.waits`, `parser.wait.duration` (s) | `parser.platform`, `parser.wait.reason` |
+| `collection/collector.py:Collector.run` | the collector started | log INFO | | site, workers, database |
+| `gateway.py:pause` | the gateway is unavailable, a shared pause starts (one line per pause) | log WARNING | | gateway code, seconds |
+| `collection/collector.py:Collector.failed` | a page is given up after its last attempt | log WARNING | | site, kind, URL, error |
+| `collection/collector.py:Collector.work` | an error around the queue (a locked database …) | log ERROR | | site, error |
+| `collection/collector.py:run_forever` | the run crashed and restarts, or every worker returned | log ERROR / WARNING | | site, pause |
 
-Имя трассировщика и метра — `fl_curiosity.collector`, логгер — `fl_curiosity`.
+The tracer and meter are `fl_curiosity.collector`; the logger is `fl_curiosity`.
 
-## Исход страницы (`parser.outcome`)
+## Page outcome (`parser.outcome`)
 
-| Значение | Когда | Статус span |
+| Value | When | Span status |
 |---|---|---|
-| `done` | страница сохранена, есть новое: новая сущность или новая версия | OK |
-| `unchanged` | страница сохранена, нового нет: содержимое совпало с последней версией (новое значение словаря, описано здесь) | OK |
-| `unavailable` | 404/410: страницы больше нет, в очереди `gone` | OK |
-| `postponed` | шлюз недоступен (`GatewayBusy`): до сайта ничего не дошло, попытка не потрачена, страница ждёт; `parser.wait.reason=gateway_unavailable`, код шлюза в `parser.gateway.error` (span) | OK, это ожидание, `error.type` нет |
-| `retry` | сбой, страница будет повторена после паузы (`error.type` — HTTP-статус сайта, иначе код шлюза, когда шлюз сдался на странице (`captcha_unsolved` и т.п.), иначе класс ошибки: `ParseError`, `ValueError`) | ERROR |
-| `failed` | сбой на последней попытке, страница брошена (`failed` в очереди), плюс лог WARNING | ERROR |
+| `done` | saved with something new: a new entity or a new version | OK |
+| `unchanged` | saved, nothing new: the content matched the last version | OK |
+| `unavailable` | 404/410: the page is gone (`gone` in the queue) | OK |
+| `postponed` | the gateway is unavailable (`GatewayBusy`): nothing reached the site, no attempt spent | OK |
+| `retry` | a failure; the page is retried after a pause. `error.type` is the site's HTTP status, else the gateway's code when it gave up on the page (`captcha_unsolved` …), else the error class (`ParseError`, `ValueError`) | ERROR |
+| `failed` | a failure on the last attempt; the page is given up (`failed` in the queue) with a WARNING log | ERROR |
 
-Подробности сбоя (тело ответа, заголовки, трассировка) по-прежнему пишутся в файл
-`incidents/` папки сборщика. В телеметрию тела и заголовки не попадают.
+Failure details (body, headers, traceback) are written to the collector's `incidents/` folder, never
+to telemetry.
 
-До 07.12.2026 (PR этой правки) ожидание шлюза считалось `retry` с `error.type=GatewayBusy`, ошибка
-шлюза без HTTP-статуса — `error.type=HTTPFailure`, а `parser.queue.size` не делился по видам.
+## Not sent
 
-## Что не передаётся
+Response bodies and HTML, headers, cookies, secrets, accumulated state and error lists. Page URLs
+are the sites' public addresses. Metric attributes are only site, kind, outcome, wait reason, queue
+status and a short error code.
 
-Тела ответов и HTML, заголовки, cookie, секреты, накопленное состояние и списки ошибок. URL
-страниц — публичные адреса сайтов. Атрибуты метрик — только площадка, вид, исход, причина
-ожидания, статус очереди и короткий код ошибки.
+## Heartbeat
 
-## Файл пульса
+`status.json` in the collector folder is not telemetry: the morning report reads its age.
 
-`status.json` в папке сборщика остаётся: утренний отчёт читает его возраст. Это не телеметрия.
+## Verification
 
-## Проверка
-
-- Офлайн: `tests/core/test_telemetry.py` (экспорт в память: имена и вложенность spans, исходы,
-  статус ERROR, метрики).
-- На ПК (шаг 8 навыка):
-  - Loki: `curl -sG http://127.0.0.1:3100/loki/api/v1/query_range --data-urlencode 'query={service_name="parser-fiverr"}' --data-urlencode limit=20`;
-  - Prometheus: `curl -sG http://127.0.0.1:9090/api/v1/query --data-urlencode 'query={job="coding-agents/parser-fiverr"}'`;
-  - трассы: Grafana, Traces Drilldown, сервис `parser-fiverr`.
+`tests/core/test_telemetry.py` exports to memory and checks span names and nesting, outcomes,
+ERROR status and metrics.
