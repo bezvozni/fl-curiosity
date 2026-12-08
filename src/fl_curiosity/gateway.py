@@ -71,6 +71,7 @@ class GatewayBusy(Exception):
         self.retry_after_seconds = retry_after if retry_after is not None else BUSY_PAUSE
         # True for a real 503 answer of the gateway, False when it did not answer at all.
         self.answered = answered
+        self.answer: dict | None = None  # the gateway's answer, when it gave one
 
 
 class HTTPFailure(RuntimeError):
@@ -98,7 +99,7 @@ class Response:
     url: str
     body: bytes
     headers: dict = field(default_factory=dict)
-    route: str = None
+    route: str | None = None
     # The key's session moved (after a 429, CAPTCHA or block): cookies and tokens of earlier
     # steps are gone, so a chain that depends on them starts again.
     replaced: bool = False

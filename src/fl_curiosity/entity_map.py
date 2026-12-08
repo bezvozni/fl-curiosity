@@ -34,7 +34,11 @@ def traced_records(platform, item):
 
     module = importlib.import_module(f"fl_curiosity.{platform}.kinds.{item.kind}")
     kinds = samples.registry(platform)
-    versions, names, refs, lists, leads = set(), set(), set(), set(), set()
+    versions: set[str] = set()
+    names: set[str] = set()
+    refs: set[str] = set()
+    lists: set[str] = set()
+    leads: set[str] = set()
     for _, sample in samples.load(platform, item.kind):
         if "parse_error" in sample["expected"]:
             continue

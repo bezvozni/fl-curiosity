@@ -36,8 +36,8 @@ class Seen:
 
     table: str
     key: object
-    row: dict = None
-    lists: dict = None
+    row: dict | None = None
+    lists: dict | None = None
     once: bool = False
 
 
@@ -88,7 +88,7 @@ def content_hash(value):
     return sha256(text.encode("utf-8")).hexdigest()
 
 
-SCHEMAS = {}
+SCHEMAS: dict[str, "Schema"] = {}
 
 
 def schema_of(db):
@@ -231,20 +231,21 @@ def write(db, items, observed_at):
     order they were seen in the returned "created" list.
     """
     schema = schema_of(db)
-    counts = {"seen": 0, "new": 0, "versions": 0, "created": []}
+    seen_count = new_count = versions = 0
+    created = []
     for item in items:
         if isinstance(item, Ref):
             upsert(db, schema, item, observed_at)
         elif isinstance(item, Seen):
-            counts["seen"] += 1
+            seen_count += 1
             new, versioned = seen(db, schema, item, observed_at)
-            counts["versions"] += int(versioned)
+            versions += int(versioned)
             if new:
-                counts["new"] += 1
-                counts["created"].append((item.table, str(item.key)))
+                new_count += 1
+                created.append((item.table, str(item.key)))
         else:
             raise TypeError(f"not a Ref or Seen: {item!r}")
-    return counts
+    return {"seen": seen_count, "new": new_count, "versions": versions, "created": created}
 
 
 def value_type(value):

@@ -48,7 +48,7 @@ def media_type(node, url):
 
 
 def media(article, url):
-    found = {}
+    found: dict = {}
     for node in article.select(MEDIA):
         address = node.get("src") or node.get("href") or node.get("data")
         target = urljoin(url, address)

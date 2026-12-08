@@ -141,7 +141,7 @@ def columns(data):
     address = user.get("address") or {}
     rating = profile.get("rating") or {}
     refs = []
-    skills = []
+    skills: list = []
     for item in profile.get("activeStructuredSkills") or []:
         if not item.get("id"):
             continue

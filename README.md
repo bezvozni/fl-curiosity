@@ -86,7 +86,7 @@ python -X utf8 -B fl-curiosity/run.py integrity --platform fiverr   # прове
 
 ```powershell
 pip install -e ".[dev]"                    # пакет из src/ и инструменты разработки
-black --check . ; ruff check .             # формат и lint
+black --check . ; ruff check . ; mypy    # формат, lint и типы
 python -X utf8 -m pytest                   # все офлайн-тесты, guards и ссылки ADR
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.entity_map   # перегенерировать карты
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.samples --help

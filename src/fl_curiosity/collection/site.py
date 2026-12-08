@@ -1,7 +1,7 @@
 """What differs between platforms: a ``Site`` and the ``Follow`` of a saved page."""
 
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Any, Callable
 
 HOUR = 3600
 
@@ -38,20 +38,20 @@ def follow_leads(kind, data, created):
 class Site:
     name: str  # parser.platform of the telemetry (service parser-<name>) and log name
     prepare: Callable  # prepare(database)
-    kinds: object  # the platform's kinds module: BY_KIND, kind_of
+    kinds: Any  # the platform's kinds module: BY_KIND, kind_of
     seeds: tuple  # URLs queued at every start (once)
     order: tuple  # page kinds in the order ready pages are taken
     refresh: Callable  # refresh(kind_name, data) -> seconds until the page is fetched again
     page: Callable  # the site adapter: page(url) -> gateway.Response
-    queue_url: Callable = None  # queue_url(url) -> (url, kind name) or (None, None)
+    queue_url: Callable | None = None  # queue_url(url) -> (url, kind name) or (None, None)
     follow: Callable = follow_leads  # follow(kind, data, created) -> Follow
     media_wanted: Callable = no_media  # media_wanted(kind_name, data) -> file URLs
-    media: Callable = None  # media(url) -> (bytes, content type)
+    media: Callable | None = None  # media(url) -> (bytes, content type)
     # instead(kind_name, url) -> URLs queued, in the same transaction, when a page is given up
     # (not gone), so what the page would have led to is not lost with it.
-    instead: Callable = None
+    instead: Callable | None = None
     # The platform's data checks: a module with RULES and CHECKS (<platform>/db/rules.py).
-    integrity: object = None
+    integrity: object | None = None
 
     def seed_urls(self):
         """The queue URLs of the seeds: the pages collection starts from, never given up."""

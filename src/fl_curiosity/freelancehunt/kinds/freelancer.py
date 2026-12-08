@@ -156,7 +156,7 @@ def resume(soup):
 
 
 def portfolio(soup, url):
-    works = []
+    works: list = []
     for item in soup.select(PORTFOLIO):
         work_id = integer(item.get("data-snippet-id"))
         page = None

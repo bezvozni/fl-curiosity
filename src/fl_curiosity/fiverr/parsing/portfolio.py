@@ -102,7 +102,7 @@ def portfolio_media(payload, references):
     portfolio, seller, portfolios = _sections(payload)
     portfolio_summary(payload)
     result = []
-    projects = {}
+    projects: dict = {}
     for key, path, project in _projects(portfolio, portfolios):
         if key not in projects:
             projects[key] = {
@@ -333,7 +333,7 @@ def parse_api(body, url, references):
         if len(projects) > total:
             raise ParseError("portfolio_api_project_count_mismatch")
         seen = set()
-        preview_refs = []
+        preview_refs: list = []
         for index, project in enumerate(projects):
             project_id, _, _, refs = _api_project(project, references, full=False)
             if project_id in seen:
@@ -354,7 +354,7 @@ def parse_api(body, url, references):
             first_complete = full.data["content_complete"]
             records.append(full)
         complete = len(projects) == total
-        index = Record(
+        index_record = Record(
             username,
             "seller_portfolio",
             username + " portfolio",
@@ -375,7 +375,7 @@ def parse_api(body, url, references):
             for project in projects
             if project["id"] != first_id or not first_complete
         ]
-        return Page([index, *records], followups, complete=complete)
+        return Page([index_record, *records], followups, complete=complete)
     except ParseError:
         raise
     except ValueError as exc:

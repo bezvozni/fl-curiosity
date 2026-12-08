@@ -110,7 +110,7 @@ def parse(body, url):
 
 
 def records(data):
-    items = []
+    items: list[Ref | Seen] = []
     for item in data["projects"]:
         if item["status"]["status_id"] is not None:
             items.append(Ref("project_status", item["status"]))
