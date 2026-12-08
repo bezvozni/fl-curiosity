@@ -49,7 +49,9 @@ def search_body(jobs, total=10000, query=None, published="2026-12-05T10:00:00Z")
     return ("<main>" + tiles + "</main>" + nuxt(root)).encode()
 
 
-def job_body(description="Description", applicants=0, identity="~01"):
+def job_body(
+    description="Description", applicants=0, identity="~01", posted="2026-12-05T09:59:00Z"
+):
     body = (
         '<script type="application/ld+json">'
         + json.dumps({"@type": "JobPosting", "title": "Job", "description": description})
@@ -58,6 +60,8 @@ def job_body(description="Description", applicants=0, identity="~01"):
     details = dict(
         job=dict(
             ciphertext=identity,
+            postedOn=posted,
+            type=2,
             publishTime="2026-12-05T10:00:00Z",
             clientActivity=dict(totalApplicants=applicants),
         ),

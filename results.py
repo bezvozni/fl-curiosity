@@ -36,7 +36,7 @@ import re
 import sqlite3
 import time
 
-from . import instance
+from . import instance, integrity
 
 LAYOUT = 8  # PRAGMA user_version of this layout
 # Older layouts that opening upgrades in place (none: 7 -> 8 added columns, issue #145).
@@ -273,8 +273,12 @@ def has_index(db, table, columns):
     return False
 
 
-def prepare(database, schema):
-    """Create an empty database with this platform schema (SQL text) or open one of it."""
+def prepare(database, schema, rules=()):
+    """Create an empty database with this platform schema (SQL text) or open one of it.
+
+    rules (integrity.Rule): what a row must satisfy to be written; they replace the rules the
+    database had, so a changed rule needs no new layout.
+    """
     database = Path(database)
     instance.check_database(database)
     database.parent.mkdir(parents=True, exist_ok=True)
@@ -287,6 +291,7 @@ def prepare(database, schema):
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript(SHARED + schema)
         current_views(db)
+        integrity.install(db, rules)
         db.execute(f"PRAGMA user_version={LAYOUT}")
         db.commit()
     finally:
@@ -376,13 +381,17 @@ def seen(db, schema, item, observed_at):
         (item.key,),
     ).fetchone()
     new = current is None
+    version_table = item.table + "_version"
     if new:
         referenced(db, schema, item.table, {key: item.key}, observed_at)
-        insert(
-            db,
-            item.table,
-            {key: item.key, "first_seen_at": observed_at, "last_seen_at": observed_at},
-        )
+        first = {key: item.key, "first_seen_at": observed_at, "last_seen_at": observed_at}
+        if item.row is not None and version_table not in schema.tables:
+            # A table without history gets its fields with its id, in one row the rules
+            # (integrity.py) judge whole.
+            referenced(db, schema, item.table, item.row, observed_at)
+            insert(db, item.table, {**first, **item.row})
+            return new, True
+        insert(db, item.table, first)
     else:
         db.execute(
             f'UPDATE "{item.table}" SET last_seen_at=max(last_seen_at,?) WHERE "{key}"=?',
@@ -390,7 +399,6 @@ def seen(db, schema, item, observed_at):
         )
     if item.row is None or (item.once and not new):
         return new, False
-    version_table = item.table + "_version"
     if version_table not in schema.tables:
         # No history: the row is overwritten, and counts as changed only when it differs.
         names = ",".join(f'"{column}"' for column in item.row)

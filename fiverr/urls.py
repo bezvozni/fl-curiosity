@@ -169,7 +169,12 @@ def reviews_user(url):
 
 def seller_of_gig(value):
     """The seller profile URL of a gig URL."""
-    return seller_url(BASE + "/" + urlsplit(gig_url(value)).path.strip("/").split("/", 1)[0])
+    return seller_url(BASE + "/" + seller_name(value))
+
+
+def seller_name(value):
+    """The seller's username in a gig URL: fiverr.com/<username>/<gig slug>."""
+    return urlsplit(gig_url(value)).path.strip("/").split("/", 1)[0]
 
 
 # The body the site adapter (fetch.py) gives for the index's 404: the seller has no portfolio

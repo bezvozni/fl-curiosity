@@ -8,7 +8,7 @@ from ...model import ParseError
 from ...results import Ref, Seen, flag, saving
 from ...kind import Kind
 from ..parsing.page import _decode, _detail
-from ..urls import gig_url, page_url, seller_of_gig
+from ..urls import gig_url, page_url, seller_name, seller_of_gig
 
 
 def matches(url):
@@ -124,7 +124,9 @@ def records(data):
     """The gig: its seller, categories, packages, tags, FAQ and media."""
     gig_id = data["gig_id"]
     page = data["page"]
-    username = data["seller"].get("username")
+    # The page's seller block now and then has no username (3 of 15k gigs, 07.12.2026); the
+    # gig URL always names the seller.
+    username = data["seller"].get("username") or seller_name(data["url"])
     items = []
     levels = {}
     for item in data["categories"]:
@@ -136,6 +138,9 @@ def records(data):
         number = package.get("id")
         fast = package.get("extraFast") or {}
         revisions = package.get("revisions")
+        if isinstance(revisions, dict):
+            # {'name': 'modifications', 'included': True, 'value': 2, ...} (07.12.2026)
+            revisions = revisions.get("value") if revisions.get("included") else 0
         packages.append(
             {
                 "package_no": number,
