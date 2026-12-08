@@ -171,6 +171,22 @@ class TelemetryTest(Database):
         )
         self.assertTrue(points("parser.records.saved"))
 
+    def test_task_duration_buckets_are_seconds(self):
+        self.queue(GIG)
+        self.run_site(Site({GIG: PAGES[GIG]}))
+        data = METRICS.get_metrics_data()
+        bounds = [
+            tuple(point.explicit_bounds)
+            for resource in data.resource_metrics
+            for scope in resource.scope_metrics
+            for metric in scope.metrics
+            if metric.name == "parser.task.duration"
+            for point in metric.data.data_points
+        ]
+        self.assertTrue(bounds)
+        expected = (0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128)
+        self.assertEqual({expected}, set(bounds))
+
     def test_take_span_lies_inside_the_page(self):
         self.queue(GIG)
         started = time.time_ns()
