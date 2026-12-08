@@ -282,7 +282,7 @@ class UpworkCollectTests(unittest.TestCase):
             db.close()
 
     def test_refresh_times(self):
-        self.assertEqual(collect.HEAD_POLL, collect.refresh("head", {}))
+        self.assertEqual(collect.HEAD_POLL, collect.refresh("head", {"cards": []}))
         self.assertEqual(collect.DAY, collect.refresh("search", {"page": 1}))
         self.assertEqual(collector.NEVER, collect.refresh("search", {"page": 2}))
         # A job page is read once, however young the job (issue #141).
@@ -290,6 +290,27 @@ class UpworkCollectTests(unittest.TestCase):
         fresh = {"availability": "available", "published_at": just_now}
         self.assertEqual(collector.NEVER, collect.refresh("job", fresh))
         self.assertEqual(collector.NEVER, collect.refresh("job", {"availability": "private"}))
+
+    def test_head_pause_follows_the_rate_of_new_jobs(self):
+        def page(minutes):
+            # Newest first: jobs published this many minutes before the newest one.
+            return {
+                "cards": [
+                    {"published_at": "2026-12-08T10:%02d:00.000Z" % (59 - m)} for m in minutes
+                ]
+            }
+
+        # 50 jobs over 20 minutes: read again in 10, when about 25 are new.
+        self.assertEqual(600, collect.refresh("head", page([0, 5, 20])))
+        # Many new jobs: never sooner than HEAD_MIN.
+        self.assertEqual(collect.HEAD_MIN, collect.refresh("head", page([0, 0, 1])))
+        # Few new jobs: the pause grows, up to a day.
+        days = {"cards": [{"published_at": "2026-12-08T10:00:00Z"}]}
+        days["cards"].append({"published_at": "2026-12-01T10:00:00+00:00"})
+        self.assertEqual(collector.DAY, collect.refresh("head", days))
+        # One publication time or none tells no rate.
+        self.assertEqual(collect.HEAD_POLL, collect.refresh("head", page([0])))
+        self.assertEqual(collect.HEAD_POLL, collect.refresh("head", {"cards": [{}, {}]}))
 
     def test_follow_wakes_the_next_page_only_after_a_new_last_card(self):
         kind = kind_of(SEARCH)
