@@ -1,9 +1,9 @@
 """Centralized runtime paths for fl-curiosity.
 
 Service files (incidents, heartbeat, logs) stay under DATA_DIR, overridable via
-FL_CURIOSITY_DATA_DIR. Result databases with the collected data and the downloaded files live
-in the workspace root, outside every checkout, overridable via FL_CURIOSITY_RESULTS_DIR. A test version keeps both in its own folder outside
-every working copy unless they are set (see instance.py).
+FL_CURIOSITY_DATA_DIR. Result databases and downloaded files live in the workspace root,
+outside every checkout, overridable via FL_CURIOSITY_RESULTS_DIR. A test version keeps both in
+its own folder outside every working copy unless they are set (see instance.py).
 """
 
 import os
@@ -16,7 +16,7 @@ REPO_ROOT = PACKAGE_ROOT.parents[1]  # src/fl_curiosity -> the checkout
 
 
 def workspace_root(start=REPO_ROOT):
-    """The nearest ancestor holding a ``headless`` folder of checkouts, else the checkout's parent."""
+    """The nearest ancestor with a ``headless`` folder of checkouts, else the checkout's parent."""
     for folder in start.parents:
         if (folder / "headless").is_dir():
             return folder
