@@ -12,6 +12,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import StatusCode
 
 from fl_curiosity import collector as shared
+from fl_curiosity import telemetry
 from fl_curiosity.fiverr import collect
 from fl_curiosity.gateway import GatewayBusy, HTTPFailure, refusal
 from fl_curiosity.tests.fiverr.test_collect import GIG, PAGES, Database, Site
@@ -152,7 +153,8 @@ class TelemetryTest(Database):
             collect.site(page=Site({GIG: PAGES[GIG]}).get), self.database, self.root / "state"
         )
         collector.run(until_idle=True)
-        # The gauge reads the queues of the collectors alive when the metrics are sent.
+        # The gauges show the last reading of the queues; the thread reads them every 15 s.
+        telemetry.read_queues()
         sizes = points("parser.queue.size")
         done = {
             "parser.platform": "fiverr",
