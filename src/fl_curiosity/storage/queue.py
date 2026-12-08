@@ -11,11 +11,11 @@ from .database import reading, transaction
 # A taken page returns to the queue after this long if its worker never finished it.
 IN_WORK = 600
 
-# One retry rule for every page (Ars, 2026-12-06; ADR-0008): a failure waits 1 min, 5 min,
+# One retry rule for every page (ADR-0008): a failure waits 1 min, 5 min,
 # 30 min, 2 h and 1 day; after the last pause the page is given up as 'failed'. A page the
 # site says does not exist (HTTP 404/410) is 'gone' at once: removed on the site, not a fault.
 #
-# Pages misbehave all the time on the network (Ars, 2026-12-07): a redirect elsewhere, an
+# Pages misbehave all the time on the network: a redirect elsewhere, an
 # unknown layout, an odd status. None of them stops collection or retries forever: after the
 # last pause the page is given up as 'failed' with its last error, and its incident keeps both
 # URLs, the status, the body and the time for a parser fix.

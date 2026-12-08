@@ -32,7 +32,7 @@ SECRET_PATTERNS = (
 )
 PROXY_CREDS_RE = re.compile(r"https?://[^:@/\s\"'<>]+:[^@/\s\"'<>]+@([^:/\s\"'<>]+)")
 ADR_FILE_RE = re.compile(r"^\d{4}-.+\.md$")
-# Result databases hold the collected data and live in the earnings root (paths.RESULTS_DIR),
+# Result databases hold the collected data and live in the workspace root (paths.RESULTS_DIR),
 # never in a checkout's data folder. Service databases (queues, HTTP captures) stay there.
 REPO_DATABASE_RE = re.compile(
     r"(?:_DATA\b.*?|\bdata[/\\][^\s'\"]*?)([A-Za-z0-9_.-]+\.(?:sqlite3?|db))\b"

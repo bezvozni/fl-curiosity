@@ -1,6 +1,6 @@
 """The /categories directory: every category, and the filtered listings to collect from it.
 
-Ars, 2026-12-05: every category of the directory at every level that lists gigs, each with
+Every category of the directory at every level that lists gigs, each with
 five seller filters and two sorts, so the ranks of each filter group can be compared. The
 directory leads to each category's own page (kinds/category.py, 2026-12-07), which queues only
 the filters with gigs.

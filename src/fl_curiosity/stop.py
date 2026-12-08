@@ -1,4 +1,4 @@
-"""Stopping a collector is killing its process tree (Ars, 2026-12-06, issue #85).
+"""Stopping a collector is killing its process tree (issue #85).
 
 Every page is saved in its own transaction, so a killed collector loses at most the page it
 was fetching; that page is still 'running' and the next start returns it to 'pending'. To

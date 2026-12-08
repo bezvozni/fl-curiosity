@@ -4,8 +4,8 @@ One database per platform (storage) holds the results and the queue. Each worker
 takes the next ready page in the platform's order, gets it from the site adapter, parses it
 with its kind (kinds/), writes what the page saw and queues the pages it leads to, all in one
 transaction, and marks the page done until its refresh time. Nothing else is written there,
-and no raw page is kept: a page that fails is kept as a debug file in incidents/ (Ars,
-2026-12-05) and tried again later (storage.RETRY_PAUSES, ADR-0008).
+and no raw page is kept: a page that fails is kept as a debug file in incidents/ and tried
+again later (storage.RETRY_PAUSES, ADR-0008).
 
 What differs between platforms is a ``Site``: the seeds, the order of page kinds, refresh
 times, which pages a saved page leads to, and media. Workers are kept apart by nothing but
@@ -15,7 +15,7 @@ Data checks (storage/integrity.py): the rules of a platform's database reject a 
 right, so its page is an incident like any other; every INTEGRITY_SECONDS a read-only report
 of the whole database goes to integrity.json beside status.json (the morning report reads it).
 
-The collector recovers by itself (Ars, 2026-12-06): an error in a page is an incident and the
+The collector recovers by itself: an error in a page is an incident and the
 next page; an error around the queue is an incident and a pause; a crash of the whole run is
 an incident and a restart. Stopping is killing the process (fl_curiosity.stop).
 """

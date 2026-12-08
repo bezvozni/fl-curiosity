@@ -171,7 +171,7 @@ def mark(folder, current_role, current_name, now):
 def bind(repo_root, data_dir, results_dir=None, argv=()):
     """Check the folders, mark them and record this launch. Idempotent per process.
 
-    The main version marks only its data folder: its results share the earnings
+    The main version marks only its data folder: its results share the workspace
     root with other files. A test version marks both, since both are its own.
     """
     current_role = role()

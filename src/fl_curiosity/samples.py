@@ -15,7 +15,7 @@ change is fixed (docs/adr/0006-layout-for-editing.md):
 3. fix the parse in <platform>/kinds/<kind>.py;
 4. ``--refresh`` writes the new results; review the diff of the sample files.
 
-Commands (from earnings): python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.samples
+Commands: python -m fl_curiosity --module fl_curiosity.samples
     --platform fiverr --check
     --platform fiverr --add KIND NAME URL BODY_FILE
     --platform upwork --from-incident PATH/TO/INCIDENT.json NAME

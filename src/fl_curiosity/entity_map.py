@@ -7,8 +7,8 @@ Sources, all in the repository:
 - every table of the platform's schema (<platform>/db/schema.sql, storage layout).
 
 CI fails when a map differs from what the code gives (tests/core/test_entity_map.py).
-After changing an entity, a schema or a sample, regenerate (from earnings):
-    python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.entity_map
+After changing an entity, a schema or a sample, regenerate:
+    python -m fl_curiosity --module fl_curiosity.entity_map
 and commit entity-map/. ``--check`` only compares.
 """
 

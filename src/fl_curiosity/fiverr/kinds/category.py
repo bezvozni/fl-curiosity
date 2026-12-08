@@ -1,6 +1,6 @@
 """A category's own page without filters: how many gigs its sellers have by country and language.
 
-Ars, 2026-12-07: a filtered listing (seller_location UA, seller_language uk ...) that the site
+A filtered listing (seller_location UA, seller_language uk ...) that the site
 answers with no gigs is a wasted request. The category's unfiltered page carries the site's own
 counts (facets seller_location and seller_language, every value), so it is read first: it
 queues only the filtered listings (directory.FILTERS x SORTS) whose count is above zero, and the
