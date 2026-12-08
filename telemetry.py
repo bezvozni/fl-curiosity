@@ -54,8 +54,14 @@ FAILED = "failed"
 TASKS = meter.create_counter(
     "parser.tasks", unit="{task}", description="Pages and files worked, by kind and outcome"
 )
+# Seconds; the SDK's default boundaries (0, 5, 10 ... 10000) are for milliseconds and put every
+# page faster than 5 s in one bucket. parser.wait.duration keeps them: waits last tens of seconds.
+TASK_TIME_BUCKETS = [0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128]
 TASK_TIME = meter.create_histogram(
-    "parser.task.duration", unit="s", description="Time of one page or file, take to save"
+    "parser.task.duration",
+    unit="s",
+    description="Time of one page or file, take to save",
+    explicit_bucket_boundaries_advisory=TASK_TIME_BUCKETS,
 )
 RECORDS = meter.create_counter(
     "parser.records.saved", unit="{record}", description="New versions written to the database"

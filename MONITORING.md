@@ -18,8 +18,9 @@ $env:OTEL_SERVICE_NAME = "parser-fiverr"   # parser-upwork, parser-freelancehunt
 $env:OTEL_RESOURCE_ATTRIBUTES = "service.namespace=coding-agents,deployment.environment.name=prod,service.version=<коммит>"
 $env:OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318"
 $env:OTEL_EXPORTER_OTLP_PROTOCOL = "http/protobuf"
-$env:OTEL_BSP_SCHEDULE_DELAY = "1000"
-$env:OTEL_METRIC_EXPORT_INTERVAL = "5000"
+$env:OTEL_BSP_SCHEDULE_DELAY = "200"       # трассы раз в 0,2 с: стек на том же ПК
+$env:OTEL_BLRP_SCHEDULE_DELAY = "200"      # логи раз в 0,2 с
+$env:OTEL_METRIC_EXPORT_INTERVAL = "1000"  # метрики раз в 1 с
 $env:OTEL_SEMCONV_STABILITY_OPT_IN = "http,database"
 $env:OTEL_EXPORTER_OTLP_TIMEOUT = "2"   # выключенный стек задерживает выход на секунды, а не на ~20 с
 <venv>\Scripts\opentelemetry-instrument.exe python -X utf8 -B run.py --module fl_curiosity.runs.fiverr_collect --workers 8 --media-workers 2
@@ -46,7 +47,7 @@ $env:OTEL_EXPORTER_OTLP_TIMEOUT = "2"   # выключенный стек зад
 | `collector.py:Collector.step` | шлюз сказал «недоступен», ждут все работники | span | `wait gateway` | `parser.platform`, `parser.wait.reason=gateway_unavailable`, `parser.wait.seconds` |
 | `collector.py:Collector.idle` | готовых страниц нет | span | `wait queue` | `parser.platform`, `parser.wait.reason=queue_empty`, `parser.wait.seconds` |
 | `telemetry.py:Work.end` | страница закончена | счётчик | `parser.tasks` | `parser.platform`, `parser.task.kind`, `parser.outcome`, `error.type` |
-| там же | её время, от взятия до конца | гистограмма | `parser.task.duration` (s) | `parser.platform`, `parser.task.kind`, `parser.outcome` |
+| там же | её время, от взятия до конца | гистограмма | `parser.task.duration` (s; границы 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128) | `parser.platform`, `parser.task.kind`, `parser.outcome` |
 | `telemetry.py:Work.saved` | новые версии в базе | счётчик | `parser.records.saved` | `parser.platform`, `parser.task.kind` |
 | `telemetry.py:queue_sizes` | очередь сейчас (читается при каждой отправке, только чтение) | наблюдаемый gauge | `parser.queue.size` | `parser.platform`, `parser.task.kind`, `parser.queue.status` (`pending` — ещё не собрана, `done` — собрана и ждёт обновления, `failed`, `gone`) |
 | `telemetry.py:queue_ready` | сколько страниц можно брать прямо сейчас (новые и подошедшие обновления/повторы) — настоящий хвост работы | наблюдаемый gauge | `parser.queue.ready` | `parser.platform`, `parser.task.kind` |
