@@ -1,27 +1,26 @@
-# ADR-0003: Явные границы ошибок, lease и политика платных CAPTCHA
+# ADR-0003: Explicit failures
 
-- **Status:** Accepted; пункт 3 в части неизвестного исхода lease/CAPTCHA и компромисс о нём superseded by [ADR-0007](0007-retry-unknown-captcha-outcomes.md) (2026-12-06); политика платных CAPTCHA superseded by [ADR-0009](0009-captcha-belongs-to-the-gateway.md) (2026-12-06); пункт 2 (lease) superseded by [ADR-0010](0010-site-adapters.md) (2026-12-06): маршрут и сессию держит шлюз
+- **Status:** Accepted; the CAPTCHA policy superseded by [ADR-0009](0009-captcha-belongs-to-the-gateway.md), leases and routes by [ADR-0010](0010-site-adapters.md), unknown outcomes by [ADR-0007](0007-retry-unknown-captcha-outcomes.md) and [ADR-0008](0008-one-retry-rule.md)
 - **Date:** 2026-12-02
 
 ## Context
 
-При блокировках (HTTP 403, challenge-страницы), изменении схемы сайта, обслуживании маршрутизатора или обрыве ответа после отправки платной CAPTCHA «тихое» продолжение либо превращает блокировку в ложный пустой результат, либо приводит к неконтролируемому расходу баланса решателей.
+When a site blocks, changes its schema or a response breaks off, silently going on turns a block
+into a false empty result.
 
 ## Decision
 
-1. Ошибка доступа, неизвестная схема (`ParseError`), недоступное раскрытие или отсутствующий endpoint **никогда не считаются успешным пустым ответом**.
-2. Маршрут/lease активного задания не переключается на лету; истёкшая lease завершает задание явной ошибкой.
-3. Плановое обслуживание шлюза (`HubMaintenance`) возвращает задачу в `pending` без траты попыток и без продвижения чекпоинта; обрыв с неизвестным исходом получения lease/платной CAPTCHA блокирует автоматический повтор до явной проверки.
-4. Браузер не является автоматическим fallback для HTTP-сбора.
+1. An access error, an unknown schema (`ParseError`), an unavailable section or a missing endpoint
+   is never a successful empty answer.
+2. A busy gateway returns the page to the queue without spending an attempt.
+3. A browser is not an automatic fallback for HTTP collection.
 
 ## Consequences
 
-- **Плюсы:** данные не искажаются ложными нулями, бюджет платных решателей защищён от бесконечных повторов при сетевых сбоях.
-- **Компромиссы:** при неизвестном исходе lease/CAPTCHA требуется явное операторское решение (или карантин задачи), а не автоматический ретрай.
+- **Pros:** data is not distorted by false zeros.
+- **Trade-offs:** every failure needs a reason and a retry rule.
 
 ## Verification
 
-- `tests/fiverr/test_collect.py` (до ADR-0013: tests/core/test_core.py) — ошибка доступа и неизвестная схема не становятся пустым успехом; занятый шлюз (`GatewayBusy`) возвращает задачу без траты попытки.
-- `tests/upwork/test_fetch.py` — приватный заказ и чужой переход — явные причины, а не пустая страница.
-- `tests/fiverr/test_collect.py` (до ADR-0013: tests/freelancehunt/test_watch.py) — занятый шлюз хранит только фиксированный код причины.
-(Прежние test_captcha_policy.py, test_maintenance.py, test_managed_transport.py, test_crawl.mjs удалены вместе с транспортом 06.12.2026, ADR-0010.)
+- `tests/fiverr/test_collect.py` — an access error or unknown schema is not an empty success; a busy gateway spends no attempt.
+- `tests/upwork/test_fetch.py` — a private job and a redirect off the site are explicit reasons, not empty pages.

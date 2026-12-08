@@ -1,6 +1,6 @@
 # ADR-0015: src layout, an installable package and pytest
 
-- **Status:** Accepted (supersedes the runner part of ADR-0004)
+- **Status:** Accepted (supersedes the runner part of [ADR-0004](0004-unified-tests-and-offline-ci.md))
 - **Date:** 2026-12-08
 
 ## Context
@@ -18,7 +18,7 @@ standard tools, and the recovery manifests of November 2026 were no longer used 
   launches `run.py --module fl_curiosity.runs.<site>_collect` keep working unchanged.
 - Tests live in `tests/` beside `src/` and run with pytest (`tests/conftest.py` keeps the
   temporary folders and the database guard). Repository guards are `tests/guards.py`, run by a
-  test. CI runs Black, Ruff (pyflakes and pycodestyle) and pytest on Python 3.11 and 3.13.
+  test. CI runs Black, Ruff (pyflakes and pycodestyle), mypy and pytest on Python 3.11 and 3.13.
 - Source files use LF line endings (`.gitattributes`); saved pages keep their bytes.
 
 ## Consequences

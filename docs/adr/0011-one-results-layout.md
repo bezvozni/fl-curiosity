@@ -1,39 +1,36 @@
-# ADR-0011: Одно устройство баз результатов для всех площадок
+# ADR-0011: One result layout and one collector for every site
 
-- **Status:** Accepted; пункты 2, 3 и 5 заменены [ADR-0012](0012-relational-results.md) (таблицы с колонками вместо JSON)
+- **Status:** Accepted; the JSON storage of items 2–3 replaced by [ADR-0012](0012-relational-results.md)
 - **Date:** 2026-12-07
 
 ## Context
 
-07.12.2026 Ars ([issue #123](https://github.com/bezvozni/fl-curiosity/issues/123)) решил удалить все три базы и начать с нуля: пока идут разработка и отладка, собранные данные ценности не имеют. Это повод переделать устройство баз с учётом опыта:
-
-- данные страницы лежали два-три раза: полный JSON в таблице текущего состояния, тот же JSON в журнале `*_snapshots`, а у Upwork и Freelancehunt ещё таблица `observations` очереди `Store` на каждую загрузку (`upwork-orders.sqlite` дорос до 36 ГБ);
-- позиции выдачи писались строкой на каждую карточку при каждой загрузке, даже без сдвига;
-- у трёх площадок три способа хранить и вести очередь (`Store` с runs/owner/claim, `WatchStore`, своя очередь Fiverr), и каждая правка делалась трижды;
-- новая сущность требовала новых таблиц и своего SQL.
-
-Решения Ars 07.12.2026: новая версия пишется только когда содержимое изменилось («зачем, если не изменился»); никакой координации, чтобы два работника не взяли одну страницу («это лишнее»), редкая лишняя версия не страшна; заказы в выдаче Upwork: если заказ с этим id уже в базе, его пропускаем; читать базу будут по последним версиям, по одной строке на id сайта.
+Page data was stored two or three times (current state, snapshots, queue observations; one queue
+database had grown to 36 GB); listing positions were written on every fetch; three sites had
+three queues and every change was made three times.
 
 ## Decision
 
-1. Одна схема и один модуль `storage/records.py` для всех площадок. У площадки один файл в корне earnings (`fiverr.sqlite`, затем `upwork.sqlite`, `freelancehunt.sqlite`), `PRAGMA user_version = 3`; файл другого устройства не открывается, миграций нет.
-2. Таблицы: `versions` (вид, id сайта, время, хеш, JSON; единственное место с данными, строка только при изменении, иначе сдвигается `last_seen_at`), `entities` (вид + id сайта, первое и последнее появление, какая версия последняя; без JSON), `links` (связи между сущностями и с файлами медиа), `files` (скачанные медиа), `queue` (адрес, вид, `ready_at`, попытки, ошибка; состояния `pending`, `done`, `failed`).
-3. `latest` и представление на каждый вид сущности (`gig`, `seller`, …) дают одну строку на id сайта с последней версией.
-4. Страница выдачи — обычная сущность (`listing_page`): её версия — id по порядку и число результатов сайта. Карточка только называет гиг, продавца и категории; их данные — с их собственных страниц.
-5. Модуль страницы в `kinds/` не пишет SQL: `records(data)` возвращает `Seen(kind, id, data)` и `Link(...)`, `save` строится из него (`db/core.py: saving`). Новая сущность — новый вид в `records` и строка в `KINDS`, таблицы не меняются.
-6. Очередь без владельцев и состояния «running»: работник берёт готовую страницу и отодвигает её `ready_at` на `IN_WORK` (10 мин). Если работник не закончил, страница вернётся сама. Правило повторов (ADR-0008) живёт в `storage/records.py`.
-7. Медиа Fiverr лежат рядом с базами в `downloads/fiverr/` (Ars, 06.12.2026; issue #101).
-8. Один сборщик на все площадки (`collection/collector.py`): очередь, работники страниц и медиа, файлы сбоев, пульс `status.json`, самовосстановление (сбой страницы — файл и повтор; сбой вокруг очереди — файл и пауза; падение запуска — файл и перезапуск, без внешнего сторожа). Площадка задаёт только `Site`: начальные страницы, порядок, время обновления, что за чем идёт, медиа (`fiverr/collect.py`, `upwork/collect.py`).
-9. Upwork (обновление 07.12.2026): вместо `watch.py`, `details.py`, `service.py` и очереди `Store` с runs, owner, catch-up и состоянием в JSON — три вида страниц (`head`, `search`, `job`) и правила: новый заказ из выдачи → его страница; следующая страница выдачи будится, только если последняя карточка была новой; поиск, который сайт обрывает раньше total, делится на разделы; страница заказа перечитывается через четверть его возраста первые 7 суток. Карточка (`job_card`) пишется один раз, при первой встрече заказа.
+1. One database per site with one shared layout and module ([`storage/`](../../src/fl_curiosity/storage/__init__.py)).
+   A database of another layout is refused; there are no migrations.
+2. A new version is written only when the content changed; otherwise `last_seen_at` moves.
+3. No coordination keeps two workers off one page: a rare duplicate fetch is harmless.
+4. The queue has no owners or running state: a worker takes a ready page and moves its
+   `ready_at` on by `IN_WORK` (10 min); an unfinished page comes back by itself.
+5. One collector for every site ([`collection/`](../../src/fl_curiosity/collection/__init__.py)):
+   queue, page and file workers, incident files, the `status.json` heartbeat and self-recovery
+   (a page error is an incident and a retry; an error around the queue an incident and a pause; a
+   crash of the run an incident and a restart). A site only describes its `Site`: seeds, order,
+   refresh times, what leads where, media.
+6. Downloaded files lie beside the databases in `downloads/<site>/`.
 
 ## Consequences
 
-- **Плюсы:** данные хранятся один раз; одинаковое устройство у всех площадок; новая сущность без правки схемы; запрос «текущее состояние» — `SELECT * FROM gig`.
-- **Компромиссы / ограничения:** поля для запросов достаются `json_extract`, отдельных колонок нет. Цены и рейтинги карточек выдачи Fiverr больше не хранятся отдельно от страницы гига; позиции заказов Upwork в выдаче не хранятся. Адаптивный интервал опроса свежей выдачи Upwork заменён постоянным (30 с). Пока Freelancehunt не переведён, в коде остаются `Store`, `WatchStore` и его базы.
+- **Pros:** data is stored once; the same layout everywhere; a fix is made once.
+- **Trade-offs:** listing positions of Upwork jobs are not kept.
 
 ## Verification
 
-- `tests/fiverr/test_database.py` — версии только при изменении, одна строка на id в представлении, страница выдачи как сущность, отказ от базы другого устройства.
-- `tests/fiverr/test_collect.py` — очередь: взятая страница возвращается сама через `IN_WORK`, повторы и окончательный отказ, медиа в `files`.
-- `tests/core/test_entity_map.py` — карты `entity-map/fiverr.md` и `entity-map/upwork.md` из `records` на образцах.
-- `tests/upwork/test_database.py` — Upwork: карточка один раз, версии заказа только при изменении, закрытый заказ, правила «новый заказ → страница» и «следующая страница только после новой последней карточки», время обновления.
+- `tests/fiverr/test_database.py`, `tests/upwork/test_database.py` — versions only on change.
+- `tests/fiverr/test_collect.py` — the collector, queue and self-recovery.
+- `tests/core/test_entity_map.py` — the entity maps match the code.

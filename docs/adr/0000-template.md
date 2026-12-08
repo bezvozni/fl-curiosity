@@ -1,24 +1,24 @@
-# ADR-NNNN: <Короткий заголовок решения>
+# ADR-NNNN: <Short title of the decision>
 
 - **Status:** Proposed | Accepted | Deprecated | Superseded by ADR-XXXX
 - **Date:** YYYY-MM-DD
 
 ## Context
 
-Какая проблема, ограничение или архитектурный компромисс потребовали решения.
+The problem, constraint or trade-off that called for a decision.
 
 ## Decision
 
-Что именно принято делать (и что явно запрещено).
+What is done from now on (and what is explicitly not done).
 
 ## Consequences
 
-- **Плюсы:** что стало проще, надёжнее или быстрее.
-- **Компромиссы / ограничения:** какую цену платим за это решение.
+- **Pros:** what became simpler, safer or faster.
+- **Trade-offs:** the price of the decision.
 
 ## Verification
 
-Перечень автоматических проверок (Architecture Fitness Functions), которые падают при нарушении этого решения:
+Automated checks (architecture fitness functions) that fail when the decision is broken:
 
 - `tests/guards.py` — ...
 - `tests/...` — ...

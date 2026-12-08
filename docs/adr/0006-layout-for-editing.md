@@ -1,59 +1,40 @@
-# ADR-0006: Код площадки устроен под удобство правки
+# ADR-0006: One module per page kind, a registry and real samples
 
-- **Status:** Accepted, Supersedes ADR-0005
+- **Status:** Accepted
 - **Date:** 2026-12-05
 
 ## Context
 
-ADR-0005 раскладывал площадку по слоям (`entities`, `shot`, `plan`, `fetch/`, `parsing/`, `db/`), чтобы владелец мог читать верхние уровни построчно. 05.12.2026 Ars сменил цель: код устроен так, как удобнее править агенту. Правки бывают трёх видов: новая сущность («щупальце»), починка сбора и подстройка под изменение сайта. Требование построчной читаемости больше не цель.
-
-При слоях одна сущность лежала в семи файлах. Новый вид страницы требовал правок в `urls`, `fetch`, `parsing`, `shot`, `db/save`, `plan` и `entities`. При изменении сайта нужно было собирать картину из нескольких файлов, а проверить исправление на реальных сохранённых страницах было нечем: raw лежат в папке сбора, но инструмента для их переразбора не было.
+Under ADR-0005 one entity was spread over URL rules, parsing, saving and planning modules, so
+adding a field or fixing a changed page touched several folders.
 
 ## Decision
 
-1. **Один вид страницы — один файл** `<площадка>/kinds/<вид>.py`. В нём сверху вниз: SQL записи этого вида, запрос (`fetch_<вид>`, `prepare_<вид>`), разбор raw → dict, шот, `save_<вид>`, куда страница ведёт (`leads_to`), когда снимок полный (`complete`) и в конце строка `KIND = Kind(...)`.
-2. **Реестр** `kinds/__init__.py`: `ENTITIES` в порядке очереди, `BY_KIND`, `children()`, `capture_complete()`. Поля строки описаны в `collection/kind.py`. Механика (`internals/`) узнаёт виды только отсюда.
-3. **Общее для нескольких видов** лежит рядом, а не в файле вида: `reviews.py` (отзывы профилей), `db/core.py` (люди, работы, файлы, журналы снимков, транзакция), `db/schema_v2.sql` (одна схема базы), `urls.py` (шаблоны URL и `entity()`).
-4. **Переразбор сохранённого:** `replay.py` (команда `runs/fh_replay.py`) прогоняет архив сбора (`captures/` и `raw/`) через нынешний разбор без запросов и показывает, что разобралось так же, иначе (пути полей) или упало. Нужный снимок становится образцом в `tests/fixtures/freelancehunt/samples/`, и `tests/core/test_entity_contract.py` (до ADR-0013: tests/freelancehunt/test_samples.py) проверяет все образцы при каждом прогоне.
-5. **Границы**, которые проверяет тест: файл вида не ходит в сеть, `Store`, `legacy/` и механику (пул, очередь, сеанс); `db/` не знает про виды; шаблоны URL только в `urls.py`; каждый файл в `kinds/` зарегистрирован, и его `KIND.kind` совпадает с именем файла.
-6. Остаётся из ADR-0005: команды в корневом `runs/` с префиксом площадки, механика в `<площадка>/internals/`, браузерный код и БД v1 в `legacy/`, общий слой пакета появляется, когда механику использует вторая площадка.
+1. **One page kind, one module** `<site>/kinds/<kind>.py`: its URL test, pure parsing, `records`
+   (what the page saw, without SQL), the pages it leads to, when it is complete, ending with
+   `KIND = Kind(...)` ([`collection/kind.py`](../../src/fl_curiosity/collection/kind.py)).
+2. **A registry** `kinds/__init__.py` lists `ENTITIES` in URL-matching order; the collector learns
+   page kinds only from there.
+3. **Shared code** sits beside the kinds: `urls.py`, `fields.py`, `db/schema.sql`.
+4. **Samples**: real pages in `tests/fixtures/<site>/samples/` with their expected parse; every
+   test run checks them, and an incident file becomes a sample with `samples --from-incident`.
+5. **Boundaries** checked by tests: a kind module opens no network; URL patterns only in
+   `urls.py`; every module in `kinds/` is registered under its own name.
 
-## Как править
+### Update 2026-12-05: raw pages are not kept
 
-- **Новая сущность:** скопировать ближайший файл из `kinds/`, поменять запрос, разбор и SQL; таблицы добавить в `db/schema_v2.sql` (новая версия базы грузится с нуля); шаблон URL и ветку `entity()` добавить в `urls.py`; одну строку добавить в `ENTITIES`. В `internals/` ничего не меняется.
-- **Изменился сайт:** `runs/fh_replay.py --kind <вид>` на ПК показывает, какие поля разъехались. Исправить разбор в `kinds/<вид>.py`, снимок со сломанной страницей сохранить образцом (`--sample`), потом `--refresh-samples` и проверить дифф образцов.
-- **Сбой сбора:** очередь, повторы, паузы и сеанс находятся в `internals/`; что считается полным снимком, решает `complete` в файле вида.
-- **Новая площадка:** та же раскладка: `kinds/`, `collection/kind.py`, `urls.py`, `db/`, `internals/`, `replay.py`; совпадающая механика переносится в общий слой пакета, а не копируется.
+A trial showed 300 Upwork requests filling 346 MB. Raw pages are no longer stored: what is needed
+is extracted at collection, and a missing field is fixed in the parser. A page that fails to
+parse or save keeps its body beside its incident file, which is also the way to a new sample.
 
 ## Consequences
 
-- **Плюсы:** правка одной сущности затрагивает один файл; новая сущность — это новый файл, строка в реестре, таблица и URL; изменение сайта проверяется на реальных сохранённых страницах до выкладки; образцы ловят случайную поломку разбора.
-- **Компромиссы:** файлы видов длинные (350–570 строк); схема базы общая и лежит отдельно от файлов видов; переразбор берёт последний raw снимка и не сравнивает поля, которые добавляет скачивание файлов (`attachment`, `downloads`).
-
-## Update 2026-12-05: сырые страницы не храним
-
-**Решение Ars (05.12.2026, после пробы Upwork: 300 запросов дали 346 МБ очереди):** сырые HTML-страницы больше не храним. Нужное берётся из страницы сразу при сборе. Если чего-то не хватило, разбор сущности правится, чтобы дальше не пропускать.
-
-- Очередь хранит тела только тех видов, которые нужны для продолжения после перезапуска: `Store(keep_bodies={...})`, сжато; у остальных ответов остаются время, HTTP-код и sha256 (#56, PR 57). Upwork держит только выдачу. Fiverr и FH переходят своими PR.
-- Страница, которую не удалось разобрать или записать, а также страница защиты и CAPTCHA сохраняются рядом с файлом сбоя: `<state>/incidents/<…>.body.gz`. Понятные исходы (заказ приватный/закрыт) копии не получают.
-- Пункт 4 («Переразбор сохранённого») работает для старых архивов и для страниц из файлов сбоя. Порядок починки при изменении сайта: файл сбоя → образец в `tests/fixtures/<площадка>/samples/` → правка разбора в `kinds/<вид>.py` → тест образцов.
-- Отвергнуто: сжатие всех ответов (около 10 раз меньше, но всё равно десятки ГБ в месяц и данные, которые никто не перечитывает).
+- **Pros:** a change to one page kind touches one module; a new kind is a module, a registry
+  line, a table and a URL rule; site changes are checked on real pages before deployment.
+- **Trade-offs:** kind modules are long; the schema is shared and lives apart from them.
 
 ## Verification
 
-- `tests/fiverr/test_layout.py` (до ADR-0013: tests/freelancehunt/test_layout.py) — границы файлов видов и `db/`, регистрация каждого файла в папке kinds, шаблоны URL только в файле urls.
-- `tests/core/test_entity_contract.py` (до ADR-0013: tests/freelancehunt/test_samples.py) — каждый образец разбирается в ожидаемый результат.
-- `tests/core/test_entity_contract.py` (до ADR-0013: tests/freelancehunt/test_replay.py) — переразбор архива сбора, образец из снимка и обновление образцов.
-- `tests/core/test_entity_contract.py` (до ADR-0013: tests/freelancehunt/test_deploy.py) — deploy запускает и новые, и прежние релизы по их раскладке модулей.
-- `tests/core/test_entity_contract.py` — контракт и образцы каждой сущности всех площадок.
-- `tests/core/test_entity_map.py` — карты сущностей совпадают с кодом.
-
-## Update 2026-12-06: контракт сущности закреплён (#66)
-
-**Решение Ars (05.12.2026, тред «Закрепить архитектуру сущностей»):** паттерн ADR-0006 — «вертикальный срез + реестр» — закрепляется проверками, а не только описанием. Слоистые схемы (Clean Architecture и т.п.) отвергнуты: правка сущности снова расползлась бы по слоям.
-
-- **Один контракт.** Строка `Kind` общая для Fiverr, Upwork и новых площадок: `fl_curiosity/kind.py` (`kind`, `task`, `matches(url)`, `parse(body, url)`, `save(db, data, observed_at)`, `leads_to(data)`, `complete(data)`). Freelancehunt оставляет свою строку (`path`, `shot`, `refresh`): его механика другая, и площадка не развивается.
-- **Образцы у каждой сущности.** Настоящая страница, её URL и ожидаемый разбор: `tests/fixtures/<площадка>/samples/<сущность>-<имя>.json`, команды в `samples.py` (`--add`, `--from-incident`, `--refresh`, `--check`). Сущности без образца перечислены с причиной в `MISSING_SAMPLES`; список только сокращается, первый образец берётся из файла сбоя.
-- **CI проверяет контракт** (`tests/core/test_entity_contract.py`): каждый файл `kinds/` зарегистрирован под своим именем; поля строки вызываемы и с нужным числом аргументов; каждый образец сопоставляется своей сущности, разбирается в ожидаемое, записывается `save` в чистую базу, а его `leads_to` ведёт только к зарегистрированным сущностям.
-- **Карты сущностей генерируются из кода** (`entity_map.py` → `entity-map/<площадка>.md`): реестр, схема базы с её комментариями, таблицы, которые сущность пишет (SQL файла и трассировка `save` на образцах). `tests/core/test_entity_map.py` падает, если карта устарела. Термины карты — имена из кода. Прежние ручные карты DeepSeek (JSON → Markdown) заменены: они не обновлялись вместе с кодом. `entity-map/core.md` остаётся ручной картой ядра.
-- Отвергнуто: держать отдельную строку `Kind` в каждой площадке (одинаковые копии расходятся); хранить ожидаемый разбор хешем (не видно, какие поля разъехались).
+- `tests/fiverr/test_layout.py` — every kind module is registered under its name; URL patterns only in the URL module.
+- `tests/core/test_entity_contract.py` — every registered kind follows the contract and parses its samples.
+- `tests/core/test_entity_map.py` — the entity maps match the code.

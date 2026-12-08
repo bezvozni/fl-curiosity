@@ -1,29 +1,29 @@
-# ADR-0004: Единая директория tests/, офлайн quality gate и GitHub Actions CI
+# ADR-0004: All tests in tests/, offline CI
 
-- **Status:** Accepted
+- **Status:** Accepted; the runner superseded by [ADR-0015](0015-src-layout-and-pytest.md)
 - **Date:** 2026-12-02
 
 ## Context
 
-Ранее 49 Python-тестов, 14 проверок Freelancehunt, 3 Node-теста и 11 каталогов с фикстурами были разбросаны по корню и папкам площадок. Часть тестов (например, `test_gateway`, `test_telemetry`) не попадала в общий прогон, один тест зависел от файла вне репозитория (`recovery/fh-listing.json`), а автоматического CI в GitHub не было.
+Tests and fixtures were spread over site folders, some needed the network, and there was no
+single gate before a merge.
 
 ## Decision
 
-1. Все тесты, проверки и фикстуры хранятся строго в `tests/` (`core/`, `fiverr/`, `freelancehunt/`, `upwork/`, `fixtures/`), пути задаются централизованно в `tests/paths.py`.
-2. Единая точка локальной и CI-проверки — `tests/guards.py`:
-   - `--quick`: архитектурные/гигиенические guards (раскладка, запрет `18889`, запрет `session_provider`, поиск утечек секретов, целостность ссылок ADR) + Black (`pyproject.toml`) + Node-тесты;
-   - полный режим: всё вышеперечисленное + полный офлайн прогон `pyproject.toml` (pytest).
-3. Репозиторий автономен для CI: все фикстуры лежат внутри `tests/fixtures/`, а `.github/workflows/ci.yml` запускает `tests/guards.py` офлайн на каждый `push` в `main` и `pull_request` без браузеров и платных CAPTCHA.
+1. Every test and fixture lives under `tests/`; a `test_*` file elsewhere fails the guards.
+2. Tests run offline: no gateway, no site, no live database.
+3. Fixture and temporary paths come from one module (`tests/paths.py`); temporary state stays in
+   `data/tmp/tests`.
+4. CI runs the same checks on every pull request.
 
 ## Consequences
 
-- **Плюсы:** чистый корень и папки площадок, быстрая локальная проверка за ~5 секунд, невозможность случайно закоммитить сломанный тест, секрет или возврат `18889`.
-- **Компромиссы:** все новые тесты и фикстуры должны добавляться в `tests/` и импортировать пути через `tests.paths`.
+- **Pros:** one command checks everything; CI needs no secrets or network.
+- **Trade-offs:** network behaviour is tested with fake adapters, not live sites.
 
 ## Verification
 
-- `tests/guards.py` — guard `stray_test_file`, проверка стиля, Node-тестов, Python-тестов и целостности ADR.
-- `tests/paths.py` — единый реестр путей к фикстурам и временному `data/tmp/tests`.
-- `tests/core/test_check_guards.py` — юнит-тесты всех guard-правил и проверки ссылок ADR.
-- `pyproject.toml` (pytest) — автообнаружение всех `tests/{core,fiverr,freelancehunt,upwork}/test*.py` и проверок Freelancehunt.
-- `.github/workflows/ci.yml` — Black, Ruff и pytest в GitHub Actions (ADR-0015).
+- `tests/guards.py` — the guard `stray_test_file` and the ADR index and verification checks.
+- `tests/core/test_check_guards.py` — the guards on synthetic violations.
+- `tests/paths.py` — the single registry of fixture and temporary paths.
+- `.github/workflows/ci.yml` — Black, Ruff, mypy and pytest on every pull request.
