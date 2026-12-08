@@ -49,7 +49,7 @@ $env:OTEL_EXPORTER_OTLP_TIMEOUT = "2"   # выключенный стек зад
 | `telemetry.py:Work.end` | страница закончена | счётчик | `parser.tasks` | `parser.platform`, `parser.task.kind`, `parser.outcome`, `error.type` |
 | там же | её время, от взятия до конца | гистограмма | `parser.task.duration` (s; границы 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128) | `parser.platform`, `parser.task.kind`, `parser.outcome` |
 | `telemetry.py:Work.saved` | новые версии в базе | счётчик | `parser.records.saved` | `parser.platform`, `parser.task.kind` |
-| `telemetry.py:queue_sizes` | очередь сейчас (читается при каждой отправке, только чтение) | наблюдаемый gauge | `parser.queue.size` | `parser.platform`, `parser.task.kind`, `parser.queue.status` (`pending` — ещё не собрана, `done` — собрана и ждёт обновления, `failed`, `gone`) |
+| `telemetry.py:queue_sizes` | очередь (читается фоновым потоком раз в 15 с, только чтение; не при отправке: подсчёт занимал до 1,3 с и задерживал экспорт, #159) | наблюдаемый gauge | `parser.queue.size` | `parser.platform`, `parser.task.kind`, `parser.queue.status` (`pending` — ещё не собрана, `done` — собрана и ждёт обновления, `failed`, `gone`) |
 | `telemetry.py:queue_ready` | сколько страниц можно брать прямо сейчас (новые и подошедшие обновления/повторы) — настоящий хвост работы | наблюдаемый gauge | `parser.queue.ready` | `parser.platform`, `parser.task.kind` |
 | `telemetry.py:waiting` | ожидания работников | счётчик и гистограмма | `parser.waits`, `parser.wait.duration` (s) | `parser.platform`, `parser.wait.reason` |
 | `collector.py:Collector.run` | сборщик запущен | лог INFO | | площадка, число работников, база |

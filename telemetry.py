@@ -22,7 +22,7 @@ now, tried again later), failed (given up after the last attempt). retry and fai
 error.type and the span status ERROR.
 
 Metrics: parser.tasks, parser.task.duration, parser.records.saved (new versions written),
-parser.queue.size, parser.queue.ready, parser.waits, parser.wait.duration (docs: MONITORING.md).
+parser.queue.size, parser.queue.ready (read every 15 s in a thread), parser.waits, parser.wait.duration (docs: MONITORING.md).
 
 Logs (logger ``fl_curiosity``): only what a person reads: start, a gateway pause, a page
 given up, an error around the queue, a crash and restart.
@@ -71,20 +71,44 @@ WAIT_TIME = meter.create_histogram(
     "parser.wait.duration", unit="s", description="Time a worker waited"
 )
 
-# Collectors of this process whose queue the gauge reads: {collector: platform}.
+# Collectors of this process whose queue the gauges show: {collector: platform}. Their counts
+# are read by a background thread every QUEUE_READ_SECONDS, not when the metrics are sent: two
+# GROUP BY scans of a large queue took seconds and delayed every export (issue #159).
 QUEUES = weakref.WeakKeyDictionary()
+QUEUE_COUNTS = weakref.WeakKeyDictionary()  # {collector: (sizes, ready)} of the last reading
 QUEUES_LOCK = threading.Lock()
+QUEUE_READ_SECONDS = 15
+queue_reader = None
+
+
+def read_queues():
+    """Count every watched queue now; a busy or missing database keeps its last reading."""
+    with QUEUES_LOCK:
+        collectors = list(QUEUES)
+    for collector in collectors:
+        try:
+            counts = (collector.queue_sizes(), collector.queue_ready())
+        except Exception:
+            continue
+        with QUEUES_LOCK:
+            QUEUE_COUNTS[collector] = counts
+
+
+def read_queues_forever():
+    while True:
+        read_queues()
+        time.sleep(QUEUE_READ_SECONDS)
 
 
 def queue_rows(ready):
-    """Observations of every watched queue: {(kind, status): rows} or {kind: rows ready now}."""
+    """Observations of the last reading: {(kind, status): rows} or {kind: rows ready now}."""
     with QUEUES_LOCK:
-        collectors = list(QUEUES.items())
-    for collector, platform in collectors:
-        try:
-            counts = collector.queue_ready() if ready else collector.queue_sizes()
-        except Exception:
-            continue  # a busy or missing database skips one reading
+        readings = [
+            (QUEUES[collector], counts[1] if ready else counts[0])
+            for collector, counts in QUEUE_COUNTS.items()
+            if collector in QUEUES
+        ]
+    for platform, counts in readings:
         for key, count in counts.items():
             labels = {"parser.platform": platform}
             if ready:
@@ -95,12 +119,12 @@ def queue_rows(ready):
 
 
 def queue_sizes(options):
-    """parser.queue.size: rows of each kind and queue status, read when the metrics are sent."""
+    """parser.queue.size: rows of each kind and queue status, as last read."""
     yield from queue_rows(False)
 
 
 def queue_ready(options):
-    """parser.queue.ready: rows of each kind a worker may take now (the backlog)."""
+    """parser.queue.ready: rows of each kind a worker may take now (the backlog), as last read."""
     yield from queue_rows(True)
 
 
@@ -119,8 +143,15 @@ meter.create_observable_gauge(
 
 
 def watch_queue(collector, platform):
+    """Show this collector's queue; the first call starts the reading thread."""
+    global queue_reader
     with QUEUES_LOCK:
         QUEUES[collector] = platform
+        if queue_reader is None:
+            queue_reader = threading.Thread(
+                target=read_queues_forever, name="read queues", daemon=True
+            )
+            queue_reader.start()
 
 
 def show_logs():
