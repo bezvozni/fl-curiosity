@@ -2,7 +2,11 @@
 
 One database (upwork.sqlite, layout of results.py) holds the jobs and the queue. The rules
 (Ars, 2026-12-07: a job already in the database is skipped, duplicates need no guard):
-- the newest jobs page (kinds/head.py) is read again every HEAD_POLL seconds, first of all;
+- the newest jobs page (kinds/head.py) is read first of all, again after a floating pause
+  (head_pause, Ars 2026-12-08: speed is not critical, every new job must be collected): half
+  the time its jobs took to appear, so a read finds about half a page of new jobs; few new jobs
+  make the pause longer (up to a day), many make it shorter; when its last card is new, its
+  next pages are read until a known job (follow), so no job is lost however long the pause;
 - a search page queues the job page of every job it shows for the first time; its next page
   is queued once, so the first walk of a search reads all its pages (issue #148: a search
   split late starts on jobs its parent has seen); a read page wakes its next page again only
@@ -17,6 +21,8 @@ One database (upwork.sqlite, layout of results.py) holds the jobs and the queue.
     python -X utf8 -B run.py --module fl_curiosity.runs.upwork_collect --workers 8
 """
 
+from datetime import datetime
+
 from .. import collector
 from ..collector import DAY, NEVER, Follow, Site
 from ..paths import UPWORK_DATA, UPWORK_DB
@@ -24,14 +30,34 @@ from . import fetch, kinds
 from .db.core import prepare
 from .kinds.head import SOURCE
 
-HEAD_POLL = 30
+# The floating pause of the newest jobs page: never shorter than HEAD_MIN, never longer than
+# a day; HEAD_POLL when the page names fewer than two publication times.
+HEAD_MIN = 60
+HEAD_POLL = 300
 # The newest jobs first, then job pages, then the rest of the searches.
 ORDER = ("head", "job", "search")
 
 
+def head_pause(data):
+    """Seconds until the newest jobs page is read again: half the time its jobs took to appear.
+
+    A page of n jobs published over a span tells the rate of new jobs; after half that span
+    about half a page is new. Missed jobs are not the price of a long pause: the next pages are
+    read while their last card is new (follow).
+    """
+    times = []
+    for card in data.get("cards", []):
+        if card.get("published_at"):
+            times.append(datetime.fromisoformat(card["published_at"].replace("Z", "+00:00")))
+    if len(times) < 2:
+        return HEAD_POLL
+    span = (max(times) - min(times)).total_seconds()
+    return min(max(span / 2, HEAD_MIN), DAY)
+
+
 def refresh(kind, data):
     if kind == "head":
-        return HEAD_POLL
+        return head_pause(data)
     if kind == "search":
         return DAY if data["page"] == 1 else NEVER
     return NEVER

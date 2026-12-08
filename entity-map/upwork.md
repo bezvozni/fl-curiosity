@@ -16,7 +16,7 @@
 | `job` | [upwork/kinds/job.py](../upwork/kinds/job.py) | `detail` | `job` | — | `job_allowed_country`, `job_qualification`, `job_question`, `job_segment`, `job_skill`, `job_tool` | `category`, `skill`, `unmapped_field` | — | 4 |
 | `search` | [upwork/kinds/search.py](../upwork/kinds/search.py) | `listing` | `job_card` | `job` | — | — | `job`, `search` | 2 |
 
-- **`head`** — The newest jobs of all Upwork (/nx/search/jobs/?sort=recency&page=1), read every 30 s.
+- **`head`** — The newest jobs of all Upwork (/nx/search/jobs/?sort=recency&page=1), floating pause.
 - **`job`** — Job page (/jobs/~id): the job, its terms, the client block and the page's server state.
 - **`search`** — Search pages: job cards, the next page and finer searches.
 

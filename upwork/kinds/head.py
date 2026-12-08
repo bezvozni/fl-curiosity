@@ -1,7 +1,8 @@
-"""The newest jobs of all Upwork (/nx/search/jobs/?sort=recency&page=1), read every 30 s.
+"""The newest jobs of all Upwork (/nx/search/jobs/?sort=recency&page=1), floating pause.
 
 The same page as kinds/search.py, kept as a kind of its own so the queue takes it before
-everything else and reads it again soon: new jobs are found here first. Its next pages and
+everything else and reads it again after a pause that follows the rate of new jobs
+(upwork/collect.py: head_pause): new jobs are found here first. Its next pages and
 finer searches are ordinary searches.
 """
 
