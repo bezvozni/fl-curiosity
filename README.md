@@ -140,3 +140,7 @@ This project reads public pages at a modest pace through a gateway that applies 
 Before running it, check each site's terms of service and robots rules, the laws that apply to
 you (including data-protection law for personal data), and keep the collected data private.
 The authors are not affiliated with Fiverr, Upwork or Freelancehunt.
+
+## License
+
+[MIT](LICENSE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md); security reports: [SECURITY.md](SECURITY.md).
