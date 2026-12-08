@@ -20,234 +20,44 @@ next page; an error around the queue is an incident and a pause; a crash of the 
 an incident and a restart. Stopping is killing the process (fl_curiosity.stop).
 """
 
-import argparse
-from dataclasses import dataclass, field
-import gzip
-import hashlib
-import json
 import logging
 import os
 from pathlib import Path
 import threading
 import time
 import traceback
-from typing import Callable
 
-from . import telemetry
-from .artifacts import write_json
-from .gateway import GatewayBusy, HTTPFailure, is_binary, pause_left
-from .storage import GONE_STATUSES, connect, given_up, integrity, save_file, transaction, utc
-from .storage.queue import (
-    queue_add,
+from .. import telemetry
+from ..artifacts import write_json
+from ..gateway import GatewayBusy, HTTPFailure, is_binary, pause_left
+from ..storage import GONE_STATUSES, connect, given_up, integrity
+from ..storage.clock import utc
+from ..storage.queue import (
     queue_counts,
-    queue_done,
-    queue_due,
     queue_fail,
     queue_later,
     queue_next_ready,
-    queue_rest,
-    queue_revive,
     queue_take,
-    queue_wake,
 )
+from .incidents import incident, trouble
+from .pages import add, save, save_media, start
+from .site import MEDIA
 
 IDLE_SLEEP_MAX = 60
-INCIDENTS = "incidents"
+
 STATUS = "status.json"
+
 INTEGRITY = "integrity.json"
+
 INTEGRITY_SECONDS = 6 * 3600
+
 HEARTBEAT_SECONDS = 30
+
 TROUBLE_PAUSE = 5  # after an error around the queue (a locked database ...)
+
 RESTART_PAUSE = 30  # after a crash of the whole run
+
 log = logging.getLogger("fl_curiosity.collector")
-HOUR = 3600
-DAY = 86400
-NEVER = 100 * 365 * DAY  # a page read once is never fetched again
-MEDIA = "media"
-EXTENSIONS = {
-    "image/jpeg": ".jpg",
-    "image/png": ".png",
-    "image/webp": ".webp",
-    "image/gif": ".gif",
-    "image/avif": ".avif",
-    "video/mp4": ".mp4",
-    "video/webm": ".webm",
-    "audio/mpeg": ".mp3",
-    "application/pdf": ".pdf",
-}
-
-
-def no_media(kind, data):
-    return []
-
-
-@dataclass(frozen=True)
-class Follow:
-    """Pages a saved page leads to: add queues new URLs only; wake also makes known ones ready;
-    rest maps URL prefixes not wanted now to the seconds every queued URL that starts with one
-    waits (nothing new is queued); due maps URL prefixes to the seconds by which every queued
-    URL that starts with one is ready (a page wanted again after a rest)."""
-
-    add: list = field(default_factory=list)
-    wake: list = field(default_factory=list)
-    rest: dict = field(default_factory=dict)
-    due: dict = field(default_factory=dict)
-
-
-def follow_leads(kind, data, created):
-    """The default: every URL the kind leads to, queued once."""
-    return Follow(add=list(kind.leads_to(data)))
-
-
-@dataclass(frozen=True)
-class Site:
-    name: str  # parser.platform of the telemetry (service parser-<name>) and log name
-    prepare: Callable  # prepare(database)
-    kinds: object  # the platform's kinds module: BY_KIND, kind_of
-    seeds: tuple  # URLs queued at every start (once)
-    order: tuple  # page kinds in the order ready pages are taken
-    refresh: Callable  # refresh(kind_name, data) -> seconds until the page is fetched again
-    page: Callable  # the site adapter: page(url) -> gateway.Response
-    queue_url: Callable = None  # queue_url(url) -> (url, kind name) or (None, None)
-    follow: Callable = follow_leads  # follow(kind, data, created) -> Follow
-    media_wanted: Callable = no_media  # media_wanted(kind_name, data) -> file URLs
-    media: Callable = None  # media(url) -> (bytes, content type)
-    # instead(kind_name, url) -> URLs queued, in the same transaction, when a page is given up
-    # (not gone), so what the page would have led to is not lost with it.
-    instead: Callable = None
-    # The platform's data checks: a module with RULES and CHECKS (<platform>/db/rules.py).
-    integrity: object = None
-
-    def seed_urls(self):
-        """The queue URLs of the seeds: the pages collection starts from, never given up."""
-        return {url for url, _ in map(self.key, self.seeds) if url is not None}
-
-    def key(self, url):
-        if self.queue_url is not None:
-            return self.queue_url(url)
-        kind = self.kinds.kind_of(url)
-        return (url, kind.kind) if kind is not None else (None, None)
-
-
-def add(site, db, urls, now, *, wake=False, kind=None):
-    """Queue pages (kind="media": files); wake makes queued ones ready now. Returns new ones."""
-    added = 0
-    for url in urls:
-        if kind is None:
-            url, name = site.key(url)
-        else:
-            name = kind
-        if name is None:
-            continue
-        if wake:
-            queue_wake(db, url, name, now)
-        else:
-            added += queue_add(db, url, name, now)
-    return added
-
-
-def start(site, database):
-    """Prepare the database and seed it; a seed given up before is ready again (issue #148)."""
-    site.prepare(database)
-    now = time.time()
-    with transaction(database) as db:
-        add(site, db, site.seeds, now)
-        for url in site.seed_urls():
-            queue_revive(db, url, now)
-
-
-def save(site, database, task, body, now):
-    """Parse a fetched page and save it with the pages it leads to; returns save counts."""
-    kind = site.kinds.BY_KIND[task["kind"]]
-    with telemetry.step("parse page"):
-        data = kind.parse(body, task["url"])
-    observed_at = utc(now).isoformat()
-    with telemetry.step("save records"), transaction(database) as db:
-        saved = dict(kind.save(db, data, observed_at))
-        following = site.follow(kind, data, saved.pop("created", []))
-        saved["queued"] = add(site, db, following.add, now)
-        add(site, db, following.wake, now, wake=True)
-        for prefix, seconds in following.rest.items():
-            queue_rest(db, prefix, now + seconds)
-        for prefix, seconds in following.due.items():
-            queue_due(db, prefix, now + seconds)
-        saved["media_queued"] = add(site, db, site.media_wanted(kind.kind, data), now, kind=MEDIA)
-        saved["complete"] = bool(kind.complete(data))
-        queue_done(db, task["url"], now + site.refresh(kind.kind, data), observed_at)
-    return saved
-
-
-def save_media(database, files, task, data, content_type, now):
-    """Write a downloaded file into files/<sha256>.<ext> (once) and note it by URL."""
-    digest = hashlib.sha256(data).hexdigest()
-    folder = Path(files)
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / (digest + EXTENSIONS.get(content_type, ".bin"))
-    if not path.exists():
-        temporary = path.with_name(path.name + ".part")
-        temporary.write_bytes(data)
-        temporary.replace(path)
-    observed_at = utc(now).isoformat()
-    with transaction(database) as db:
-        save_file(db, task["url"], digest, path.name, len(data), content_type, observed_at)
-        queue_done(db, task["url"], now + NEVER, observed_at)
-    return len(data)
-
-
-def incident(
-    directory, task, error, status, body, headers, attempts, effective_url=None, final=None
-):
-    """incidents/<time>-<hash>.json (+ .body.gz): what an agent needs to debug the page.
-
-    The same format samples.py --from-incident reads. A failed write never stops the work.
-    """
-    now = utc()
-    name = (
-        now.strftime("%Y%m%dT%H%M%S%fZ")
-        + "-"
-        + hashlib.sha256(task["url"].encode()).hexdigest()[:12]
-    )
-    folder = Path(directory) / INCIDENTS
-    record = {
-        "recorded_at": now.isoformat(),
-        "url": task["url"],
-        "effective_url": effective_url,
-        "kind": task["kind"],
-        "attempt": attempts,
-        "given_up": (
-            status not in GONE_STATUSES and given_up(attempts) if final is None else final
-        ),
-        "error": error,
-        "http_status": status or None,
-        "headers": {str(k): str(v) for k, v in (headers or {}).items()},
-        "body_file": None,
-        "body_bytes": len(body) if body else None,
-    }
-    try:
-        folder.mkdir(parents=True, exist_ok=True)
-        if body:
-            record["body_file"] = name + ".body.gz"
-            (folder / record["body_file"]).write_bytes(gzip.compress(body))
-        write_json(folder / (name + ".json"), record)
-    except (OSError, TypeError, ValueError):
-        pass
-
-
-def trouble(directory, where, error):
-    """incidents/<time>-<where>.json for an error outside one page (queue, crash)."""
-    now = utc()
-    record = {
-        "recorded_at": now.isoformat(),
-        "where": where,
-        "error": type(error).__name__ + ": " + str(error),
-        "traceback": "".join(traceback.format_exception(error)[-12:]),
-    }
-    try:
-        folder = Path(directory) / INCIDENTS
-        folder.mkdir(parents=True, exist_ok=True)
-        write_json(folder / (now.strftime("%Y%m%dT%H%M%S%fZ") + "-" + where + ".json"), record)
-    except (OSError, TypeError, ValueError):
-        pass
 
 
 class Collector:
@@ -558,36 +368,3 @@ def run_forever(collector, *, max_requests=None):
         # Every worker returned without a stop: start them again.
         log.warning("%s: every worker stopped, restart in %d s", collector.site.name, RESTART_PAUSE)
         time.sleep(RESTART_PAUSE)
-
-
-def main(site, argv, *, description, database, directory, workers, files=None, media_workers=None):
-    """A platform's command line: run its collector until killed (or for --max-requests).
-
-    files and media_workers are given for a platform that downloads files (site.media).
-    """
-    cli = argparse.ArgumentParser(description=description)
-    cli.add_argument("--db", type=Path, default=database)
-    cli.add_argument("--directory", type=Path, default=directory)
-    if files is not None:
-        cli.add_argument("--files", type=Path, default=files, help="downloaded files")
-        cli.add_argument("--media-workers", type=int, default=media_workers)
-    cli.add_argument("--workers", type=int, default=workers)
-    cli.add_argument("--max-requests", type=int)
-    args = cli.parse_args(argv)
-    media = getattr(args, "media_workers", 0)
-    if not 1 <= args.workers <= 64 or not 0 <= media <= 64:
-        cli.error("invalid collection limits")
-    if args.max_requests is not None and args.max_requests < 1:
-        cli.error("invalid --max-requests")
-    args.directory.mkdir(parents=True, exist_ok=True)
-    collector = Collector(
-        site,
-        args.db,
-        args.directory,
-        files=getattr(args, "files", None),
-        workers=args.workers,
-        media_workers=media,
-    )
-    result = run_forever(collector, max_requests=args.max_requests)
-    print(json.dumps(result, ensure_ascii=False), flush=True)
-    return 0

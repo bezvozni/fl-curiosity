@@ -6,7 +6,7 @@ has_next. A review without its gig id is not saved (a review is keyed with its g
 
 from ...model import ParseError
 from ...storage import Seen, flag, saving
-from ...kind import Kind
+from ...collection.kind import Kind
 from ..parsing.page import parse_reviews_api
 from ..urls import reviews_user, seller_reviews_url
 

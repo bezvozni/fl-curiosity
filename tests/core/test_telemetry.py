@@ -11,7 +11,7 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
 
-from fl_curiosity import collector as shared
+from fl_curiosity.collection import collector as shared
 from fl_curiosity import telemetry
 from fl_curiosity.fiverr import collect
 from fl_curiosity.gateway import GatewayBusy, HTTPFailure, refusal

@@ -12,7 +12,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
-from ...kind import Kind
+from ...collection.kind import Kind
 from ...model import ParseError
 from ...storage import Seen, saving
 from ..fields import from_unix, integer, money, text

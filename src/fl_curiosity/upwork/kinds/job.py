@@ -10,7 +10,7 @@ import re
 
 from bs4 import BeautifulSoup
 
-from ...kind import Kind
+from ...collection.kind import Kind
 from ...model import ParseError, Record
 from ...storage import Ref, Seen, flag, saving, unmapped
 from ..countries import country_code

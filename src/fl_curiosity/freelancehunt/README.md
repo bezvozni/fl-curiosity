@@ -1,7 +1,7 @@
 # Freelancehunt
 
 Сбор в одну реляционную базу `freelancehunt.sqlite` в корне заработка общим сборщиком
-`collector.py` ([ADR-0013](../docs/adr/0013-freelancehunt-on-the-shared-collector.md)).
+`collection/collector.py` ([ADR-0013](../docs/adr/0013-freelancehunt-on-the-shared-collector.md)).
 Устройство то же, что у Fiverr и Upwork ([ADR-0012](../docs/adr/0012-relational-results.md)):
 сущность = файл `kinds/`, таблица `X` по id сайта и версии строками в `X_version`.
 

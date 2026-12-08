@@ -8,7 +8,7 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from ...kind import Kind
+from ...collection.kind import Kind
 from ...model import ParseError
 from ...storage import Seen, saving
 from ..fields import details, grades, integer, profile_card, reviews_profile, tab_count, text

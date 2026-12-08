@@ -13,8 +13,8 @@ One database (freelancehunt.sqlite, layout of storage) holds the results and the
     python -X utf8 -B run.py --module fl_curiosity.freelancehunt.collect --workers 4
 """
 
-from .. import collector
-from ..collector import DAY, NEVER, Site
+from ..collection import cli as collector_cli
+from ..collection.site import DAY, NEVER, Site
 from ..paths import FREELANCEHUNT_DATA, FREELANCEHUNT_DB, FREELANCEHUNT_FILES
 from . import fetch, kinds
 from .db import rules
@@ -79,7 +79,7 @@ def site(page=fetch.get, media=fetch.media):
 
 
 def main(argv=None):
-    return collector.main(
+    return collector_cli.main(
         site(),
         argv,
         description=__doc__,

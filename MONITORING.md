@@ -38,25 +38,25 @@ $env:OTEL_EXPORTER_OTLP_TIMEOUT = "2"   # выключенный стек зад
 
 | Место (файл:функция) | Что происходит | Сигнал | Имя | Атрибуты |
 |---|---|---|---|---|
-| `collector.py:Collector.one` | одна страница очереди от взятия до записи | span (корень трассы) | `collect page` (`collect file` для медиа) | `parser.platform`, `parser.task.kind`, `parser.task.attempt`, `url.full`; итог: `parser.outcome`, `parser.records`, `parser.records.new`, `parser.versions`, `parser.queued`, `parser.file.bytes`, `http.response.status_code`, `error.type`, при ожидании шлюза `parser.wait.reason`, `parser.wait.seconds`, `parser.gateway.error` |
-| `collector.py:Collector.step` | взять страницу из очереди | span | `take task` | время взятия (пишется после, когда задание нашлось; пустой опрос трассы не даёт) |
-| `collector.py:Collector.attempt` | запрос страницы через адаптер и шлюз | span | `fetch page` / `fetch file` | `http.response.status_code`; сбой — событие exception и ERROR; шлюз недоступен — без ERROR, только `parser.gateway.error` (код шлюза) |
+| `collection/collector.py:Collector.one` | одна страница очереди от взятия до записи | span (корень трассы) | `collect page` (`collect file` для медиа) | `parser.platform`, `parser.task.kind`, `parser.task.attempt`, `url.full`; итог: `parser.outcome`, `parser.records`, `parser.records.new`, `parser.versions`, `parser.queued`, `parser.file.bytes`, `http.response.status_code`, `error.type`, при ожидании шлюза `parser.wait.reason`, `parser.wait.seconds`, `parser.gateway.error` |
+| `collection/collector.py:Collector.step` | взять страницу из очереди | span | `take task` | время взятия (пишется после, когда задание нашлось; пустой опрос трассы не даёт) |
+| `collection/collector.py:Collector.attempt` | запрос страницы через адаптер и шлюз | span | `fetch page` / `fetch file` | `http.response.status_code`; сбой — событие exception и ERROR; шлюз недоступен — без ERROR, только `parser.gateway.error` (код шлюза) |
 | `gateway.py:call` | POST в шлюз `/v1/fetch` | авто (urllib) | `POST` | ставит инструментация, с заголовком `traceparent` (шлюз продолжит трассу, когда сам будет слать OTel) |
-| `collector.py:save` | разбор страницы видом из `kinds/` | span | `parse page` | ошибка разбора: исключение и статус ERROR |
-| `collector.py:save` | запись в базу одной транзакцией | span | `save records` / `save file` | |
-| `collector.py:Collector.step` | шлюз сказал «недоступен», ждут все работники | span | `wait gateway` | `parser.platform`, `parser.wait.reason=gateway_unavailable`, `parser.wait.seconds` |
-| `collector.py:Collector.idle` | готовых страниц нет | span | `wait queue` | `parser.platform`, `parser.wait.reason=queue_empty`, `parser.wait.seconds` |
+| `collection/collector.py:save` | разбор страницы видом из `kinds/` | span | `parse page` | ошибка разбора: исключение и статус ERROR |
+| `collection/collector.py:save` | запись в базу одной транзакцией | span | `save records` / `save file` | |
+| `collection/collector.py:Collector.step` | шлюз сказал «недоступен», ждут все работники | span | `wait gateway` | `parser.platform`, `parser.wait.reason=gateway_unavailable`, `parser.wait.seconds` |
+| `collection/collector.py:Collector.idle` | готовых страниц нет | span | `wait queue` | `parser.platform`, `parser.wait.reason=queue_empty`, `parser.wait.seconds` |
 | `telemetry.py:Work.end` | страница закончена | счётчик | `parser.tasks` | `parser.platform`, `parser.task.kind`, `parser.outcome`, `error.type` |
 | там же | её время, от взятия до конца | гистограмма | `parser.task.duration` (s; границы 0.05, 0.1, 0.25, 0.5, 1, 2, 4, 8, 16, 32, 64, 128) | `parser.platform`, `parser.task.kind`, `parser.outcome` |
 | `telemetry.py:Work.saved` | новые версии в базе | счётчик | `parser.records.saved` | `parser.platform`, `parser.task.kind` |
 | `telemetry.py:queue_sizes` | очередь (читается фоновым потоком раз в 15 с, только чтение; не при отправке: подсчёт занимал до 1,3 с и задерживал экспорт, #159) | наблюдаемый gauge | `parser.queue.size` | `parser.platform`, `parser.task.kind`, `parser.queue.status` (`pending` — ещё не собрана, `done` — собрана и ждёт обновления, `failed`, `gone`) |
 | `telemetry.py:queue_ready` | сколько страниц можно брать прямо сейчас (новые и подошедшие обновления/повторы) — настоящий хвост работы | наблюдаемый gauge | `parser.queue.ready` | `parser.platform`, `parser.task.kind` |
 | `telemetry.py:waiting` | ожидания работников | счётчик и гистограмма | `parser.waits`, `parser.wait.duration` (s) | `parser.platform`, `parser.wait.reason` |
-| `collector.py:Collector.run` | сборщик запущен | лог INFO | | площадка, число работников, база |
+| `collection/collector.py:Collector.run` | сборщик запущен | лог INFO | | площадка, число работников, база |
 | `gateway.py:pause` | шлюз недоступен, начата общая пауза (одна строка на паузу) | лог WARNING | | код шлюза, секунды |
-| `collector.py:Collector.failed` | страница брошена после последней попытки | лог WARNING | | площадка, вид, URL, ошибка |
-| `collector.py:Collector.work` | ошибка вокруг очереди (база занята и т.п.) | лог ERROR | | площадка, ошибка |
-| `collector.py:run_forever` | падение всего прогона и перезапуск, или все работники вышли | лог ERROR / WARNING | | площадка, пауза |
+| `collection/collector.py:Collector.failed` | страница брошена после последней попытки | лог WARNING | | площадка, вид, URL, ошибка |
+| `collection/collector.py:Collector.work` | ошибка вокруг очереди (база занята и т.п.) | лог ERROR | | площадка, ошибка |
+| `collection/collector.py:run_forever` | падение всего прогона и перезапуск, или все работники вышли | лог ERROR / WARNING | | площадка, пауза |
 
 Имя трассировщика и метра — `fl_curiosity.collector`, логгер — `fl_curiosity`.
 

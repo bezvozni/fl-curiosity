@@ -11,7 +11,7 @@
 | Freelancehunt | [freelancehunt.md](freelancehunt.md) |
 
 Общее ядро (сборщик, очередь, устройство баз, шлюз) описано в [README](../README.md) и
-docstring-ах `collector.py`, `results.py`, `gateway.py`.
+docstring-ах `collection/collector.py`, `results.py`, `gateway.py`.
 
 ## Обновление
 

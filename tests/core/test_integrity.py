@@ -6,7 +6,8 @@ import sqlite3
 import tempfile
 import unittest
 
-from fl_curiosity import collector, report, storage
+from fl_curiosity import report, storage
+from fl_curiosity.collection import collector
 from fl_curiosity.storage import integrity
 from fl_curiosity.storage.integrity import Check, Rule
 from fl_curiosity.storage import Seen, transaction

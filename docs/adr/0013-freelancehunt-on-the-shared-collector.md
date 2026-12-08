@@ -5,7 +5,7 @@
 
 ## Context
 
-Fiverr и Upwork уже работали на общем сборщике (`collector.py`) и реляционной базе (`storage/records.py`, ADR-0012). Freelancehunt оставался на собственной технике времён браузера: снимок страницы из нескольких запросов (`shot`), `WatchStore`, супервизор, deploy, база `freelancehunt-v2.sqlite` с JSON-полями. Рядом жили общий `Store` с базой `marketplaces.sqlite`, общий CLI и `runner.py` для старого пути. 07.12.2026 Ars решил удалить все три базы и перевести площадки на одно устройство ([issue #123](https://github.com/bezvozni/fl-curiosity/issues/123)); он сказал «делай» и про Freelancehunt и попросил дождаться его перед перезапуском сборщиков.
+Fiverr и Upwork уже работали на общем сборщике (`collection/collector.py`) и реляционной базе (`storage/records.py`, ADR-0012). Freelancehunt оставался на собственной технике времён браузера: снимок страницы из нескольких запросов (`shot`), `WatchStore`, супервизор, deploy, база `freelancehunt-v2.sqlite` с JSON-полями. Рядом жили общий `Store` с базой `marketplaces.sqlite`, общий CLI и `runner.py` для старого пути. 07.12.2026 Ars решил удалить все три базы и перевести площадки на одно устройство ([issue #123](https://github.com/bezvozni/fl-curiosity/issues/123)); он сказал «делай» и про Freelancehunt и попросил дождаться его перед перезапуском сборщиков.
 
 ## Decision
 

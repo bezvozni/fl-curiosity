@@ -18,7 +18,7 @@ Ars, 2026-12-08: the databases must be guaranteed correct and whole. Two layers:
 every platform shares: SQLite's own integrity and foreign keys, a version that is not its
 entity's, columns no row ever filled (a parser that lost a field), fields without a column
 (unmapped_field) and pages given up or retrying in the queue. The collector writes it to
-``integrity.json`` beside status.json (collector.INTEGRITY_SECONDS); by hand:
+``integrity.json`` beside status.json (collection.collector.INTEGRITY_SECONDS); by hand:
 
     python -X utf8 -B run.py integrity --platform fiverr
 """

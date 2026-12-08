@@ -10,7 +10,7 @@ language. Without the counts the page queues every filtered listing, as before.
 
 from urllib.parse import parse_qsl, urlsplit
 
-from ...kind import Kind
+from ...collection.kind import Kind
 from ...model import ParseError
 from ...storage import Seen, saving
 from ..parsing.page import _decode
