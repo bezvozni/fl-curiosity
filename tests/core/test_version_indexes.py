@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from fl_curiosity import results
-from fl_curiosity.tests.paths import REPO_ROOT
+from tests.paths import REPO_ROOT
 
 PLATFORMS = ("fiverr", "upwork", "freelancehunt")
 

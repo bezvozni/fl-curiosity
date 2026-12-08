@@ -1,9 +1,10 @@
 """fl-curiosity: run one platform's collector.
 
-    python -X utf8 -B run.py collect fiverr|upwork|freelancehunt [collector options]
+    fl-curiosity collect fiverr|upwork|freelancehunt [collector options]
+    python -X utf8 -B run.py collect ...  (a checkout that is not installed)
 
-The same as ``run.py --module fl_curiosity.<platform>.collect``; options are the collector's
-own (``run.py collect upwork --help``).
+The same as ``--module fl_curiosity.<platform>.collect``; options are the collector's own
+(``fl-curiosity collect upwork --help``).
 """
 
 import argparse

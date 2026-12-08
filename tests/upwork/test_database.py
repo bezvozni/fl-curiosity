@@ -16,8 +16,8 @@ from fl_curiosity.results import transaction
 from fl_curiosity.upwork.db.core import prepare
 from fl_curiosity.upwork.kinds import kind_of
 from fl_curiosity.upwork.kinds.search import search_key
-from fl_curiosity.tests.paths import REPO_ROOT
-from fl_curiosity.tests.upwork.test_server_data import nuxt
+from tests.paths import REPO_ROOT
+from tests.upwork.test_server_data import nuxt
 
 SEARCH = parser.BASE + "/nx/search/jobs/?sort=recency&per_page=50&page=1"
 JOB = parser.BASE + "/jobs/~01"
@@ -190,12 +190,12 @@ class UpworkDatabaseTests(unittest.TestCase):
     def test_kinds_and_db_stay_offline_and_registered(self):
         import ast
 
-        from fl_curiosity.tests.paths import REPO_ROOT
+        from tests.paths import PACKAGE_ROOT
         from fl_curiosity.upwork.kinds import BY_KIND
 
         forbidden = ("transport", "network", "gateway", "store", "watch", "details", "http")
         for folder in ("kinds", "db"):
-            for path in (REPO_ROOT / "upwork" / folder).glob("*.py"):
+            for path in (PACKAGE_ROOT / "upwork" / folder).glob("*.py"):
                 tree = ast.parse(path.read_text(encoding="utf-8"))
                 for node in ast.walk(tree):
                     if isinstance(node, ast.ImportFrom) and node.module:

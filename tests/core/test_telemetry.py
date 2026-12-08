@@ -15,7 +15,7 @@ from fl_curiosity import collector as shared
 from fl_curiosity import telemetry
 from fl_curiosity.fiverr import collect
 from fl_curiosity.gateway import GatewayBusy, HTTPFailure, refusal
-from fl_curiosity.tests.fiverr.test_collect import GIG, PAGES, Database, Site
+from tests.fiverr.test_collect import GIG, PAGES, Database, Site
 
 # One provider per process (the API allows it to be set once); collector.py and
 # telemetry.py take their tracer and meter through the API, so they use these.

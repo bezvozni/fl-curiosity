@@ -1,2 +1,0 @@
-# Formatting only; not a runtime dependency.
-black==26.10.1

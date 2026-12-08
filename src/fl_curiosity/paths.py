@@ -12,7 +12,8 @@ from pathlib import Path
 
 from . import instance
 
-REPO_ROOT = Path(__file__).resolve().parent
+PACKAGE_ROOT = Path(__file__).resolve().parent
+REPO_ROOT = PACKAGE_ROOT.parents[1]  # src/fl_curiosity -> the checkout
 
 
 def earnings_root(start=REPO_ROOT):

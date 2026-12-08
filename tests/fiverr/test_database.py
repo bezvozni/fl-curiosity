@@ -15,7 +15,7 @@ from fl_curiosity.fiverr.db.core import prepare
 from fl_curiosity.results import transaction
 from fl_curiosity.fiverr.kinds import BY_KIND, kind_of
 from fl_curiosity.fiverr.kinds.listing import listing_key
-from fl_curiosity.tests.paths import REPO_ROOT
+from tests.paths import REPO_ROOT
 
 AT = "2026-12-01T10:00:00Z"  # a review's created_at
 

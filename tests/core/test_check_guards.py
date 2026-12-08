@@ -1,11 +1,11 @@
-"""Unit tests for repository quality gate guards in check.py."""
+"""Unit tests for the repository guards in tests/guards.py."""
 
 from pathlib import Path
 import tempfile
 import unittest
 
-from fl_curiosity import check
-from fl_curiosity.tests.paths import REPO_ROOT, STATE_TESTS
+from tests import guards as check
+from tests.paths import REPO_ROOT, STATE_TESTS
 
 
 class CheckGuardTests(unittest.TestCase):

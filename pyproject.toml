@@ -1,5 +1,63 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fl-curiosity"
+version = "0.1.0"
+description = "Collectors of public freelance marketplace data (Fiverr, Upwork, Freelancehunt) into relational SQLite databases"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "beautifulsoup4>=4.12,<5",
+    "opentelemetry-api>=1.46,<2",
+]
+
+[project.optional-dependencies]
+# YouTube videos of Freelancehunt portfolios (freelancehunt/fetch.py) also need FFmpeg.
+media = ["yt-dlp>=2026.8.19"]
+# The SDK, OTLP export and instrumentations are loaded by opentelemetry-instrument at launch
+# (MONITORING.md); the code itself uses only the API.
+telemetry = [
+    "opentelemetry-sdk==1.46.1",
+    "opentelemetry-exporter-otlp-proto-http==1.46.1",
+    "opentelemetry-distro==0.67b1",
+    "opentelemetry-instrumentation-threading==0.67b1",
+    "opentelemetry-instrumentation-urllib==0.67b1",
+    "opentelemetry-instrumentation-logging==0.67b1",
+]
+dev = [
+    "black==26.10.1",
+    "pytest>=8",
+    "ruff>=0.8",
+    "opentelemetry-sdk==1.46.1",
+]
+
+[project.scripts]
+fl-curiosity = "fl_curiosity.launcher:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"*" = ["*.sql"]
+
 [tool.black]
 required-version = "26.10.1"
-target-version = ["py310"]
+target-version = ["py311"]
 line-length = 100
 force-exclude = '/(data|state|tests/fixtures)/'
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+addopts = "-p no:cacheprovider"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["data", "tests/fixtures"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]  # line length is Black's

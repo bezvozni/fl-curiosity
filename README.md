@@ -39,7 +39,7 @@ URL-признак, чистый разбор, `records` (что страниц�
 | `report.py` | утренний отчёт: прирост за ночь, свежесть, причины остановки, нарушения данных; без запросов |
 | `instance.py`, `paths.py` | основная или тестовая версия ([docs/main-and-test-versions.md](docs/main-and-test-versions.md)) и пути данных |
 | `stop.py` | остановка сборщика убийством дерева процессов |
-| `check.py`, `check_style.py`, `verify_recovery.py` | guards, Black, все офлайн-тесты |
+| `tests/guards.py`, `pyproject.toml` | guards репозитория; Black, Ruff и pytest |
 
 Сырые страницы не храним: нужное извлекается сразу, а если чего-то не хватило, правится разбор.
 Страница, которая не разобралась, сохраняется отчётом в `incidents/` и повторяется через 1 мин,
@@ -79,20 +79,18 @@ python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.integrity --platform
 
 Опции сборщика — `--help` (`--db`, `--directory`, `--workers`, `--max-requests N` для пробы;
 у Fiverr и Freelancehunt ещё `--files`, `--media-workers`). Каждый сборщик работает до убийства
-процесса и после перезапуска продолжает очередь. Команды пользователя лежат в [`runs/`](runs/).
+процесса и после перезапуска продолжает очередь. Команды пользователя лежат в [`runs/`](src/fl_curiosity/runs/); код пакета — в `src/fl_curiosity/`
+([ADR-0015](docs/adr/0015-src-layout-and-pytest.md)).
 
 ## Проверки
 
 ```powershell
-python -X utf8 -B check.py --quick         # guards, ссылки ADR, Black
-python -X utf8 -B check.py                 # всё выше + все Python-тесты (офлайн)
+pip install -e ".[dev]"                    # пакет из src/ и инструменты разработки
+black --check . ; ruff check .             # формат и lint
+python -X utf8 -m pytest                   # все офлайн-тесты, guards и ссылки ADR
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.entity_map   # перегенерировать карты
 python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.samples --help
 ```
 
-GitHub Actions ([ci.yml](.github/workflows/ci.yml)) запускает обе проверки на каждый PR и push в
-`main`. Архитектурные решения — [docs/adr/README.md](docs/adr/README.md); каждое привязано к тестам.
+GitHub Actions ([ci.yml](.github/workflows/ci.yml)) запускает их на каждый PR и push в `main`. Архитектурные решения — [docs/adr/README.md](docs/adr/README.md); каждое привязано к тестам.
 Стиль: Black 26.10.1, строка 100 (`pyproject.toml`).
-
-История восстановления кода (ноябрь 2026) — `RECOVERY-MODULES.json`, `RECOVERED-SOURCES.json`
-и история git.

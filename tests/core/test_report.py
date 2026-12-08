@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from fl_curiosity import report
-from fl_curiosity.tests.upwork.test_database import JOB, SEARCH, job_body, search_body
+from tests.upwork.test_database import JOB, SEARCH, job_body, search_body
 from fl_curiosity.results import transaction
 from fl_curiosity.upwork.db.core import prepare
 from fl_curiosity.upwork.kinds import kind_of
