@@ -1,6 +1,6 @@
 """Test doubles of a site adapter: get(url) -> gateway.Response, without network."""
 
-from fl_curiosity.gateway import Response
+from collector.gateway import Response
 
 
 def site(source):

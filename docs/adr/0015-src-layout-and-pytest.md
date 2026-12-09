@@ -1,6 +1,6 @@
 # ADR-0015: src layout, an installable package and pytest
 
-- **Status:** Accepted (supersedes the runner part of [ADR-0004](0004-unified-tests-and-offline-ci.md))
+- **Status:** Accepted (supersedes the runner part of [ADR-0004](0004-unified-tests-and-offline-ci.md)); the package layout superseded by [ADR-0016](0016-one-package-per-site.md)
 - **Date:** 2026-12-08
 
 ## Context

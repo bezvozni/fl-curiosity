@@ -3,12 +3,12 @@
 import unittest
 from unittest.mock import patch
 
-from fl_curiosity.gateway import HTTPFailure
-from fl_curiosity.model import ParseError
+from collector.gateway import HTTPFailure
+from collector.model import ParseError
 from tests.fake import response
-from fl_curiosity.upwork import fetch, parser
-from fl_curiosity.upwork.kinds.head import SOURCE
-from fl_curiosity.upwork.kinds import job
+from upwork import fetch, parser
+from upwork.kinds.head import SOURCE
+from upwork.kinds import job
 
 JOB = "https://www.upwork.com/jobs/~01"
 PRIVATE = (

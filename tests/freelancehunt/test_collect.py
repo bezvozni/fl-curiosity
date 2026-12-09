@@ -12,14 +12,14 @@ import tempfile
 import time
 import unittest
 
-from fl_curiosity.collection import collector as shared
-from fl_curiosity import samples
-from fl_curiosity.collection.site import NEVER
-from fl_curiosity.freelancehunt import collect, urls
-from fl_curiosity.freelancehunt.fields import money, unit, utc
-from fl_curiosity.freelancehunt.kinds import BY_KIND, kind_of
-from fl_curiosity.gateway import HTTPFailure, Response
-from fl_curiosity.storage import transaction
+from collector import workers as shared
+from collector import samples
+from collector.site import NEVER
+from freelancehunt import collect, urls
+from freelancehunt.fields import money, unit, utc
+from freelancehunt.kinds import BY_KIND, kind_of
+from collector.gateway import HTTPFailure, Response
+from collector.storage import transaction
 
 LOADED = {
     sample["kind"] + ":" + path.stem: sample for path, sample in samples.load("freelancehunt")

@@ -1,7 +1,7 @@
 # fl-curiosity
 
 [![CI](https://github.com/bezvozni/fl-curiosity/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bezvozni/fl-curiosity/actions/workflows/ci.yml)
-[![ADRs](https://img.shields.io/badge/ADRs-15-blue)](docs/adr/README.md)
+[![ADRs](https://img.shields.io/badge/ADRs-16-blue)](docs/adr/README.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -10,9 +10,9 @@ into relational SQLite databases that people and SQL agents can query to study d
 
 | Site | What is collected | Details |
 |---|---|---|
-| Fiverr | every category with seller filters, listings, gigs, sellers, all reviews, portfolios, media | [fiverr/README.md](src/fl_curiosity/fiverr/README.md) |
-| Upwork | every new job: the newest-jobs page, partitioned searches, each job page once | [upwork/README.md](src/fl_curiosity/upwork/README.md) |
-| Freelancehunt | the projects API feed, project pages with bids, profiles, reviews, portfolio works | [freelancehunt/README.md](src/fl_curiosity/freelancehunt/README.md) |
+| Fiverr | every category with seller filters, listings, gigs, sellers, all reviews, portfolios, media | [fiverr/README.md](src/fiverr/README.md) |
+| Upwork | every new job: the newest-jobs page, partitioned searches, each job page once | [upwork/README.md](src/upwork/README.md) |
+| Freelancehunt | the projects API feed, project pages with bids, profiles, reviews, portfolio works | [freelancehunt/README.md](src/freelancehunt/README.md) |
 
 The collectors fetch pages only through a separate **request gateway** service (sessions,
 protection, CAPTCHA, pacing); this repository contains no network-evasion code. See
@@ -23,38 +23,44 @@ protection, CAPTCHA, pacing); this repository contains no network-evasion code. 
 Three layers ([ADR-0010](docs/adr/0010-site-adapters.md)):
 
 1. **Request gateway** — an external HTTP service that owns the network: sessions, retries,
-   CAPTCHA, pauses. Only [`gateway.py`](src/fl_curiosity/gateway.py) talks to it.
+   CAPTCHA, pauses. Only [`collector/gateway.py`](src/collector/gateway.py) talks to it.
 2. **Site adapter** — `<site>/fetch.py`: hosts, APIs, request headers, file downloads; it
    exposes `get(url) -> Response`.
 3. **Parsing and storage** — pure parsers, the collector and the databases never open the
    network (enforced by the `network_outside_gateway` guard in [`tests/guards.py`](tests/guards.py)).
 
 Each kind of page is one module `<site>/kinds/<kind>.py` that ends with
-`KIND = Kind(...)` ([`collection/kind.py`](src/fl_curiosity/collection/kind.py)): which URLs it
+`KIND = Kind(...)` ([`collector/kind.py`](src/collector/kind.py)): which URLs it
 matches, a pure `parse(body, url)`, `records(data)` — what the page saw, without SQL — the pages
 it leads to, and whether it is complete. A new page kind is a new module plus one line in the
 site's `kinds/__init__.py`; a new field is a column in `<site>/db/schema.sql` and a line in
 `records`. Entity maps ([`entity-map/`](entity-map/)) are generated from the code.
 
 ```
-src/fl_curiosity/
-├── collection/      the collector every site runs: kind contract, site description,
-│                    queue workers, incidents, self-recovery, command line
-├── storage/         result databases: shared tables, versioned entities, the queue and
-│                    retry rule, integrity rules and reports
-├── gateway.py       the only network client (the request gateway's API)
-├── files.py         chunked file downloads through a site adapter
-├── telemetry.py     OpenTelemetry traces, metrics and logs
-├── fiverr/  upwork/  freelancehunt/
-│     ├── fetch.py   site adapter
-│     ├── urls.py    URL rules
-│     ├── kinds/     one module per page kind
-│     ├── db/        schema.sql (every column commented), integrity rules
-│     └── collect.py seeds, order of kinds, refresh times, what leads where
-├── report.py        morning report: growth, freshness, problems (no requests)
-├── samples.py       real saved pages as test samples
-└── entity_map.py    generates entity-map/<site>.md from the code
+src/
+├── collector/          what every site shares (ADR-0016)
+│   ├── kind.py  site.py         the contract of a page kind, what differs between sites
+│   ├── workers.py  pages.py     queue workers, saving pages, self-recovery
+│   ├── incidents.py             debug files of failed pages
+│   ├── storage/                 result databases: shared tables, versioned entities, the
+│   │                            queue and retry rule, integrity rules and reports
+│   ├── gateway.py               the only network client (the request gateway's API)
+│   ├── files.py                 chunked file downloads through a site adapter
+│   ├── telemetry.py             OpenTelemetry traces, metrics and logs
+│   ├── cli.py  launcher.py      the fl-curiosity command
+│   ├── report.py                morning report: growth, freshness, problems (no requests)
+│   ├── samples.py               real saved pages as test samples
+│   └── entity_map.py            generates entity-map/<site>.md from the code
+└── fiverr/  upwork/  freelancehunt/   one package per site
+    ├── fetch.py        site adapter
+    ├── urls.py         URL rules
+    ├── kinds/          one module per page kind
+    ├── db/             schema.sql (every column commented), integrity rules
+    └── collect.py      seeds, order of kinds, refresh times, what leads where
 ```
+
+The result databases are not here: they live outside the repository (see
+[Where data goes](#where-data-goes)).
 
 ### Data model
 
@@ -104,8 +110,8 @@ fl-curiosity collect fiverr             # run until killed; resumes its queue af
 fl-curiosity collect upwork --workers 8
 fl-curiosity collect freelancehunt --max-requests 20   # a bounded probe
 fl-curiosity integrity --platform upwork               # check a database
-python -m fl_curiosity --module fl_curiosity.runs.morning_report --hours 12
-python -m fl_curiosity --module fl_curiosity.stop upwork            # kill a collector's process tree
+fl-curiosity --module collector.report --hours 12   # morning report
+fl-curiosity --module collector.stop upwork          # kill a collector's process tree
 ```
 
 `python run.py <command>` does the same from a checkout that is not installed. Collector options:
@@ -137,7 +143,7 @@ pytest                                    # offline tests: guards, contracts, re
 
 CI runs the same on every pull request. Architecture decisions are in
 [docs/adr/](docs/adr/README.md); each names the tests that enforce it. To add a real page as a
-test sample: `python -m fl_curiosity --module fl_curiosity.samples --help`.
+test sample: `fl-curiosity --module collector.samples --help`.
 
 ## Responsible use
 

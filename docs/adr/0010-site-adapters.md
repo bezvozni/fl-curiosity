@@ -13,7 +13,7 @@ questions its own way.
 ## Decision
 
 1. **Gateway** — network, routes, sessions, cookies, protection, CAPTCHA, pauses and cool-down.
-   Only [`gateway.py`](../../src/fl_curiosity/gateway.py) calls it (`fetch(url) -> Response`).
+   Only [`collector/gateway.py`](../../src/collector/gateway.py) calls it (`fetch(url) -> Response`).
    Its outcomes are `page`, `unavailable` (`GatewayBusy`: wait the gateway's `retry_after`, no
    attempt spent, the whole process pauses) and `failed` (400 `GatewayRejected`, 502 a retried
    page error). See [docs/gateway-contract.md](../gateway-contract.md).

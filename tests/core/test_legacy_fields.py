@@ -4,9 +4,9 @@ import copy
 import json
 import unittest
 
-from fl_curiosity import fiverr
-from fl_curiosity.model import ParseError
-from fl_curiosity.upwork.fields import money_display, price_mentions
+import fiverr
+from collector.model import ParseError
+from upwork.fields import money_display, price_mentions
 from tests.paths import CORE_FIXTURES
 
 FIXTURES = CORE_FIXTURES

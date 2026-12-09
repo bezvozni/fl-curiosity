@@ -11,13 +11,13 @@ three queues and every change was made three times.
 
 ## Decision
 
-1. One database per site with one shared layout and module ([`storage/`](../../src/fl_curiosity/storage/__init__.py)).
+1. One database per site with one shared layout and module ([`collector/storage/`](../../src/collector/storage/__init__.py)).
    A database of another layout is refused; there are no migrations.
 2. A new version is written only when the content changed; otherwise `last_seen_at` moves.
 3. No coordination keeps two workers off one page: a rare duplicate fetch is harmless.
 4. The queue has no owners or running state: a worker takes a ready page and moves its
    `ready_at` on by `IN_WORK` (10 min); an unfinished page comes back by itself.
-5. One collector for every site ([`collection/`](../../src/fl_curiosity/collection/__init__.py)):
+5. One collector for every site ([`collector/`](../../src/collector/__init__.py)):
    queue, page and file workers, incident files, the `status.json` heartbeat and self-recovery
    (a page error is an incident and a retry; an error around the queue an incident and a pause; a
    crash of the run an incident and a restart). A site only describes its `Site`: seeds, order,

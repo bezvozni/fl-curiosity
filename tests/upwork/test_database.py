@@ -8,15 +8,15 @@ import tempfile
 import time
 import unittest
 
-from fl_curiosity.collection import collector
-from fl_curiosity.collection.site import DAY, NEVER
-from fl_curiosity.gateway import HTTPFailure, Response
-from fl_curiosity.storage import RETRY_PAUSES
-from fl_curiosity.upwork import collect, parser
-from fl_curiosity.storage import transaction
-from fl_curiosity.upwork.db.core import prepare
-from fl_curiosity.upwork.kinds import kind_of
-from fl_curiosity.upwork.kinds.search import search_key
+from collector import workers
+from collector.site import DAY, NEVER
+from collector.gateway import HTTPFailure, Response
+from collector.storage import RETRY_PAUSES
+from upwork import collect, parser
+from collector.storage import transaction
+from upwork.db.core import prepare
+from upwork.kinds import kind_of
+from upwork.kinds.search import search_key
 from tests.paths import REPO_ROOT
 from tests.upwork.test_server_data import nuxt
 
@@ -155,7 +155,7 @@ class UpworkDatabaseTests(unittest.TestCase):
         self.assertIn(("buyer.jobs",), self.rows("SELECT field FROM unmapped_field"))
 
     def test_visible_questions_and_qualifications_are_rows(self):
-        from fl_curiosity.upwork.kinds.job import lines
+        from upwork.kinds.job import lines
 
         text = "1. Why you?\n\n2. Portfolio link?\n"
         self.assertEqual(
@@ -191,12 +191,12 @@ class UpworkDatabaseTests(unittest.TestCase):
     def test_kinds_and_db_stay_offline_and_registered(self):
         import ast
 
-        from tests.paths import PACKAGE_ROOT
-        from fl_curiosity.upwork.kinds import BY_KIND
+        from tests.paths import SOURCE_ROOT
+        from upwork.kinds import BY_KIND
 
         forbidden = ("transport", "network", "gateway", "store", "watch", "details", "http")
         for folder in ("kinds", "db"):
-            for path in (PACKAGE_ROOT / "upwork" / folder).glob("*.py"):
+            for path in (SOURCE_ROOT / "upwork" / folder).glob("*.py"):
                 tree = ast.parse(path.read_text(encoding="utf-8"))
                 for node in ast.walk(tree):
                     if isinstance(node, ast.ImportFrom) and node.module:
@@ -238,7 +238,7 @@ class UpworkCollectTests(unittest.TestCase):
 
     def run_site(self, pages):
         site = FakeUpwork(pages)
-        run = collector.Collector(
+        run = workers.Collector(
             collect.site(page=site.get), self.database, self.folder / "state", workers=1
         )
         run.run(until_idle=True)
@@ -277,7 +277,7 @@ class UpworkCollectTests(unittest.TestCase):
             # A seed given up by an older collector is ready again after a start.
             db.execute("UPDATE queue SET status='failed' WHERE url=?", (collect.SOURCE,))
             db.commit()
-            collector.start(collect.site(), self.database)
+            workers.start(collect.site(), self.database)
             status, attempts, ready_at = db.execute(
                 "SELECT status,attempts,ready_at FROM queue WHERE url=?", (collect.SOURCE,)
             ).fetchone()

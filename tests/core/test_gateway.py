@@ -8,8 +8,8 @@ import unittest
 from unittest.mock import patch
 import urllib.error
 
-from fl_curiosity import gateway
-from fl_curiosity.gateway import GatewayBusy, GatewayRejected, HTTPFailure
+from collector import gateway
+from collector.gateway import GatewayBusy, GatewayRejected, HTTPFailure
 
 
 class Answer:

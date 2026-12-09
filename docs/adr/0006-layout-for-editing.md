@@ -12,7 +12,7 @@ adding a field or fixing a changed page touched several folders.
 
 1. **One page kind, one module** `<site>/kinds/<kind>.py`: its URL test, pure parsing, `records`
    (what the page saw, without SQL), the pages it leads to, when it is complete, ending with
-   `KIND = Kind(...)` ([`collection/kind.py`](../../src/fl_curiosity/collection/kind.py)).
+   `KIND = Kind(...)` ([`collector/kind.py`](../../src/collector/kind.py)).
 2. **A registry** `kinds/__init__.py` lists `ENTITIES` in URL-matching order; the collector learns
    page kinds only from there.
 3. **Shared code** sits beside the kinds: `urls.py`, `fields.py`, `db/schema.sql`.

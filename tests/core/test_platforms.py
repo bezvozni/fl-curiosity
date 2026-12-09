@@ -4,8 +4,9 @@ import json
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
-from fl_curiosity import fiverr, upwork
-from fl_curiosity.model import ParseError
+import fiverr
+import upwork
+from collector.model import ParseError
 from tests.paths import CORE_FIXTURES
 
 FIXTURES = CORE_FIXTURES

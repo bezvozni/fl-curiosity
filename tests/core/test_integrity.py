@@ -6,15 +6,15 @@ import sqlite3
 import tempfile
 import unittest
 
-from fl_curiosity import report, storage
-from fl_curiosity.collection import collector
-from fl_curiosity.storage import integrity
-from fl_curiosity.storage.integrity import Check, Rule
-from fl_curiosity.storage import Seen, transaction
+from collector import report, storage
+from collector import workers
+from collector.storage import integrity
+from collector.storage.integrity import Check, Rule
+from collector.storage import Seen, transaction
 from tests.upwork.test_database import JOB, SEARCH, FakeUpwork, job_body, search_body
-from fl_curiosity.upwork import collect
-from fl_curiosity.upwork.db import rules as upwork_rules
-from fl_curiosity.upwork.db.core import prepare as prepare_upwork
+from upwork import collect
+from upwork.db import rules as upwork_rules
+from upwork.db.core import prepare as prepare_upwork
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS item (
@@ -131,7 +131,7 @@ class PlatformRuleTests(unittest.TestCase):
             "https://www.upwork.com/jobs/~02": job_body(identity="~02"),
         }
         site = FakeUpwork(pages)
-        run = collector.Collector(
+        run = workers.Collector(
             collect.site(page=site.get), self.database, self.folder / "state", workers=1
         )
         run.run(until_idle=True)
@@ -156,7 +156,7 @@ class PlatformRuleTests(unittest.TestCase):
         for name in ("fiverr", "freelancehunt"):
             database, rules, checks = integrity.platform(name)
             path = self.folder / database.name
-            module = __import__(f"fl_curiosity.{name}.db.core", fromlist=["prepare"])
+            module = __import__(f"{name}.db.core", fromlist=["prepare"])
             module.prepare(path)
             result = integrity.report(path, rules, checks)
             self.assertEqual(0, result["broken"], integrity.text(result))
@@ -168,7 +168,7 @@ class PlatformRuleTests(unittest.TestCase):
         found = integrity.report(self.database, upwork_rules.RULES, upwork_rules.CHECKS)
         found["findings"].append({"name": "foreign_keys", "kind": "broken", "count": 3})
         found["findings"].append({"name": "job_page_not_read", "kind": "gap", "count": 4})
-        (state / collector.INTEGRITY).write_text(json.dumps(found), encoding="utf-8")
+        (state / workers.INTEGRITY).write_text(json.dumps(found), encoding="utf-8")
         platforms = {
             "upwork": dict(report.PLATFORMS["upwork"], state=state, database=self.database)
         }

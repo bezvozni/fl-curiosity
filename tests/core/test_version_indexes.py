@@ -6,7 +6,7 @@ import sqlite3
 import tempfile
 import unittest
 
-from fl_curiosity import storage
+from collector import storage
 from tests.paths import REPO_ROOT
 
 PLATFORMS = ("fiverr", "upwork", "freelancehunt")
@@ -42,14 +42,14 @@ class VersionIndexes(unittest.TestCase):
     def test_every_version_table_has_key_and_time_indexes(self):
         for platform in PLATFORMS:
             with self.subTest(platform=platform):
-                core = importlib.import_module(f"fl_curiosity.{platform}.db.core")
+                core = importlib.import_module(f"{platform}.db.core")
                 database = self.root / f"{platform}.sqlite"
                 core.prepare(database)
                 self.check(database)
 
     def test_an_older_layout_is_refused(self):
         # Layout 8 changed tables (issues #141, #145): an older database starts again empty.
-        core = importlib.import_module("fl_curiosity.freelancehunt.db.core")
+        core = importlib.import_module("freelancehunt.db.core")
         database = self.root / "freelancehunt.sqlite"
         core.prepare(database)
         db = sqlite3.connect(database)

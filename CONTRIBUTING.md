@@ -15,11 +15,11 @@ databases. Nothing in the suite opens the network.
 
 - One change, one issue, one branch, one pull request against `main`.
   Fixes asked for in review go to the same branch.
-- Keep the layers apart: only `gateway.py` talks to the network, `<site>/fetch.py` holds
+- Keep the layers apart: only `collector/gateway.py` talks to the network, `<site>/fetch.py` holds
   site specifics, parsers in `<site>/kinds/` are pure functions
   ([ADR-0010](docs/adr/0010-site-adapters.md)).
 - A new page shape is fixed through a sample: save the page with
-  `python -m fl_curiosity --module fl_curiosity.samples`, fix the parser, refresh the sample
+  `python -m collector --module collector.samples`, fix the parser, refresh the sample
   and review the diff. Pseudonymize people in a new sample first
   ([tests/fixtures/README.md](tests/fixtures/README.md)).
 - Result databases stay relational: typed columns, lists in their own tables, no JSON

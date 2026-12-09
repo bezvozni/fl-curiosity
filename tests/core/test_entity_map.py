@@ -1,11 +1,11 @@
-"""The entity maps in entity-map/ match the code (fl_curiosity.entity_map).
+"""The entity maps in entity-map/ match the code (collector.entity_map).
 
-When this fails, regenerate: run.py --module fl_curiosity.entity_map, and commit entity-map/.
+When this fails, regenerate: run.py --module collector.entity_map, and commit entity-map/.
 """
 
 import unittest
 
-from fl_curiosity import entity_map
+from collector import entity_map
 
 
 class EntityMapTests(unittest.TestCase):
@@ -16,7 +16,7 @@ class EntityMapTests(unittest.TestCase):
                 self.assertEqual(
                     path.read_text(encoding="utf-8"),
                     entity_map.render(platform),
-                    f"{path.name} is stale: run fl_curiosity.entity_map",
+                    f"{path.name} is stale: run collector.entity_map",
                 )
 
 

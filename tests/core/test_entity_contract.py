@@ -11,7 +11,7 @@ line in the registry ENTITIES. For each platform this test checks:
   expected result, ``complete`` answers, ``save`` writes it into a fresh database, and
   every URL it ``leads_to`` belongs to a registered entity.
 
-Add a sample: ``run.py --module fl_curiosity.samples --platform P --add KIND NAME URL FILE``
+Add a sample: ``run.py --module collector.samples --platform P --add KIND NAME URL FILE``
 or ``--from-incident INCIDENT.json NAME``; after an intended parser change ``--refresh``.
 """
 
@@ -21,9 +21,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from fl_curiosity.collection import kind as contract
-from fl_curiosity import samples, storage
-from tests.paths import PACKAGE_ROOT
+from collector import kind as contract
+from collector import samples, storage
+from tests.paths import SOURCE_ROOT
 
 PLATFORMS = ("fiverr", "upwork", "freelancehunt")
 
@@ -37,13 +37,13 @@ MISSING_SAMPLES = {
 
 
 def kind_files(platform):
-    folder = PACKAGE_ROOT / platform / "kinds"
+    folder = SOURCE_ROOT / platform / "kinds"
     return {path.stem for path in folder.glob("*.py") if path.name != "__init__.py"}
 
 
 def defines_kind(platform, name):
     """True when kinds/<name>.py assigns KIND at module level."""
-    tree = ast.parse((PACKAGE_ROOT / platform / "kinds" / f"{name}.py").read_text("utf-8"))
+    tree = ast.parse((SOURCE_ROOT / platform / "kinds" / f"{name}.py").read_text("utf-8"))
     return any(
         isinstance(node, ast.Assign)
         and any(isinstance(target, ast.Name) and target.id == "KIND" for target in node.targets)
@@ -97,7 +97,7 @@ class EntityContractTests(unittest.TestCase):
                 for name in self.registry(platform).BY_KIND:
                     self.assertTrue(
                         name in sampled or name in missing,
-                        f"{platform} {name}: add a sample (fl_curiosity.samples --add)",
+                        f"{platform} {name}: add a sample (collector.samples --add)",
                     )
                 self.assertFalse(
                     sampled & set(missing),
@@ -108,7 +108,7 @@ class EntityContractTests(unittest.TestCase):
     def test_samples_parse_save_and_lead_to_known_entities(self):
         for platform in samples.PLATFORMS:
             kinds = samples.registry(platform)
-            database_module = __import__(f"fl_curiosity.{platform}.db.core", fromlist=["prepare"])
+            database_module = __import__(f"{platform}.db.core", fromlist=["prepare"])
             for path, sample in samples.load(platform):
                 with self.subTest(sample=f"{platform}/{path.name}"):
                     item = kinds.BY_KIND[sample["kind"]]

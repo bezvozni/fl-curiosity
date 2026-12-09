@@ -19,7 +19,8 @@ is not rewritten: a changed decision is a new record that supersedes the old one
 | [ADR-0012](0012-relational-results.md) | Accepted | Typed tables for every entity, no JSON | `tests/fiverr/test_database.py`, `tests/core/test_entity_map.py` |
 | [ADR-0013](0013-freelancehunt-on-the-shared-collector.md) | Accepted | Freelancehunt on the shared collector | `tests/freelancehunt/test_collect.py` |
 | [ADR-0014](0014-opentelemetry.md) | Accepted | Telemetry on OpenTelemetry | `tests/core/test_telemetry.py` |
-| [ADR-0015](0015-src-layout-and-pytest.md) | Accepted | `src/` layout, installable package, pytest, Ruff, mypy | `tests/core/test_layout.py`, `.github/workflows/ci.yml` |
+| [ADR-0015](0015-src-layout-and-pytest.md) | Accepted, package layout superseded by 0016 | `src/` layout, installable package, pytest, Ruff, mypy | `tests/core/test_layout.py`, `.github/workflows/ci.yml` |
+| [ADR-0016](0016-one-package-per-site.md) | Accepted | The shared collector and one package per site in `src/` | `tests/core/test_layout.py`, `tests/core/test_check_guards.py` |
 
 ## Rules
 

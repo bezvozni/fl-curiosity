@@ -3,10 +3,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from fl_curiosity import storage
-from fl_curiosity.upwork.db import core
-from fl_curiosity.storage import Seen
-from fl_curiosity.upwork.discrepancies import discrepancies, render_html
+from collector import storage
+from upwork.db import core
+from collector.storage import Seen
+from upwork.discrepancies import discrepancies, render_html
 
 
 def page(job_id, **fields):
