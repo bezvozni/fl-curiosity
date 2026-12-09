@@ -1,13 +1,13 @@
 """Correctness and completeness of a result database: rules on write, checks over the data.
 
-Ars, 2026-12-08: the databases must be guaranteed correct and whole. Two layers:
+The databases must be guaranteed correct and whole. Two layers:
 
 - rules (``Rule``): what a row must satisfy to be written at all, e.g. an available Upwork
   job has a title, a rating is within 0..5, a price is not negative. Each rule is a trigger
   on its table (``rule_<table>_<name>``) that aborts the write; the page's transaction is
   rolled back, the collector keeps the page as an incident (its body, the rule's name) and
   goes on to the next page, and after the last retry the page is given up as 'failed' - the
-  rule for unexpected pages (Ars, 2026-12-07). A rule reads like an SQL CHECK: it holds when
+  rule for unexpected pages. A rule reads like an SQL CHECK: it holds when
   its condition is true or NULL. Rules are installed at every start (dropped and created
   again), so a database of the same layout gets new rules without a migration;
 - checks (``Check``): what a database as a whole should have, e.g. every review a gig page

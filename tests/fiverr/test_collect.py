@@ -209,7 +209,7 @@ class CollectTest(Database):
         )
 
     def test_a_category_queues_only_filters_with_gigs_and_keeps_the_counts(self):
-        # Ars, 2026-12-07: a filtered listing the site answers empty is a wasted request.
+        # A filtered listing the site answers empty is a wasted request.
         kind = BY_KIND["category"]
         url = "https://www.fiverr.com/categories/video-animation/video-editing"
         body = gzip.decompress(

@@ -1,9 +1,9 @@
 """Upwork collector: what Upwork's pages need from the shared collector (collection/collector.py).
 
 One database (upwork.sqlite, layout of storage) holds the jobs and the queue. The rules
-(Ars, 2026-12-07: a job already in the database is skipped, duplicates need no guard):
+(a job already in the database is skipped, duplicates need no guard):
 - the newest jobs page (kinds/head.py) is read first of all, again after a floating pause
-  (head_pause, Ars 2026-12-08: speed is not critical, every new job must be collected): half
+  (head_pause: speed is not critical, every new job must be collected): half
   the time its jobs took to appear, so a read finds about half a page of new jobs; few new jobs
   make the pause longer (up to a day), many make it shorter; when its last card is new, its
   next pages are read until a known job (follow), so no job is lost however long the pause;
@@ -14,7 +14,7 @@ One database (upwork.sqlite, layout of storage) holds the jobs and the queue. Th
   newest-first list; a search split at once leaves its pages to its finer searches;
 - a search the site pages short of its own total queues finer searches (kinds/search.py:
   splits), and each walks its pages the same way; first pages are read again daily;
-- a job page is read once (Ars, 2026-12-07: only jobs new to the database are collected; issue
+- a job page is read once (only jobs new to the database are collected; issue
   #141 removed the re-reads by age, which took most requests); a new page of a kind goes before
   the refreshes of that kind (storage.queue_take).
 

@@ -61,20 +61,20 @@ class InstanceTest(unittest.TestCase):
             with self.assertRaisesRegex(instance.InstanceError, "test version"):
                 instance.bind(self.root, self.root / "probe")
 
-    def test_test_version_refuses_the_earnings_root_for_results(self):
-        earnings = self.root / "earnings"
-        earnings.mkdir()
-        (earnings / "freelancehunt-v2.sqlite").write_bytes(b"")
+    def test_test_version_refuses_the_workspace_root_for_results(self):
+        workspace = self.root / "workspace"
+        workspace.mkdir()
+        (workspace / "freelancehunt-v2.sqlite").write_bytes(b"")
         with as_test_version():
             with self.assertRaisesRegex(instance.InstanceError, "unmarked data"):
-                instance.bind(self.root, self.root / "probe", earnings)
+                instance.bind(self.root, self.root / "probe", workspace)
             instance.bind(self.root, self.root / "probe", self.root / "probe-results")
         self.assertEqual("test", instance.read_marker(self.root / "probe-results")["role"])
 
     def test_main_marks_only_its_data_folder(self):
         with environment():
-            instance.bind(self.root, self.root / "data", self.root / "earnings")
-        self.assertIsNone(instance.read_marker(self.root / "earnings"))
+            instance.bind(self.root, self.root / "data", self.root / "workspace")
+        self.assertIsNone(instance.read_marker(self.root / "workspace"))
         self.assertEqual("main", instance.read_marker(self.root / "data")["role"])
 
     def test_databases_refuse_the_other_version(self):

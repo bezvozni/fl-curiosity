@@ -2,7 +2,7 @@
 
 /nx/search/jobs/?...&page=N (newest first) is the fresh-jobs source (server Nuxt state plus
 visible cards). A card is kept only
-the first time its job is seen (Ars, 2026-12-07: a job already in the database is skipped);
+the first time its job is seen (a job already in the database is skipped);
 its job page is the job's data. A search whose paging stops short of the site's total is
 split by the site's own categories and filters (splits), so every job stays reachable.
 """

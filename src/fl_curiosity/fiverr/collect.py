@@ -1,6 +1,6 @@
 """Fiverr collector: what Fiverr's pages need from the shared collector (collection/collector.py).
 
-Ars, 2026-12-06: Fiverr keeps one database (fiverr.sqlite, layout of storage) with the
+Fiverr keeps one database (fiverr.sqlite, layout of storage) with the
 results, the queue and the list of downloaded media. The workers, queue, incidents and
 self-recovery are the shared collector's; this module is Fiverr's Site.
 

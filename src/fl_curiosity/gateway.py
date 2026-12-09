@@ -1,6 +1,6 @@
 """The only network code of fl-curiosity: requests to the local Request Gateway (127.0.0.1:18890).
 
-Three layers (Ars, 2026-12-06; docs/adr/0010-site-adapters.md):
+Three layers (docs/adr/0010-site-adapters.md):
 
 1. the gateway (bezvozni/request-gateway, another chat owns it): network, sessions, protection,
    CAPTCHA, pauses and cooldowns; it knows nothing about a site's pages;
