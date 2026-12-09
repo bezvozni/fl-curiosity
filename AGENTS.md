@@ -61,5 +61,6 @@ payloads. A failing telemetry exporter never changes collection results.
 ## Workflow
 
 Read and follow [.github/AGENT_WORKFLOW.md](.github/AGENT_WORKFLOW.md) for every coding task.
-Instructions that apply only to the maintainer's machine are kept outside this repository: on
-that machine, also read `../fl-curiosity.AGENTS.md` when it exists.
+Instructions that apply only to the maintainer's machine are kept outside this repository, in
+`private/fl-curiosity.AGENTS.md` of the project folder that holds the checkouts: on that machine,
+also read it when it exists. The cloud does not see it.
