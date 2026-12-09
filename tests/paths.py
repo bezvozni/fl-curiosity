@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from fl_curiosity.paths import PACKAGE_ROOT, REPO_ROOT, TMP_DIR
+from collector.paths import SOURCE_ROOT, REPO_ROOT, TMP_DIR
 
 TESTS_ROOT = Path(__file__).resolve().parent
 FIXTURES = TESTS_ROOT / "fixtures"
@@ -13,7 +13,7 @@ UPWORK_FIXTURES = FIXTURES / "upwork"
 STATE_TESTS = TMP_DIR / "tests"
 
 __all__ = (
-    "PACKAGE_ROOT",
+    "SOURCE_ROOT",
     "REPO_ROOT",
     "FIXTURES",
     "CORE_FIXTURES",

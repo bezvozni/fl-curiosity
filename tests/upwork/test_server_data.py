@@ -3,9 +3,9 @@
 import json
 import unittest
 
-from fl_curiosity.model import ParseError
-from fl_curiosity.upwork import parser
-from fl_curiosity.upwork.nuxt import decode
+from collector.model import ParseError
+from upwork import parser
+from upwork.nuxt import decode
 
 
 def nuxt(root):
@@ -145,7 +145,7 @@ class ServerTests(unittest.TestCase):
             parser.parse(body.encode(), url, "listing")
 
     def test_a_card_that_only_moved_in_the_results_is_the_same_card(self):
-        from fl_curiosity.upwork.kinds.search import card_data
+        from upwork.kinds.search import card_data
 
         def card(position):
             return dict(

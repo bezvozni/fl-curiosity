@@ -8,22 +8,22 @@ kinds/ is registered and its KIND.kind matches its file name.
 import ast
 import unittest
 
-from tests.paths import PACKAGE_ROOT, REPO_ROOT
+from tests.paths import SOURCE_ROOT, REPO_ROOT
 
-PACKAGE = "fl_curiosity.fiverr"
-ROOT = PACKAGE_ROOT / "fiverr"
-NETWORK = ("fl_curiosity.transport", "fl_curiosity.network", "fl_curiosity.gateway")
+PACKAGE = "fiverr"
+ROOT = SOURCE_ROOT / "fiverr"
+NETWORK = ("collector.gateway",)
 
 # Layer -> package prefixes it must never import.
 FORBIDDEN = {
-    "urls": (PACKAGE + ".", "fl_curiosity.store", *NETWORK),
+    "urls": (PACKAGE + ".", "collector.workers", *NETWORK),
     "parsing": (
         PACKAGE + ".collect",
         PACKAGE + ".fetch",
         PACKAGE + ".db",
         PACKAGE + ".kinds",
         PACKAGE + ".legacy",
-        "fl_curiosity.store",
+        "collector.workers",
         *NETWORK,
     ),
     "kinds": (
@@ -31,7 +31,7 @@ FORBIDDEN = {
         PACKAGE + ".fetch",
         PACKAGE + ".legacy",
         PACKAGE + ".sdk",
-        "fl_curiosity.store",
+        "collector.workers",
         *NETWORK,
     ),
     "fetch": (
@@ -39,7 +39,7 @@ FORBIDDEN = {
         PACKAGE + ".db",
         PACKAGE + ".kinds",
         PACKAGE + ".legacy",
-        "fl_curiosity.store",
+        "collector.workers",
     ),
     "db": (
         PACKAGE + ".collect",
@@ -100,7 +100,7 @@ class LayoutTests(unittest.TestCase):
         self.assertLessEqual(users, LEGACY_USERS)
 
     def test_every_kind_file_is_registered_under_its_name(self):
-        from fl_curiosity.fiverr.kinds import BY_KIND, ENTITIES
+        from fiverr.kinds import BY_KIND, ENTITIES
 
         files = {path.stem for path in (ROOT / "kinds").glob("*.py") if path.stem != "__init__"}
         self.assertEqual(files, set(BY_KIND))

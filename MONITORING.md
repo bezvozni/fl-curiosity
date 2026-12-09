@@ -2,7 +2,7 @@
 
 The Fiverr, Upwork and Freelancehunt collectors send traces, metrics and logs with OpenTelemetry
 ([ADR-0014](docs/adr/0014-opentelemetry.md)). The code uses only the OpenTelemetry API
-([`telemetry.py`](src/fl_curiosity/telemetry.py)); the SDK, the OTLP export and the
+([`collector/telemetry.py`](src/collector/telemetry.py)); the SDK, the OTLP export and the
 instrumentations (`threading`, `urllib`, `logging`) come from the `opentelemetry-instrument` wrapper.
 Without the wrapper, or with `OTEL_SDK_DISABLED=true`, every telemetry call does nothing and the
 collector works the same. If the backend is down only telemetry is lost: export runs in the SDK's
@@ -32,25 +32,25 @@ version sets `deployment.environment.name=test`.
 
 | Where (file:function) | What happens | Signal | Name | Attributes |
 |---|---|---|---|---|
-| `collection/collector.py:Collector.one` | one queued page from taking to saving | span (trace root) | `collect page` (`collect file` for media) | `parser.platform`, `parser.task.kind`, `parser.task.attempt`, `url.full`; result: `parser.outcome`, `parser.records`, `parser.records.new`, `parser.versions`, `parser.queued`, `parser.file.bytes`, `http.response.status_code`, `error.type`; while the gateway is unavailable `parser.wait.reason`, `parser.wait.seconds`, `parser.gateway.error` |
-| `collection/collector.py:Collector.step` | take a page from the queue | span | `take task` | the time it took (written once a task is found; an empty poll makes no trace) |
-| `collection/collector.py:Collector.attempt` | fetch the page through the adapter and gateway | span | `fetch page` / `fetch file` | `http.response.status_code`; a failure is an exception event and ERROR; an unavailable gateway is not an ERROR, only `parser.gateway.error` |
+| `collector/workers.py:Collector.one` | one queued page from taking to saving | span (trace root) | `collect page` (`collect file` for media) | `parser.platform`, `parser.task.kind`, `parser.task.attempt`, `url.full`; result: `parser.outcome`, `parser.records`, `parser.records.new`, `parser.versions`, `parser.queued`, `parser.file.bytes`, `http.response.status_code`, `error.type`; while the gateway is unavailable `parser.wait.reason`, `parser.wait.seconds`, `parser.gateway.error` |
+| `collector/workers.py:Collector.step` | take a page from the queue | span | `take task` | the time it took (written once a task is found; an empty poll makes no trace) |
+| `collector/workers.py:Collector.attempt` | fetch the page through the adapter and gateway | span | `fetch page` / `fetch file` | `http.response.status_code`; a failure is an exception event and ERROR; an unavailable gateway is not an ERROR, only `parser.gateway.error` |
 | `gateway.py:call` | POST to the gateway's `/v1/fetch` | automatic (urllib) | `POST` | set by the instrumentation, with a `traceparent` header |
-| `collection/pages.py:save` | parse the page with its kind | span | `parse page` | a parse error: exception and ERROR |
-| `collection/pages.py:save` | write to the database in one transaction | span | `save records` / `save file` | |
-| `collection/collector.py:Collector.step` | the gateway is unavailable, every worker waits | span | `wait gateway` | `parser.platform`, `parser.wait.reason=gateway_unavailable`, `parser.wait.seconds` |
-| `collection/collector.py:Collector.idle` | no ready pages | span | `wait queue` | `parser.platform`, `parser.wait.reason=queue_empty`, `parser.wait.seconds` |
+| `collector/pages.py:save` | parse the page with its kind | span | `parse page` | a parse error: exception and ERROR |
+| `collector/pages.py:save` | write to the database in one transaction | span | `save records` / `save file` | |
+| `collector/workers.py:Collector.step` | the gateway is unavailable, every worker waits | span | `wait gateway` | `parser.platform`, `parser.wait.reason=gateway_unavailable`, `parser.wait.seconds` |
+| `collector/workers.py:Collector.idle` | no ready pages | span | `wait queue` | `parser.platform`, `parser.wait.reason=queue_empty`, `parser.wait.seconds` |
 | `telemetry.py:Work.end` | a page is finished | counter | `parser.tasks` | `parser.platform`, `parser.task.kind`, `parser.outcome`, `error.type` |
 | same | its time from taking to the end | histogram | `parser.task.duration` (s; buckets 0.05 … 128) | `parser.platform`, `parser.task.kind`, `parser.outcome` |
 | `telemetry.py:Work.saved` | new versions in the database | counter | `parser.records.saved` | `parser.platform`, `parser.task.kind` |
 | `telemetry.py:queue_sizes` | the queue, read by a background thread every 15 s (read-only, not at export time) | observable gauge | `parser.queue.size` | `parser.platform`, `parser.task.kind`, `parser.queue.status` (`pending` not collected yet, `done` collected and waiting for its refresh, `failed`, `gone`) |
 | `telemetry.py:queue_ready` | pages a worker may take right now | observable gauge | `parser.queue.ready` | `parser.platform`, `parser.task.kind` |
 | `telemetry.py:waiting` | worker waits | counter and histogram | `parser.waits`, `parser.wait.duration` (s) | `parser.platform`, `parser.wait.reason` |
-| `collection/collector.py:Collector.run` | the collector started | log INFO | | site, workers, database |
+| `collector/workers.py:Collector.run` | the collector started | log INFO | | site, workers, database |
 | `gateway.py:pause` | the gateway is unavailable, a shared pause starts (one line per pause) | log WARNING | | gateway code, seconds |
-| `collection/collector.py:Collector.failed` | a page is given up after its last attempt | log WARNING | | site, kind, URL, error |
-| `collection/collector.py:Collector.work` | an error around the queue (a locked database …) | log ERROR | | site, error |
-| `collection/collector.py:run_forever` | the run crashed and restarts, or every worker returned | log ERROR / WARNING | | site, pause |
+| `collector/workers.py:Collector.failed` | a page is given up after its last attempt | log WARNING | | site, kind, URL, error |
+| `collector/workers.py:Collector.work` | an error around the queue (a locked database …) | log ERROR | | site, error |
+| `collector/workers.py:run_forever` | the run crashed and restarts, or every worker returned | log ERROR / WARNING | | site, pause |
 
 The tracer and meter are `fl_curiosity.collector`; the logger is `fl_curiosity`.
 

@@ -2,7 +2,7 @@
 
 The collectors reach the network only through a separate request gateway service
 ([ADR-0010](adr/0010-site-adapters.md)). It owns sessions, routes, protection, CAPTCHA and pacing;
-this repository does not change it. Only [`gateway.py`](../src/fl_curiosity/gateway.py) calls it,
+this repository does not change it. Only [`gateway.py`](../src/collector/gateway.py) calls it,
 and only a site adapter `<site>/fetch.py` asks `gateway.py` for pages.
 
 ## API used

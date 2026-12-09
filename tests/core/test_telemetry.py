@@ -11,13 +11,13 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
 
-from fl_curiosity.collection import collector as shared
-from fl_curiosity import telemetry
-from fl_curiosity.fiverr import collect
-from fl_curiosity.gateway import GatewayBusy, HTTPFailure, refusal
+from collector import workers as shared
+from collector import telemetry
+from fiverr import collect
+from collector.gateway import GatewayBusy, HTTPFailure, refusal
 from tests.fiverr.test_collect import GIG, PAGES, Database, Site
 
-# One provider per process (the API allows it to be set once); collector.py and
+# One provider per process (the API allows it to be set once); workers.py and
 # telemetry.py take their tracer and meter through the API, so they use these.
 SPANS = InMemorySpanExporter()
 METRICS = InMemoryMetricReader()

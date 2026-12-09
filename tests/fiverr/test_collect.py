@@ -9,16 +9,16 @@ import time
 import unittest
 from unittest.mock import patch
 
-from fl_curiosity.collection import collector as shared
-from fl_curiosity.fiverr import collect, fetch
-from fl_curiosity.fiverr.kinds import BY_KIND
-from fl_curiosity.storage import transaction
-from fl_curiosity.storage.queue import queue_take
-from fl_curiosity.fiverr.kinds import directory
-from fl_curiosity.fiverr.urls import seller_reviews_url
-from fl_curiosity.storage import IN_WORK, RETRY_PAUSES
+from collector import workers as shared
+from fiverr import collect, fetch
+from fiverr.kinds import BY_KIND
+from collector.storage import transaction
+from collector.storage.queue import queue_take
+from fiverr.kinds import directory
+from fiverr.urls import seller_reviews_url
+from collector.storage import IN_WORK, RETRY_PAUSES
 from tests.paths import REPO_ROOT
-from fl_curiosity.gateway import GatewayBusy, HTTPFailure, Response
+from collector.gateway import GatewayBusy, HTTPFailure, Response
 
 AT = "2026-12-01T10:00:00Z"  # a review's created_at
 

@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from fl_curiosity import instance
-from fl_curiosity.freelancehunt.db import core as save
+from collector import instance
+from freelancehunt.db import core as save
 
 
 def environment(**values):

@@ -8,13 +8,13 @@ import unittest
 
 from urllib.parse import parse_qsl, urlsplit
 
-from fl_curiosity.fiverr import parser
-from fl_curiosity.fiverr.urls import seller_reviews_url
-from fl_curiosity.model import ParseError, Request
-from fl_curiosity.fiverr.db.core import prepare
-from fl_curiosity.storage import transaction
-from fl_curiosity.fiverr.kinds import BY_KIND, kind_of
-from fl_curiosity.fiverr.kinds.listing import listing_key
+from fiverr import parser
+from fiverr.urls import seller_reviews_url
+from collector.model import ParseError, Request
+from fiverr.db.core import prepare
+from collector.storage import transaction
+from fiverr.kinds import BY_KIND, kind_of
+from fiverr.kinds.listing import listing_key
 from tests.paths import REPO_ROOT
 
 AT = "2026-12-01T10:00:00Z"  # a review's created_at
@@ -173,7 +173,7 @@ class Database(unittest.TestCase):
 
     def test_null_attribute_options_are_skipped(self):
         # Fiverr left null options in metadataAttributes (07.12.2026, two live gigs).
-        from fl_curiosity.fiverr.kinds.gig import page_fields
+        from fiverr.kinds.gig import page_fields
 
         payload = {
             "description": {

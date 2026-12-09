@@ -10,20 +10,20 @@ from pathlib import Path, PurePosixPath
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE_PREFIX = "src/fl_curiosity/"
+SOURCE_PREFIX = "src/"
 SKIP_DIRS = {".git", "data", "state", "__pycache__", "node_modules", ".venv"}
 TEXT_SUFFIXES = {".py", ".mjs", ".js", ".json", ".toml", ".yml", ".yaml", ".ps1"}
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "routes", "example.com", "proxy", "hub"}
 
 DIRECT_HUB_RE = re.compile(r"\b18889\b")
 SESSION_PROVIDER_RE = re.compile(r"\bsession_provider\b")
-# Three layers (ADR-0010): only gateway.py talks to the network, only a site adapter
+# Three layers (ADR-0010): only collector/gateway.py talks to the network, only a site adapter
 # <site>/fetch.py asks it for pages; parsers, collectors and stores never do.
 NETWORK_LIBRARY_RE = re.compile(
     r"^\s*(?:import|from)\s+(?:requests|curl_cffi|httpx|aiohttp|urllib3|yt_dlp|playwright"
     r"|socket|http\.client|urllib\.request)\b|^\s*from\s+urllib\s+import\s+.*\brequest\b"
 )
-GATEWAY_FETCH_RE = re.compile(r"^\s*from\s+\.+gateway\s+import\s+.*\bfetch\b")
+GATEWAY_FETCH_RE = re.compile(r"^\s*from\s+(?:\.+|collector\.)gateway\s+import\s+.*\bfetch\b")
 SECRET_PATTERNS = (
     ("private_key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
     ("github_token", re.compile(r"\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b")),
@@ -65,9 +65,9 @@ def run_guards(root: Path = ROOT) -> list[Violation]:
     for path in iter_repo_files(root):
         rel = path.relative_to(root)
         rel_posix = rel.as_posix()
-        # Code rules name files inside the package: src/fl_curiosity/upwork/fetch.py is
-        # upwork/fetch.py to them.
-        code = PurePosixPath(rel_posix.removeprefix(PACKAGE_PREFIX))
+        # Code rules name files by their module path: src/upwork/fetch.py is upwork/fetch.py
+        # to them, src/collector/gateway.py is collector/gateway.py.
+        code = PurePosixPath(rel_posix.removeprefix(SOURCE_PREFIX))
         in_tests = rel.parts[:1] == ("tests",)
         in_fixtures = rel.parts[:2] == ("tests", "fixtures")
 
@@ -104,12 +104,16 @@ def run_guards(root: Path = ROOT) -> list[Violation]:
                             "session_provider_forbidden",
                             rel_posix,
                             lineno,
-                            "session_provider is retired; use fl_curiosity.gateway",
+                            "session_provider is retired; use collector.gateway",
                         )
                     )
 
-                if path.suffix == ".py" and code.as_posix() != "gateway.py":
-                    adapter = path.name == "fetch.py" and len(code.parts) == 2
+                if path.suffix == ".py" and code.as_posix() != "collector/gateway.py":
+                    adapter = (
+                        path.name == "fetch.py"
+                        and len(code.parts) == 2
+                        and code.parts[0] != "collector"
+                    )
                     # yt-dlp is allowed in an adapter: it runs through a gateway proxy.
                     library = NETWORK_LIBRARY_RE.search(line)
                     if (library and not (adapter and "yt_dlp" in line)) or (
@@ -220,7 +224,7 @@ def check_adr_links(root: Path) -> list[Violation]:
             )
             continue
         for ref in refs:
-            if not (root / ref).is_file() and not (root / PACKAGE_PREFIX / ref).is_file():
+            if not (root / ref).is_file() and not (root / SOURCE_PREFIX / ref).is_file():
                 violations.append(
                     Violation(
                         "adr_broken_reference",

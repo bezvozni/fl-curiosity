@@ -39,15 +39,24 @@ class CheckGuardTests(unittest.TestCase):
         self.assertIn("session_provider_forbidden", rules)
 
     def test_network_outside_gateway_and_site_adapters_is_rejected(self):
-        self.write("upwork/parser.py", "import requests\n")
-        self.write("fiverr/collect.py", "from ..gateway import HTTPFailure, fetch\n")
-        self.write("freelancehunt/internals/http.py", "from urllib import request\n")
-        self.write("fiverr/fetch.py", "from ..gateway import HTTPFailure, fetch\n")
-        self.write("gateway.py", "from curl_cffi import requests\n")
-        self.write("upwork/watch.py", "from ..gateway import GatewayBusy, HTTPFailure\n")
+        self.write("src/upwork/parser.py", "import requests\n")
+        self.write("src/fiverr/collect.py", "from collector.gateway import HTTPFailure, fetch\n")
+        self.write("src/freelancehunt/internals/http.py", "from urllib import request\n")
+        self.write("src/collector/workers.py", "from .gateway import fetch\n")
+        self.write("src/fiverr/fetch.py", "from collector.gateway import HTTPFailure, fetch\n")
+        self.write("src/collector/gateway.py", "from curl_cffi import requests\n")
+        self.write(
+            "src/upwork/watch.py", "from collector.gateway import GatewayBusy, HTTPFailure\n"
+        )
         found = {v.path for v in check.run_guards(self.root) if v.rule == "network_outside_gateway"}
         self.assertEqual(
-            found, {"upwork/parser.py", "fiverr/collect.py", "freelancehunt/internals/http.py"}
+            found,
+            {
+                "src/upwork/parser.py",
+                "src/fiverr/collect.py",
+                "src/freelancehunt/internals/http.py",
+                "src/collector/workers.py",
+            },
         )
 
     def test_secrets_and_remote_proxy_creds_are_rejected(self):

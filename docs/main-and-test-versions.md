@@ -33,6 +33,6 @@ main version refuses a test folder. Databases check the nearest marker above the
 ## Commands
 
 ```bash
-FL_CURIOSITY_ROLE=test FL_CURIOSITY_INSTANCE=fh-order python run.py --module fl_curiosity.instance show
+FL_CURIOSITY_ROLE=test FL_CURIOSITY_INSTANCE=fh-order python run.py --module collector.instance show
 FL_CURIOSITY_ROLE=test FL_CURIOSITY_INSTANCE=fh-order python run.py collect freelancehunt --max-requests 20
 ```

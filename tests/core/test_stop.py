@@ -9,7 +9,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from fl_curiosity import stop
+from collector import stop
 
 
 class StopTests(unittest.TestCase):
