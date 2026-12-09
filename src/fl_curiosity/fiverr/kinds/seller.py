@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from ...model import ParseError
 from ...storage import Ref, Seen, flag, saving, unmapped
 from ..parsing.page import _decode
-from ...kind import Kind
+from ...collection.kind import Kind
 from ..urls import gig_url, public_url, seller_reviews_url, seller_url
 
 

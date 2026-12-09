@@ -1,4 +1,4 @@
-"""Fiverr collector: what Fiverr's pages need from the shared collector (collector.py).
+"""Fiverr collector: what Fiverr's pages need from the shared collector (collection/collector.py).
 
 Ars, 2026-12-06: Fiverr keeps one database (fiverr.sqlite, layout of storage) with the
 results, the queue and the list of downloaded media. The workers, queue, incidents and
@@ -25,8 +25,8 @@ Order and refresh:
 import re
 from urllib.parse import urlsplit
 
-from .. import collector
-from ..collector import DAY, HOUR, NEVER, Follow, Site, follow_leads
+from ..collection import cli as collector_cli
+from ..collection.site import DAY, HOUR, NEVER, Follow, Site, follow_leads
 from ..paths import FIVERR_DATA, FIVERR_DB, FIVERR_FILES
 from . import fetch, kinds
 from .db import rules
@@ -157,7 +157,7 @@ def site(page=fetch.get, media=fetch.media):
 
 
 def main(argv=None):
-    return collector.main(
+    return collector_cli.main(
         site(),
         argv,
         description=__doc__,

@@ -1,4 +1,4 @@
-"""Upwork collector: what Upwork's pages need from the shared collector (collector.py).
+"""Upwork collector: what Upwork's pages need from the shared collector (collection/collector.py).
 
 One database (upwork.sqlite, layout of storage) holds the jobs and the queue. The rules
 (Ars, 2026-12-07: a job already in the database is skipped, duplicates need no guard):
@@ -24,8 +24,8 @@ One database (upwork.sqlite, layout of storage) holds the jobs and the queue. Th
 from datetime import datetime
 from statistics import median
 
-from .. import collector
-from ..collector import DAY, NEVER, Follow, Site
+from ..collection import cli as collector_cli
+from ..collection.site import DAY, NEVER, Follow, Site
 from ..paths import UPWORK_DATA, UPWORK_DB
 from . import fetch, kinds
 from .db import rules
@@ -102,7 +102,7 @@ def site(page=fetch.get):
 
 
 def main(argv=None):
-    return collector.main(
+    return collector_cli.main(
         site(),
         argv,
         description=__doc__,

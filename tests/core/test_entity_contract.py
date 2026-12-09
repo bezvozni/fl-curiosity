@@ -21,7 +21,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from fl_curiosity import kind as contract
+from fl_curiosity.collection import kind as contract
 from fl_curiosity import samples, storage
 from tests.paths import PACKAGE_ROOT
 

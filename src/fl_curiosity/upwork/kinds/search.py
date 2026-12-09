@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
-from ...kind import Kind
+from ...collection.kind import Kind
 from ...model import ParseError, Record
 from ...storage import Seen, saving
 from ..fields import FIELD_VERSION, contract_terms, parse_dom_card

@@ -7,7 +7,7 @@ employer (written by the freelancer) and the other way round.
 
 import json
 
-from ...kind import Kind
+from ...collection.kind import Kind
 from ...model import ParseError
 from ...storage import Seen, flag, saving
 from ..fields import cents, utc

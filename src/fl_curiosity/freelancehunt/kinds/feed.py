@@ -8,7 +8,7 @@ Each page leads to the next page of the feed (links.next).
 import json
 from urllib.parse import urlsplit
 
-from ...kind import Kind
+from ...collection.kind import Kind
 from ...model import ParseError
 from ...storage import Ref, Seen, flag, saving
 from ..fields import cents, utc

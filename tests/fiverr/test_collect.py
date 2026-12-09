@@ -9,7 +9,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-from fl_curiosity import collector as shared
+from fl_curiosity.collection import collector as shared
 from fl_curiosity.fiverr import collect, fetch
 from fl_curiosity.fiverr.kinds import BY_KIND
 from fl_curiosity.storage import transaction

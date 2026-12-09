@@ -8,7 +8,8 @@ import tempfile
 import time
 import unittest
 
-from fl_curiosity import collector
+from fl_curiosity.collection import collector
+from fl_curiosity.collection.site import DAY, NEVER
 from fl_curiosity.gateway import HTTPFailure, Response
 from fl_curiosity.storage import RETRY_PAUSES
 from fl_curiosity.upwork import collect, parser
@@ -288,12 +289,12 @@ class UpworkCollectTests(unittest.TestCase):
     def test_refresh_times(self):
         self.assertEqual(collect.HEAD_POLL, collect.refresh("head", {"cards": []}))
         self.assertEqual(collect.DAY, collect.refresh("search", {"page": 1}))
-        self.assertEqual(collector.NEVER, collect.refresh("search", {"page": 2}))
+        self.assertEqual(NEVER, collect.refresh("search", {"page": 2}))
         # A job page is read once, however young the job (issue #141).
         just_now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 60))
         fresh = {"availability": "available", "published_at": just_now}
-        self.assertEqual(collector.NEVER, collect.refresh("job", fresh))
-        self.assertEqual(collector.NEVER, collect.refresh("job", {"availability": "private"}))
+        self.assertEqual(NEVER, collect.refresh("job", fresh))
+        self.assertEqual(NEVER, collect.refresh("job", {"availability": "private"}))
 
     def test_head_pause_follows_the_rate_of_new_jobs(self):
         def page(minutes):
@@ -311,7 +312,7 @@ class UpworkCollectTests(unittest.TestCase):
         # Few new jobs: the pause grows, up to a day.
         days = {"cards": [{"published_at": "2026-12-08T10:00:00Z"}]}
         days["cards"].append({"published_at": "2026-12-01T10:00:00+00:00"})
-        self.assertEqual(collector.DAY, collect.refresh("head", days))
+        self.assertEqual(DAY, collect.refresh("head", days))
         # An old job among fresh ones (issue #162): 10 jobs a minute apart and 3 from days
         # before; the pause follows the fresh jobs, not the whole span.
         mixed = page(range(10))

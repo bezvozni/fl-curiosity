@@ -8,7 +8,7 @@ finer searches are ordinary searches.
 
 from urllib.parse import parse_qs, urlsplit
 
-from ...kind import Kind
+from ...collection.kind import Kind
 from . import search
 
 SOURCE = search.search_url({})

@@ -12,7 +12,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from ...model import ParseError
 from ...storage import Seen, saving
-from ...kind import Kind
+from ...collection.kind import Kind
 from ..parsing.page import _decode, _listing
 from .gig import category_ref
 from ..urls import page_url

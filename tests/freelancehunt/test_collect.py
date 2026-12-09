@@ -12,9 +12,9 @@ import tempfile
 import time
 import unittest
 
-from fl_curiosity import collector as shared
+from fl_curiosity.collection import collector as shared
 from fl_curiosity import samples
-from fl_curiosity.collector import NEVER
+from fl_curiosity.collection.site import NEVER
 from fl_curiosity.freelancehunt import collect, urls
 from fl_curiosity.freelancehunt.fields import money, unit, utc
 from fl_curiosity.freelancehunt.kinds import BY_KIND, kind_of
