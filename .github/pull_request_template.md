@@ -21,3 +21,14 @@ Agent role/subrole/session:
 
 нет
 <!-- Carousel rule that could not be followed, and why (e.g. branch name set by the platform). -->
+
+## Who did what
+
+<!-- One row per action. Values come from the session's own settings; write `unknown` instead of guessing. -->
+
+| Action | Who (role) | Harness | Model | Effort | Session |
+|---|---|---|---|---|---|
+| Wrote | | | | | |
+| Checked | | | | | |
+| Reviewed PR | | | | | |
+| Merged | | | | | |
