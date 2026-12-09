@@ -63,7 +63,7 @@ def project_records(project):
     price = (native.get("price") or {}).get("amount")
     subcategories = native.get("subCategoryIds") or []
     started = native.get("projectStartedAt")
-    items = []
+    items: list = []
     refs = []
     for item in (native.get("items") or {}).get("nodes") or []:
         attachment = item.get("attachment") or {}

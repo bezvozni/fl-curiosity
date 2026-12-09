@@ -14,7 +14,7 @@ def decode(text):
     if not isinstance(pool, list) or not pool or len(pool) > 200000:
         raise ParseError("upwork_nuxt_pool_invalid")
     missing = object()
-    cache = {}
+    cache: dict = {}
     active = set()
 
     def resolve(index, depth=0):
@@ -29,11 +29,12 @@ def decode(text):
         active.add(index)
         value = pool[index]
         if isinstance(value, dict):
-            result = {}
+            fields = {}
             for key, reference in value.items():
                 child = resolve(reference, depth + 1)
                 if child is not missing:
-                    result[key] = child
+                    fields[key] = child
+            result: object = fields
         elif isinstance(value, list):
             if value and isinstance(value[0], str):
                 if value[0] in ("Reactive", "ShallowReactive") and len(value) == 2:

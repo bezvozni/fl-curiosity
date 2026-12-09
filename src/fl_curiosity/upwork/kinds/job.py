@@ -240,7 +240,7 @@ def parse(body, url):
 
 
 TIERS = {1: "entry", 2: "intermediate", 3: "expert"}
-TYPES = {1: "fixed", 2: "hourly"}
+TYPES: dict[object, str] = {1: "fixed", 2: "hourly"}
 # More allowed countries than this means "anywhere", not a restriction.
 WORLDWIDE = 100
 
@@ -408,7 +408,7 @@ def columns(data):
             )
         )
     sands = server.get("sands") or {}
-    skills = []
+    skills: list = []
     for item in [*(sands.get("ontologySkills") or []), *(sands.get("additionalSkills") or [])]:
         uid = item.get("uid") or item.get("id")
         if not uid or any(row["skill_uid"] == str(uid) for row in skills):

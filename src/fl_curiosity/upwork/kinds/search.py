@@ -18,7 +18,7 @@ from ...storage import Seen, saving
 from ..fields import FIELD_VERSION, contract_terms, parse_dom_card
 from ..nuxt import state, timestamp
 from ..urls import BASE, DOMAINS, job_link
-from .job import known, price
+from .job import TYPES, known, price
 
 # Searches by client hires: the search page lists no hires facet, but the site accepts these
 # ranges (the Video & Animation routes in collection-scope.json use them).
@@ -398,7 +398,7 @@ def card_row(card, search_url, page, position):
     native = card["data"].get("server_source") or {}
     client = native.get("client") or {}
     hourly = native.get("hourlyBudget") or {}
-    contract = {1: "fixed", 2: "hourly"}.get(native.get("type")) or card["contract_model"]
+    contract = TYPES.get(native.get("type")) or card["contract_model"]
     return {
         "search_url": search_url,
         "page": page,

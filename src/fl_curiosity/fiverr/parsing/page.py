@@ -7,6 +7,7 @@ Optional zero, false, null and empty values retain their original meaning.
 
 import json
 import re
+from typing import NoReturn
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit, urlunsplit
 from bs4 import BeautifulSoup
 from ...model import Page, ParseError, Record, Request
@@ -52,7 +53,7 @@ def _decode(body, role=None, allow_directory=False):
     text = body.decode("utf-8-sig") if isinstance(body, bytes) else body
     soup, canonical = None, None
 
-    def fail(code):
+    def fail(code) -> NoReturn:
         if role == "gig":
             raise ValueError("missing_gig_json" if code == "missing" else "invalid_gig_json")
         if role:
@@ -245,7 +246,7 @@ def _detail_model(payload, url=None):
     if not isinstance(slides, list):
         raise ValueError("invalid_gallery_slides")
     media = []
-    references = []
+    references: list = []
     for index, wrapper in enumerate(slides):
         slide = _object(_object(wrapper, "gallery_wrapper").get("slide"), "gallery_slide")
         flag = slide.get("isWorkSample")
@@ -310,7 +311,7 @@ def _card_entry(gig, page, position, source_path):
     if not isinstance(gig, dict):
         raise PageError("invalid_field:" + source_path)
     gid = gig.get("gig_id", gig.get("gigId"))
-    if type(gid) not in (str, int) or not str(gid).isdigit() or int(gid) < 1:
+    if not isinstance(gid, (str, int)) or not str(gid).isdigit() or int(gid) < 1:
         raise PageError("invalid_field:" + source_path + ".gig_id")
     title = required(gig, "title", source_path, text)
     seller = gig.get("seller_name")
@@ -362,7 +363,7 @@ def _listing_model(data, page, query=_MISSING):
         listings = [{"gigs": required(data, "items", "root", lambda v: isinstance(v, list))}]
     if not isinstance(listings, list):
         raise PageError("missing_field:root.listings")
-    entries = []
+    entries: list = []
     for li, listing in enumerate(listings):
         path = f"listings[{li}]"
         if not isinstance(listing, dict):
@@ -382,7 +383,7 @@ def _listing_model(data, page, query=_MISSING):
 
 
 def card_fields(gig, position):
-    refs = []
+    refs: list = []
     for key in ("assets", "attachments", "filtered_delivery_attachments"):
         refs.extend(
             {**r, "scope": "listing_card", "downloaded": False}

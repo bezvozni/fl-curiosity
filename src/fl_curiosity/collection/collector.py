@@ -108,7 +108,7 @@ class Collector:
             thread.daemon = True
             thread.start()
         try:
-            beat = 0
+            beat = 0.0
             while any(thread.is_alive() for thread in threads):
                 for thread in threads:
                     thread.join(1)
@@ -207,9 +207,9 @@ class Collector:
         with self.lock:
             self.busy += 1
         try:
-            taken = time.time_ns()
+            started = time.time_ns()
             task = queue_take(self.database, time.time(), kinds)
-            taken = (taken, time.time_ns())
+            taken = (started, time.time_ns())
         except Exception:
             with self.lock:
                 self.busy -= 1

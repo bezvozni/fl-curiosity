@@ -74,8 +74,10 @@ WAIT_TIME = meter.create_histogram(
 # Collectors of this process whose queue the gauges show: {collector: platform}. Their counts
 # are read by a background thread every QUEUE_READ_SECONDS, not when the metrics are sent: two
 # GROUP BY scans of a large queue took seconds and delayed every export (issue #159).
-QUEUES = weakref.WeakKeyDictionary()
-QUEUE_COUNTS = weakref.WeakKeyDictionary()  # {collector: (sizes, ready)} of the last reading
+QUEUES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+QUEUE_COUNTS: weakref.WeakKeyDictionary = (
+    weakref.WeakKeyDictionary()
+)  # {collector: (sizes, ready)} of the last reading
 QUEUES_LOCK = threading.Lock()
 QUEUE_READ_SECONDS = 15
 queue_reader = None
@@ -154,6 +156,10 @@ def watch_queue(collector, platform):
             queue_reader.start()
 
 
+class StderrHandler(logging.StreamHandler):
+    """The collector's own stderr handler, added once."""
+
+
 def show_logs():
     """INFO of the collector reaches the stack and stderr (the autostart log files).
 
@@ -162,10 +168,9 @@ def show_logs():
     """
     logger = logging.getLogger("fl_curiosity")
     logger.setLevel(logging.INFO)
-    if not any(getattr(handler, "fl_curiosity", False) for handler in logger.handlers):
-        handler = logging.StreamHandler(sys.stderr)
+    if not any(isinstance(handler, StderrHandler) for handler in logger.handlers):
+        handler = StderrHandler(sys.stderr)
         handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
-        handler.fl_curiosity = True
         logger.addHandler(handler)
 
 

@@ -171,7 +171,7 @@ def records(data):
     prices = [package["price_cents"] for package in packages if package["price_cents"]]
     for tag in page["tags"]:
         items.append(Ref("tag", tag))
-    media = []
+    media: list = []
     for reference in data["media_references"]:
         url = reference.get("url")
         if isinstance(url, str) and url and not reference.get("requires_resolution"):

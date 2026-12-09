@@ -30,6 +30,7 @@ dev = [
     "black==26.10.1",
     "pytest>=8",
     "ruff>=0.8",
+    "mypy>=1.13",
     "opentelemetry-sdk==1.46.1",
 ]
 
@@ -61,3 +62,14 @@ extend-exclude = ["data", "tests/fixtures"]
 [tool.ruff.lint]
 select = ["E", "F", "W"]
 ignore = ["E501"]  # line length is Black's
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src/fl_curiosity"]
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+module = ["yt_dlp", "yt_dlp.*"]
+ignore_missing_imports = true

@@ -110,7 +110,7 @@ def media_wanted(kind, data):
     references = list(data.get("media_references") or [])
     for project in data.get("projects") or []:
         references.extend(project["data"].get("media_references") or [])
-    items = {}
+    items: dict = {}
     for reference in references:
         url = reference.get("url")
         if (

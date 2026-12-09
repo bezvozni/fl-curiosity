@@ -101,7 +101,7 @@ def attachments(soup, url):
     main = soup.select_one("main") or soup
     for node in main.select(NOT_ATTACHMENTS):
         node.decompose()
-    found = {}
+    found: dict = {}
     for anchor in main.select("a[href]"):
         target = urljoin(url, anchor["href"])
         parts = urlsplit(target)
@@ -128,7 +128,7 @@ def parse(body, url):
             for icon in section.select(HIDDEN_ICON)
             if not icon.find_parent("article")
         ]
-    bids = []
+    bids: list = []
     for node in section.select(BID_ROWS) if section is not None else []:
         found = bid(node, url, project_id)
         if found is not None and found["bid_id"] not in {item["bid_id"] for item in bids}:

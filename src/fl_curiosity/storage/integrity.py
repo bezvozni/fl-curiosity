@@ -24,6 +24,7 @@ entity's, columns no row ever filled (a parser that lost a field), fields withou
 """
 
 import argparse
+import importlib
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -331,19 +332,15 @@ def platform(name):
     """(database, rules, checks) of a platform by name."""
     from .. import paths
 
-    if name == "fiverr":
-        from ..fiverr.db import rules as module
-
-        return paths.FIVERR_DB, module.RULES, module.CHECKS
-    if name == "upwork":
-        from ..upwork.db import rules as module
-
-        return paths.UPWORK_DB, module.RULES, module.CHECKS
-    if name == "freelancehunt":
-        from ..freelancehunt.db import rules as module
-
-        return paths.FREELANCEHUNT_DB, module.RULES, module.CHECKS
-    raise ValueError(f"unknown platform: {name}")
+    databases = {
+        "fiverr": paths.FIVERR_DB,
+        "upwork": paths.UPWORK_DB,
+        "freelancehunt": paths.FREELANCEHUNT_DB,
+    }
+    if name not in databases:
+        raise ValueError(f"unknown platform: {name}")
+    module = importlib.import_module(f"fl_curiosity.{name}.db.rules")
+    return databases[name], module.RULES, module.CHECKS
 
 
 def main(argv=None):

@@ -169,7 +169,7 @@ def details(container):
 
 def grades(soup):
     """The average-grade block of a profile: total projects, arbitrations, grades by criterion."""
-    found = {}
+    found: dict = {}
     total = soup.find("span", string=lambda value: label(value) == "safe_projects")
     section = total.find_parent("section") if total is not None else None
     if section is None:
@@ -198,7 +198,7 @@ def grades(soup):
 
 def profile_card(widget):
     """The profile widget of a profile page: name, location, badges, thumbs and stats."""
-    card = {}
+    card: dict = {}
     if widget is None:
         return card
     profile = widget.select_one(".profile-details")
