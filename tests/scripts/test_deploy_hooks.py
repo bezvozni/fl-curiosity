@@ -67,10 +67,35 @@ class Hooks(unittest.TestCase):
         write_receipt(self.data, "fiverr", 33, T0 + timedelta(seconds=5))
         self.assertEqual(
             hooks.problems(self.data, ("upwork", "fiverr")),
-            ["upwork: receipt from the stopped process"],
+            ["upwork: receipt from a process that ran before the restart"],
         )
         write_receipt(self.data, "upwork", 44, T0 + timedelta(seconds=9))
         self.assertEqual(hooks.problems(self.data, ("upwork", "fiverr")), [])
+
+    def test_health_rejects_a_hung_process_that_was_not_stopped(self):
+        write_receipt(self.data, "upwork", 11, T0 - timedelta(hours=2))
+        self.restart(("upwork",))
+        write_receipt(self.data, "upwork", 11, T0 + timedelta(seconds=5))
+        self.assertEqual(
+            hooks.problems(self.data, ("upwork",)),
+            ["upwork: receipt from a process that ran before the restart"],
+        )
+
+    def test_health_with_a_sha_needs_a_launch_of_that_commit(self):
+        self.restart(("upwork",))
+        write_receipt(self.data, "upwork", 55, T0 + timedelta(seconds=5))
+        launch = {
+            "at": (T0 + timedelta(seconds=2)).isoformat(),
+            "commit": "aaa",
+            "argv": ["run.py", "--module", "fl_curiosity.runs.upwork_collect"],
+        }
+        with (self.data / hooks.LAUNCHES).open("w", encoding="utf-8") as handle:
+            handle.write(json.dumps(launch) + "\n")
+        self.assertEqual(hooks.problems(self.data, ("upwork",), "aaa"), [])
+        self.assertEqual(
+            hooks.problems(self.data, ("upwork",), "bbbbbbbbb"),
+            ["upwork: no launch of bbbbbbb since the restart"],
+        )
 
     def test_health_without_restart_fails(self):
         self.assertEqual(hooks.main(["health", "--data", str(self.data)]), 1)

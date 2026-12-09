@@ -21,8 +21,10 @@ checkout agents worked in was the one the scheduled task started.
 - Deploying is `scripts/deploy.py`, copied verbatim from the carousel template: it refuses a
   dirty run copy, a branch, or a commit that is not in `origin/main`, then runs the project
   hooks (`install`, `restart`, `health` from `scripts/deploy_hooks.py`) and records the SHA in
-  a journal outside the run copy. The scheduled launch sets `service.version` to the full SHA
-  of the run copy (`git rev-parse HEAD`).
+  a journal outside the run copy. `health` also requires that every collector's launch after
+  the restart (`instances.jsonl`) ran the deployed commit. The scheduled task starts
+  the collectors in its own environment, so the start script (outside the repository) sets
+  `service.version` to the full SHA of the run copy (`git rev-parse HEAD`).
 - Rollback: deploy the previous SHA from `main`, then revert the bad commit in `main` by a PR.
 - The machine paths live in `deploy.json` outside the repository
   ([scripts/deploy.example.json](../../scripts/deploy.example.json)).
@@ -45,4 +47,5 @@ checkout agents worked in was the one the scheduled task started.
 - `tests/scripts/test_deploy.py` — refusals (dirty copy, branch, commit not in main), the
   journal outside the run copy, rollback, `service.version` passed to the hooks.
 - `tests/scripts/test_deploy_hooks.py` — restart stops collectors only by fresh receipts and
-  runs the task; health waits for new receipts from new processes.
+  runs the task; health waits for new receipts from processes not seen before the restart
+  and for launches of the deployed commit.
