@@ -15,7 +15,7 @@ Consequential rationale: existing history/ADR link, or not applicable.
 Remaining acceptance/deployment step:
 
 Agent role/subrole/session:
-Правила: carousel-core-rules v2026-12-09e
+Правила: carousel-core-rules v2026-12-09i
 
 ## Отклонения
 
