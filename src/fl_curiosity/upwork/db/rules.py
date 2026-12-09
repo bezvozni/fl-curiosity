@@ -1,9 +1,9 @@
 """What an Upwork row must satisfy to be written (rules) and what the database should have
-(checks); integrity.py runs them. A rule that a page breaks rejects the page: it is kept as
-an incident and retried, then given up (results.RETRY_PAUSES); collection goes on.
+(checks); storage/integrity.py runs them. A rule that a page breaks rejects the page: it is kept as
+an incident and retried, then given up (storage.RETRY_PAUSES); collection goes on.
 """
 
-from ...integrity import Check, Rule
+from ...storage.integrity import Check, Rule
 
 AVAILABLE = "availability <> 'available' OR "
 

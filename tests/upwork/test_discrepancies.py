@@ -3,9 +3,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from fl_curiosity import results
+from fl_curiosity import storage
 from fl_curiosity.upwork.db import core
-from fl_curiosity.results import Seen
+from fl_curiosity.storage import Seen
 from fl_curiosity.upwork.discrepancies import discrepancies, render_html
 
 
@@ -40,8 +40,8 @@ class DiscrepancyTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
 
     def save(self, *items):
-        with results.transaction(self.database) as db:
-            results.write(db, items, "2026-12-07T00:00:00+00:00")
+        with storage.transaction(self.database) as db:
+            storage.write(db, items, "2026-12-07T00:00:00+00:00")
 
     def open_readonly(self):
         return sqlite3.connect(self.database.resolve().as_uri() + "?mode=ro", uri=True)

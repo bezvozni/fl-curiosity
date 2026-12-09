@@ -1,4 +1,4 @@
--- Upwork result database (upwork.sqlite). Layout: results.py; meaning of every column below.
+-- Upwork result database (upwork.sqlite). Layout: storage/records.py; meaning of every column below.
 -- Money is integer cents in currency (USD on Upwork); times are ISO 8601 UTC text.
 -- NULL means the page did not say; 0 is a real zero. Read the *_current views for the
 -- latest state: one row per job.

@@ -1,4 +1,4 @@
--- Fiverr result database (fiverr.sqlite). Layout: results.py; meaning of every column below.
+-- Fiverr result database (fiverr.sqlite). Layout: storage/records.py; meaning of every column below.
 -- Money is integer cents in the page's currency (Fiverr pages are read in USD); times are
 -- ISO 8601 UTC text. NULL means the page did not say; 0 is a real zero. Read the *_current
 -- views for the latest state: one row per gig, seller, review, project, listing page.

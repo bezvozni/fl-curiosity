@@ -12,10 +12,11 @@ from unittest.mock import patch
 from fl_curiosity import collector as shared
 from fl_curiosity.fiverr import collect, fetch
 from fl_curiosity.fiverr.kinds import BY_KIND
-from fl_curiosity.results import queue_take, transaction
+from fl_curiosity.storage import transaction
+from fl_curiosity.storage.queue import queue_take
 from fl_curiosity.fiverr.kinds import directory
 from fl_curiosity.fiverr.urls import seller_reviews_url
-from fl_curiosity.results import IN_WORK, RETRY_PAUSES
+from fl_curiosity.storage import IN_WORK, RETRY_PAUSES
 from tests.paths import REPO_ROOT
 from fl_curiosity.gateway import GatewayBusy, HTTPFailure, Response
 

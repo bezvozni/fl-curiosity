@@ -11,7 +11,7 @@ from bs4 import BeautifulSoup
 
 from ...kind import Kind
 from ...model import ParseError
-from ...results import Seen, saving
+from ...storage import Seen, saving
 from ..fields import (
     details,
     grades,

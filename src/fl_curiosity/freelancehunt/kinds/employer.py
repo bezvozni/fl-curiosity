@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 
 from ...kind import Kind
 from ...model import ParseError
-from ...results import Seen, saving
+from ...storage import Seen, saving
 from ..fields import details, grades, integer, profile_card, reviews_profile, tab_count, text
 from ..urls import profile_url, reviews_url
 

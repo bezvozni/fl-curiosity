@@ -1,6 +1,6 @@
 """Freelancehunt collector: what Freelancehunt's pages need from the shared collector.
 
-One database (freelancehunt.sqlite, layout of results.py) holds the results and the queue.
+One database (freelancehunt.sqlite, layout of storage) holds the results and the queue.
 - the first page of the API projects feed is read every FEED_POLL seconds; it gives every new
   project with its facts and leads to its page, its employer and the next feed page;
 - a project page (bids, attachments) is read again every PROJECT_REFRESH while it accepts

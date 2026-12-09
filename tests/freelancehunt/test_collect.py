@@ -19,7 +19,7 @@ from fl_curiosity.freelancehunt import collect, urls
 from fl_curiosity.freelancehunt.fields import money, unit, utc
 from fl_curiosity.freelancehunt.kinds import BY_KIND, kind_of
 from fl_curiosity.gateway import HTTPFailure, Response
-from fl_curiosity.results import transaction
+from fl_curiosity.storage import transaction
 
 LOADED = {
     sample["kind"] + ":" + path.stem: sample for path, sample in samples.load("freelancehunt")

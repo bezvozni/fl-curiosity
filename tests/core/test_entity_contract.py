@@ -22,7 +22,7 @@ import tempfile
 import unittest
 
 from fl_curiosity import kind as contract
-from fl_curiosity import results, samples
+from fl_curiosity import samples, storage
 from tests.paths import PACKAGE_ROOT
 
 PLATFORMS = ("fiverr", "upwork", "freelancehunt")
@@ -127,7 +127,7 @@ class EntityContractTests(unittest.TestCase):
                     with tempfile.TemporaryDirectory() as folder:
                         database = Path(folder) / "sample.sqlite"
                         database_module.prepare(database)
-                        with results.transaction(database) as db:
+                        with storage.transaction(database) as db:
                             receipt = item.save(db, data, "2026-12-05T00:00:00+00:00")
                     self.assertIsInstance(receipt, dict)
 

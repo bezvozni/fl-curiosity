@@ -4,7 +4,7 @@ Sources, all in the repository:
 - the registry <platform>/kinds (ENTITIES): every page kind, its file and its docstring;
 - what ``records`` of each page returns on its samples (samples.py): tables with fields,
   ids only, lists, lookups; and the kinds its ``leads_to`` names;
-- every table of the platform's schema (<platform>/db/schema.sql, results.py layout).
+- every table of the platform's schema (<platform>/db/schema.sql, storage layout).
 
 CI fails when a map differs from what the code gives (tests/core/test_entity_map.py).
 After changing an entity, a schema or a sample, regenerate (from earnings):
@@ -30,7 +30,7 @@ def cell(text):
 
 def traced_records(platform, item):
     """What records() returns on the entity's samples: tables with fields, ids only, lookups."""
-    from .results import Ref, Seen
+    from .storage import Ref, Seen
 
     module = importlib.import_module(f"fl_curiosity.{platform}.kinds.{item.kind}")
     kinds = samples.registry(platform)
@@ -87,7 +87,7 @@ def render(platform):
         f" `{platform}/db/schema.sql`, образцы `tests/fixtures/{platform}/samples/`."
         " Обновление: `python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.entity_map`.",
         "",
-        "База — общее устройство `results.py`: у сущности `X` таблица `X` (id сайта, первый и"
+        "База — общее устройство `storage`: у сущности `X` таблица `X` (id сайта, первый и"
         " последний показ) и `X_version` (поля колонками; новая строка только при изменении),"
         " списки версии — таблицы со ссылкой `version_id`, справочники по своему ключу;"
         " представление `X_current` — одна строка на id с текущей версией. Смысл колонок —"

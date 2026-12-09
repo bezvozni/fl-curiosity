@@ -5,7 +5,7 @@ the same perseus JSON).
 """
 
 from ...model import ParseError
-from ...results import Ref, Seen, flag, saving
+from ...storage import Ref, Seen, flag, saving
 from ...kind import Kind
 from ..parsing.page import _decode, _detail
 from ..urls import gig_url, page_url, seller_name, seller_of_gig
