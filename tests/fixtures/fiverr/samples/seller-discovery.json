@@ -1,0 +1,49 @@
+{
+ "body": "fiverr/discovery/seller.json",
+ "expected": {
+  "approved_gigs": 5,
+  "gigs": [
+   {
+    "evidence": "gigsData[0]",
+    "gig_id": "105577647",
+    "title": "mix and master your song",
+    "url": "https://www.fiverr.com/user134/mix-and-master-your-music"
+   },
+   {
+    "evidence": "gigsData[1]",
+    "gig_id": "131640",
+    "title": "professionally master your song in 24 hours or less",
+    "url": "https://www.fiverr.com/user134/master-your-song-in-1-day"
+   },
+   {
+    "evidence": "gigsData[2]",
+    "gig_id": "492352",
+    "title": "reduce background noise from an audio file",
+    "url": "https://www.fiverr.com/user134/reduce-noise-in-an-audio-file"
+   },
+   {
+    "evidence": "gigsData[3]",
+    "gig_id": "77719161",
+    "title": "embed an isrc code to your audio file",
+    "url": "https://www.fiverr.com/user134/add-an-isrc-code-to-your-audio-file"
+   },
+   {
+    "evidence": "gigsData[4]",
+    "gig_id": "501548470",
+    "title": "professionally stem master your song for a competitive sound",
+    "url": "https://www.fiverr.com/user134/professionally-stem-master-your-song-for-a-competitive-sound"
+   }
+  ],
+  "seller": {
+   "approvedGigsCount": 5,
+   "user": {
+    "id": "45980"
+   }
+  },
+  "seller_id": 45980,
+  "url": "https://www.fiverr.com/user134",
+  "username": "user134"
+ },
+ "kind": "seller",
+ "url": "https://www.fiverr.com/user134"
+}

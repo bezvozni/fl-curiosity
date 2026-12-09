@@ -1,0 +1,619 @@
+{
+ "body": "fiverr/samples/portfolio-cosmetics.body.gz",
+ "expected": {
+  "complete": true,
+  "followups": [
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/67bdd8d70e5196000105de82",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/66510341b0f5c36e5deb0e8a",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/6a0dade94f38e67cfba812b4",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/67bdda417cecb9000198d12d",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/67b79363f73a560001b2ce97",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/67b7921749098e0001b30d77",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/67b79435f73a560001b2ced7",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/6a0ea4cacc12fd25c0436932",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/652bb5da6cc11a0001367b0e",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/652bbaaf22909f0001b88164",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/652bbaecbff450000155b269",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/652bbb5fa945570001c8fe40",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/652bbd3222909f0001b88258",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/652bbf056cc11a0001367e42",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/652bc02422909f0001b8833e",
+   "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/652bc18522909f0001b883c7"
+  ],
+  "has_portfolio": true,
+  "index": {
+   "all_projects": true,
+   "content_complete": false,
+   "media_references": [
+    {
+     "capture_source_path": "projects[0]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "6a5f041ffab9598ae3583e7c",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/0f80dc6d23cc16f95ddb7022c153bb37-1784611615304/photo-collage.png.png"
+    },
+    {
+     "capture_source_path": "projects[1]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "67bdd8d70e5196000105de82",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/1b8003bfc870ddea26c59568875fe684-1757893019956/polish_save.png"
+    },
+    {
+     "capture_source_path": "projects[2]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "66510341b0f5c36e5deb0e8a",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/delivery/asset/c0afb262900d8bef9325cc651777257b-1716388867/Supplement%20Facts%20Cysts.png"
+    },
+    {
+     "capture_source_path": "projects[3]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "6a0dade94f38e67cfba812b4",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/0a851d034f7e55f8524f2480fb8adf7c-1779281054947/IMG_1897.png"
+    },
+    {
+     "capture_source_path": "projects[4]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "67bdda417cecb9000198d12d",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/video/upload/f_auto,q_auto,t_portfolio_project_grid/v1/video-attachments/project_item/attachment/51b099fe71673bd19ecd2883c920dd8a-1757893081901/e40463c6-8d35-43ce-bc10-e09e6c5b48b7.png"
+    },
+    {
+     "capture_source_path": "projects[5]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "67b79363f73a560001b2ce97",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/video/upload/f_auto,q_auto,t_portfolio_project_grid/v1/video-attachments/project_item/attachment/235a7982b67081254a6f25ec5a919e9c-1757892710919/2589d611-465d-40bd-b3d9-56b812c2ee13.png"
+    },
+    {
+     "capture_source_path": "projects[6]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "67b7921749098e0001b30d77",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/50ec07b2c4a91c983f358ba84ab4a153-1757892811494/IMG_9771.png"
+    },
+    {
+     "capture_source_path": "projects[7]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "67b79435f73a560001b2ced7",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/4ac7dcf5ed8d21860a9c663afa7e2469-1757892668363/IMG_9708.png"
+    },
+    {
+     "capture_source_path": "projects[8]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "6a0ea4cacc12fd25c0436932",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/85af3ea9e63eafa899f53ad313849ccf-1779344502900/Screenshot%202026-05-21%20082056.png"
+    },
+    {
+     "capture_source_path": "projects[9]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "652bb5da6cc11a0001367b0e",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/77bac3461ae01044ef77717e2b6c4fd6-1697363414489/Surfactants.png"
+    },
+    {
+     "capture_source_path": "projects[10]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "652bbaaf22909f0001b88164",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/86837c5fa622060425b56875be6fff3a-1697364653308/form1.png"
+    },
+    {
+     "capture_source_path": "projects[11]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "652bbaecbff450000155b269",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/62c3f06f660921271aea8a0f209ca1c7-1697364710003/form.png"
+    },
+    {
+     "capture_source_path": "projects[12]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "652bbb5fa945570001c8fe40",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/2e3d4628f75198366c0d650bbaa22bab-1697364829190/form.png"
+    },
+    {
+     "capture_source_path": "projects[13]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "652bbd3222909f0001b88258",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/c93c202220e63fa5171b9e70afd8db67-1697365292482/lit.png"
+    },
+    {
+     "capture_source_path": "projects[14]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "652bbf056cc11a0001367e42",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/a0aad0970a1c5686a039dc2f771aca3d-1697365757552/pp.png"
+    },
+    {
+     "capture_source_path": "projects[15]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "652bc02422909f0001b8833e",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/319deefbce7d611f9d9328ad3dd0258b-1697366012782/sem1.png"
+    },
+    {
+     "capture_source_path": "projects[16]",
+     "downloaded": false,
+     "item_id": null,
+     "item_index": 0,
+     "project_id": "652bc18522909f0001b883c7",
+     "requires_resolution": false,
+     "scope": "seller_portfolio_preview",
+     "source_path": "items.nodes[0].attachment.previewUrl",
+     "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/6931d650cc9c4a2bba4c614236da61b4-1697366402568/sem.png"
+    }
+   ],
+   "projects_observed": 17,
+   "projects_total": 17,
+   "scope": "seller_portfolio_index",
+   "source": {
+    "firstProject": {
+     "description": "Developed an innovative color-changing foundation inspired by encapsulated pigment technology. The formulation features a lightweight emulsion containing color-adjusting pigment capsules that burst upon application, allowing the product to blend seamlessly with different skin tones while providing a natural, skin-like finish. The project focused on pigment capsule compatibility, suspension stability, sensory optimization, and scalable manufacturing considerations.",
+     "duration": "ONE_TO_THREE_MONTHS",
+     "id": "6a5f041ffab9598ae3583e7c",
+     "industries": [
+      {
+       "id": "165AEbJ1TfwtQKZ5Mri38g",
+       "name": "Beauty & Cosmetics"
+      },
+      {
+       "id": "73qo67nPlfe0jaQ10Uu2jO",
+       "name": "Makeup"
+      },
+      {
+       "id": "5tNy2amZBljFFXoPuZCBro",
+       "name": "Organic Makeup"
+      },
+      {
+       "id": "4eR2TY7hRkMaX1lLr0iqhx",
+       "name": "Skincare"
+      },
+      {
+       "id": "xUnpIPD1G8HcbKJ32yFJo",
+       "name": "All Natural Skincare"
+      },
+      {
+       "id": "3Fk06z8OOGWZbZHYuKwoPs",
+       "name": "Chemical Engineering"
+      }
+     ],
+     "internalProjectDetails": null,
+     "items": {
+      "nodes": [
+       {
+        "attachment": {
+         "contentType": "image/png",
+         "filerrAttachmentId": "6a5f031f63a4ee9088bf33dd",
+         "mediaUrl": null,
+         "metadata": {
+          "height": 1080,
+          "width": 1080
+         },
+         "pdfOpenUrl": null,
+         "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_card/v1/attachments/project_item/attachment/0f80dc6d23cc16f95ddb7022c153bb37-1784611615304/photo-collage.png.png"
+        },
+        "id": "6a5f041ffab9598ae3583e7d"
+       }
+      ],
+      "totalCount": 1
+     },
+     "price": {
+      "amount": "1000.0"
+     },
+     "projectStartedAt": 1772323200,
+     "source": "EXTERNAL",
+     "subCategoryIds": [
+      123
+     ],
+     "title": "Color-Changing Foundation"
+    },
+    "projects": [
+     {
+      "id": "6a5f041ffab9598ae3583e7c",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/0f80dc6d23cc16f95ddb7022c153bb37-1784611615304/photo-collage.png.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Color-Changing Foundation"
+     },
+     {
+      "id": "67bdd8d70e5196000105de82",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/1b8003bfc870ddea26c59568875fe684-1757893019956/polish_save.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Powder Drink Supplement Formulation Testing"
+     },
+     {
+      "id": "66510341b0f5c36e5deb0e8a",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/delivery/asset/c0afb262900d8bef9325cc651777257b-1716388867/Supplement%20Facts%20Cysts.png"
+         }
+        }
+       ]
+      },
+      "source": "INTERNAL",
+      "title": null
+     },
+     {
+      "id": "6a0dade94f38e67cfba812b4",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/0a851d034f7e55f8524f2480fb8adf7c-1779281054947/IMG_1897.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Vitamin C Serum"
+     },
+     {
+      "id": "67bdda417cecb9000198d12d",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/video/upload/f_auto,q_auto,t_portfolio_project_grid/v1/video-attachments/project_item/attachment/51b099fe71673bd19ecd2883c920dd8a-1757893081901/e40463c6-8d35-43ce-bc10-e09e6c5b48b7.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Foaming Cleanser"
+     },
+     {
+      "id": "67b79363f73a560001b2ce97",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/video/upload/f_auto,q_auto,t_portfolio_project_grid/v1/video-attachments/project_item/attachment/235a7982b67081254a6f25ec5a919e9c-1757892710919/2589d611-465d-40bd-b3d9-56b812c2ee13.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Povidone Iodine Gel & Ointment Testing"
+     },
+     {
+      "id": "67b7921749098e0001b30d77",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/50ec07b2c4a91c983f358ba84ab4a153-1757892811494/IMG_9771.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Raw Materials & Packagings Supplies"
+     },
+     {
+      "id": "67b79435f73a560001b2ced7",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/4ac7dcf5ed8d21860a9c663afa7e2469-1757892668363/IMG_9708.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Sticky & Dry Grip Products Formulation R&D Testing"
+     },
+     {
+      "id": "6a0ea4cacc12fd25c0436932",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/85af3ea9e63eafa899f53ad313849ccf-1779344502900/Screenshot%202026-05-21%20082056.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "PORTFOLIO / CV "
+     },
+     {
+      "id": "652bb5da6cc11a0001367b0e",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/77bac3461ae01044ef77717e2b6c4fd6-1697363414489/Surfactants.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Surfactants E-Book"
+     },
+     {
+      "id": "652bbaaf22909f0001b88164",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/86837c5fa622060425b56875be6fff3a-1697364653308/form1.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Pharmaceutical Formulations"
+     },
+     {
+      "id": "652bbaecbff450000155b269",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/62c3f06f660921271aea8a0f209ca1c7-1697364710003/form.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Cosmeceutical Formulations"
+     },
+     {
+      "id": "652bbb5fa945570001c8fe40",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/2e3d4628f75198366c0d650bbaa22bab-1697364829190/form.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Supplement Formulations"
+     },
+     {
+      "id": "652bbd3222909f0001b88258",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/c93c202220e63fa5171b9e70afd8db67-1697365292482/lit.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Scientific Research"
+     },
+     {
+      "id": "652bbf056cc11a0001367e42",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/a0aad0970a1c5686a039dc2f771aca3d-1697365757552/pp.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Paprika Alcaloids Presentation"
+     },
+     {
+      "id": "652bc02422909f0001b8833e",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/319deefbce7d611f9d9328ad3dd0258b-1697366012782/sem1.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Probiotics Production"
+     },
+     {
+      "id": "652bc18522909f0001b883c7",
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_grid/v1/attachments/project_item/attachment/6931d650cc9c4a2bba4c614236da61b4-1697366402568/sem.png"
+         }
+        }
+       ]
+      },
+      "source": "EXTERNAL",
+      "title": "Seminary Work"
+     }
+    ],
+    "totalProjects": 17
+   },
+   "username": "user053"
+  },
+  "projects": [
+   {
+    "data": {
+     "all_original_media": false,
+     "capture_source_path": "firstProject",
+     "content_complete": true,
+     "items_observed": 1,
+     "items_total": 1,
+     "media_references": [
+      {
+       "downloaded": false,
+       "item_id": "6a5f041ffab9598ae3583e7d",
+       "item_index": 0,
+       "project_id": "6a5f041ffab9598ae3583e7c",
+       "requires_resolution": false,
+       "scope": "seller_portfolio",
+       "source_path": "items.nodes[0].attachment.previewUrl",
+       "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_card/v1/attachments/project_item/attachment/0f80dc6d23cc16f95ddb7022c153bb37-1784611615304/photo-collage.png.png"
+      }
+     ],
+     "scope": "seller_portfolio_project",
+     "source": {
+      "description": "Developed an innovative color-changing foundation inspired by encapsulated pigment technology. The formulation features a lightweight emulsion containing color-adjusting pigment capsules that burst upon application, allowing the product to blend seamlessly with different skin tones while providing a natural, skin-like finish. The project focused on pigment capsule compatibility, suspension stability, sensory optimization, and scalable manufacturing considerations.",
+      "duration": "ONE_TO_THREE_MONTHS",
+      "id": "6a5f041ffab9598ae3583e7c",
+      "industries": [
+       {
+        "id": "165AEbJ1TfwtQKZ5Mri38g",
+        "name": "Beauty & Cosmetics"
+       },
+       {
+        "id": "73qo67nPlfe0jaQ10Uu2jO",
+        "name": "Makeup"
+       },
+       {
+        "id": "5tNy2amZBljFFXoPuZCBro",
+        "name": "Organic Makeup"
+       },
+       {
+        "id": "4eR2TY7hRkMaX1lLr0iqhx",
+        "name": "Skincare"
+       },
+       {
+        "id": "xUnpIPD1G8HcbKJ32yFJo",
+        "name": "All Natural Skincare"
+       },
+       {
+        "id": "3Fk06z8OOGWZbZHYuKwoPs",
+        "name": "Chemical Engineering"
+       }
+      ],
+      "internalProjectDetails": null,
+      "items": {
+       "nodes": [
+        {
+         "attachment": {
+          "contentType": "image/png",
+          "filerrAttachmentId": "6a5f031f63a4ee9088bf33dd",
+          "mediaUrl": null,
+          "metadata": {
+           "height": 1080,
+           "width": 1080
+          },
+          "pdfOpenUrl": null,
+          "previewUrl": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_portfolio_project_card/v1/attachments/project_item/attachment/0f80dc6d23cc16f95ddb7022c153bb37-1784611615304/photo-collage.png.png"
+         },
+         "id": "6a5f041ffab9598ae3583e7d"
+        }
+       ],
+       "totalCount": 1
+      },
+      "price": {
+       "amount": "1000.0"
+      },
+      "projectStartedAt": 1772323200,
+      "source": "EXTERNAL",
+      "subCategoryIds": [
+       123
+      ],
+      "title": "Color-Changing Foundation"
+     },
+     "username": "user053"
+    },
+    "description": "Developed an innovative color-changing foundation inspired by encapsulated pigment technology. The formulation features a lightweight emulsion containing color-adjusting pigment capsules that burst upon application, allowing the product to blend seamlessly with different skin tones while providing a natural, skin-like finish. The project focused on pigment capsule compatibility, suspension stability, sensory optimization, and scalable manufacturing considerations.",
+    "project_id": "6a5f041ffab9598ae3583e7c",
+    "title": "Color-Changing Foundation",
+    "url": "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio/6a5f041ffab9598ae3583e7c",
+    "username": "user053"
+   }
+  ],
+  "url": "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio",
+  "username": "user053"
+ },
+ "kind": "portfolio",
+ "url": "https://www.fiverr.com/portfolio/api/sellers/user053/portfolio"
+}

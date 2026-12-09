@@ -1,0 +1,1328 @@
+{
+ "body": "fiverr/gig-audits/20261001T091125Z-video-editor/response.sanitized.html",
+ "expected": {
+  "all_reviews": false,
+  "categories": [
+   {
+    "id": "20",
+    "name": "Video & Animation",
+    "parent_id": null,
+    "role": "categoryId"
+   },
+   {
+    "id": "99",
+    "name": "Video Editing",
+    "parent_id": "20",
+    "role": "subCategoryId"
+   }
+  ],
+  "description": "Looking for a video editor for TikTok, Instagram Reels or YouTube Shorts?\nI edit high-retention short-form videos designed to grab attention, keep viewers watching and make your content feel native to each platform.\nEvery video focuses on strong hooks, fast pacing and clean storytelling without unnecessary effects.\nWhat you get:\nStrong hooks and engaging first 13 seconds\nFast, natural cuts and smooth pacing\nNative-style captions and text animations\nSound effects and music synced to the edit\nSubtle motion graphics and transitions\nColor correction and professional finishing\n9:16 videos optimized for TikTok, Reels and Shorts\nEditing based on your footage, references and preferred style\nPerfect for creators, personal brands, businesses and social media content.\nI work in Adobe Premiere Pro and After Effects and adapt my editing style to match your content and references.\nSend me your footage and references, and lets create short-form videos built for retention.",
+  "followups": [],
+  "gig_id": 284708838,
+  "media_references": [
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "gig_gallery",
+    "source_path": "gallery.slides[0].slide.src",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_fiverr_hd/v1/video-attachments/gig/videos/55ed37a96084f716e76988fc0d6e35f5-1780811228307/Video%20editing%2007062026"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "gig_gallery",
+    "source_path": "gallery.slides[0].slide.media.small",
+    "url": "https://fiverr-res.cloudinary.com/videos/so_0.0,t_thumbnail3_3/v1/video-attachments/gig/videos/55ed37a96084f716e76988fc0d6e35f5-1780811228307/Video%20editing%2007062026/do-professional-video-editing-or-whatever-you-want.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "gig_gallery",
+    "source_path": "gallery.slides[0].slide.media.medium",
+    "url": "https://fiverr-res.cloudinary.com/videos/so_0.0,t_main1,q_auto,f_auto/v1/video-attachments/gig/videos/55ed37a96084f716e76988fc0d6e35f5-1780811228307/Video%20editing%2007062026/do-professional-video-editing-or-whatever-you-want.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "gig_gallery",
+    "source_path": "gallery.slides[0].slide.media.original",
+    "url": "https://fiverr-res.cloudinary.com/videos/so_0.0,t_main1,q_auto,f_auto/v1/video-attachments/gig/videos/55ed37a96084f716e76988fc0d6e35f5-1780811228307/Video%20editing%2007062026/do-professional-video-editing-or-whatever-you-want.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "gig_gallery",
+    "source_path": "gallery.slides[0].slide.thumbnail",
+    "url": "https://fiverr-res.cloudinary.com/videos/so_0.0,t_thumbnail3_3/v1/video-attachments/gig/videos/55ed37a96084f716e76988fc0d6e35f5-1780811228307/Video%20editing%2007062026/do-professional-video-editing-or-whatever-you-want.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "gig_gallery",
+    "source_path": "gallery.slides[0].slide.videoSrc",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_fiverr_hd/v1/video-attachments/gig/videos/55ed37a96084f716e76988fc0d6e35f5-1780811228307/Video%20editing%2007062026"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "gig_gallery",
+    "source_path": "gallery.slides[1].slide.src",
+    "url": "https://fiverr-res.cloudinary.com/images/t_main1,q_auto,f_auto,q_auto,f_auto/gigs/284708838/original/6bce4a4a49dc8d86a7b274b841acd882a1c0265d/do-professional-video-editing-or-whatever-you-want.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "gig_gallery",
+    "source_path": "gallery.slides[1].slide.media.small",
+    "url": "https://fiverr-res.cloudinary.com/images/t_thumbnail3_3,q_auto,f_auto/gigs/284708838/original/6bce4a4a49dc8d86a7b274b841acd882a1c0265d/do-professional-video-editing-or-whatever-you-want.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "gig_gallery",
+    "source_path": "gallery.slides[1].slide.media.medium",
+    "url": "https://fiverr-res.cloudinary.com/images/t_main1,q_auto,f_auto,q_auto,f_auto/gigs/284708838/original/6bce4a4a49dc8d86a7b274b841acd882a1c0265d/do-professional-video-editing-or-whatever-you-want.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "gig_gallery",
+    "source_path": "gallery.slides[1].slide.media.original",
+    "url": "https://fiverr-res.cloudinary.com/images/q_auto,f_auto/gigs/284708838/original/6bce4a4a49dc8d86a7b274b841acd882a1c0265d/do-professional-video-editing-or-whatever-you-want.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "gig_gallery",
+    "source_path": "gallery.slides[1].slide.thumbnail",
+    "url": "https://fiverr-res.cloudinary.com/images/t_thumbnail3_3,q_auto,f_auto/gigs/284708838/original/6bce4a4a49dc8d86a7b274b841acd882a1c0265d/do-professional-video-editing-or-whatever-you-want.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[2].slide.src",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_fiverr_hd/v1/video-attachments/delivery/asset/771a8423668c7005fb35db9a3536ff1b-1717518242/fixed"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[2].slide.media.small",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_thumbnail3_3/v1/video-attachments/delivery/asset/771a8423668c7005fb35db9a3536ff1b-1717518242/fixed.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[2].slide.media.medium",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_main1,q_auto,f_auto/v1/video-attachments/delivery/asset/771a8423668c7005fb35db9a3536ff1b-1717518242/fixed.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[2].slide.media.original",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_main1,q_auto,f_auto/v1/video-attachments/delivery/asset/771a8423668c7005fb35db9a3536ff1b-1717518242/fixed.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[2].slide.thumbnail",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_thumbnail3_3/v1/video-attachments/delivery/asset/771a8423668c7005fb35db9a3536ff1b-1717518242/fixed.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[2].slide.videoSrc",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_fiverr_hd/v1/video-attachments/delivery/asset/771a8423668c7005fb35db9a3536ff1b-1717518242/fixed"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[3].slide.src",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_fiverr_hd/v1/video-attachments/delivery/asset/096ac09515131ed9b43dd55021fb2cbd-1712736021/2"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[3].slide.media.small",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_thumbnail3_3/v1/video-attachments/delivery/asset/096ac09515131ed9b43dd55021fb2cbd-1712736021/2.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[3].slide.media.medium",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_main1,q_auto,f_auto/v1/video-attachments/delivery/asset/096ac09515131ed9b43dd55021fb2cbd-1712736021/2.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[3].slide.media.original",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_main1,q_auto,f_auto/v1/video-attachments/delivery/asset/096ac09515131ed9b43dd55021fb2cbd-1712736021/2.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[3].slide.thumbnail",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_thumbnail3_3/v1/video-attachments/delivery/asset/096ac09515131ed9b43dd55021fb2cbd-1712736021/2.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[3].slide.videoSrc",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_fiverr_hd/v1/video-attachments/delivery/asset/096ac09515131ed9b43dd55021fb2cbd-1712736021/2"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[4].slide.src",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_fiverr_hd/v1/video-attachments/delivery/asset/1a68554fca36adb835fa2323216beaed-1712569235/Second%20Ad_2"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[4].slide.media.small",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_thumbnail3_3/v1/video-attachments/delivery/asset/1a68554fca36adb835fa2323216beaed-1712569235/Second%20Ad_2.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[4].slide.media.medium",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_main1,q_auto,f_auto/v1/video-attachments/delivery/asset/1a68554fca36adb835fa2323216beaed-1712569235/Second%20Ad_2.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[4].slide.media.original",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_main1,q_auto,f_auto/v1/video-attachments/delivery/asset/1a68554fca36adb835fa2323216beaed-1712569235/Second%20Ad_2.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[4].slide.thumbnail",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_thumbnail3_3/v1/video-attachments/delivery/asset/1a68554fca36adb835fa2323216beaed-1712569235/Second%20Ad_2.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[4].slide.videoSrc",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_fiverr_hd/v1/video-attachments/delivery/asset/1a68554fca36adb835fa2323216beaed-1712569235/Second%20Ad_2"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[5].slide.src",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_fiverr_hd/wdcmcltyy44k8zpxrxak"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[5].slide.media.small",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_thumbnail3_3/wdcmcltyy44k8zpxrxak.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[5].slide.media.medium",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_main1,q_auto,f_auto/wdcmcltyy44k8zpxrxak.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[5].slide.media.original",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_main1,q_auto,f_auto/wdcmcltyy44k8zpxrxak.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[5].slide.thumbnail",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_thumbnail3_3/wdcmcltyy44k8zpxrxak.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[5].slide.videoSrc",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_fiverr_hd/wdcmcltyy44k8zpxrxak"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[6].slide.src",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_fiverr_hd/fgpts6eh7yuvphcvymu7"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[6].slide.media.small",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_thumbnail3_3/fgpts6eh7yuvphcvymu7.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[6].slide.media.medium",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_main1,q_auto,f_auto/fgpts6eh7yuvphcvymu7.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[6].slide.media.original",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_main1,q_auto,f_auto/fgpts6eh7yuvphcvymu7.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[6].slide.thumbnail",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_smartwm/t_thumbnail3_3/fgpts6eh7yuvphcvymu7.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "delivered_work",
+    "source_path": "gallery.slides[6].slide.videoSrc",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_fiverr_hd/fgpts6eh7yuvphcvymu7"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio",
+    "source_path": "portfolio.portfolioProjects[0].item",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_portfolio_project_grid,q_auto,f_auto/v1/video-attachments/project_item/attachment/6c4de838b70a8873f3f64c21d1ebe3b7-1789224818810/0912%281%29.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio",
+    "source_path": "seller.portfolios.portfolioProjects[0].item",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/f_auto,q_auto,t_portfolio_project_grid/v1/video-attachments/project_item/attachment/6c4de838b70a8873f3f64c21d1ebe3b7-1789224818810/0912(1).png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio",
+    "source_path": "portfolio.portfolioProjects[1].item",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_portfolio_project_grid,q_auto,f_auto/v1/video-attachments/project_item/attachment/46e976b8a49b464594615df01b1574d5-1786722449476/Hook%201%20-%20V1%20Location%201_1.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio",
+    "source_path": "seller.portfolios.portfolioProjects[1].item",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/f_auto,q_auto,t_portfolio_project_grid/v1/video-attachments/project_item/attachment/46e976b8a49b464594615df01b1574d5-1786722449476/Hook%201%20-%20V1%20Location%201_1.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio",
+    "source_path": "portfolio.portfolioProjects[2].item",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_portfolio_project_grid,q_auto,f_auto/v1/video-attachments/project_item/attachment/d6b67941e8b103786803af9a598c8cf3-1786723595498/0133_2.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio",
+    "source_path": "seller.portfolios.portfolioProjects[2].item",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/f_auto,q_auto,t_portfolio_project_grid/v1/video-attachments/project_item/attachment/d6b67941e8b103786803af9a598c8cf3-1786723595498/0133_2.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio",
+    "source_path": "portfolio.portfolioProjects[3].item",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_portfolio_project_grid,q_auto,f_auto/v1/video-attachments/project_item/attachment/67212b6ff67d67ac0d4808da2316ff27-1774546995358/Kyle%20Gannon%209x16.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio",
+    "source_path": "seller.portfolios.portfolioProjects[3].item",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/f_auto,q_auto,t_portfolio_project_grid/v1/video-attachments/project_item/attachment/67212b6ff67d67ac0d4808da2316ff27-1774546995358/Kyle%20Gannon%209x16.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio",
+    "source_path": "portfolio.portfolioProjects[4].item",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_portfolio_project_grid,q_auto,f_auto/v1/video-attachments/project_item/attachment/89ac6c44c70dafc6cc5209063a9eaf81-1776163230003/Sequence%2001.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio",
+    "source_path": "seller.portfolios.portfolioProjects[4].item",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/f_auto,q_auto,t_portfolio_project_grid/v1/video-attachments/project_item/attachment/89ac6c44c70dafc6cc5209063a9eaf81-1776163230003/Sequence%2001.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio_preview",
+    "source_path": "portfolio.portfolioProjectsThumbs[0].photo_url",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_portfolio_project_grid,q_auto,f_auto/v1/video-attachments/project_item/attachment/6c4de838b70a8873f3f64c21d1ebe3b7-1789224818810/0912%281%29.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio_preview",
+    "source_path": "portfolio.portfolioProjectsThumbs[1].photo_url",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_portfolio_project_grid,q_auto,f_auto/v1/video-attachments/project_item/attachment/46e976b8a49b464594615df01b1574d5-1786722449476/Hook%201%20-%20V1%20Location%201_1.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio_preview",
+    "source_path": "portfolio.portfolioProjectsThumbs[2].photo_url",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_portfolio_project_grid,q_auto,f_auto/v1/video-attachments/project_item/attachment/d6b67941e8b103786803af9a598c8cf3-1786723595498/0133_2.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio_preview",
+    "source_path": "portfolio.portfolioProjectsThumbs[3].photo_url",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_portfolio_project_grid,q_auto,f_auto/v1/video-attachments/project_item/attachment/67212b6ff67d67ac0d4808da2316ff27-1774546995358/Kyle%20Gannon%209x16.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio_preview",
+    "source_path": "portfolio.portfolioProjectsThumbs[4].photo_url",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_portfolio_project_grid,q_auto,f_auto/v1/video-attachments/project_item/attachment/89ac6c44c70dafc6cc5209063a9eaf81-1776163230003/Sequence%2001.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_portfolio_preview",
+    "source_path": "portfolio.portfolioProjectsThumbs[5].photo_url",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_portfolio_project_grid,q_auto,f_auto/v1/video-attachments/project_item/attachment/91a878d941ab816db4eab89bc2dc2b0f-1737275300260/Video%20editor%20for%20social%20media%20.png"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_intro_video",
+    "source_path": "seller.introVideo.url",
+    "url": "https://fiverr-res.cloudinary.com/video/upload/t_fiverr_hd/v1/video-attachments/seller_intro_video/attachment/5dba80c8b5c9e16b43863488613488f5-1786616144647/1308%2001"
+   },
+   {
+    "downloaded": false,
+    "requires_resolution": false,
+    "scope": "seller_avatar",
+    "source_path": "seller.user.profileImage.previewUrl.url",
+    "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_profile_original/v1/attachments/profile/photo/anonymous.png"
+   }
+  ],
+  "packages": {
+   "packageList": [
+    {
+     "calculators": [],
+     "customExtras": [],
+     "description": "1 short-form video, basic edits, color correction, aspect ratio for platform.",
+     "duration": 48,
+     "extraFast": null,
+     "features": [
+      {
+       "duration": 0,
+       "extra": 30,
+       "id": 284710070,
+       "included": true,
+       "isPopular": false,
+       "label": "Footage provided by buyer (minutes)",
+       "name": "footage_length",
+       "price": 0,
+       "serviceId": null,
+       "type": "NUMERIC",
+       "value": 30
+      },
+      {
+       "duration": 0,
+       "extra": 1,
+       "id": 284710071,
+       "included": true,
+       "isPopular": false,
+       "label": "Running time (in minutes)",
+       "name": "second_count_drop_down",
+       "price": 0,
+       "serviceId": null,
+       "type": "NUMERIC",
+       "value": 1
+      },
+      {
+       "duration": 0,
+       "extra": 0,
+       "id": 284710073,
+       "included": true,
+       "isPopular": false,
+       "label": "Sound design & mixing",
+       "name": "mixing",
+       "price": 0,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      },
+      {
+       "duration": 0,
+       "extra": 0,
+       "id": 284710075,
+       "included": true,
+       "isPopular": false,
+       "label": "Subtitles",
+       "name": "subtitling",
+       "price": 0,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      },
+      {
+       "duration": 48,
+       "extra": 0,
+       "id": 284710074,
+       "included": false,
+       "isPopular": false,
+       "label": "Motion graphics",
+       "name": "special_effects",
+       "price": 4000,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      },
+      {
+       "duration": 24,
+       "extra": 0,
+       "id": 284710080,
+       "included": false,
+       "isPopular": false,
+       "label": "Additional revision",
+       "name": "additional_modifications",
+       "price": 1000,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      }
+     ],
+     "id": 1,
+     "maxNumWordsPerOneMoreDay": null,
+     "maxNumWordsPerPackageDuration": null,
+     "price": 2000,
+     "revisions": {
+      "extra": 2,
+      "id": 284710078,
+      "included": true,
+      "name": "modifications",
+      "price": 0,
+      "value": 2
+     },
+     "title": "TikTok or Reels"
+    },
+    {
+     "calculators": [],
+     "customExtras": [],
+     "description": "1 video up to 60 sec, advanced editing, captions, transitions for TikTok, Instagram Reels, Shorts.",
+     "duration": 48,
+     "extraFast": {
+      "duration": 24,
+      "id": 284710079,
+      "included": false,
+      "isPopular": false,
+      "name": "extra_fast",
+      "price": 2500,
+      "value": 0
+     },
+     "features": [
+      {
+       "duration": 0,
+       "extra": 60,
+       "id": 284710070,
+       "included": true,
+       "isPopular": false,
+       "label": "Footage provided by buyer (minutes)",
+       "name": "footage_length",
+       "price": 0,
+       "serviceId": null,
+       "type": "NUMERIC",
+       "value": 60
+      },
+      {
+       "duration": 0,
+       "extra": 1,
+       "id": 284710071,
+       "included": true,
+       "isPopular": false,
+       "label": "Running time (in minutes)",
+       "name": "second_count_drop_down",
+       "price": 0,
+       "serviceId": null,
+       "type": "NUMERIC",
+       "value": 1
+      },
+      {
+       "duration": 0,
+       "extra": 0,
+       "id": 284710072,
+       "included": true,
+       "isPopular": false,
+       "label": "Color grading",
+       "name": "retouching",
+       "price": 0,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      },
+      {
+       "duration": 0,
+       "extra": 0,
+       "id": 284710073,
+       "included": true,
+       "isPopular": false,
+       "label": "Sound design & mixing",
+       "name": "mixing",
+       "price": 0,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      },
+      {
+       "duration": 0,
+       "extra": 0,
+       "id": 284710075,
+       "included": true,
+       "isPopular": false,
+       "label": "Subtitles",
+       "name": "subtitling",
+       "price": 0,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      },
+      {
+       "duration": 48,
+       "extra": 0,
+       "id": 284710074,
+       "included": false,
+       "isPopular": false,
+       "label": "Motion graphics",
+       "name": "special_effects",
+       "price": 4000,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      },
+      {
+       "duration": 24,
+       "extra": 0,
+       "id": 284710080,
+       "included": false,
+       "isPopular": false,
+       "label": "Additional revision",
+       "name": "additional_modifications",
+       "price": 1000,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      }
+     ],
+     "id": 2,
+     "maxNumWordsPerOneMoreDay": null,
+     "maxNumWordsPerPackageDuration": null,
+     "price": 5000,
+     "revisions": {
+      "extra": 3,
+      "id": 284710078,
+      "included": true,
+      "name": "modifications",
+      "price": 0,
+      "value": 3
+     },
+     "title": "Viral Shorts Video"
+    },
+    {
+     "calculators": [],
+     "customExtras": [],
+     "description": "Up to 2 minutes, cinematic or promo style, advanced SFX, green screen, branding elements, subtitles,",
+     "duration": 72,
+     "extraFast": {
+      "duration": 24,
+      "id": 284710079,
+      "included": false,
+      "isPopular": false,
+      "name": "extra_fast",
+      "price": 5000,
+      "value": 0
+     },
+     "features": [
+      {
+       "duration": 0,
+       "extra": 120,
+       "id": 284710070,
+       "included": true,
+       "isPopular": false,
+       "label": "Footage provided by buyer (minutes)",
+       "name": "footage_length",
+       "price": 0,
+       "serviceId": null,
+       "type": "NUMERIC",
+       "value": 120
+      },
+      {
+       "duration": 0,
+       "extra": 1,
+       "id": 284710071,
+       "included": true,
+       "isPopular": false,
+       "label": "Running time (in minutes)",
+       "name": "second_count_drop_down",
+       "price": 0,
+       "serviceId": null,
+       "type": "NUMERIC",
+       "value": 1
+      },
+      {
+       "duration": 0,
+       "extra": 0,
+       "id": 284710072,
+       "included": true,
+       "isPopular": false,
+       "label": "Color grading",
+       "name": "retouching",
+       "price": 0,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      },
+      {
+       "duration": 0,
+       "extra": 0,
+       "id": 284710073,
+       "included": true,
+       "isPopular": false,
+       "label": "Sound design & mixing",
+       "name": "mixing",
+       "price": 0,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      },
+      {
+       "duration": 0,
+       "extra": 0,
+       "id": 284710074,
+       "included": true,
+       "isPopular": false,
+       "label": "Motion graphics",
+       "name": "special_effects",
+       "price": 0,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      },
+      {
+       "duration": 0,
+       "extra": 0,
+       "id": 284710075,
+       "included": true,
+       "isPopular": false,
+       "label": "Subtitles",
+       "name": "subtitling",
+       "price": 0,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      },
+      {
+       "duration": 0,
+       "extra": 0,
+       "id": 284710076,
+       "included": true,
+       "isPopular": false,
+       "label": "Thumbnail included",
+       "name": "thumbnail",
+       "price": 0,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      },
+      {
+       "duration": 0,
+       "extra": 0,
+       "id": 284710077,
+       "included": true,
+       "isPopular": false,
+       "label": "Source file",
+       "name": "include_source_file",
+       "price": 0,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      },
+      {
+       "duration": 24,
+       "extra": 0,
+       "id": 284710080,
+       "included": false,
+       "isPopular": false,
+       "label": "Additional revision",
+       "name": "additional_modifications",
+       "price": 1000,
+       "serviceId": null,
+       "type": "BOOLEAN",
+       "value": 0
+      }
+     ],
+     "id": 3,
+     "maxNumWordsPerOneMoreDay": null,
+     "maxNumWordsPerPackageDuration": null,
+     "price": 10000,
+     "revisions": {
+      "extra": 5,
+      "id": 284710078,
+      "included": true,
+      "name": "modifications",
+      "price": 0,
+      "value": 5
+     },
+     "title": "Premium Video Editing"
+    }
+   ],
+   "recurringOptions": [
+    {
+     "discountPercentage": 5,
+     "duration": 3,
+     "durationTimeUnit": "time_unit_month",
+     "id": "688f9526c248d500015be6db"
+    },
+    {
+     "discountPercentage": 10,
+     "duration": 6,
+     "durationTimeUnit": "time_unit_month",
+     "id": "688f9526c248d500015be6dc"
+    }
+   ]
+  },
+  "page": {
+   "ai_summary": "This service offers short-form video editing for TikTok, Reels, and Shorts.\nClients value quick delivery and engaging, platform-native content.\nThe freelancer has a perfect 5.0 rating from over 10 reviews.\nWork includes strong hooks, smooth pacing, and professional finishing.\nSpecializes in creating eye-catching videos tailored to client references.",
+   "attributes": [
+    {
+     "label": "Shorts & reels",
+     "name": "service_type",
+     "value": "shorts_reels"
+    }
+   ],
+   "currency": "USD",
+   "faq": [
+    {
+     "answer": "A: Absolutely! Just send a reference or link to what you're aiming for — I’ll match the vibe, pacing, and effects 100%.",
+     "question": "Q: Can you match a specific style or example I provide?"
+    },
+    {
+     "answer": "A: Yes! I use Premiere Pro, DaVinci Resolve, and After Effects — depending on your project needs and desired effects.\r\n\r\nSocial Media Spark: 1 round of revisions\r\nViral Engine: 2 rounds of revisions\r\nBrand Storyteller: Unlimited of revisions\r\nAdditional revisions can be purchased as an extra service.",
+     "question": "Q: Do you use any specific software?"
+    },
+    {
+     "answer": "A: No worries — I offer unlimited revisions and a 7-day money-back guarantee. Your satisfaction comes first.",
+     "question": "Q: What if I’m not satisfied with the final video?"
+    },
+    {
+     "answer": "A: Of course! Subtitles, captions, trendy transitions, animated emojis, sound FX — all included in higher tiers or upon request.",
+     "question": "Q: Can you add subtitles and motion graphics?"
+    }
+   ],
+   "favorites": 2,
+   "is_pro": false,
+   "orders_in_queue": 1,
+   "rating": 5,
+   "rating_communication": 5,
+   "rating_quality": 5,
+   "rating_value": 5,
+   "ratings_count": 11,
+   "reviews_count": 11,
+   "status": "approved",
+   "tags": [
+    {
+     "name": "video editor",
+     "tag_slug": "video-editor"
+    },
+    {
+     "name": "professional edit",
+     "tag_slug": "professional-edit"
+    },
+    {
+     "name": "tiktok editor",
+     "tag_slug": "tiktok-editor"
+    },
+    {
+     "name": "reels editor",
+     "tag_slug": "reels-editor"
+    },
+    {
+     "name": "shorts editor",
+     "tag_slug": "shorts-editor"
+    }
+   ]
+  },
+  "portfolio": {
+   "complete": false,
+   "count_conflict": false,
+   "next_project_ids": [
+    "Njc4Y2I4YjMwZDBhNWEwMDAxMWE4NDUx",
+    "NjlkZTI3MWM3NThiZTMwOTVlNGUyMDg3",
+    "NjVmYzgxNmUyMDNjZTYwMDAxMTAyMmJk",
+    "NjYwZmQyNTVmYWFiYzYwMDAxMmYzZTYx",
+    "NjVmNDc4NmFmZDdiYjAwMDAxOTU0NzRj",
+    "NjVmNDZmMWU4OTA4NGEwMDAxMjc3MTgx",
+    "NjVmNDZkMTQ4OTA4NGEwMDAxMjc3MDg2",
+    "NjVmNDMwMzY4NWY5MzYwMDAxYjk4ZmIy",
+    "NjYwZmIxMThmNmNlNWQwMDAxMzg1NTQx"
+   ],
+   "observed_projects": 5,
+   "projects_complete": false,
+   "projects_count": 14,
+   "reported_counts": {
+    "portfolio.projectsCount": 14,
+    "seller.portfolios.totalCount": 14
+   },
+   "scope": "embedded_project_previews"
+  },
+  "reviews": [
+   {
+    "author": "user101",
+    "comment": "Delivery was so much quicker than i expected, and he made something great out of what felt like an overwhelming amount of footage! would work with again. Would defiantly recommend if your looking for someone who just knows what they are doing and gets it done quickly.  ",
+    "created_at": "2026-09-05T08:21:55",
+    "gig_id": "284708838",
+    "id": "6a9bcafe242f94283c4b710c",
+    "rating": 5.0,
+    "source": {
+     "cluster_root_review_id": "6a9bcafe242f94283c4b710c",
+     "comment": "Delivery was so much quicker than i expected, and he made something great out of what felt like an overwhelming amount of footage! would work with again. Would defiantly recommend if your looking for someone who just knows what they are doing and gets it done quickly.  ",
+     "comment_language": "en",
+     "created_at": "2026-09-05T08:21:55",
+     "encrypted_order_id": "FO8311E6E4146",
+     "gig_category": 20,
+     "gig_id": 284708838,
+     "gig_slug": "do-professional-video-editing-or-whatever-you-want",
+     "gig_sub_category": 99,
+     "id": "6a9bcafe242f94283c4b710c",
+     "is_business": false,
+     "is_cancelled_order": false,
+     "order_duration": "2 days",
+     "order_duration_en": "2 days",
+     "order_duration_in_days": 2,
+     "order_price_range": "Up to $50",
+     "order_price_range_usd": "Up to $50",
+     "original_relevancy_score": 0.5,
+     "price_range_end": 50,
+     "relevancy_score": 0.5,
+     "repeat_buyer": false,
+     "reviewer_country": "United Kingdom",
+     "reviewer_country_code": "GB",
+     "reviewer_industry": [],
+     "reviews_count_as_buyer": 2,
+     "score": 0.49698105,
+     "seller_response": {
+      "comment": "Thanks a lot! Really looking forward to working with you again :)",
+      "comment_language": "en",
+      "created_at": "2026-09-05T08:24:31"
+     },
+     "username": "user101",
+     "value": 5
+    }
+   },
+   {
+    "author": "user194",
+    "comment": "Great work and very quick delivery! ",
+    "created_at": "2026-09-30T13:41",
+    "gig_id": "284708838",
+    "id": "6abd0c23e8f1a07acee1a8ef",
+    "rating": 5.0,
+    "source": {
+     "cluster_root_review_id": "6abd0c23e8f1a07acee1a8ef",
+     "comment": "Great work and very quick delivery! ",
+     "comment_language": "en",
+     "created_at": "2026-09-30T13:41",
+     "encrypted_order_id": "FO42A2F130CC8",
+     "gig_category": 20,
+     "gig_id": 284708838,
+     "gig_slug": "do-professional-video-editing-or-whatever-you-want",
+     "gig_sub_category": 99,
+     "id": "6abd0c23e8f1a07acee1a8ef",
+     "is_business": false,
+     "is_cancelled_order": false,
+     "order_duration": "4 days",
+     "order_duration_en": "4 days",
+     "order_duration_in_days": 4,
+     "order_price_range": "Up to $50",
+     "order_price_range_usd": "Up to $50",
+     "price_range_end": 50,
+     "relevancy_score": 0,
+     "repeat_buyer": true,
+     "reviewer_country": "United States",
+     "reviewer_country_code": "US",
+     "reviewer_industry": [],
+     "reviews_count_as_buyer": 2,
+     "score": 0,
+     "username": "user194",
+     "value": 5
+    }
+   },
+   {
+    "author": "user194",
+    "comment": "I highly recommend Person 104! Great product, easy to work with, and very responsive. You will be happy you did! ",
+    "created_at": "2026-09-30T13:21:58",
+    "gig_id": "284708838",
+    "id": "6abd0764fb95695fcd9e1913",
+    "rating": 5.0,
+    "source": {
+     "cluster_root_review_id": "6abd0764fb95695fcd9e1913",
+     "comment": "I highly recommend Person 104! Great product, easy to work with, and very responsive. You will be happy you did! ",
+     "comment_language": "en",
+     "created_at": "2026-09-30T13:21:58",
+     "encrypted_order_id": "FO3E0FB27141",
+     "gig_category": 20,
+     "gig_id": 284708838,
+     "gig_slug": "do-professional-video-editing-or-whatever-you-want",
+     "gig_sub_category": 99,
+     "id": "6abd0764fb95695fcd9e1913",
+     "is_business": false,
+     "is_cancelled_order": false,
+     "order_duration": "4 days",
+     "order_duration_en": "4 days",
+     "order_duration_in_days": 4,
+     "order_price_range": "$50-$100",
+     "order_price_range_usd": "$50-$100",
+     "price_range_end": 100,
+     "price_range_start": 50,
+     "relevancy_score": 0,
+     "repeat_buyer": true,
+     "reviewer_country": "United States",
+     "reviewer_country_code": "US",
+     "reviewer_industry": [],
+     "reviews_count_as_buyer": 2,
+     "score": 0,
+     "username": "user194",
+     "value": 5
+    }
+   },
+   {
+    "author": "user040",
+    "comment": "Another good job, fast and as requested.",
+    "created_at": "2024-08-28T10:51:59",
+    "gig_id": "284708838",
+    "id": "66cefba3550d256b067f97aa",
+    "rating": 5.0,
+    "source": {
+     "comment": "Another good job, fast and as requested.",
+     "comment_language": "en",
+     "created_at": "2024-08-28T10:51:59",
+     "encrypted_order_id": "FO72C03FFF0C7",
+     "gig_category": 20,
+     "gig_id": 284708838,
+     "gig_slug": "do-professional-video-editing-or-whatever-you-want",
+     "gig_sub_category": 99,
+     "id": "66cefba3550d256b067f97aa",
+     "is_business": false,
+     "is_cancelled_order": false,
+     "order_duration": "3 days",
+     "order_duration_en": "3 days",
+     "order_duration_in_days": 3,
+     "order_price_range": "Up to $50",
+     "order_price_range_usd": "Up to $50",
+     "price_range_end": 50,
+     "relevancy_score": 0,
+     "repeat_buyer": true,
+     "reviewer_country": "Australia",
+     "reviewer_country_code": "AU",
+     "reviewer_industry": [
+      "medical_or_pharmaceutical"
+     ],
+     "reviews_count_as_buyer": 52,
+     "score": 0,
+     "user_image_url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_profile_small/v1/profile/photos/anonymous.png",
+     "username": "user040",
+     "value": 5
+    }
+   },
+   {
+    "author": "user040",
+    "comment": "Person 102 always does great work and works closely to make sure that job is done according to needs. He creates appealing and eye catching videos and is always polite, cooperative and a fast worker. I have done multiple jobs with him and appreciate his work.",
+    "created_at": "2024-08-20T12:31:56",
+    "gig_id": "284708838",
+    "id": "66c486ef1b55750e49d84fa3",
+    "rating": 5.0,
+    "source": {
+     "comment": "Person 102 always does great work and works closely to make sure that job is done according to needs. He creates appealing and eye catching videos and is always polite, cooperative and a fast worker. I have done multiple jobs with him and appreciate his work.",
+     "comment_language": "en",
+     "created_at": "2024-08-20T12:31:56",
+     "encrypted_order_id": "FO41911900B84",
+     "gig_category": 20,
+     "gig_id": 284708838,
+     "gig_slug": "do-professional-video-editing-or-whatever-you-want",
+     "gig_sub_category": 99,
+     "id": "66c486ef1b55750e49d84fa3",
+     "is_business": false,
+     "is_cancelled_order": false,
+     "order_duration": "12 days",
+     "order_duration_en": "12 days",
+     "order_duration_in_days": 12,
+     "order_price_range": "$100-$200",
+     "order_price_range_usd": "$100-$200",
+     "original_relevancy_score": 0.5,
+     "price_range_end": 200,
+     "price_range_start": 100,
+     "relevancy_score": 0,
+     "repeat_buyer": true,
+     "reviewer_country": "Australia",
+     "reviewer_country_code": "AU",
+     "reviewer_industry": [
+      "medical_or_pharmaceutical"
+     ],
+     "reviews_count_as_buyer": 52,
+     "score": 0,
+     "user_image_url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_profile_small/v1/profile/photos/anonymous.png",
+     "username": "user040",
+     "value": 5
+    }
+   }
+  ],
+  "seller": {
+   "id": "134083684",
+   "source": {
+    "activeEducations": [
+     {
+      "degree": "general",
+      "degreeTitle": "CERTIFICATE",
+      "school": "School",
+      "toYear": 2004
+     },
+     {
+      "degree": "aviation",
+      "degreeTitle": "CERTIFICATE",
+      "school": "National Aviation University ",
+      "toYear": 2011
+     }
+    ],
+    "activeStructuredSkills": [
+     {
+      "id": "617fa6720565f077890069ce",
+      "label": "Social media video editing",
+      "level": "PRO",
+      "name": "Social media video editing"
+     },
+     {
+      "id": "617fa6790565f07789006bb7",
+      "label": "Video editing",
+      "level": "PRO",
+      "name": "Video editing"
+     },
+     {
+      "id": "617fa6350565f077890057f7",
+      "label": "Adobe Premiere Pro",
+      "level": "PRO",
+      "name": "Adobe Premiere Pro"
+     },
+     {
+      "id": "617fa6350565f077890057f6",
+      "label": "Adobe Photoshop",
+      "level": "PRO",
+      "name": "Adobe Photoshop"
+     },
+     {
+      "id": "617fa64e0565f07789005f5b",
+      "label": "Explainer video editing",
+      "level": "PRO",
+      "name": "Explainer video editing"
+     },
+     {
+      "id": "617fa6420565f07789005be0",
+      "label": "Commercial video creation",
+      "level": "PRO",
+      "name": "Commercial video creation"
+     },
+     {
+      "id": "617fa6780565f07789006ba9",
+      "label": "Video ads",
+      "level": "PRO",
+      "name": "Video ads"
+     },
+     {
+      "id": "617fa66e0565f07789006892",
+      "label": "Real estate video",
+      "level": "PRO",
+      "name": "Real estate video"
+     },
+     {
+      "id": "617fa6350565f077890057e1",
+      "label": "Adobe After Effects",
+      "level": "INTERMEDIATE",
+      "name": "Adobe After Effects"
+     },
+     {
+      "id": "617fa6420565f07789005bc7",
+      "label": "Color correction",
+      "level": "INTERMEDIATE",
+      "name": "Color correction"
+     },
+     {
+      "id": "617fa6790565f07789006bc0",
+      "label": "Video narration",
+      "level": "INTERMEDIATE",
+      "name": "Video narration"
+     },
+     {
+      "id": "617fa65b0565f07789006347",
+      "label": "Instagram video ads",
+      "level": "PRO",
+      "name": "Instagram video ads"
+     },
+     {
+      "id": "617fa64f0565f07789005f83",
+      "label": "Facebook video ads",
+      "level": "PRO",
+      "name": "Facebook video ads"
+     }
+    ],
+    "agency": null,
+    "certifications": [
+     {
+      "certificationName": "Google Ads Video Certification",
+      "receivedFrom": "Google",
+      "year": 2024
+     },
+     {
+      "certificationName": "Adobe courses",
+      "receivedFrom": "Adobe video editor",
+      "year": 2020
+     },
+     {
+      "certificationName": "PRO level AI Content Maker course",
+      "receivedFrom": "GoIT",
+      "year": 2026
+     }
+    ],
+    "completedOrdersCount": 29,
+    "courses": {
+     "nodes": [
+      {
+       "id": "1032",
+       "updatedAt": 1668725465
+      }
+     ]
+    },
+    "description": "Hi, I'm Person 104 — a short-form video editor specializing in high-retention TikTok, Instagram Reels & YouTube Shorts.\n\nI create edits designed to stop the scroll and increase watch time. My focus:\n• Strong hooks in the first 3 seconds\n• Fast-paced cuts & smooth transitions\n• Viral-style captions\n• Professional sound design & music sync\n• Motion graphics and color grading\n\nTools: Premiere Pro + After Effects\n\n4+ years experience • Fast delivery • Clear communication\n\nLet’s make videos that keep people watching and help your content grow.",
+    "hasLoyaltyScores": false,
+    "hourlyRate": {
+     "priceInCents": 2500
+    },
+    "id": "134083684",
+    "introVideo": {
+     "url": "https://fiverr-res.cloudinary.com/video/upload/t_fiverr_hd/v1/video-attachments/seller_intro_video/attachment/5dba80c8b5c9e16b43863488613488f5-1786616144647/1308%2001"
+    },
+    "isActive": true,
+    "isHighlyResponsive": true,
+    "isOnVacation": false,
+    "isPro": false,
+    "isVerified": false,
+    "oneLinerTitle": "Short Form Video Editor TikTok Reels",
+    "portfolios": {
+     "portfolioProjects": [
+      {
+       "id": "NmFhNTY3Y2JjNGNiOWVmMjU0NTc1NjYy",
+       "item": "https://fiverr-res.cloudinary.com/video/upload/f_auto,q_auto,t_portfolio_project_grid/v1/video-attachments/project_item/attachment/6c4de838b70a8873f3f64c21d1ebe3b7-1789224818810/0912(1).png",
+       "title": "Kennies Protein Salami – High Retention UGC Ad",
+       "totalCount": 1
+      },
+      {
+       "id": "NmE3ZjM5NGFiNGU1MDc2ZTg2ZTlmZDQx",
+       "item": "https://fiverr-res.cloudinary.com/video/upload/f_auto,q_auto,t_portfolio_project_grid/v1/video-attachments/project_item/attachment/46e976b8a49b464594615df01b1574d5-1786722449476/Hook%201%20-%20V1%20Location%201_1.png",
+       "title": "Creator Platform Promo - High Retention Short Form",
+       "totalCount": 1
+      },
+      {
+       "id": "NmE3ZjNkNDBmMjY0N2RiMTMyNjk2ZmEz",
+       "item": "https://fiverr-res.cloudinary.com/video/upload/f_auto,q_auto,t_portfolio_project_grid/v1/video-attachments/project_item/attachment/d6b67941e8b103786803af9a598c8cf3-1786723595498/0133_2.png",
+       "title": "Mining Tour Promotional Video | Short-Form Edit",
+       "totalCount": 1
+      },
+      {
+       "id": "NjljNTcxMDg4NTg2ZThiYjhiMTVlMGU4",
+       "item": "https://fiverr-res.cloudinary.com/video/upload/f_auto,q_auto,t_portfolio_project_grid/v1/video-attachments/project_item/attachment/67212b6ff67d67ac0d4808da2316ff27-1774546995358/Kyle%20Gannon%209x16.png",
+       "title": "Customer Testimonial Video Editing",
+       "totalCount": 2
+      },
+      {
+       "id": "NjlkZTFhNjQ5OGY2NDgwZWNjNDRiMDFm",
+       "item": "https://fiverr-res.cloudinary.com/video/upload/f_auto,q_auto,t_portfolio_project_grid/v1/video-attachments/project_item/attachment/89ac6c44c70dafc6cc5209063a9eaf81-1776163230003/Sequence%2001.png",
+       "title": "Short Video Ad | Video Editing for Social Media ",
+       "totalCount": 1
+      }
+     ],
+     "totalCount": 14
+    },
+    "proSubCategories": [],
+    "rating": {
+     "count": 23,
+     "score": 5
+    },
+    "regionalGroupRestrictions": [],
+    "responseTime": {
+     "inHours": 1
+    },
+    "sellerLevel": "LEVEL_ONE",
+    "user": {
+     "address": {
+      "countryCode": "UA"
+     },
+     "fullName": "Person 103",
+     "id": "134083684",
+     "joinedAt": 1662995518,
+     "languages": [
+      {
+       "code": "EN",
+       "level": "FLUENT"
+      },
+      {
+       "code": "FR",
+       "level": "BASIC"
+      }
+     ],
+     "name": "user173",
+     "profile": {
+      "displayName": "Person 105"
+     },
+     "profileImage": {
+      "previewUrl": {
+       "transformation": "USER_PROFILE_ORIGINAL",
+       "url": "https://fiverr-res.cloudinary.com/image/upload/f_auto,q_auto,t_profile_original/v1/attachments/profile/photo/anonymous.png"
+      }
+     }
+    },
+    "vacation": null
+   },
+   "username": "user173"
+  },
+  "title": "be your tiktok reels and youtube shorts video editor",
+  "url": "https://www.fiverr.com/user173/do-professional-video-editing-or-whatever-you-want"
+ },
+ "kind": "gig",
+ "url": "https://www.fiverr.com/user173/do-professional-video-editing-or-whatever-you-want"
+}
