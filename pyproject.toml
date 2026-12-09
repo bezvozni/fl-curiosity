@@ -50,8 +50,13 @@ include = ["collector*", "fiverr*", "upwork*", "freelancehunt*"]
 required-version = "26.10.1"
 target-version = ["py311"]
 line-length = 100
-# check_agent_rules.py is copied verbatim from bezvozni/agentic-carousel; keep it byte-identical.
-force-exclude = '/(data|state|tests/fixtures)/|/\.github/scripts/check_agent_rules\.py$'
+# Copied verbatim from bezvozni/agentic-carousel templates; keep them byte-identical.
+force-exclude = '''
+/(data|state|tests/fixtures)/
+|/\.github/scripts/check_agent_rules\.py$
+|/scripts/deploy\.py$
+|/tests/scripts/test_deploy\.py$
+'''
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

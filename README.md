@@ -1,7 +1,7 @@
 # fl-curiosity
 
 [![CI](https://github.com/bezvozni/fl-curiosity/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bezvozni/fl-curiosity/actions/workflows/ci.yml)
-[![ADRs](https://img.shields.io/badge/ADRs-16-blue)](docs/adr/README.md)
+[![ADRs](https://img.shields.io/badge/ADRs-17-blue)](docs/adr/README.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -127,6 +127,21 @@ fl-curiosity --module collector.stop upwork          # kill a collector's proces
 
 A test instance keeps its data apart from the main one
 ([docs/main-and-test-versions.md](docs/main-and-test-versions.md)).
+
+### Deploying
+
+Production runs only commits from `main`, from a run copy detached at that commit
+([ADR-0017](docs/adr/0017-production-from-main.md)):
+
+```bash
+python scripts/deploy.py --config deploy.json --init      # once: create the run copy
+python scripts/deploy.py --config deploy.json --dry-run   # checks only
+python scripts/deploy.py --config deploy.json             # deploy origin/main
+python scripts/deploy.py --config deploy.json --sha SHA   # roll back to a commit from main
+```
+
+`deploy.json` lives outside the repository ([scripts/deploy.example.json](scripts/deploy.example.json));
+its hooks are `scripts/deploy_hooks.py restart` and `health`.
 
 ### Telemetry
 

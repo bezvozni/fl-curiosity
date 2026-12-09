@@ -21,6 +21,7 @@ is not rewritten: a changed decision is a new record that supersedes the old one
 | [ADR-0014](0014-opentelemetry.md) | Accepted | Telemetry on OpenTelemetry | `tests/core/test_telemetry.py` |
 | [ADR-0015](0015-src-layout-and-pytest.md) | Accepted, package layout superseded by 0016 | `src/` layout, installable package, pytest, Ruff, mypy | `tests/core/test_layout.py`, `.github/workflows/ci.yml` |
 | [ADR-0016](0016-one-package-per-site.md) | Accepted | The shared collector and one package per site in `src/` | `tests/core/test_layout.py`, `tests/core/test_check_guards.py` |
+| [ADR-0017](0017-production-from-main.md) | Accepted | Production runs only commits from `main`, from the run copy `fl-curiosity.run/prod` | `tests/scripts/test_deploy.py`, `tests/scripts/test_deploy_hooks.py` |
 
 ## Rules
 

@@ -1,0 +1,12 @@
+{
+  "_comment": "Copy as deploy.json outside the repository and fill the paths of the machine. The run copy is a detached worktree of the main copy; data, results and the journal live outside it. The scheduled task starts the collectors from the run copy with FL_CURIOSITY_DATA_DIR set to the same data folder.",
+  "repo": "<workspace>/fl-curiosity",
+  "run": "<workspace>/fl-curiosity.run/prod",
+  "log": "<workspace>/deploy/fl-curiosity.jsonl",
+  "install": "\"<venv>/Scripts/python.exe\" -m pip install --quiet -e \".[telemetry,media]\"",
+  "restart": "\"<venv>/Scripts/python.exe\" -X utf8 -B scripts/deploy_hooks.py restart --data \"<workspace>/fl-curiosity.data\" --task \"Earnings Collectors\"",
+  "health": "\"<venv>/Scripts/python.exe\" -X utf8 -B scripts/deploy_hooks.py health --data \"<workspace>/fl-curiosity.data\"",
+  "health_tries": 12,
+  "health_wait": 10,
+  "hook_timeout": 1800
+}
