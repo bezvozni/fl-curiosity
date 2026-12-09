@@ -1,5 +1,10 @@
 # fl-curiosity
 
+[![CI](https://github.com/bezvozni/fl-curiosity/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bezvozni/fl-curiosity/actions/workflows/ci.yml)
+[![ADRs](https://img.shields.io/badge/ADRs-15-blue)](docs/adr/README.md)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 Collectors of public freelance-marketplace data — **Fiverr**, **Upwork** and **Freelancehunt** —
 into relational SQLite databases that people and SQL agents can query to study demand.
 
