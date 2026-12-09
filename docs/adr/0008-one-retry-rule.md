@@ -1,34 +1,33 @@
-# ADR-0008: Одно правило повторов для всех страниц
+# ADR-0008: One retry rule for every page
 
-- **Status:** Accepted, Supersedes ADR-0007 (паузы повтора по видам ошибок)
+- **Status:** Accepted; supersedes the per-error pauses of [ADR-0007](0007-retry-unknown-captcha-outcomes.md)
 - **Date:** 2026-12-06
 
 ## Context
 
-У каждой площадки было своё устройство повторов. Общая очередь знала статусы `pending`, `failed` и `blocked` и делала три быстрых попытки. Сверху Freelancehunt держал классификатор с паузой на каждую причину и белый список для `retry_due`, а Upwork — списки повторяемых ошибок (`retryable`, `retryable_saved_error` и их SQL-двойник). У Fiverr были таблица `catalogue_network_retries`, `recover_transient_tasks` и отдельные паузы для «безопасных» ответов решателя. Одна и та же ошибка в разных местах вела себя по-разному. Статус `blocked` останавливал соседние задания.
-
-06.12.2026 Ars решил, что достаточно одного правила (пункт 3 плана упрощения сбора, issue #89).
+Every site had its own retries: per-reason pauses, allow-lists of retryable errors, a `blocked`
+state that stopped other tasks, network retry tables. The same error behaved differently in
+different places.
 
 ## Decision
 
-1. Любая ошибка страницы записывает отчёт, как и раньше: `incidents/` у Fiverr и Upwork, `failures/` у Freelancehunt. Потом страница возвращается в очередь со статусом `pending` и ждёт паузу по числу своих попыток: 1 мин, 5 мин, 30 мин, 2 ч, затем раз в сутки (`store.RETRY_PAUSES`).
-2. Окончательным считается только ответ сайта «страницы нет»: HTTP 404/410 или собственный список площадки `GONE_ERRORS` (у Upwork закрытая и приватная вакансия). Такое задание получает `failed` и не повторяется.
-3. Статуса `blocked` у заданий нет. Ошибка одной страницы никогда не останавливает другие: в `execute_queue` больше нет остановки допуска по ошибке.
-4. Классы ошибок остаются только как подписи для отчётов и мониторов (`reason` у Freelancehunt и Upwork). На время повтора они не влияют. Исключение — обслуживание Hub (`HubMaintenance`): оно не тратит попытку и ждёт своё время, как раньше.
-5. Головной опрос Upwork не ждёт повтора своей страницы: при ошибке следующий опрос открывает новый головной запуск.
+1. Any page error writes an incident file and returns the page to the queue as `pending`, after a
+   pause by its attempts: 1 min, 5 min, 30 min, 2 h, 1 day (`storage.RETRY_PAUSES`).
+2. After the last pause the page is given up as `failed` with its last error. Only the site saying
+   the page does not exist (HTTP 404/410) is final at once, as `gone`.
+3. There is no `blocked` state; one page's error never stops another.
+4. Error classes are labels for reports and telemetry; they do not change the pause.
+5. Seeds (the pages collection starts from) are never given up: after the last pause they are
+   retried daily, and a start makes them ready again.
+
+The incident keeps both URLs (requested and after redirects), the status, the body and the time.
 
 ## Consequences
 
-- **Плюсы:** одно место для правила (`Store.fail`), меньше кода у трёх площадок, застрявших `blocked` больше не бывает.
-Обновление 07.12.2026 (Ars: «неожиданного поведения страниц может быть много, это сеть, парсер должен быть готов к этому», [issue #119](https://github.com/bezvozni/fl-curiosity/issues/119)): после последней паузы (1 мин, 5 мин, 30 мин, 2 ч, 1 сутки) страница больше не повторяется — она получает `failed` с последней ошибкой (`store.given_up`). Отчёт сбоя хранит оба адреса (`url` и `effective_url` после переходов), статус, тело и время; Fiverr и Upwork пишут в нём `given_up`. Частные исключения под отдельные страницы (снятый гиг Fiverr, продавец-агентство) удалены: их покрывает это правило. Пункт ниже о запросе «раз в сутки, пока парсер не исправят» заменён.
-
-Обновление 07.12.2026 ([issue #148](https://github.com/bezvozni/fl-curiosity/issues/148), разбор логистики сбора): исключение — страницы, с которых начинается сбор (seeds: головная выдача Upwork, каталог категорий Fiverr). Они не получают `failed` и `gone`: после последней паузы повторяются раз в сутки, а при старте сборщика сдавшаяся seed-страница снова становится готовой. Иначе сутки нерешённой CAPTCHA навсегда останавливали поиск новых заказов Upwork.
-
-- **Компромиссы / ограничения:** страница с постоянной ошибкой (например, сменилась разметка) запрашивается раз в сутки, пока парсер не исправят. Платная CAPTCHA на такой странице тоже тратится раз в сутки. Счётчики `blocked` и `blocked_jobs` пропали из результатов и мониторов. Вместо них есть `retrying_jobs` (ждут повтора после ошибки). Скрипты Grafana на ПК, которые читают `blocked`, нужно поправить.
-- **Риски:** однократный запуск (`collect`, `collect_details`) больше не ждёт повтора внутри себя: страница, ждущая паузы, достаётся следующему запуску.
+- **Pros:** one place for the rule; nothing stays stuck.
+- **Trade-offs:** a page that keeps failing is given up after about a day and a half and waits
+  for a parser fix.
 
 ## Verification
 
-- `tests/fiverr/test_collect.py` (до ADR-0013: tests/core/test_core.py)
-- `tests/fiverr/test_collect.py`
-- `tests/fiverr/test_collect.py` (до ADR-0013: tests/freelancehunt/test_watch.py)
+- `tests/fiverr/test_collect.py` — pauses, given up after the last one, 404/410 final, seeds kept.

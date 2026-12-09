@@ -1,60 +1,38 @@
-# Основная и тестовая версии
+# Main and test versions
 
-Основная версия собирает данные, а тестовая проверяет изменение рядом с ней.
-Git worktree разделяет только код. Папки данных, базы и метки в мониторе
-разделяет `instance.py`.
+The main version collects; a test version tries a change beside it. A git worktree separates
+only the code; `instance.py` separates data folders, databases and telemetry labels.
 
-## Как запуск себя обозначает
+## How a launch names itself
 
-Каждый запуск через `run.py` до кода парсера определяет:
+Before any parser code runs, every launch decides:
 
-| Что | Откуда |
+| What | From |
 |---|---|
-| Назначение | `FL_CURIOSITY_ROLE=main` (по умолчанию) или `test` |
-| Имя тестовой версии | `FL_CURIOSITY_INSTANCE`, например `fh-order`; у основной всегда `main` |
-| Ветка, коммит, незакоммиченные правки | `git` той папки, откуда запущен код |
-| ID запуска | новый на каждый запуск; дочерние процессы наследуют его |
+| Role | `FL_CURIOSITY_ROLE=main` (default) or `test` |
+| Test version name | `FL_CURIOSITY_INSTANCE`, e.g. `fh-order`; the main version is always `main` |
+| Branch, commit, uncommitted changes | `git` of the folder the code runs from |
+| Launch id | new for every launch; child processes inherit it |
 
-Запуск дописывает строку в `instances.jsonl` своей папки данных. В шлюз уходит
-заголовок `X-FL-Curiosity-Instance: test/fh-order/<id>`. В мониторе тестовая
-версия видна отдельным проектом `<проект>-test-<имя>`.
+The launch appends a line to `instances.jsonl` in its data folder. Requests to the gateway carry
+the header `X-FL-Curiosity-Instance: test/fh-order/<id>`; telemetry marks a test version with
+`deployment.environment.name=test`.
 
-## Где лежат данные
+## Where data goes
 
-| Версия | Служебные данные | Базы с результатами |
+| Version | Service data | Result databases |
 |---|---|---|
-| Основная | `data/` рядом с кодом или `FL_CURIOSITY_DATA_DIR` | корень earnings или `FL_CURIOSITY_RESULTS_DIR` |
-| Тестовая | `~/fl-curiosity-test/<имя>` (`FL_CURIOSITY_TEST_HOME`) или `FL_CURIOSITY_DATA_DIR` | та же папка или `FL_CURIOSITY_RESULTS_DIR` |
-| `fh_deploy test` | `data/test-runs/<id>`, версия `deploy-<id>` | та же папка |
+| Main | `data/` beside the code, or `FL_CURIOSITY_DATA_DIR` | the workspace root, or `FL_CURIOSITY_RESULTS_DIR` |
+| Test | `~/fl-curiosity-test/<name>` (`FL_CURIOSITY_TEST_HOME`), or `FL_CURIOSITY_DATA_DIR` | the same folder, or `FL_CURIOSITY_RESULTS_DIR` |
 
-В папке лежит `instance.json` с назначением. Тестовая версия отказывается
-работать в папке основной и в непомеченной папке, где уже есть данные (например,
-в корне earnings с базами). Основная отказывается от папки тестовой. `Store` и
-базы Freelancehunt v2 проверяют ближайшую метку над собой, поэтому явный `--db`
-тоже не перейдёт границу. Основная версия помечает только `data/`: корень earnings
-она делит с другими файлами.
+The folder carries `instance.json` with its role. A test version refuses the main version's folder
+and an unmarked folder that already holds data (such as the workspace root with databases); the
+main version refuses a test folder. Databases check the nearest marker above them, so an explicit
+`--db` cannot cross over either. The main version marks only its `data/` folder.
 
-## CAPTCHA
+## Commands
 
-Тестовая версия решает CAPTCHA так же, как основная, в том числе платно, если
-запуск это включил. Решение Ars 05.12.2026: решение стоит копейки, отключать его в
-тесте не нужно.
-
-## Команды
-
-PowerShell, из папки кода нужной ветки:
-
-```powershell
-# Тестовая версия из worktree ветки
-$env:FL_CURIOSITY_ROLE = "test"; $env:FL_CURIOSITY_INSTANCE = "fh-order"
-python -X utf8 -B run.py --module fl_curiosity.instance show
-python -X utf8 -B run.py --module fl_curiosity.runs.fh_collect --help
+```bash
+FL_CURIOSITY_ROLE=test FL_CURIOSITY_INSTANCE=fh-order python run.py --module fl_curiosity.instance show
+FL_CURIOSITY_ROLE=test FL_CURIOSITY_INSTANCE=fh-order python run.py collect freelancehunt --max-requests 20
 ```
-
-## Откуда это
-
-Перенесено из ветки `claude/main-test-versions` на нынешнюю структуру. Не
-перенесены: отключение платной CAPTCHA в тесте (решение Ars), копия основной БД
-(`snapshot`) и повторный разбор её ответов (`reparse`), потому что `fh_deploy test`
-уже создаёт свежие пустые базы. Офлайн-стенд `tests/stand_versions.py` остался в
-той ветке как материал.

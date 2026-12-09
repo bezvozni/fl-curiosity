@@ -1,29 +1,31 @@
 # Upwork
 
-Сбор всего Upwork запросами HTTP через шлюз. Разбор каждой страницы лежит в своём файле `kinds/` (одна страница = один файл); общие для карточки и заказа текстовые поля — в `fields.py`.
+Every new Upwork job, collected with HTTP requests through the gateway into `upwork.sqlite`
+(results and queue together, the shared layout of [`../storage/`](../storage/__init__.py)).
+Upwork has no public client profile, and the guest view of a job page leaves the client's id
+empty, so client facts are the `client_*` columns of the job version at the time it was read.
 
-| Этап | Файл |
+## Files
+
+| File | What it does |
 |---|---|
-| Канонический вход `parse(body, url, kind) -> Page`: выбирает вид страницы в `kinds/` | `parser.py` |
-| Деньги, условия контракта, сведения о клиенте и цены в описании (общие для карточки и заказа) | `fields.py` |
-| Серверное состояние страницы (`__NUXT_DATA__`) без исполнения JS, проверка времени | `nuxt.py` |
-| Правила URL: id заказа, стартовые адреса | `urls.py` |
-| Адаптер сайта: как просить у шлюза страницы Upwork (хосты, приватный заказ) | `fetch.py` ([ADR-0010](../docs/adr/0010-site-adapters.md)) |
-| Сбор всего Upwork: свежая выдача, страницы заказов, разделы поиска | `collect.py` на общем сборщике `../collector.py` и базе `../storage/` |
+| `kinds/head.py` | the newest jobs of all Upwork (`/nx/search/jobs/?sort=recency&page=1`): the search page, taken first and on a floating pause from the median gap between new jobs |
+| `kinds/search.py` | a search page: cards (HTML and server state), the next page, and partitions (`splits`) of a search the site cuts short of its own total |
+| `kinds/job.py` | a job page: JSON-LD, visible text, server details; closed and private jobs |
+| `fields.py`, `nuxt.py`, `countries.py` | money, contract terms and client facts shared by cards and jobs; the Nuxt server state without running JavaScript; country names |
+| `urls.py`, `fetch.py` | URL rules; the site adapter ([ADR-0010](../../../docs/adr/0010-site-adapters.md)) |
+| `db/schema.sql`, `db/core.py`, `db/rules.py` | Upwork's tables with a comment on every column; integrity rules |
+| `collect.py` | Upwork's rules for the shared collector |
+| `discrepancies.py` | where a card and its job page disagree |
 
-## База и сбор (07.12.2026, [ADR-0011](../docs/adr/0011-one-results-layout.md))
+## Database
 
-Одна база `D:/coding-agents/earnings/upwork.sqlite` (`paths.UPWORK_DB`) в общем устройстве `../storage/`, как у Fiverr: результаты и очередь вместе. Прежние `upwork-orders.sqlite` (очередь `Store`, 36 ГБ), `upwork-v2.sqlite`, `upwork-project-details.sqlite` код не читает; их можно удалить.
-
-Таблицы с колонками ([ADR-0012](../docs/adr/0012-relational-results.md)). Схема и смысл каждой колонки описаны в `db/schema.sql`:
-- `job` и `job_version`: страница заказа по id Upwork (`~0…` из URL). Колонки: условия, бюджет в центах, уровень, категория, активность (отклики, интервью, приглашения), сведения о клиенте и требования. Новая версия пишется только при изменении; страница заказа читается один раз, так что обычно версия одна. Закрытый или приватный заказ — версия с `availability` `no_longer_available` или `private`, прежние версии остаются.
-- Списки версии: `job_skill` (навыки), `job_segment` (сегменты заказа: тип занятости и т. п.), `job_tool` (инструменты), `job_allowed_country` (страны, если заказ ограничен).
-- JSON в базе нет. Поле страницы без колонки называется в `unmapped_field` (имя, тип, пример), чтобы его доучить.
-- id заказчика нет: гостевая страница заказа (её отдаёт шлюз) оставляет пустыми `buyer.company.companyId`, `teamUid`, историю контрактов `workHistory` и другие заказы клиента (проверено на 4 живых страницах 07.12.2026). Сведения о клиенте — колонки `client_*` версии заказа на момент чтения.
-- Справочники: `category`, `skill`.
-- `job_card`: первая карточка заказа в выдаче, пишется один раз (Ars, 07.12.2026: заказ, который уже есть в базе, пропускаем).
-
-Текущее состояние — одна строка на заказ:
+- `job` and `job_version`: a job page by Upwork's id (`~0…`): terms, budget in cents, level,
+  category, activity (proposals, interviews, invites), client facts and requirements. A job page
+  is read once; a closed or private job is a version with `availability` `no_longer_available` or
+  `private`.
+- Lists of a version: `job_skill`, `job_segment`, `job_tool`, `job_allowed_country`.
+- Lookups: `category`, `skill`. `job_card`: the first card of a job in a search, written once.
 
 ```sql
 SELECT job_id, title, contract_type, budget_cents, hourly_min_cents, experience_level,
@@ -31,34 +33,19 @@ SELECT job_id, title, contract_type, budget_cents, hourly_min_cents, experience_
 FROM job_current WHERE availability = 'available' ORDER BY published_at DESC;
 ```
 
-| Файл | Что делает |
-|---|---|
-| `kinds/head.py` | свежая выдача всего Upwork (`/nx/search/jobs/?sort=recency&page=1`); та же страница, что поиск, но берётся первой и каждые 30 с |
-| `kinds/search.py` | выдача поиска: карточки (HTML и серверное состояние), следующая страница, разделы (`splits`) поиска, который сайт обрывает раньше своего total |
-| `kinds/job.py` | страница заказа: JSON-LD, видимый текст, серверные подробности; закрытый и приватный заказ |
-| `kinds/__init__.py`, `../kind.py` | реестр `ENTITIES` и общий контракт `Kind`; образцы — `tests/fixtures/upwork/samples/` |
-| `db/schema.sql`, `db/core.py` | таблицы Upwork с комментарием к каждой колонке; запись, версии и очередь — общие в `../storage/` |
-| `collect.py` | правила Upwork для общего сборщика: порядок, обновление, что за чем идёт |
+## Collection rules (`collect.py`)
 
-Правила сбора (`collect.py`):
-- порядок: свежая выдача, затем страницы заказов, затем остальные поиски;
-- страница выдачи ставит в очередь страницу каждого нового заказа; следующую страницу она будит, только если последняя (самая старая) карточка была новой: дальше на выдаче по свежести всё уже известно; дублей не боимся;
-- поиск, который сайт обрывает раньше своего total (или с total больше 500 страниц), ставит в очередь разделы по категориям, подкатегориям и фильтрам сайта; первая страница каждого поиска перечитывается раз в сутки;
-- страница заказа читается один раз (Ars, 07.12.2026: только новые для базы заказы; [#141](https://github.com/bezvozni/fl-curiosity/issues/141)); в очереди новая страница идёт раньше повторов своего вида;
-- сбой страницы — файл в `data/upwork/collect/incidents/` (URL, статус, заголовки, тело) и повтор через 1 мин … сутки (ADR-0008); сбой вокруг очереди или всего запуска — тоже файл, пауза и продолжение (самовосстановление, без внешнего сторожа).
+- Order: the newest jobs page, then job pages, then other searches; within a kind a page never
+  collected goes before refreshes.
+- A search page queues the page of every new job; it wakes the next page only when its last (oldest)
+  card was new — beyond that, everything is known.
+- A search the site cuts short (or with more than 500 pages) queues partitions by category,
+  subcategory and the site's filters; the first page of every search is re-read daily.
+- A job page is read once.
 
-**Сырые страницы не храним (Ars, 05.12.2026).** Нужное берётся сразу; если чего-то не хватило, правим разбор.
-
-Новая страница: файл в `kinds/` по образцу `job.py`, строка в `ENTITIES`; новое поле — колонка в `db/schema.sql` и строка в `records`. Проверка: `tests/upwork/test_database.py`.
-
-## Запуск
-
-Из корня earnings:
-
-```powershell
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.runs.upwork_collect --workers 8
+```bash
+fl-curiosity collect upwork --workers 8
 ```
 
-Опции: `--db`, `--directory` (по умолчанию `data/upwork/collect`: `incidents/`, `status.json`), `--workers`, `--max-requests N` (проба). Опций сети нет: маршруты, сессии, защита, CAPTCHA, паузы и остывание после 429 — работа шлюза ([ADR-0010](../docs/adr/0010-site-adapters.md)). Остановка — `fl_curiosity.stop upwork`.
-
-Старые офлайн-импорты (`dom_parser.py`, `parse_web.py`, `api.py` для Apify JSON) и чтение сохранённых DOM-снимков удалены 07.12.2026: прежние данные ценности не имеют (Ars).
+Options: `--db`, `--directory` (default `data/upwork/collect`), `--workers`, `--max-requests N`.
+There are no network options: routes, sessions, protection and pauses are the gateway's work.

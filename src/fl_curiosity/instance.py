@@ -16,9 +16,6 @@ appends one line to ``instances.jsonl`` in its data folder: role, name, branch,
 commit, uncommitted changes, launch ID and process ID. Child processes inherit
 the same launch through the environment.
 
-Both versions solve CAPTCHA the same way: a test version is not cut off from
-paid solving (decision of Ars, 2026-12-05: it costs next to nothing).
-
 Command:
     run.py --module fl_curiosity.instance show
 """

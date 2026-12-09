@@ -6,7 +6,7 @@ to a request that looks like the site's own script (XHR), and that attachments a
 files live on content.freelancehunt.com and may be any type of file.
 
 Not ported from the browser-era collector: YouTube portfolio videos (yt-dlp through a gateway
-proxy, docs/gateway-requests.md request 3) - their URLs are kept in work_media.
+proxy, docs/gateway-contract.md) - their URLs are kept in work_media.
 """
 
 from urllib.parse import urlsplit

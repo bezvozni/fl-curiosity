@@ -1,30 +1,28 @@
-# ADR-0001: Request Gateway как единственный сетевой слой парсеров
+# ADR-0001: The request gateway is the only network layer
 
-- **Status:** Accepted; устройство клиента (транспорт, сессии) уточнено [ADR-0010](0010-site-adapters.md) (2026-12-06)
+- **Status:** Accepted; the client's shape refined by [ADR-0010](0010-site-adapters.md)
 - **Date:** 2026-12-02
 
 ## Context
 
-Ранее парсеры работали через `session_provider` и обращались напрямую к VPN Hub (`127.0.0.1:18889`) и отдельным клиентам решателей. Это приводило к дублированию логики сессий, прокси, обхода защиты и утечке инфраструктурных деталей в код площадок.
-
-Сетевой стек вынесен в отдельный сервис **Request Gateway** (`http://127.0.0.1:18890`), который инкапсулирует маршрутизацию, ротацию прокси и решение защит.
+The parsers used to reach a VPN hub directly, held their own session provider and talked to
+CAPTCHA solvers. Session, proxy and protection logic was duplicated in every site and
+infrastructure details leaked into site code. The network stack moved into a separate service,
+the request gateway, which owns routing, proxy rotation and protection.
 
 ## Decision
 
-1. Все парсеры (`fiverr`, `freelancehunt`, `upwork`) и общий `HubTransport` работают **строго через Request Gateway (`127.0.0.1:18890`)**:
-   - по умолчанию используется `GET /v1/fetch` (Upwork, страницы Fiverr, API Freelancehunt);
-   - для многошаговых/медийных сессий используется `POST /v1/sessions` + `/check` с `use_session=True` (HTML-шоты Freelancehunt, медиа CDN Fiverr).
-2. Прямые обращения к VPN Hub (`18889`), прямые сетевые fallback-пути и импорты `session_provider` в рабочем коде **запрещены**.
-3. Контейнерные имена прокси-хостов (`routes:18888`), возвращаемые Docker-шлюзом при работе по loopback, переписываются на `127.0.0.1` внутри `gateway.py`.
+1. Every collector reaches the network only through the request gateway.
+2. Direct calls to the VPN hub (port 18889), direct network fallbacks and the retired
+   `session_provider` are forbidden in runtime code.
 
 ## Consequences
 
-- **Плюсы:** единая точка сетевого контроля, отсутствие дублирования логики решателей в парсерах, простая диагностика через `/v1/health`.
-- **Компромиссы:** парсеры зависят от запущенного локального Request Gateway и не могут обходить его напрямую.
+- **Pros:** one place for network control; no solver logic in parsers; readiness is one health check.
+- **Trade-offs:** collectors depend on a running gateway and cannot go around it.
 
 ## Verification
 
-- `tests/guards.py` — статические guard-правила `direct_vpn_hub` (запрет `18889`) и `session_provider_forbidden` (запрет `session_provider`) в рабочем коде.
-- `tests/core/test_gateway.py` — контракт `gateway.fetch` (`/v1/fetch`), заглушки сессий `/v1/sessions` и loopback-перезаписи контейнерного прокси.
-- `tests/core/test_check_guards.py` — регрессия самих guard-правил на синтетических нарушениях.
-- `tests/core/test_gateway.py` — проверка готовности строго через `/v1/health` (супервизор Upwork удалён 07.12.2026, ADR-0011).
+- `tests/guards.py` — the guards `direct_vpn_hub` and `session_provider_forbidden`.
+- `tests/core/test_check_guards.py` — the guards themselves on synthetic violations.
+- `tests/core/test_gateway.py` — the gateway client contract and its readiness check.

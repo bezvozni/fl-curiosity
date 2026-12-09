@@ -1,96 +1,142 @@
 # fl-curiosity
 
-Сборщики заказов и исполнителей с Fiverr, Upwork и Freelancehunt в реляционные базы SQLite,
-по которым потом ищут работу SQL-агенты и нейросети. Пакет Python — `fl_curiosity`,
-рабочая папка на ПК — `D:\coding-agents\earnings\headless\fl-curiosity`.
+Collectors of public freelance-marketplace data — **Fiverr**, **Upwork** and **Freelancehunt** —
+into relational SQLite databases that people and SQL agents can query to study demand.
 
-| Площадка | Что собирает | Подробно |
+| Site | What is collected | Details |
 |---|---|---|
-| Fiverr | все категории с фильтрами продавца, выдачи, гиги, продавцы, все отзывы, портфолио, медиа | [fiverr/README.md](fiverr/README.md) |
-| Upwork | все новые заказы: свежая выдача, поиски с разбиением, страница каждого заказа один раз | [upwork/README.md](upwork/README.md) |
-| Freelancehunt | лента проектов API, страницы проектов со ставками, профили, отзывы, работы портфолио | [freelancehunt/README.md](freelancehunt/README.md) |
+| Fiverr | every category with seller filters, listings, gigs, sellers, all reviews, portfolios, media | [fiverr/README.md](src/fl_curiosity/fiverr/README.md) |
+| Upwork | every new job: the newest-jobs page, partitioned searches, each job page once | [upwork/README.md](src/fl_curiosity/upwork/README.md) |
+| Freelancehunt | the projects API feed, project pages with bids, profiles, reviews, portfolio works | [freelancehunt/README.md](src/fl_curiosity/freelancehunt/README.md) |
 
-## Устройство
+The collectors fetch pages only through a separate **request gateway** service (sessions,
+protection, CAPTCHA, pacing); this repository contains no network-evasion code. See
+[Responsible use](#responsible-use).
 
-Три слоя ([ADR-0010](docs/adr/0010-site-adapters.md)):
+## Architecture
 
-1. **Шлюз запросов** (`bezvozni/request-gateway`, его ведёт отдельный чат, здесь не правим): сеть,
-   сессии, защита, CAPTCHA, паузы. В коде к нему ходит только `gateway.py`.
-2. **Адаптер сайта** `<площадка>/fetch.py`: хосты, API, заголовки, докачка файлов; отдаёт
-   `get(url) -> Response`. Чего шлюз пока не умеет — [docs/gateway-requests.md](docs/gateway-requests.md).
-3. **Разбор и запись**: парсеры, сборщик и базы сети не знают (guard `network_outside_gateway`).
+Three layers ([ADR-0010](docs/adr/0010-site-adapters.md)):
 
-Одна страница сайта — один файл `<площадка>/kinds/<вид>.py` с общим контрактом `Kind` (`collection/kind.py`):
-URL-признак, чистый разбор, `records` (что страница видела, без SQL), к каким страницам ведёт, полнота
-([ADR-0006](docs/adr/0006-layout-for-editing.md)). Новая страница — новый файл и строка в `ENTITIES`
-реестра `kinds/__init__.py`; новое поле — колонка в `<площадка>/db/schema.sql` и строка в `records`.
-Карты сущностей `entity-map/<площадка>.md` генерирует из кода `entity_map.py`.
+1. **Request gateway** — an external HTTP service that owns the network: sessions, retries,
+   CAPTCHA, pauses. Only [`gateway.py`](src/fl_curiosity/gateway.py) talks to it.
+2. **Site adapter** — `<site>/fetch.py`: hosts, APIs, request headers, file downloads; it
+   exposes `get(url) -> Response`.
+3. **Parsing and storage** — pure parsers, the collector and the databases never open the
+   network (enforced by the `network_outside_gateway` guard in [`tests/guards.py`](tests/guards.py)).
 
-| Файл | Что делает |
-|---|---|
-| `collection/collector.py` | общий сборщик: очередь в той же базе, работники страниц и файлов, отчёты сбоев в `incidents/`, пульс `status.json`, самовосстановление |
-| `<площадка>/collect.py` | правила площадки для сборщика (`Site`): начальные адреса, порядок видов, частота пересбора, что за чем идёт, какие файлы качать |
-| `storage/records.py` | общее устройство баз ([ADR-0012](docs/adr/0012-relational-results.md)): таблица `X` по id сайта, версии `X_version` (новая только при изменении), списки и справочники, `X_current`, очередь, файлы |
-| `gateway.py`, `files.py` | единственный сетевой код; скачивание файла кусками через адаптер |
-| `model.py`, `<площадка>/parser.py` | канонический `parse(body, url, kind) -> Page` каждой площадки (ADR-0002) |
-| `samples.py` | образцы реальных страниц `tests/fixtures/<площадка>/samples/`; `--from-incident` делает образец из отчёта сбоя |
-| `telemetry.py` | трассы, метрики и логи OpenTelemetry ([MONITORING.md](MONITORING.md), [ADR-0014](docs/adr/0014-opentelemetry.md)) |
-| `storage/integrity.py`, `<площадка>/db/rules.py` | правильность и полнота данных: правила, без которых строка не пишется (страница становится сбоем), и отчёт по всей базе `integrity.json` |
-| `report.py` | утренний отчёт: прирост за ночь, свежесть, причины остановки, нарушения данных; без запросов |
-| `instance.py`, `paths.py` | основная или тестовая версия ([docs/main-and-test-versions.md](docs/main-and-test-versions.md)) и пути данных |
-| `stop.py` | остановка сборщика убийством дерева процессов |
-| `tests/guards.py`, `pyproject.toml` | guards репозитория; Black, Ruff и pytest |
+Each kind of page is one module `<site>/kinds/<kind>.py` that ends with
+`KIND = Kind(...)` ([`collection/kind.py`](src/fl_curiosity/collection/kind.py)): which URLs it
+matches, a pure `parse(body, url)`, `records(data)` — what the page saw, without SQL — the pages
+it leads to, and whether it is complete. A new page kind is a new module plus one line in the
+site's `kinds/__init__.py`; a new field is a column in `<site>/db/schema.sql` and a line in
+`records`. Entity maps ([`entity-map/`](entity-map/)) are generated from the code.
 
-Сырые страницы не храним: нужное извлекается сразу, а если чего-то не хватило, правится разбор.
-Страница, которая не разобралась, сохраняется отчётом в `incidents/` и повторяется через 1 мин,
-5 мин, 30 мин, 2 ч, сутки ([ADR-0008](docs/adr/0008-one-retry-rule.md)); 404/410 окончательны сразу.
-CAPTCHA целиком задача шлюза ([ADR-0009](docs/adr/0009-captcha-belongs-to-the-gateway.md)).
-
-## Данные
-
-Базы с результатами (`fiverr.sqlite`, `upwork.sqlite`, `freelancehunt.sqlite`) и скачанные файлы
-(`downloads/<площадка>/`) лежат в корне заработка `D:\coding-agents\earnings` (`paths.RESULTS_DIR`,
-`FL_CURIOSITY_RESULTS_DIR`), а не в репозитории. Отчёты сбоев, пульс и служебные файлы — в
-`data/<площадка>/collect/`. Миграций нет: новое устройство базы строится с нуля.
-
-Правильность данных (Ars, 08.12.2026). Правила площадки (`<площадка>/db/rules.py`, `Rule`) —
-триггеры базы: строка, которая не может быть верной (открытый заказ без заголовка, оценка вне
-0..5, отрицательная цена), не пишется, вся страница откатывается и становится сбоем с телом в
-`incidents/` и повтором по общему правилу; сбор идёт дальше. Правила ставятся заново при каждом
-запуске, новое правило не требует нового устройства базы. Раз в 6 ч сборщик пишет
-`integrity.json` рядом с `status.json`: `broken` — база неверна (файл SQLite, ключи, строки
-против правил, версия чужой сущности); `gap` — чего-то не хватает (столбец, который никто не
-заполняет, поле без столбца `unmapped_field`, сданные и повторяемые страницы, проверки полноты
-площадки `Check`: отзывов меньше заявленного, заказ из выдачи без своей страницы). Утренний
-отчёт показывает и то, и другое.
-
-## Команды
-
-Из корня earnings:
-
-```powershell
-python -X utf8 -B fl-curiosity/run.py collect fiverr          # то же: --module fl_curiosity.runs.fiverr_collect
-python -X utf8 -B fl-curiosity/run.py collect upwork
-python -X utf8 -B fl-curiosity/run.py collect freelancehunt
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.stop upwork      # остановка
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.runs.morning_report --hours 12
-python -X utf8 -B fl-curiosity/run.py integrity --platform fiverr   # проверка базы
+```
+src/fl_curiosity/
+├── collection/      the collector every site runs: kind contract, site description,
+│                    queue workers, incidents, self-recovery, command line
+├── storage/         result databases: shared tables, versioned entities, the queue and
+│                    retry rule, integrity rules and reports
+├── gateway.py       the only network client (the request gateway's API)
+├── files.py         chunked file downloads through a site adapter
+├── telemetry.py     OpenTelemetry traces, metrics and logs
+├── fiverr/  upwork/  freelancehunt/
+│     ├── fetch.py   site adapter
+│     ├── urls.py    URL rules
+│     ├── kinds/     one module per page kind
+│     ├── db/        schema.sql (every column commented), integrity rules
+│     └── collect.py seeds, order of kinds, refresh times, what leads where
+├── report.py        morning report: growth, freshness, problems (no requests)
+├── samples.py       real saved pages as test samples
+└── entity_map.py    generates entity-map/<site>.md from the code
 ```
 
-Опции сборщика — `--help` (`--db`, `--directory`, `--workers`, `--max-requests N` для пробы;
-у Fiverr и Freelancehunt ещё `--files`, `--media-workers`). Каждый сборщик работает до убийства
-процесса и после перезапуска продолжает очередь. Команды пользователя лежат в [`runs/`](src/fl_curiosity/runs/); код пакета — в `src/fl_curiosity/`
-([ADR-0015](docs/adr/0015-src-layout-and-pytest.md)).
+### Data model
 
-## Проверки
+One database per site ([ADR-0011](docs/adr/0011-one-results-layout.md),
+[ADR-0012](docs/adr/0012-relational-results.md)). Every fact has a typed column; there is no JSON
+storage:
 
-```powershell
-pip install -e ".[dev]"                    # пакет из src/ и инструменты разработки
-black --check . ; ruff check . ; mypy    # формат, lint и типы
-python -X utf8 -m pytest                   # все офлайн-тесты, guards и ссылки ADR
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.entity_map   # перегенерировать карты
-python -X utf8 -B fl-curiosity/run.py --module fl_curiosity.samples --help
+- an entity (gig, seller, job …) is a table `X` keyed by the site's id plus `X_version` with one
+  row per *changed* observation; an unchanged page only moves `last_seen_at`;
+- lists of a version (packages, skills, tags …) are tables keyed by `version_id`; lookups
+  (categories, skills, countries) are upserted by key; foreign keys are enforced;
+- `X_current` is a view with the current version of every entity;
+- `queue` holds every page URL once; `files` the downloaded media; `unmapped_field` names
+  fields a page had but no column takes, so the parser can learn them.
+
+Money is integer cents with a currency code; times are ISO 8601 UTC. There are no migrations:
+a new layout starts from an empty database.
+
+### Failures and data integrity
+
+Unexpected pages are normal on the network. A page that fails is written to `incidents/` (URL,
+status, headers, body) and retried after 1 min, 5 min, 30 min, 2 h and 1 day, then given up;
+404/410 are final at once ([ADR-0008](docs/adr/0008-one-retry-rule.md)). Raw pages are not kept:
+what is needed is extracted at once, and a missing field is fixed in the parser.
+
+Each site declares integrity rules (`<site>/db/rules.py`), installed as triggers: a row that
+cannot be right (an open job without a title, a rating outside 0..5, a negative price) is not
+written, its page becomes an incident and collection goes on. Every 6 hours the collector writes
+`integrity.json` — what is broken (SQLite integrity, keys, rule violations) and what is missing
+(columns nobody fills, unmapped fields, given-up pages, site completeness checks).
+
+## Installation
+
+Python 3.11 or newer.
+
+```bash
+pip install -e ".[telemetry,media]"   # runtime; add "dev" for the tools below
 ```
 
-GitHub Actions ([ci.yml](.github/workflows/ci.yml)) запускает их на каждый PR и push в `main`. Архитектурные решения — [docs/adr/README.md](docs/adr/README.md); каждое привязано к тестам.
-Стиль: Black 26.10.1, строка 100 (`pyproject.toml`).
+The collectors need a running request gateway (default `http://127.0.0.1:18890`, set
+`REQUEST_GATEWAY_URL` to change it).
+
+## Usage
+
+```bash
+fl-curiosity collect fiverr             # run until killed; resumes its queue after a restart
+fl-curiosity collect upwork --workers 8
+fl-curiosity collect freelancehunt --max-requests 20   # a bounded probe
+fl-curiosity integrity --platform upwork               # check a database
+python -m fl_curiosity --module fl_curiosity.runs.morning_report --hours 12
+python -m fl_curiosity --module fl_curiosity.stop upwork            # kill a collector's process tree
+```
+
+`python run.py <command>` does the same from a checkout that is not installed. Collector options:
+`--db`, `--directory`, `--workers`, `--max-requests`, and for sites with files `--files`,
+`--media-workers`.
+
+### Where data goes
+
+| What | Default | Override |
+|---|---|---|
+| Result databases `<site>.sqlite`, downloads `downloads/<site>/` | the parent folder of the checkout's workspace | `FL_CURIOSITY_RESULTS_DIR` |
+| Incidents, heartbeat `status.json`, `integrity.json` | `data/<site>/collect/` in the checkout | `FL_CURIOSITY_DATA_DIR` |
+
+A test instance keeps its data apart from the main one
+([docs/main-and-test-versions.md](docs/main-and-test-versions.md)).
+
+### Telemetry
+
+Run a collector under `opentelemetry-instrument` to export traces, metrics and logs over OTLP;
+without it every telemetry call is a no-op. Signals and attributes: [MONITORING.md](MONITORING.md).
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+black --check . && ruff check . && mypy   # format, lint, types
+pytest                                    # offline tests: guards, contracts, real samples
+```
+
+CI runs the same on every pull request. Architecture decisions are in
+[docs/adr/](docs/adr/README.md); each names the tests that enforce it. To add a real page as a
+test sample: `python -m fl_curiosity --module fl_curiosity.samples --help`.
+
+## Responsible use
+
+This project reads public pages at a modest pace through a gateway that applies per-site pauses.
+Before running it, check each site's terms of service and robots rules, the laws that apply to
+you (including data-protection law for personal data), and keep the collected data private.
+The authors are not affiliated with Fiverr, Upwork or Freelancehunt.

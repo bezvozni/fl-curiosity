@@ -1,61 +1,41 @@
-# ADR-0012: Таблицы с колонками на каждую сущность вместо JSON
+# ADR-0012: Typed tables for every entity instead of JSON
 
-- **Status:** Accepted; заменяет пункты 2, 3 и 5 [ADR-0011](0011-one-results-layout.md); Fiverr и Upwork переведены, Freelancehunt — [ADR-0013](0013-freelancehunt-on-the-shared-collector.md)
+- **Status:** Accepted; replaces items 2–3 of [ADR-0011](0011-one-results-layout.md)
 - **Date:** 2026-12-07
 
 ## Context
 
-После ADR-0011 все поля сущности лежали одним JSON в `versions`, а представления раскрывали его через `json_extract`. 07.12.2026 Ars отверг JSON ([issue #123](https://github.com/bezvozni/fl-curiosity/issues/123)): базы будут разбирать нейросети и SQL-агенты, чтобы искать работу. Им нужна обычная реляционная схема, где каждое поле видно колонкой с понятным именем и типом. Модели данных Fiverr и Upwork почти не меняются: меняется вёрстка, её ловит разбор. Поэтому схему проектируем по уже собранным полям, без расчёта на частые изменения. Требование Ars: «только профессионально сделай».
+After ADR-0011 an entity's fields were one JSON value. The databases are read by people and by
+SQL agents looking for work; they need an ordinary relational schema where every field is a
+named, typed column.
 
 ## Decision
 
-1. У каждой площадки своя схема `<площадка>/db/schema.sql` с комментарием к каждой колонке. SQLite хранит комментарии в `sqlite_master.sql`, поэтому агент видит их запросом `SELECT sql FROM sqlite_master`. Общий модуль `storage/records.py` (`PRAGMA user_version = 6` с 07.12.2026, раньше 4 и 5) только пишет, а очередь и `files` у всех площадок одинаковые.
-2. Сущность — это две таблицы:
-   - `X`: id сайта как первичный ключ, `first_seen_at`, `last_seen_at`, `current_version_id`;
-   - `X_version`: одна строка на версию, все поля колонками, `observed_at`, `last_seen_at`, `content_hash`.
-
-   Новая версия пишется только при изменении. Иначе у текущей версии сдвигается `last_seen_at`.
-3. Списки версии (пакеты, опции пакета, теги, FAQ, навыки, языки, медиа, гиги на странице выдачи) хранятся отдельными таблицами с `version_id`. Справочники (категории, навыки, теги, отрасли) обновляются по своему ключу.
-4. Таблица `X` без `X_version` хранит одну строку на id, которая пишется один раз. Так устроен `job_card` Upwork: первое появление заказа в выдаче.
-5. Внешние ключи объявлены и проверяются (`PRAGMA foreign_keys=ON`). Если запись ссылается на сущность, которой ещё нет, `storage/records.py` сначала создаёт её строку только с id.
-6. Представление `X_current` даёт одну строку на id с текущей версией. Через него читают текущее состояние.
-7. Деньги хранятся целыми центами вместе с кодом валюты. Время хранится в ISO 8601 UTC. Флаги — `1`/`0`. `NULL` значит «страница не сказала», а `0` — настоящий ноль.
-8. JSON в базе нет (с устройства 7 колонка `raw_tail` убрана, см. уточнение ниже). Поле сайта без колонки называется в служебной таблице `unmapped_field` (имя, тип, пример), чтобы его доучить.
-9. Модуль страницы в `kinds/` по-прежнему не пишет SQL. `records(data)` возвращает `Ref(table, row)` и `Seen(table, id, row, lists, once)`, а неизвестная колонка — ошибка SQLite при сохранении.
-10. Скачанные файлы лежат рядом с базами в `downloads/<площадка>/` (Ars, 06.12.2026; [issue #101](https://github.com/bezvozni/fl-curiosity/issues/101)).
+1. Each site has its own `<site>/db/schema.sql` with a comment on every column; SQLite keeps the
+   comments in `sqlite_master.sql`, so an agent sees them.
+2. An entity is two tables: `X` (the site's id as primary key, `first_seen_at`, `last_seen_at`,
+   `current_version_id`) and `X_version` (one row per version, every field a column,
+   `observed_at`, `last_seen_at`, `content_hash`).
+3. Lists of a version are tables keyed by `version_id`; lookups are upserted by their key. A table
+   `X` without `X_version` keeps one row per id, written once.
+4. Foreign keys are declared and enforced; a referenced entity gets its id row first.
+5. The view `X_current` has one row per id with its current version; indexes serve "what changed
+   in the last hour" and one record's history.
+6. Money is integer cents with a currency code; times are ISO 8601 UTC; flags `1`/`0`; `NULL`
+   means the page did not say, `0` is a real zero.
+7. There is no JSON. A site field without a column is named in `unmapped_field` (name, type,
+   example) so the parser can learn it.
+8. A kind module writes no SQL: `records(data)` returns `Ref` and `Seen` items.
 
 ## Consequences
 
-- **Плюсы:**
-  - все поля видны в схеме и типизированы;
-  - запросы пишутся обычным SQL без `json_extract`;
-  - индексы стоят под типовые запросы поиска работы: категория, продавец, дата публикации, навык, тег;
-  - ключи гарантируют связность.
-- **Компромиссы:**
-  - новое поле сайта требует колонки в `schema.sql` и строки в `records`; до этого оно видно только по имени в `unmapped_field`;
-  - база другого устройства не открывается, новое устройство начинается с пустой базы (Ars, 07.12.2026: данные пока ценности не имеют);
-  - у Upwork страна «открыто для всех» (список больше 100 стран) не пишется строками.
-
-## Уточнение 07.12.2026: устройство 5
-
-По ревью первых живых баз (сессия телеметрии, переслал Ars 07.12.2026):
-- у каждой `X_version` индекс по `observed_at`, у каждой `X` — по `last_seen_at`: запрос «что изменилось за час» не читает всю таблицу;
-- в очереди 404/410 получают статус `gone` (страницы нет на сайте), `failed` остаётся только за сбоями после всех повторов;
-- `queue.ready_at` — unix-секунды, внутренние часы очереди; время данных везде ISO UTC;
-- у Fiverr уровни категорий в разных таблицах `category`, `subcategory`, `nested_subcategory`: номера уровней пересекаются (категория 10 и подкатегория 10 — разное);
-- отзывы Fiverr пишет только API отзывов продавца: страница гига даёт те же отзывы с другими сведениями о заказе, и два источника по очереди создавали ложные версии.
-
-База устройства 4 не открывается: при выкладке её удаляют.
-
-Устройство 6 (07.12.2026, просьба телеметрии через Ars): у каждой `X_version` индекс `X_version_key` по (ключ, `observed_at`), если схема площадки не задала свой. История одной записи не читает всю таблицу (панель ставок Freelancehunt шла 112 с). База устройства 5 при открытии дополняется индексами на месте, без пересоздания. Проверка: `tests/core/test_version_indexes.py`.
-
-Устройство 7 (07.12.2026, ревью сборщиков, [#141](https://github.com/bezvozni/fl-curiosity/issues/141)): колонки `raw_tail` (JSON) убраны у Upwork `job_version` и Fiverr `seller_version`, `gig_version`. Поля Upwork разложены: `job_segment`, `job_tool`, колонки `deadline`, `hiring_now`, `job_status`, `local_market`, `location_check_required`, `client_hours`, `client_assignments`, `client_utc_offset_minutes`. Общая служебная таблица `unmapped_field(entity, field, value_type, example)` называет поля страницы без колонки, значения-списки и объекты не хранятся. В очереди индекс `queue_new`: страница, ни разу не собранная, берётся раньше повторов своего вида. База устройства 6 не открывается: её откладывают, новая начинается пустой.
-
-Устройство 8 (07.12.2026, проверка живых баз, [#145](https://github.com/bezvozni/fl-curiosity/issues/145)): Upwork `client_country_code` (ISO 3166 alpha-2: Upwork пишет страну то названием, то кодом alpha-3) и `min_hours_week`; заголовок заказа — видимый, без приписки JSON-LD « - Contract to Hire»; у Fiverr `gig_version.currency` — валюта цен пакетов (USD), а не валюта показа посетителю. База 7 не открывается.
+- **Pros:** every field visible and typed; plain SQL; keys guarantee consistency.
+- **Trade-offs:** a new site field needs a column and a `records` line; a new layout starts from
+  an empty database.
 
 ## Verification
 
-- `tests/fiverr/test_database.py`: гиг с пакетами, тегами, медиа и категориями; версии только при изменении; страница выдачи с гигами по рангу; отказ от базы другого устройства.
-- `tests/upwork/test_database.py`: заказ и карточка колонками; версии только при изменении; закрытый заказ.
-- `tests/upwork/test_discrepancies.py`: сравнение карточки и страницы обычным SQL.
-- `tests/core/test_entity_map.py`: карты `entity-map/fiverr.md` и `entity-map/upwork.md` со списком таблиц из `schema.sql`.
+- `tests/fiverr/test_database.py`, `tests/upwork/test_database.py` — tables, versions, keys.
+- `tests/upwork/test_discrepancies.py` — card and job page facts compared column by column.
+- `tests/core/test_version_indexes.py` — the version indexes exist.
+- `tests/core/test_entity_map.py` — the entity maps match the schema.

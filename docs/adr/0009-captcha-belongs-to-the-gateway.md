@@ -1,27 +1,27 @@
-# ADR-0009: CAPTCHA — задача шлюза, сборщики о ней не знают
+# ADR-0009: CAPTCHA belongs to the gateway
 
-- **Status:** Accepted, Supersedes ADR-0007 и CAPTCHA-часть ADR-0003
+- **Status:** Accepted; supersedes [ADR-0007](0007-retry-unknown-captcha-outcomes.md) and the CAPTCHA part of [ADR-0003](0003-explicit-failure-and-captcha-policy.md)
 - **Date:** 2026-12-06
 
 ## Context
 
-Сборщики Freelancehunt, Upwork и Fiverr несли свой код про CAPTCHA: флаг `--solve-challenges`, параметры `solver`/`solve_challenges` транспорта, разбор исходов решателя (`Solver failed: …`, `watch_solver_*`, `solver_reason`, `failures/*.solver.json`), счётчик решений `captcha-solves.json` и стоимость в утреннем отчёте.
-
-С переходом на Request Gateway (ADR-0001) решение CAPTCHA уже целиком делает шлюз: `/v1/fetch` и `POST /v1/sessions/{id}/check` сами проходят challenge по настройкам сайта и сами выбирают решатель. Флаг доходил только до старого пути с подменным Hub в тестах, исключения `Solver failed: …` в рабочем коде больше никто не создавал. 06.12.2026 Ars: «Вопросы каптчи сборщиков волновать не должны. Это всё задачи шлюза» ([issue #103](https://github.com/bezvozni/fl-curiosity/issues/103)).
+The collectors carried their own CAPTCHA code: a `--solve-challenges` flag, solver parameters,
+parsing of solver outcomes, a solve counter and its cost in the morning report — while the
+gateway already solved challenges itself and chose the solver.
 
 ## Decision
 
-1. У сборщиков нет флага, параметра, квоты или счётчика CAPTCHA. Транспорт берёт у шлюза страницу; если шлюз сообщил о решении, транспорт повторяет запрос с новыми cookies, ничего не считая.
-2. Challenge, который шлюз не прошёл, до сборщика не доходит: шлюз отвечает «недоступно» или «отказ» (с 07.12.2026, D-135; [ADR-0010](0010-site-adapters.md)). Своих проверок защиты в парсерах нет.
-3. Ключи решателей, выбор решателя и учёт расходов живут в шлюзе (request-gateway). Утренний отчёт сборщиков CAPTCHA не показывает.
+1. Collectors have no CAPTCHA flag, parameter, quota or counter.
+2. A challenge the gateway could not pass never reaches a collector as a page: the gateway
+   answers unavailable or failed ([ADR-0010](0010-site-adapters.md)). Parsers have no protection checks.
+3. Solver keys, solver choice and spending live in the gateway.
 
 ## Consequences
 
-- **Плюсы:** меньше кода в трёх площадках; смена решателя или его исходов не требует правки сборщиков.
-- **Компромиссы / ограничения:** расход на CAPTCHA виден только в шлюзе; пока шлюз его не отдаёт, в утреннем отчёте этой строки нет.
+- **Pros:** less code in three sites; changing solvers changes no collector.
+- **Trade-offs:** CAPTCHA spending is visible only in the gateway.
 
 ## Verification
 
-- `tests/core/test_gateway.py` — после решения шлюзом запрос сессии повторяется с новыми cookies; закрытая сессия — `GatewayBusy`.
-- `tests/fiverr/test_collect.py` (до ADR-0013: tests/freelancehunt/test_watch.py) — нерешённый challenge повторяется после паузы (остывание маршрута — работа шлюза, ADR-0010).
-(test_captcha_policy.py и test_managed_transport.py удалены вместе с транспортом 06.12.2026, ADR-0010.)
+- `tests/core/test_gateway.py` — gateway outcomes and the shared pause.
+- `tests/fiverr/test_collect.py` — an unsolved challenge is an ordinary error with a retry.

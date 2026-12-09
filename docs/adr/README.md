@@ -1,29 +1,28 @@
-# Architecture Decision Records (ADR)
+# Architecture decision records
 
-Архитектурные решения `fl-curiosity` в формате [MADR](https://adr.github.io/madr/) с обязательной привязкой к исполняемым проверкам (Architecture Fitness Functions).
+Each record states one decision, why it was taken and which tests enforce it. An accepted record
+is not rewritten: a changed decision is a new record that supersedes the old one.
 
-## Реестр решений
-
-| ID | Статус | Решение | Автоматическая проверка (Fitness Functions) |
+| ID | Status | Decision | Enforced by |
 |---|---|---|---|
-| [ADR-0001](0001-request-gateway-only-network.md) | Accepted | Вся сеть парсеров идёт строго через Request Gateway (`18890`); прямой VPN Hub (`18889`) и `session_provider` запрещены | `tests/guards.py` (`direct_vpn_hub`, `session_provider_forbidden`), `tests/core/test_gateway.py`, `tests/core/test_check_guards.py` |
-| [ADR-0002](0002-immutable-raw-and-pure-parsing.md) | Accepted | Конвейер `HTTP → raw → чистый parse() → транзакционный Store`; общий `Store` и схемы площадок не сливаются | `tests/fiverr/test_collect.py`, `tests/core/test_platforms.py`, `tests/core/test_legacy_fields.py`, `tests/upwork/test_database.py` |
-| [ADR-0003](0003-explicit-failure-and-captcha-policy.md) | Accepted, пункт 3 superseded by ADR-0007, CAPTCHA-часть superseded by ADR-0009, lease — ADR-0010 | Ошибки доступа и схемы не считаются пустым успехом; занятый шлюз не тратит попытку | `tests/fiverr/test_collect.py`, `tests/upwork/test_fetch.py` |
-| [ADR-0004](0004-unified-tests-and-offline-ci.md) | Accepted, раннер superseded by ADR-0015 | Все тесты и фикстуры находятся в `tests/`; единый офлайн-гейт `tests/guards.py` и GitHub Actions CI | `tests/guards.py` (`stray_test_file`, `adr_*`), `tests/core/test_check_guards.py`, `.github/workflows/ci.yml` |
-| [ADR-0005](0005-platform-code-layout.md) | Superseded by ADR-0006 | Единый шаблон кода площадки: команды в корневом `runs/`; в площадке `entities`, `shot`/`plan`, `fetch/`, `parsing/`, `db/`, `urls`, техника в `internals/`; импорты только вниз; рецепты новой сущности и площадки | `tests/fiverr/test_layout.py`, `tests/core/test_entity_contract.py` |
-| [ADR-0006](0006-layout-for-editing.md) | Accepted | Код площадки под удобство правки: один файл на вид страницы `kinds/<вид>.py` (запрос, разбор, шот, SQL, план, `KIND`), общее в `reviews.py` и `db/core.py`; переразбор сохранённых страниц `replay.py` и образцы для тестов | `tests/fiverr/test_layout.py`, `tests/core/test_entity_contract.py` |
-| [ADR-0007](0007-retry-unknown-captcha-outcomes.md) | Superseded by ADR-0008 (паузы) и ADR-0009 (CAPTCHA) | Неизвестный исход CAPTCHA и lease повторяется как обычная ошибка, даже если CAPTCHA оплачена; карантинов и pins нет | `tests/fiverr/test_collect.py` |
-| [ADR-0008](0008-one-retry-rule.md) | Accepted | Одно правило повторов: любая ошибка ждёт 1 мин, 5 мин, 30 мин, 2 ч, затем сутки; окончательно только «страницы нет»; статуса `blocked` нет | `tests/fiverr/test_collect.py` |
-| [ADR-0009](0009-captcha-belongs-to-the-gateway.md) | Accepted | CAPTCHA целиком задача шлюза: у сборщиков нет флага, решателя, квоты и счётчика; нерешённый challenge — обычная ошибка с повтором | `tests/core/test_gateway.py`, `tests/fiverr/test_collect.py` |
-| [ADR-0010](0010-site-adapters.md) | Accepted | Три слоя: шлюз — сеть, защита, CAPTCHA, паузы; адаптер `<площадка>/fetch.py` — хосты, API, заголовки, медиа; парсеры и сборщики сети не знают. Недостающее в шлюзе — помеченные заглушки и [требования к шлюзу](../gateway-requests.md) | `tests/guards.py` (`network_outside_gateway`), `tests/core/test_gateway.py`, `tests/upwork/test_fetch.py`, `tests/freelancehunt/test_collect.py` |
-| [ADR-0011](0011-one-results-layout.md) | Accepted | Одно устройство баз для всех площадок (`storage/records.py`): `versions` — единственное место с данными, новая строка только при изменении; `entities`, `links`, `files`, `queue` без владельцев; представление на вид сущности — последняя версия по id сайта | `tests/fiverr/test_database.py`, `tests/fiverr/test_collect.py`, `tests/upwork/test_database.py`, `tests/core/test_entity_map.py` |
-| [ADR-0012](0012-relational-results.md) | Accepted | Таблицы с колонками на каждую сущность (`X`, `X_version`, списки по `version_id`, справочники, `X_current`), схема с комментариями в `<площадка>/db/schema.sql`, деньги в центах, ключи проверяются; JSON нет, поля без колонки — в `unmapped_field` | `tests/fiverr/test_database.py`, `tests/upwork/test_database.py`, `tests/upwork/test_discrepancies.py`, `tests/core/test_entity_map.py` |
-| [ADR-0013](0013-freelancehunt-on-the-shared-collector.md) | Accepted | Freelancehunt на общем сборщике и реляционной базе: лента API, проект, профили, отзывы, работы — по странице на запрос; `Store`, `marketplaces.sqlite`, общий CLI и техника FH времён браузера удалены | `tests/freelancehunt/test_collect.py`, `tests/core/test_entity_contract.py`, `tests/core/test_entity_map.py` |
-| [ADR-0014](0014-opentelemetry.md) | Accepted | Телеметрия сборщиков на OpenTelemetry: трасса на страницу, метрики `parser.*`, логи `logging`; сервисы `parser-<площадка>`, запуск через `opentelemetry-instrument`; самописная телеметрия (`track.py`, `state_snapshot`) удалена | `tests/core/test_telemetry.py`, `tests/fiverr/test_collect.py` |
-| [ADR-0015](0015-src-layout-and-pytest.md) | Accepted | Пакет в `src/fl_curiosity/`, `pyproject.toml` с extras и скриптом `fl-curiosity`; `run.py` — тонкий запуск; тесты pytest в `tests/`, guards — `tests/guards.py`; CI: Black, Ruff, pytest | `tests/core/test_layout.py`, `tests/core/test_check_guards.py`, `.github/workflows/ci.yml` |
+| [ADR-0001](0001-request-gateway-only-network.md) | Accepted | The request gateway is the only network layer | `tests/guards.py`, `tests/core/test_gateway.py` |
+| [ADR-0002](0002-immutable-raw-and-pure-parsing.md) | Accepted | Fetch → pure parse → transactional save | `tests/core/test_platforms.py`, `tests/fiverr/test_collect.py` |
+| [ADR-0003](0003-explicit-failure-and-captcha-policy.md) | Partly superseded | Failures are never empty successes | `tests/fiverr/test_collect.py`, `tests/upwork/test_fetch.py` |
+| [ADR-0004](0004-unified-tests-and-offline-ci.md) | Accepted, runner superseded by 0015 | All tests in `tests/`, offline CI | `tests/guards.py`, `.github/workflows/ci.yml` |
+| [ADR-0005](0005-platform-code-layout.md) | Superseded by 0006 | One code layout for every site | `tests/fiverr/test_layout.py` |
+| [ADR-0006](0006-layout-for-editing.md) | Accepted | One module per page kind, a registry, real samples; raw pages not kept | `tests/core/test_entity_contract.py`, `tests/fiverr/test_layout.py` |
+| [ADR-0007](0007-retry-unknown-captcha-outcomes.md) | Superseded by 0008, 0009 | Unknown CAPTCHA outcomes are ordinary errors | `tests/fiverr/test_collect.py` |
+| [ADR-0008](0008-one-retry-rule.md) | Accepted | One retry rule: 1 min … 1 day, then given up; 404/410 final | `tests/fiverr/test_collect.py` |
+| [ADR-0009](0009-captcha-belongs-to-the-gateway.md) | Accepted | CAPTCHA belongs to the gateway | `tests/core/test_gateway.py` |
+| [ADR-0010](0010-site-adapters.md) | Accepted | Three layers: gateway, site adapter, parser | `tests/guards.py`, `tests/core/test_gateway.py` |
+| [ADR-0011](0011-one-results-layout.md) | Accepted | One result layout and one collector for every site | `tests/fiverr/test_database.py`, `tests/upwork/test_database.py` |
+| [ADR-0012](0012-relational-results.md) | Accepted | Typed tables for every entity, no JSON | `tests/fiverr/test_database.py`, `tests/core/test_entity_map.py` |
+| [ADR-0013](0013-freelancehunt-on-the-shared-collector.md) | Accepted | Freelancehunt on the shared collector | `tests/freelancehunt/test_collect.py` |
+| [ADR-0014](0014-opentelemetry.md) | Accepted | Telemetry on OpenTelemetry | `tests/core/test_telemetry.py` |
+| [ADR-0015](0015-src-layout-and-pytest.md) | Accepted | `src/` layout, installable package, pytest, Ruff, mypy | `tests/core/test_layout.py`, `.github/workflows/ci.yml` |
 
-## Правила ведения
+## Rules
 
-1. **Неизменяемость принятых решений:** принятый ADR не переписывается задним числом. Если решение меняется, создаётся новый файл `NNNN-short-title.md` со статусом `Supersedes ADR-XXXX`, а в старом статус меняется на `Superseded by ADR-YYYY`.
-2. **Новый ADR начинается с шаблона:** скопировать [0000-template.md](0000-template.md) и добавить строку в таблицу выше.
-3. **Обязательная проверяемость:** каждый ADR должен содержать секцию `## Verification` со ссылками в backticks на реальные тесты или guard-правила. `tests/core/test_check_guards.py` и GitHub Actions автоматически проверяют, что все ADR проиндексированы здесь и все указанные в `Verification` файлы существуют.
+1. A new record starts from [0000-template.md](0000-template.md) and gets a row above.
+2. Every record has a `## Verification` section naming real tests or guards in backticks;
+   `tests/core/test_check_guards.py` fails when a record is not indexed or names a missing file.

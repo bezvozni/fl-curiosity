@@ -1,28 +1,30 @@
-# ADR-0002: Неизменяемые сырые ответы, чистый разбор и разделение хранилищ
+# ADR-0002: Pure parsing and transactional saving
 
-- **Status:** Accepted
+- **Status:** Accepted; keeping every raw response was replaced by incident files (see the 2026-12-05 update of [ADR-0006](0006-layout-for-editing.md))
 - **Date:** 2026-12-02
 
 ## Context
 
-Парсинг бирж подвержен частым изменениям вёрстки и JSON-схем. Если смешивать сетевой запрос, разбор и запись в БД, любая ошибка парсера теряет полученные байты ответа и требует повторного платного/рискованного обхода. Кроме того, у общей очереди и детальных каталогов площадок разные требования к дедупликации и транзакциям.
+Marketplace layouts and JSON schemas change often. When fetching, parsing and writing are mixed,
+a parser error loses the response and needs another fetch, and a half-written page corrupts the
+database.
 
 ## Decision
 
-1. Сбор строго разделён на четыре стадии: **получение HTTP-ответа → неизменяемый raw → чистый `parse(body, url, kind) -> Page` → транзакционное сохранение**.
-2. Чистые функции разбора (`<площадка>/parser.py`) не открывают сеть, браузер или БД; повторный разбор (`replay`) полностью офлайн.
-3. Сохраняются исходные байты ответа, нативные поля, нулевые значения, позиции, ID, происхождение и признаки неполноты; JSON декодируется без исполнения JavaScript.
-4. Общий `Store` (`marketplaces.sqlite` в корне заработка) и детальные схемы площадок (`fiverr`, `freelancehunt`, `upwork`) не сливаются в одну БД и сохраняют независимые транзакции и acquisition ID.
+1. Collection has separate stages: fetch a response → pure parse → save in one transaction.
+2. Parsing functions open no network, browser or database, so a saved page re-parses offline.
+3. Native fields, zero values, positions, ids, provenance and signs of incompleteness are kept;
+   embedded JSON is decoded without running JavaScript.
 
 ## Consequences
 
-- **Плюсы:** любой реальный ответ можно безопасно переразбирать офлайн и добавлять в регрессионные фикстуры; сбой до commit не оставляет частично сохранённую страницу.
-- **Компромиссы:** больше объём локального `data/` за счёт хранения сырых ответов и отдельных БД площадок.
+- **Pros:** any real page can be re-parsed offline and become a regression sample; a failure
+  before commit leaves nothing half saved.
+- **Trade-offs:** parsers must be written as pure functions of the page.
 
 ## Verification
 
-- `tests/fiverr/test_collect.py` (до ADR-0013: tests/core/test_core.py) — атомарность транзакций, rollback при ошибке, отсутствие дублей при повторе, офлайн `replay`.
-- `tests/core/test_platforms.py` — чистый разбор реальных сохранённых фикстур Fiverr и Upwork без сети.
-- `tests/core/test_legacy_fields.py` — сохранение нулей, `None`, совпадение ID и нативных полей.
-- `tests/fiverr/test_database.py` — Fiverr: версии сущностей не теряют прежние наблюдения; новая версия только при изменении (общее устройство баз `storage/records.py`, issue #123).
-- `tests/upwork/test_database.py` — Upwork: заказы по id сайта, версии только при изменении (прежний сборщик Upwork с очередью Store удалён 07.12.2026, ADR-0011).
+- `tests/fiverr/test_collect.py` — transactions are atomic, a failure rolls back, a repeat makes no duplicate.
+- `tests/core/test_platforms.py` — real saved pages parse without the network.
+- `tests/core/test_legacy_fields.py` — zeros, `None`, ids and native fields survive parsing.
+- `tests/fiverr/test_database.py`, `tests/upwork/test_database.py` — a new version only when the content changed.

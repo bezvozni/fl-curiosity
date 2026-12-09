@@ -3,7 +3,7 @@
 The original files on content.freelancehunt.com go to the media workers (downloads/
 freelancehunt beside the databases); previews and thumbnails are not taken. A YouTube video is
 noted with its URL and not downloaded: that needs a gateway proxy for yt-dlp, which the
-gateway does not offer yet (docs/gateway-requests.md, request 3).
+gateway does not offer (docs/gateway-contract.md).
 """
 
 import json
