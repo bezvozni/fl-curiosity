@@ -304,7 +304,9 @@ def _detail_model(payload, url=None):
 
 
 def _card_entry(gig, page, position, source_path):
-    text = lambda v: isinstance(v, str) and bool(v.strip())
+    def text(value):
+        return isinstance(value, str) and bool(value.strip())
+
     if not isinstance(gig, dict):
         raise PageError("invalid_field:" + source_path)
     gid = gig.get("gig_id", gig.get("gigId"))

@@ -369,7 +369,6 @@ def parse(body, url):
     meta = jobs[0].data.get("search_page", {}) if jobs else {}
     cards = [card_entry(record) for record in jobs]
     total = (meta.get("paging") or {}).get("total")
-    per_page = meta.get("per_page")
     splits = []
     if meta and (
         (not next_url and capped_listing(meta)) or (number == 1 and total and total > RESULT_LIMIT)

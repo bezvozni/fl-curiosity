@@ -1,4 +1,4 @@
-"""Native launcher: one package, run from any directory."""
+"""The launcher: one package under src/, run.py works from any directory."""
 
 import importlib.util
 from pathlib import Path
@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from fl_curiosity.tests.paths import REPO_ROOT, STATE_TESTS
+from tests.paths import PACKAGE_ROOT, REPO_ROOT, STATE_TESTS
 
 ROOT = REPO_ROOT
 
@@ -23,7 +23,7 @@ class LayoutTests(unittest.TestCase):
     def test_single_package_has_no_old_import_or_filesystem_entry(self):
         import fl_curiosity
 
-        self.assertEqual(ROOT, Path(fl_curiosity.__file__).resolve().parent)
+        self.assertEqual(PACKAGE_ROOT, Path(fl_curiosity.__file__).resolve().parent)
         self.assertIsNone(importlib.util.find_spec("parsing"))
         self.assertFalse((ROOT.parent / "parsing").exists())
         self.assertFalse((ROOT.parent / "parsing.py").exists())

@@ -17,7 +17,7 @@ def environment(**values):
     return mock.patch.dict(os.environ, clean, clear=True)
 
 
-def test_version(name="probe"):
+def as_test_version(name="probe"):
     return environment(FL_CURIOSITY_ROLE="test", FL_CURIOSITY_INSTANCE=name)
 
 
@@ -46,7 +46,7 @@ class InstanceTest(unittest.TestCase):
         with environment():
             instance.bind(self.root, main, argv=["collect"])
         self.assertEqual("main", json.loads((main / "instance.json").read_text())["role"])
-        with test_version():
+        with as_test_version():
             with self.assertRaisesRegex(instance.InstanceError, "main version"):
                 instance.bind(self.root, main)
             old = self.root / "old"
@@ -54,7 +54,7 @@ class InstanceTest(unittest.TestCase):
             with self.assertRaisesRegex(instance.InstanceError, "unmarked data"):
                 instance.bind(self.root, old)
             instance.bind(self.root, self.root / "probe")
-        with test_version("other"):
+        with as_test_version("other"):
             with self.assertRaisesRegex(instance.InstanceError, "probe"):
                 instance.bind(self.root, self.root / "probe")
         with environment():
@@ -65,7 +65,7 @@ class InstanceTest(unittest.TestCase):
         earnings = self.root / "earnings"
         earnings.mkdir()
         (earnings / "freelancehunt-v2.sqlite").write_bytes(b"")
-        with test_version():
+        with as_test_version():
             with self.assertRaisesRegex(instance.InstanceError, "unmarked data"):
                 instance.bind(self.root, self.root / "probe", earnings)
             instance.bind(self.root, self.root / "probe", self.root / "probe-results")
@@ -81,7 +81,7 @@ class InstanceTest(unittest.TestCase):
         with environment():
             instance.bind(self.root, self.root / "main")
             save.prepare(self.root / "main/freelancehunt.sqlite")
-        with test_version():
+        with as_test_version():
             with self.assertRaisesRegex(instance.InstanceError, "main version"):
                 save.prepare(self.root / "main/freelancehunt.sqlite")
             instance.bind(self.root, self.root / "probe")
@@ -89,7 +89,7 @@ class InstanceTest(unittest.TestCase):
 
     def test_launch_is_recorded_and_children_inherit_it(self):
         data = self.root / "probe"
-        with test_version():
+        with as_test_version():
             first = instance.bind(self.root, data, argv=["collect", "freelancehunt"])
             child = instance.bind(self.root, data, argv=["child"])
             self.assertEqual(f"test/probe/{first['launch_id']}", instance.tag())

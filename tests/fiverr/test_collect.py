@@ -16,7 +16,7 @@ from fl_curiosity.results import queue_take, transaction
 from fl_curiosity.fiverr.kinds import directory
 from fl_curiosity.fiverr.urls import seller_reviews_url
 from fl_curiosity.results import IN_WORK, RETRY_PAUSES
-from fl_curiosity.tests.paths import REPO_ROOT
+from tests.paths import REPO_ROOT
 from fl_curiosity.gateway import GatewayBusy, HTTPFailure, Response
 
 AT = "2026-12-01T10:00:00Z"  # a review's created_at

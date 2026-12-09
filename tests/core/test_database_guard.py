@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from fl_curiosity.tests.database_guard import DatabaseGuard
+from tests.database_guard import DatabaseGuard
 
 
 class DatabaseGuardTest(unittest.TestCase):

@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from fl_curiosity.gateway import HTTPFailure
 from fl_curiosity.model import ParseError
-from fl_curiosity.tests.fake import response
+from tests.fake import response
 from fl_curiosity.upwork import fetch, parser
 from fl_curiosity.upwork.kinds.head import SOURCE
 from fl_curiosity.upwork.kinds import job

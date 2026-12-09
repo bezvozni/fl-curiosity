@@ -14,7 +14,7 @@ from fl_curiosity.fiverr.parsing.portfolio import (
     portfolio_summary,
 )
 from fl_curiosity.fiverr.parsing.page import _decode, _references
-from fl_curiosity.tests.paths import FIVERR_FIXTURES
+from tests.paths import FIVERR_FIXTURES
 
 CDN = "https://fiverr-res.cloudinary.com/image/upload/project.png"
 API = "https://www.fiverr.com/portfolio/api/sellers/editor/portfolio"

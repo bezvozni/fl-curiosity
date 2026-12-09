@@ -8,10 +8,10 @@ kinds/ is registered and its KIND.kind matches its file name.
 import ast
 import unittest
 
-from fl_curiosity.tests.paths import REPO_ROOT
+from tests.paths import PACKAGE_ROOT, REPO_ROOT
 
 PACKAGE = "fl_curiosity.fiverr"
-ROOT = REPO_ROOT / "fiverr"
+ROOT = PACKAGE_ROOT / "fiverr"
 NETWORK = ("fl_curiosity.transport", "fl_curiosity.network", "fl_curiosity.gateway")
 
 # Layer -> package prefixes it must never import.

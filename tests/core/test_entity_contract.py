@@ -23,7 +23,7 @@ import unittest
 
 from fl_curiosity import kind as contract
 from fl_curiosity import results, samples
-from fl_curiosity.tests.paths import REPO_ROOT
+from tests.paths import PACKAGE_ROOT
 
 PLATFORMS = ("fiverr", "upwork", "freelancehunt")
 
@@ -37,13 +37,13 @@ MISSING_SAMPLES = {
 
 
 def kind_files(platform):
-    folder = REPO_ROOT / platform / "kinds"
+    folder = PACKAGE_ROOT / platform / "kinds"
     return {path.stem for path in folder.glob("*.py") if path.name != "__init__.py"}
 
 
 def defines_kind(platform, name):
     """True when kinds/<name>.py assigns KIND at module level."""
-    tree = ast.parse((REPO_ROOT / platform / "kinds" / f"{name}.py").read_text("utf-8"))
+    tree = ast.parse((PACKAGE_ROOT / platform / "kinds" / f"{name}.py").read_text("utf-8"))
     return any(
         isinstance(node, ast.Assign)
         and any(isinstance(target, ast.Name) and target.id == "KIND" for target in node.targets)

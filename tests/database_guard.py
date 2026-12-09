@@ -2,8 +2,6 @@
 
 from pathlib import Path
 import sys
-import tempfile
-import unittest
 from urllib.parse import unquote
 
 
@@ -39,22 +37,3 @@ class DatabaseGuard:
                 self.check(arguments[0])
 
         sys.addaudithook(hook)
-
-
-def runner(temporary, data_tmp, **options):
-    guard = DatabaseGuard([temporary, data_tmp, tempfile.gettempdir()])
-    guard.install()
-
-    class Result(unittest.TextTestResult):
-        started = 0
-
-        def startTest(self, test):
-            Result.started += 1
-            guard.current = (Result.started, test.id())
-            super().startTest(test)
-
-        def stopTest(self, test):
-            super().stopTest(test)
-            guard.current = None
-
-    return unittest.TextTestRunner(resultclass=Result, **options)

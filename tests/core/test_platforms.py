@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from fl_curiosity import fiverr, upwork
 from fl_curiosity.model import ParseError
-from fl_curiosity.tests.paths import CORE_FIXTURES
+from tests.paths import CORE_FIXTURES
 
 FIXTURES = CORE_FIXTURES
 

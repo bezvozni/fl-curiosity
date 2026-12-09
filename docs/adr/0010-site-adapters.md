@@ -13,7 +13,7 @@
 
 1. **Шлюз** (`bezvozni/request-gateway`, его ведёт отдельный чат, мы его не правим): сеть, маршруты, сессии, cookies, защита, CAPTCHA, паузы и остывание. В коде к нему ходит только `gateway.py`: `fetch(url) -> Response` через `GET /v1/fetch`, `ready()` через `/v1/health`. `GatewayBusy` — шлюз занят или недоступен (попытка не тратится), `HTTPFailure` — ответ сайта не 2xx или окончательный отказ.
 2. **Адаптер сайта** — `<площадка>/fetch.py`: хосты, API, заголовки запроса (Range, Accept, XHR), докачка медиа, смысл особых ответов сайта (приватный заказ Upwork). Наружу — `get(url) -> Response`; у Fiverr ещё `media(url)`, у Freelancehunt — `reviews`, `file`, `youtube`.
-3. **Парсеры, сборщики, очереди и базы** сети не знают: получают `get` адаптера (в тестах — подменный), разбирают и пишут. Guard `network_outside_gateway` в `check.py` запрещает сетевые библиотеки вне `gateway.py` (yt-dlp — только в адаптере, он идёт через прокси шлюза) и `gateway.fetch*` вне адаптеров.
+3. **Парсеры, сборщики, очереди и базы** сети не знают: получают `get` адаптера (в тестах — подменный), разбирают и пишут. Guard `network_outside_gateway` в `tests/guards.py` запрещает сетевые библиотеки вне `gateway.py` (yt-dlp — только в адаптере, он идёт через прокси шлюза) и `gateway.fetch*` вне адаптеров.
 4. Чего шлюз пока не умеет, закрывает **заглушка** в `gateway.py`, помеченная `STUB` и номером требования в [docs/gateway-requests.md](../gateway-requests.md): `fetch_with_headers` (заголовки и чужие хосты через сессию шлюза), `session_proxy` (прокси для yt-dlp), `Pace` (минимальный промежуток между запросами площадки). Когда шлюз научится, заглушка удаляется, адаптер переходит на `fetch`.
 5. Удалены без совместимости: `transport.py`, `network.py`, оба `polite.py`, `freelancehunt/internals/async_pool.py`, `youtube.py`, браузерные обёртки FH (`legacy/browser*.py`, `runs_main.py`, `backfill_profiles.py`, `profiles.py`), `upwork/upwork.py`, `upwork/http.py`, Node-скрипты Upwork, опции `--provider`, `--per-ip`, `--pause`, `--workers` общего CLI, `--browser-fixtures` проверки.
 
@@ -30,7 +30,7 @@
 
 ## Verification
 
-- `check.py` — guard `network_outside_gateway`: сеть только в `gateway.py`, `gateway.fetch*` только в `<площадка>/fetch.py`.
+- `tests/guards.py` — guard `network_outside_gateway`: сеть только в `gateway.py`, `gateway.fetch*` только в `<площадка>/fetch.py`.
 - `tests/core/test_check_guards.py` — guard на синтетических нарушениях.
 - `tests/core/test_gateway.py` — `fetch`, три исхода (`page`, `unavailable` с `retry_after`, `failed` 400/502), `replaced`.
 - `tests/upwork/test_fetch.py` — адаптер Upwork: приватный заказ, переход за пределы сайта, публичные причины.

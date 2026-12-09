@@ -9,7 +9,7 @@ import unittest
 from fl_curiosity import collector, integrity, report, results
 from fl_curiosity.integrity import Check, Rule
 from fl_curiosity.results import Seen, transaction
-from fl_curiosity.tests.upwork.test_database import JOB, SEARCH, FakeUpwork, job_body, search_body
+from tests.upwork.test_database import JOB, SEARCH, FakeUpwork, job_body, search_body
 from fl_curiosity.upwork import collect
 from fl_curiosity.upwork.db import rules as upwork_rules
 from fl_curiosity.upwork.db.core import prepare as prepare_upwork

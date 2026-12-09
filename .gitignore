@@ -33,3 +33,8 @@ tmp*/
 *.zip
 *.tar.gz
 *.xpi
+
+# Build metadata of an editable install.
+*.egg-info/
+build/
+dist/
