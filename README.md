@@ -128,6 +128,23 @@ fl-curiosity --module collector.stop upwork          # kill a collector's proces
 A test instance keeps its data apart from the main one
 ([docs/main-and-test-versions.md](docs/main-and-test-versions.md)).
 
+### Media mode
+
+What the collectors do with media files is one setting, switched by hand
+([ADR-0018](docs/adr/0018-media-mode-and-offload.md)). Set it in the start script that runs
+the collectors (outside the repository), then restart the collectors task:
+
+| `FL_CURIOSITY_MEDIA` | What happens |
+|---|---|
+| `off` | No file is downloaded. Media tasks wait in the queue and are downloaded when the mode changes. |
+| `local` (default) | Files stay in `downloads/<site>/`. |
+| `cloud` | Files are downloaded to `downloads/<site>/`, and every hour the ones older than 15 minutes move to `FL_CURIOSITY_OFFLOAD/<site>` with rclone; the table `offloaded` says where each one went. |
+
+`cloud` also needs `FL_CURIOSITY_OFFLOAD` (an rclone destination, e.g.
+`gdrive:earnings/fl-curiosity/downloads`) and `RCLONE_CONFIG` (rclone's configuration file,
+outside the repository); `FL_CURIOSITY_RCLONE` names `rclone.exe` when it is not on `PATH`.
+A failed upload is retried an hour later and never stops collection.
+
 ### Deploying
 
 Production runs only commits from `main`, from a run copy detached at that commit

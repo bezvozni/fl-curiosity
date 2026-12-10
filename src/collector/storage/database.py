@@ -28,6 +28,14 @@ CREATE TABLE IF NOT EXISTS files (
     downloaded_at TEXT NOT NULL      -- ISO 8601 UTC
 ) WITHOUT ROWID;
 
+-- A downloaded file moved to cloud storage (collector.offload, ADR-0018); its files row stays.
+CREATE TABLE IF NOT EXISTS offloaded (
+    path TEXT PRIMARY KEY,           -- files.path: the file name in the platform's files folder
+    remote TEXT NOT NULL,            -- the rclone folder it is in now, e.g. gdrive:.../fiverr
+    bytes INTEGER NOT NULL,
+    offloaded_at TEXT NOT NULL       -- ISO 8601 UTC
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS queue (
     url TEXT PRIMARY KEY,            -- a page to collect
     kind TEXT NOT NULL,              -- the page kind (kinds/<kind>.py)
