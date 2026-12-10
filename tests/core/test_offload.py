@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 from collector import offload, storage
 from collector.site import MEDIA, Site
@@ -219,6 +220,52 @@ class OffloadTests(unittest.TestCase):
             self.database, self.files, "r:x", places=gallery, now=NOW, run=fake_rclone(self.remote)
         )
         self.assertTrue((self.remote / "earlier/path.jpg").is_file())
+
+    def test_one_content_under_two_extensions_is_placed_once(self):
+        self.file(A + ".jpg", 5, 3600, "https://s/gig/one.jpg")
+        self.file(A + ".bin", 5, 3600)
+        result = offload.offload(
+            self.database, self.files, "r:x", places=gallery, now=NOW, run=fake_rclone(self.remote)
+        )
+        self.assertEqual(result["moved"], 1)
+        self.assertEqual([p for p in self.files.iterdir() if p.is_file()], [])
+        with reading(self.database) as db:
+            self.assertEqual(db.execute("SELECT location FROM file_place").fetchall(), [("cloud",)])
+
+    def test_files_uploaded_before_a_stop_are_marked_cloud_next_run(self):
+        self.file(A + ".jpg", 5, 3600, "https://s/gig/one.jpg")
+
+        def killed(command, **_):  # rclone uploads the file, then the collector is killed
+            fake_rclone(self.remote)(command)
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            offload.offload(self.database, self.files, "r:x", places=gallery, now=NOW, run=killed)
+        self.assertEqual([location for _, location, _ in self.locations()], ["outbox"])
+        offload.offload(self.database, self.files, "r:x", now=NOW, run=fake_rclone(self.remote))
+        self.assertEqual([location for _, location, _ in self.locations()], ["cloud"])
+
+    def test_a_file_that_cannot_be_renamed_does_not_hold_back_the_rest(self):
+        self.file(A + ".jpg", 5, 3600, "https://s/a.jpg")
+        self.file(B + ".jpg", 3, 3600, "https://s/b.jpg")
+        real = os.replace
+
+        def replace(source, target):
+            if Path(source).name.startswith(A):
+                raise PermissionError("in use")
+            return real(source, target)
+
+        with mock.patch("collector.offload.os.replace", replace):
+            with self.assertRaisesRegex(offload.OffloadError, "1 files not renamed"):
+                offload.offload(
+                    self.database, self.files, "r:x", now=NOW, run=fake_rclone(self.remote)
+                )
+        self.assertTrue((self.remote / f"_unlinked/{B}.jpg").is_file())
+        again = offload.offload(
+            self.database, self.files, "r:x", now=NOW, run=fake_rclone(self.remote)
+        )
+        self.assertEqual(again["moved"], 1)
+        self.assertEqual({location for _, location, _ in self.locations()}, {"cloud"})
 
 
 class PathTests(unittest.TestCase):

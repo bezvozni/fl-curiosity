@@ -72,6 +72,8 @@ what happens to media by hand, without an agent.
 - `tests/core/test_offload.py` — the modes and their refusals; only complete old files move;
   files are placed by the site's layout, `_unlinked` otherwise, one copy per content; the
   backlog goes in batches; a failed upload is noted, retried, and is a trouble, not a stop; a
-  path is never over the limit; `off` starts no media worker.
+  path is never over the limit; one content under two extensions is placed once; files
+  uploaded before a stop are marked `cloud` next run; a file that cannot be renamed does not
+  hold back the rest; `off` starts no media worker.
 - `tests/fiverr/test_places.py`, `tests/freelancehunt/test_places.py` — the layout of each
   site and `file_location` for every URL.

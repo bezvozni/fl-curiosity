@@ -198,6 +198,7 @@ def place(db, found, places, limit):
         taken.add(path)
         plan[name] = path
         rows.append((sha256, "outbox", path, None, found[name], at))
+        known[sha256] = path  # the same content under another extension goes to this path
     db.executemany(
         "INSERT INTO file_place(sha256,location,path,remote,bytes,placed_at) VALUES(?,?,?,?,?,?)",
         rows,
@@ -260,16 +261,22 @@ def offload(
     more = len(found) > batch
     found = dict(list(found.items())[:batch])
     limit = MAX_PATH - len(remote.rstrip("/").rsplit("/", 1)[-1]) - 1
-    if found:
-        with transaction(database) as db:
-            plan = place(db, found, places, limit)
-        for name, path in plan.items():
-            target = outbox / path
+    stuck = []
+    with transaction(database) as db:
+        uploaded(db, folder, outbox, remote)
+        plan = place(db, found, places, limit) if found else {}
+    for name, path in plan.items():
+        target = outbox / path
+        try:
             target.parent.mkdir(parents=True, exist_ok=True)
             os.replace(folder / name, target)
+        except OSError as error:  # one file that cannot move does not hold back the rest
+            stuck.append(f"{name}: {error}")
     pending = waiting(outbox)
-    result = {"placed": len(found), "moved": 0, "bytes": 0, "more": more}
+    result = {"placed": len(found) - len(stuck), "moved": 0, "bytes": 0, "more": more}
     if not pending:
+        if stuck:
+            raise OffloadError(f"{len(stuck)} files not renamed, e.g. {stuck[0]}")
         return result
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as listing:
         listing.write("\n".join(pending) + "\n")
@@ -291,4 +298,23 @@ def offload(
     if done.returncode:
         tail = (done.stderr or done.stdout or "").strip()[-500:]
         raise OffloadError(f"rclone exited {done.returncode} after {result['moved']} files: {tail}")
+    if stuck:
+        raise OffloadError(f"{len(stuck)} files not renamed, e.g. {stuck[0]}")
     return result
+
+
+def uploaded(db, folder, outbox, remote):
+    """Mark cloud the outbox rows whose file left the outbox without being noted (the collector
+    was stopped while rclone ran: rclone move removes a file only after it is uploaded). A row
+    whose file is still in folder (written, not yet renamed) stays outbox."""
+    gone = []
+    for sha256, path in db.execute("SELECT sha256, path FROM file_place WHERE location='outbox'"):
+        if (outbox / path).exists() or any(folder.glob(sha256 + ".*")):
+            continue
+        gone.append(path)
+    if gone:
+        at = utc().isoformat()
+        db.executemany(
+            "UPDATE file_place SET location='cloud', remote=?, placed_at=? WHERE path=?",
+            [(remote, at, path) for path in gone],
+        )
