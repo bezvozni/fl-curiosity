@@ -156,16 +156,21 @@ class Collector:
             self.stopping.wait(INTEGRITY_SECONDS)
 
     def move_files(self):
-        """Cloud mode: every OFFLOAD_SECONDS move old downloaded files to the remote."""
+        """Cloud mode: place old downloaded files by the site's layout and move them to the
+        remote, batch after batch while old files are left (the first run moves the backlog),
+        then every OFFLOAD_SECONDS."""
         while not self.stopping.is_set():
+            more = False
             try:
                 moved = offload.offload(
                     self.database,
                     self.files,
                     self.media.remote,
+                    places=self.site.places,
                     rclone=self.media.rclone,
                     now=time.time(),
                 )
+                more = moved["more"]
                 if moved["moved"]:
                     log.info(
                         "%s moved %d files (%d bytes) to %s",
@@ -178,7 +183,7 @@ class Collector:
                 self.count("troubles")
                 log.warning("%s offload failed: %s", self.site.name, error)
                 trouble(self.directory, "offload", error)
-            self.stopping.wait(offload.OFFLOAD_SECONDS)
+            self.stopping.wait(0 if more else offload.OFFLOAD_SECONDS)
 
     def summary(self):
         with self.lock:
