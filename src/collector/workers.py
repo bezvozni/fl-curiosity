@@ -27,7 +27,7 @@ import threading
 import time
 import traceback
 
-from . import telemetry
+from . import offload, telemetry
 from .artifacts import write_json
 from .gateway import GatewayBusy, HTTPFailure, is_binary, pause_left
 from .storage import GONE_STATUSES, connect, given_up, integrity
@@ -63,7 +63,10 @@ class Collector:
         self.directory = Path(directory)
         self.files = Path(files) if files is not None else self.directory / "files"
         self.workers = workers
-        self.media_workers = media_workers if site.media is not None else 0
+        # FL_CURIOSITY_MEDIA (collector.offload): off keeps media tasks waiting in the queue.
+        self.media = offload.settings(site.name)
+        downloads = site.media is not None and self.media.mode != "off"
+        self.media_workers = media_workers if downloads else 0
         self.seed_urls = site.seed_urls()
         self.stopping = threading.Event()
         self.lock = threading.Lock()
@@ -81,10 +84,11 @@ class Collector:
         """Work until stopped (or, for tests and probes, until idle or max_requests)."""
         start(self.site, self.database)
         log.info(
-            "%s collector started: %d page workers, %d media workers, database %s",
+            "%s collector started: %d page workers, %d media workers, media %s, database %s",
             self.site.name,
             self.workers,
             self.media_workers,
+            self.media.mode,
             self.database,
         )
         self.budget = max_requests
@@ -98,6 +102,8 @@ class Collector:
         ]
         if self.site.integrity is not None and not until_idle:
             threads.append(threading.Thread(target=self.check_data, name="integrity"))
+        if self.media.mode == "cloud" and self.site.media is not None and not until_idle:
+            threads.append(threading.Thread(target=self.move_files, name="offload"))
         for thread in threads:
             thread.daemon = True
             thread.start()
@@ -148,6 +154,36 @@ class Collector:
                 log.warning("%s data check failed: %s", self.site.name, error)
                 trouble(self.directory, "integrity", error)
             self.stopping.wait(INTEGRITY_SECONDS)
+
+    def move_files(self):
+        """Cloud mode: place old downloaded files by the site's layout and move them to the
+        remote, batch after batch while old files are left (the first run moves the backlog),
+        then every OFFLOAD_SECONDS."""
+        while not self.stopping.is_set():
+            more = False
+            try:
+                moved = offload.offload(
+                    self.database,
+                    self.files,
+                    self.media.remote,
+                    places=self.site.places,
+                    rclone=self.media.rclone,
+                    now=time.time(),
+                )
+                more = moved["more"]
+                if moved["moved"]:
+                    log.info(
+                        "%s moved %d files (%d bytes) to %s",
+                        self.site.name,
+                        moved["moved"],
+                        moved["bytes"],
+                        self.media.remote,
+                    )
+            except Exception as error:  # a failed upload never stops collection
+                self.count("troubles")
+                log.warning("%s offload failed: %s", self.site.name, error)
+                trouble(self.directory, "offload", error)
+            self.stopping.wait(0 if more else offload.OFFLOAD_SECONDS)
 
     def summary(self):
         with self.lock:

@@ -353,3 +353,6 @@ CREATE INDEX IF NOT EXISTS bid_version_freelancer ON bid_version(freelancer_logi
 CREATE INDEX IF NOT EXISTS review_version_employer ON review_version(employer_login);
 CREATE INDEX IF NOT EXISTS review_version_freelancer ON review_version(freelancer_login);
 CREATE INDEX IF NOT EXISTS work_version_freelancer ON work_version(freelancer_login);
+-- Media by URL: files.url and file_location.url join here (collector.offload, db/places.py).
+CREATE INDEX IF NOT EXISTS work_media_url ON work_media(url);
+CREATE INDEX IF NOT EXISTS project_attachment_url ON project_attachment(url);

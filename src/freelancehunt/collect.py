@@ -17,7 +17,7 @@ from collector import platform_cli as collector_cli
 from collector.site import DAY, NEVER, Site
 from collector.paths import FREELANCEHUNT_DATA, FREELANCEHUNT_DB, FREELANCEHUNT_FILES
 from . import fetch, kinds
-from .db import rules
+from .db import places, rules
 from .db.core import prepare
 from .kinds import work
 from .urls import FEED, canonical
@@ -75,6 +75,7 @@ def site(page=fetch.get, media=fetch.media):
         queue_url=queue_url,
         media_wanted=media_wanted,
         media=media,
+        places=places.places,
     )
 
 
