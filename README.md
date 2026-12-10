@@ -1,7 +1,7 @@
 # fl-curiosity
 
 [![CI](https://github.com/bezvozni/fl-curiosity/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bezvozni/fl-curiosity/actions/workflows/ci.yml)
-[![ADRs](https://img.shields.io/badge/ADRs-17-blue)](docs/adr/README.md)
+[![ADRs](https://img.shields.io/badge/ADRs-18-blue)](docs/adr/README.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
