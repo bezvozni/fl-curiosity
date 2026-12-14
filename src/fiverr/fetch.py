@@ -10,13 +10,15 @@ from urllib.parse import urlsplit
 
 from collector.files import download
 from collector.gateway import HTTPFailure, Response, fetch
-from .urls import DOMAINS, NO_PORTFOLIO, portfolio_index
+from collector.model import ParseError
+from .urls import DOMAINS, NO_PORTFOLIO, gig_url, portfolio_index
 
 MEDIA_HOSTS = ("fiverr-res.cloudinary.com",)
 
 
 def get(url):
-    """One Fiverr page or API answer; HTTPFailure for an error status or a foreign redirect."""
+    """One Fiverr page or API answer; HTTPFailure for an error status, a foreign redirect or a
+    gig that is gone."""
     try:
         response = fetch(url)
     except HTTPFailure as error:
@@ -29,7 +31,20 @@ def get(url):
         raise HTTPFailure(
             "Redirect outside Fiverr", body=response.body, status_code=302, url=response.url
         )
+    # Fiverr sends a removed or paused gig to its category page with 200 (13 gigs on 14.12.2026,
+    # issue #23): the gig is gone, as with 410. Its category page is not kept as the incident's
+    # body: the redirect target explains it.
+    if is_gig(url) and urlsplit(response.url).path.startswith("/categories/"):
+        raise HTTPFailure("Gig redirected to its category", status_code=410, url=response.url)
     return response
+
+
+def is_gig(url):
+    try:
+        gig_url(url)
+    except ParseError:
+        return False
+    return True
 
 
 def ranged(url, headers):
