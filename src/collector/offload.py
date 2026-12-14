@@ -87,8 +87,16 @@ OUTCOMES = {0: "done", DURATION_EXCEEDED: "cut"}  # parser.offload.outcome; any 
 # 4 transfers, and --tpslimit stays under Google's own per-user limit with an own client_id.
 RCLONE_PACING = ("--transfers", "4", "--checkers", "4", "--tpslimit", "10")
 
-RCLONE_LOG = ("--log-level", "NOTICE", "--stats", "1m", "--stats-log-level", "NOTICE")
-RCLONE_LOG += ("--stats-one-line",)
+# Errors and a one-line stats line every minute, both at NOTICE, to the collector log.
+RCLONE_LOG = (
+    "--log-level",
+    "NOTICE",
+    "--stats",
+    "1m",
+    "--stats-one-line",
+    "--stats-log-level",
+    "NOTICE",
+)
 
 # Names Windows refuses for a file or folder, whatever the extension.
 RESERVED = {"con", "prn", "aux", "nul"} | {f"{p}{n}" for p in ("com", "lpt") for n in range(10)}
