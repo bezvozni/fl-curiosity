@@ -1,7 +1,7 @@
 # fl-curiosity
 
 [![CI](https://github.com/bezvozni/fl-curiosity/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/bezvozni/fl-curiosity/actions/workflows/ci.yml)
-[![ADRs](https://img.shields.io/badge/ADRs-17-blue)](docs/adr/README.md)
+[![ADRs](https://img.shields.io/badge/ADRs-18-blue)](docs/adr/README.md)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
@@ -127,6 +127,57 @@ fl-curiosity --module collector.stop upwork          # kill a collector's proces
 
 A test instance keeps its data apart from the main one
 ([docs/main-and-test-versions.md](docs/main-and-test-versions.md)).
+
+### Media mode
+
+What the collectors do with media files is one setting, switched by hand
+([ADR-0018](docs/adr/0018-media-mode-and-offload.md)). Set it in the start script that runs
+the collectors (outside the repository), then restart the collectors:
+
+| `FL_CURIOSITY_MEDIA` | What happens |
+|---|---|
+| `off` | No file is downloaded. Media tasks wait in the queue and are downloaded when the mode changes. |
+| `local` (default) | Files stay in `downloads/<site>/` as `<sha256>.<ext>`. |
+| `cloud` | Files are downloaded to `downloads/<site>/`; every hour the ones older than 15 minutes are given readable paths and move to `FL_CURIOSITY_OFFLOAD/<site>` with rclone. The first run moves everything downloaded before, in batches. |
+
+`cloud` also needs `FL_CURIOSITY_OFFLOAD` (an rclone destination, e.g.
+`gdrive:earnings/fl-curiosity/downloads`) and `RCLONE_CONFIG` (rclone's configuration file,
+outside the repository); `FL_CURIOSITY_RCLONE` names `rclone.exe` when it is not on `PATH`.
+A failed upload is retried an hour later and never stops collection.
+
+In the cloud the files are laid out like the site, one copy of each file:
+
+```
+fiverr/<seller>/gigs/<gig-slug>-<gig_id>/NN-<name>-<sha8>.<ext>
+fiverr/<seller>/portfolio/<project-title>-<project_id>/NN-<name>-<sha8>.<ext>
+fiverr/<seller>/profile/NN-<name>-<sha8>.<ext>
+freelancehunt/<login>/works/<work-title>-<work_id>/NN-<name>-<sha8>.<ext>
+freelancehunt/projects/<project-title>-<project_id>/NN-<name>-<sha8>.<ext>
+<site>/_unlinked/<sha256>.<ext>          a file no entity names
+```
+
+Paths are at most 240 characters. Before upload a file is renamed to
+`downloads/<site>/outbox/<path>`. The database says where every file is: `file_place` (one row
+per file: `local`, `outbox` or `cloud`, its path and remote) and the view `file_location`, which
+gives every downloaded URL its file. Join it with the URL column of `gig_media`,
+`portfolio_item`, `seller_version`, `work_media` or `project_attachment`:
+
+```sql
+SELECT m.position, l.location, l.path
+FROM gig_media AS m JOIN file_location AS l ON l.url = m.url
+WHERE m.version_id = (SELECT current_version_id FROM gig WHERE gig_id = 123);
+```
+
+#### Switching the mode
+
+The mode belongs to the machine, not to the code: keep it as one line in the start script in
+the private folder beside the run copy (`<repo>.private`), for example
+`$media = 'cloud'   # off | local | cloud`, which the script passes as `FL_CURIOSITY_MEDIA`.
+To switch, change that word, stop the Fiverr and Freelancehunt collectors
+(`fl-curiosity --module collector.stop fiverr`, the same with `freelancehunt`) and run the
+start script again; the collector log says `media <mode>` at start. For `cloud`, first check the
+remote with `rclone lsd <remote>:` (`rclone config`, Google Drive scope `drive.file`; the owner
+signs in to Google).
 
 ### Deploying
 

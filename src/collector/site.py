@@ -47,6 +47,9 @@ class Site:
     follow: Callable = follow_leads  # follow(kind, data, created) -> Follow
     media_wanted: Callable = no_media  # media_wanted(kind_name, data) -> file URLs
     media: Callable | None = None  # media(url) -> (bytes, content type)
+    # places(db) -> Place rows for the URLs in the TEMP table placing(url): where each
+    # downloaded file goes in cloud storage (collector.offload); None: all go to _unlinked/.
+    places: Callable | None = None
     # instead(kind_name, url) -> URLs queued, in the same transaction, when a page is given up
     # (not gone), so what the page would have led to is not lost with it.
     instead: Callable | None = None

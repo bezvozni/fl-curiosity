@@ -16,6 +16,9 @@ TEMPORARY.mkdir(parents=True, exist_ok=True)
 tempfile.tempdir = str(TEMPORARY)
 os.environ["TMPDIR"] = str(TEMPORARY)
 os.environ["FL_CURIOSITY_RESULTS_DIR"] = str(TEMPORARY / "results")
+# The owner's media mode (collector.offload) never reaches a test collector.
+for name in ("FL_CURIOSITY_MEDIA", "FL_CURIOSITY_OFFLOAD", "FL_CURIOSITY_RCLONE"):
+    os.environ.pop(name, None)
 
 from collector.paths import TMP_DIR  # noqa: E402
 from tests.database_guard import DatabaseGuard  # noqa: E402

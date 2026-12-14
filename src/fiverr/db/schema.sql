@@ -390,3 +390,8 @@ CREATE TABLE IF NOT EXISTS listing_page_gig (
 );
 
 CREATE INDEX IF NOT EXISTS listing_page_gig_gig ON listing_page_gig(gig_id);
+
+-- Media by URL: files.url and file_location.url join here (collector.offload, db/places.py).
+CREATE INDEX IF NOT EXISTS gig_media_url ON gig_media(url);
+CREATE INDEX IF NOT EXISTS portfolio_item_media_url ON portfolio_item(media_url);
+CREATE INDEX IF NOT EXISTS portfolio_item_preview_url ON portfolio_item(preview_url);

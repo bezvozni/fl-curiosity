@@ -28,6 +28,38 @@ CREATE TABLE IF NOT EXISTS files (
     downloaded_at TEXT NOT NULL      -- ISO 8601 UTC
 ) WITHOUT ROWID;
 
+CREATE INDEX IF NOT EXISTS files_sha256 ON files(sha256);
+
+-- Where a downloaded file is (collector.offload, ADR-0018). One row per content: the same file
+-- under several URLs is kept once. No row: the file is local, files.path in the files folder.
+CREATE TABLE IF NOT EXISTS file_place (
+    sha256 TEXT PRIMARY KEY,         -- files.sha256
+    location TEXT NOT NULL CHECK(location IN ('local','outbox','cloud')),
+                                     -- outbox: renamed for upload; cloud: uploaded
+    path TEXT NOT NULL,              -- outbox and cloud: the placed path, the same in both,
+                                     -- e.g. 'alice/gigs/logo-design-123/01-cover-0a1b2c3d.jpg'
+    remote TEXT,                     -- cloud: the rclone folder of the site, e.g. gdrive:.../fiverr
+    bytes INTEGER NOT NULL,
+    placed_at TEXT NOT NULL          -- ISO 8601 UTC of the last change of location
+) WITHOUT ROWID;
+
+CREATE UNIQUE INDEX IF NOT EXISTS file_place_path ON file_place(path);
+
+-- Every downloaded URL and where its file is now. path: local and outbox, relative to the
+-- platform's files folder (downloads/<platform>); cloud, a full rclone path.
+CREATE VIEW IF NOT EXISTS file_location AS
+SELECT
+    f.url,
+    f.sha256,
+    COALESCE(p.location, 'local') AS location,
+    CASE p.location
+        WHEN 'cloud' THEN p.remote || '/' || p.path
+        WHEN 'outbox' THEN 'outbox/' || p.path
+        ELSE f.path
+    END AS path
+FROM files AS f
+LEFT JOIN file_place AS p ON p.sha256 = f.sha256;
+
 CREATE TABLE IF NOT EXISTS queue (
     url TEXT PRIMARY KEY,            -- a page to collect
     kind TEXT NOT NULL,              -- the page kind (kinds/<kind>.py)
