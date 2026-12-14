@@ -225,7 +225,7 @@ class OffloadTests(unittest.TestCase):
         with self.assertLogs("fl_curiosity", "INFO") as logs:
             offload.offload(self.database, self.files, "r:x/test", now=NOW, run=run)
         command = move.calls[0]
-        for option in ("--transfers", "--checkers", "--tpslimit"):
+        for option in ("--transfers", "--checkers", "--tpslimit", "--no-update-dir-modtime"):
             self.assertIn(option, command)
         self.assertEqual(command[command.index("--log-level") + 1], "NOTICE")
         self.assertEqual(command[command.index("--stats") + 1], "1m")

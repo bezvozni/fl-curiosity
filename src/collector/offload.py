@@ -81,11 +81,22 @@ DURATION_EXCEEDED = 10  # rclone's exit code when --max-duration stopped it: not
 
 OUTCOMES = {0: "done", DURATION_EXCEEDED: "cut"}  # parser.offload.outcome; any other: failed
 
-# Measured on 20 outbox files (issue #22): with the client_id rclone shares with all its users
-# Google answers many requests 403 rateLimitExceeded; 4 transfers took 5 m 54 s (86 such answers),
-# 16 transfers and checkers 13 m 57 s (242). More parallelism only adds refusals, so rclone keeps
-# 4 transfers, and --tpslimit stays under Google's own per-user limit with an own client_id.
-RCLONE_PACING = ("--transfers", "4", "--checkers", "4", "--tpslimit", "10")
+# Measured on the owner's PC (issue #22). With the client_id rclone shares with all its users
+# Google refused many requests (403 rateLimitExceeded): 20 files took 5 m 54 s with 4 transfers
+# and 13 m 57 s with 16. With an own client_id there are no refusals; one file costs about 7.6 API
+# calls of about 1 s each on this link (lookups and creation of its 3 folder levels, the upload,
+# and a PATCH per folder for its modification time, skipped with --no-update-dir-modtime), and the
+# upload link carries about 1 MB/s in all. 8 transfers per site hide the latency of the calls;
+# more only share the same link.
+RCLONE_PACING = (
+    "--transfers",
+    "8",
+    "--checkers",
+    "8",
+    "--tpslimit",
+    "10",
+    "--no-update-dir-modtime",
+)
 
 # Errors and a one-line stats line every minute, both at NOTICE, to the collector log.
 RCLONE_LOG = (

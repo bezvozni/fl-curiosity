@@ -181,7 +181,8 @@ signs in to Google).
 
 Give the Google Drive remote its own OAuth client (rclone's guide "Making your own client_id"):
 with the client_id rclone shares with all its users Google refuses many requests
-(`403 rateLimitExceeded`), and 20 files took 6 minutes (issue #22). The collector log shows
+(`403 rateLimitExceeded`), and 20 files took 6 minutes (issue #22). With its own client the
+limit is the machine's upload link (about 1 MB/s on the owner's PC). The collector log shows
 each batch and an rclone stats line every minute (`<site> rclone: ...`); Grafana shows
 `parser.files.offloaded` and `parser.files.outbox`.
 
