@@ -22,24 +22,36 @@ repeat after a crash:
 2. the file is renamed to ``<files>/outbox/<path>``,
 3. ``rclone move`` uploads the outbox; each file gone from it becomes location ``cloud``.
 
+rclone runs with fixed pacing (RCLONE_PACING) and a time limit: it starts no new upload after
+RCLONE_MINUTES (``--max-duration``, exit code 10, the next batch continues) and is killed
+RCLONE_KILL_MINUTES after that. Its NOTICE lines (errors and a stats line every minute) go to
+the collector log, so a slow upload is visible while it runs (issue #22).
+
 A file is placed once, by its content: the same file under several URLs is stored once, and
 ``file_location`` gives every URL its file. A file no entity names goes to ``_unlinked/``.
 The ``files`` row stays, so a moved file is never downloaded again. Uploading the owner's own
 files is not access to a collected site, so it does not go through the request gateway.
 """
 
+from collections import deque
 from dataclasses import dataclass
 import json
+import logging
 import os
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import tempfile
+import threading
+import time
 import unicodedata
 from urllib.parse import unquote, urlsplit
 
+from . import telemetry
 from .storage import transaction
 from .storage.clock import utc
+
+log = logging.getLogger("fl_curiosity")
 
 MODES = ("off", "local", "cloud")
 
@@ -60,6 +72,23 @@ MAX_PATH = 240  # characters of '<site>/<path>' in the cloud
 SLUG_LIMIT = 50  # characters of a title in an entity folder name
 
 NAME_LIMIT = 60  # characters of the original file name in a placed name
+
+RCLONE_MINUTES = 50  # rclone starts no new upload after this (--max-duration, soft cutoff)
+
+RCLONE_KILL_MINUTES = 10  # then it is killed if it still runs
+
+DURATION_EXCEEDED = 10  # rclone's exit code when --max-duration stopped it: not a failure
+
+OUTCOMES = {0: "done", DURATION_EXCEEDED: "cut"}  # parser.offload.outcome; any other: failed
+
+# Measured on 20 outbox files (issue #22): with the client_id rclone shares with all its users
+# Google answers many requests 403 rateLimitExceeded; 4 transfers took 5 m 54 s (86 such answers),
+# 16 transfers and checkers 13 m 57 s (242). More parallelism only adds refusals, so rclone keeps
+# 4 transfers, and --tpslimit stays under Google's own per-user limit with an own client_id.
+RCLONE_PACING = ("--transfers", "4", "--checkers", "4", "--tpslimit", "10")
+
+RCLONE_LOG = ("--log-level", "NOTICE", "--stats", "1m", "--stats-log-level", "NOTICE")
+RCLONE_LOG += ("--stats-one-line",)
 
 # Names Windows refuses for a file or folder, whatever the extension.
 RESERVED = {"con", "prn", "aux", "nul"} | {f"{p}{n}" for p in ("com", "lpt") for n in range(10)}
@@ -250,11 +279,16 @@ def offload(
     now,
     min_age=MIN_AGE_SECONDS,
     batch=BATCH_FILES,
-    run=subprocess.run,
+    minutes=RCLONE_MINUTES,
+    site=None,
+    run=None,
 ):
     """Place up to batch old files of folder and upload the outbox to remote with rclone.
     Returns {"placed", "moved", "bytes", "more"}; more: old files are still left in folder.
-    OffloadError when rclone failed (what it moved is noted)."""
+    OffloadError when rclone failed (what it moved is noted); rclone stopped by its time limit is
+    not a failure, the rest goes in the next batch (more)."""
+    run = run or run_rclone
+    site = site or remote.rstrip("/").rsplit("/", 1)[-1]
     folder = Path(folder)
     outbox = folder / OUTBOX
     found = candidates(folder, now, min_age)
@@ -274,16 +308,31 @@ def offload(
             stuck.append(f"{name}: {error}")
     pending = waiting(outbox)
     result = {"placed": len(found) - len(stuck), "moved": 0, "bytes": 0, "more": more}
+    telemetry.outbox(site, len(pending))
     if not pending:
         if stuck:
             raise OffloadError(f"{len(stuck)} files not renamed, e.g. {stuck[0]}")
         return result
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as listing:
         listing.write("\n".join(pending) + "\n")
+    log.info(
+        "%s offload: %d files placed, uploading %d (%d bytes) to %s",
+        site,
+        result["placed"],
+        len(pending),
+        sum(pending.values()),
+        remote,
+    )
+    started = time.monotonic()
     try:
         command = [rclone, "move", str(outbox), remote, "--files-from", listing.name]
-        command += ["--no-traverse", "--delete-empty-src-dirs", "--log-level", "ERROR"]
-        done = run(command, capture_output=True, text=True)
+        command += ["--no-traverse", "--delete-empty-src-dirs", *RCLONE_LOG, *RCLONE_PACING]
+        command += ["--max-duration", f"{minutes}m", "--cutoff-mode", "soft"]
+        done = run(
+            command,
+            timeout=(minutes + RCLONE_KILL_MINUTES) * 60,
+            echo=lambda line: log.info("%s rclone: %s", site, line),
+        )
     finally:
         os.unlink(listing.name)
     moved = {path: size for path, size in pending.items() if not (outbox / path).exists()}
@@ -295,12 +344,65 @@ def offload(
                 [(remote, at, path) for path in moved],
             )
     result.update(moved=len(moved), bytes=sum(moved.values()))
-    if done.returncode:
+    left = len(pending) - len(moved)
+    seconds = time.monotonic() - started
+    outcome = OUTCOMES.get(done.returncode, "failed")
+    telemetry.offloaded(site, len(moved), result["bytes"], left, seconds, outcome)
+    log.info(
+        "%s offload: %d files (%d bytes) moved in %.0f s, %d left in the outbox, rclone %s",
+        site,
+        len(moved),
+        result["bytes"],
+        seconds,
+        left,
+        outcome,
+    )
+    if done.returncode == DURATION_EXCEEDED:
+        result["more"] = True  # the time limit stopped it: the next batch goes on at once
+    elif done.returncode:
         tail = (done.stderr or done.stdout or "").strip()[-500:]
         raise OffloadError(f"rclone exited {done.returncode} after {result['moved']} files: {tail}")
     if stuck:
         raise OffloadError(f"{len(stuck)} files not renamed, e.g. {stuck[0]}")
     return result
+
+
+def run_rclone(command, *, timeout, echo):
+    """Run rclone; every line it writes goes to echo as it comes. Killed after timeout seconds
+    (returncode -9 then). The completed process keeps the last lines as stderr."""
+    process = subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        stdin=subprocess.DEVNULL,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    killed = threading.Event()
+
+    def kill():
+        killed.set()
+        process.kill()
+
+    timer = threading.Timer(timeout, kill)
+    timer.daemon = True
+    timer.start()
+    last: deque = deque(maxlen=20)
+    try:
+        assert process.stdout is not None
+        for line in process.stdout:
+            line = line.rstrip()
+            if line:
+                last.append(line)
+                echo(line)
+        returncode = process.wait()
+    finally:
+        timer.cancel()
+    if killed.is_set():
+        last.append(f"killed after {timeout} s")
+        returncode = -9
+    return subprocess.CompletedProcess(command, returncode, "", "\n".join(last))
 
 
 def uploaded(db, folder, outbox, remote):

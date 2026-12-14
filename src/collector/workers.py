@@ -169,6 +169,7 @@ class Collector:
                     places=self.site.places,
                     rclone=self.media.rclone,
                     now=time.time(),
+                    site=self.site.name,
                 )
                 more = moved["more"]
                 if moved["moved"]:

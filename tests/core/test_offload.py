@@ -6,12 +6,13 @@ import hashlib
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
 from unittest import mock
 
-from collector import offload, storage
+from collector import offload, storage, telemetry
 from collector.site import MEDIA, Site
 from collector.storage import reading, transaction
 from collector.workers import Collector
@@ -209,6 +210,46 @@ class OffloadTests(unittest.TestCase):
         self.assertEqual((again["placed"], again["moved"]), (0, 1))
         self.assertEqual([location for _, location, _ in self.locations()], ["cloud", "cloud"])
 
+    def test_rclone_is_paced_limited_and_logged(self):
+        """Issue #22: rclone reports progress to the collector log, has a time limit and keeps
+        the measured pacing."""
+        self.file(A + ".jpg", 5, 3600, "https://s/a.jpg")
+        seen = {}
+        move = fake_rclone(self.remote)
+
+        def run(command, *, timeout, echo):
+            seen.update(timeout=timeout)
+            echo("Transferred: 1 / 1, 100%")
+            return move(command)
+
+        with self.assertLogs("fl_curiosity", "INFO") as logs:
+            offload.offload(self.database, self.files, "r:x/test", now=NOW, run=run)
+        command = move.calls[0]
+        for option in ("--transfers", "--checkers", "--tpslimit"):
+            self.assertIn(option, command)
+        self.assertEqual(command[command.index("--log-level") + 1], "NOTICE")
+        self.assertEqual(command[command.index("--stats") + 1], "1m")
+        self.assertEqual(command[command.index("--max-duration") + 1], "50m")
+        self.assertEqual(command[command.index("--cutoff-mode") + 1], "soft")
+        self.assertEqual(seen["timeout"], 60 * 60)
+        text = "\n".join(logs.output)
+        self.assertIn("test offload: 1 files placed, uploading 1 (5 bytes) to r:x/test", text)
+        self.assertIn("test rclone: Transferred: 1 / 1, 100%", text)
+        self.assertIn("test offload: 1 files (5 bytes) moved", text)
+        self.assertEqual(telemetry.OUTBOX["test"], 0)
+
+    def test_the_time_limit_is_not_a_failure_and_the_next_batch_goes_on(self):
+        self.file(A + ".jpg", 5, 3600, "https://s/a.jpg")
+        self.file(B + ".jpg", 3, 3600, "https://s/b.jpg")
+        run = fake_rclone(self.remote, fail_after=1, returncode=offload.DURATION_EXCEEDED)
+        cut = offload.offload(self.database, self.files, "r:x/cut", now=NOW, run=run)
+        self.assertEqual((cut["moved"], cut["more"]), (1, True))
+        self.assertEqual(telemetry.OUTBOX["cut"], 1)
+        again = offload.offload(
+            self.database, self.files, "r:x/cut", now=NOW, run=fake_rclone(self.remote)
+        )
+        self.assertEqual((again["moved"], again["more"]), (1, False))
+
     def test_a_crash_before_the_rename_keeps_the_placed_path(self):
         self.file(A + ".jpg", 5, 3600, "https://s/gig/one.jpg")
         with transaction(self.database) as db:
@@ -343,3 +384,23 @@ class CollectorModeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RunRcloneTests(unittest.TestCase):
+    """The real runner, with a local program in place of rclone (no network)."""
+
+    def test_every_line_reaches_echo_as_it_comes(self):
+        lines = []
+        code = "print('first'); print(''); print('second'); raise SystemExit(3)"
+        done = offload.run_rclone([sys.executable, "-c", code], timeout=60, echo=lines.append)
+        self.assertEqual(lines, ["first", "second"])
+        self.assertEqual(done.returncode, 3)
+        self.assertEqual(done.stderr, "first\nsecond")
+
+    def test_a_hung_run_is_killed(self):
+        code = "import time; print('started', flush=True); time.sleep(60)"
+        lines = []
+        done = offload.run_rclone([sys.executable, "-c", code], timeout=1, echo=lines.append)
+        self.assertEqual(done.returncode, -9)
+        self.assertEqual(lines, ["started"])
+        self.assertIn("killed after 1 s", done.stderr)
