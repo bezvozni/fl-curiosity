@@ -46,6 +46,8 @@ version sets `deployment.environment.name=test`.
 | `telemetry.py:queue_sizes` | the queue, read by a background thread every 15 s (read-only, not at export time) | observable gauge | `parser.queue.size` | `parser.platform`, `parser.task.kind`, `parser.queue.status` (`pending` not collected yet, `done` collected and waiting for its refresh, `failed`, `gone`) |
 | `telemetry.py:queue_ready` | pages a worker may take right now | observable gauge | `parser.queue.ready` | `parser.platform`, `parser.task.kind` |
 | `telemetry.py:waiting` | worker waits | counter and histogram | `parser.waits`, `parser.wait.duration` (s) | `parser.platform`, `parser.wait.reason` |
+| `telemetry.py:offloaded` | cloud mode: one rclone run of the offload (issue #22) | counters and histogram | `parser.files.offloaded`, `parser.files.offloaded.bytes`, `parser.offload.duration` (s) | `parser.platform`; the histogram also `parser.offload.outcome` (`done`, `cut` by its time limit, `failed`) |
+| `telemetry.py:outbox` | cloud mode: files placed and waiting for upload, at the start and end of each run; absent until the first run (unknown, not zero) | observable gauge | `parser.files.outbox` | `parser.platform` |
 | `collector/workers.py:Collector.run` | the collector started | log INFO | | site, workers, database |
 | `gateway.py:pause` | the gateway is unavailable, a shared pause starts (one line per pause) | log WARNING | | gateway code, seconds |
 | `collector/workers.py:Collector.failed` | a page is given up after its last attempt | log WARNING | | site, kind, URL, error |

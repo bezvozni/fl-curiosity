@@ -22,7 +22,10 @@ now, tried again later), failed (given up after the last attempt). retry and fai
 error.type and the span status ERROR.
 
 Metrics: parser.tasks, parser.task.duration, parser.records.saved (new versions written),
-parser.queue.size, parser.queue.ready (read every 15 s in a thread), parser.waits, parser.wait.duration (docs: MONITORING.md).
+parser.queue.size, parser.queue.ready (read every 15 s in a thread), parser.waits,
+parser.wait.duration; cloud mode: parser.files.offloaded, parser.files.offloaded.bytes,
+parser.offload.duration (one rclone run) and parser.files.outbox (files waiting for upload, as
+last seen) (docs: MONITORING.md).
 
 Logs (logger ``fl_curiosity``): only what a person reads: start, a gateway pause, a page
 given up, an error around the queue, a crash and restart.
@@ -69,6 +72,49 @@ RECORDS = meter.create_counter(
 WAITS = meter.create_counter("parser.waits", unit="{wait}", description="Waits of a worker")
 WAIT_TIME = meter.create_histogram(
     "parser.wait.duration", unit="s", description="Time a worker waited"
+)
+
+OFFLOADED = meter.create_counter(
+    "parser.files.offloaded", unit="{file}", description="Files moved to cloud storage"
+)
+OFFLOADED_BYTES = meter.create_counter(
+    "parser.files.offloaded.bytes", unit="By", description="Bytes moved to cloud storage"
+)
+OFFLOAD_TIME = meter.create_histogram(
+    "parser.offload.duration", unit="s", description="Time of one rclone run of the offload"
+)
+OUTBOX: dict = {}  # {platform: files waiting for upload when last seen}
+OUTBOX_LOCK = threading.Lock()
+
+
+def outbox(platform, files):
+    """Note how many files of platform wait in the outbox (gauge parser.files.outbox)."""
+    with OUTBOX_LOCK:
+        OUTBOX[platform] = files
+
+
+def offloaded(platform, files, size, left, seconds, outcome):
+    """One rclone run moved files (size bytes) of platform; left still wait. outcome: done, cut
+    (its time limit stopped it) or failed."""
+    labels = {"parser.platform": platform}
+    OFFLOADED.add(files, labels)
+    OFFLOADED_BYTES.add(size, labels)
+    OFFLOAD_TIME.record(seconds, {**labels, "parser.offload.outcome": outcome})
+    outbox(platform, left)
+
+
+def outbox_sizes(options):
+    with OUTBOX_LOCK:
+        sizes = dict(OUTBOX)
+    for platform, files in sizes.items():
+        yield Observation(files, {"parser.platform": platform})
+
+
+meter.create_observable_gauge(
+    "parser.files.outbox",
+    callbacks=[outbox_sizes],
+    unit="{file}",
+    description="Files waiting for upload to cloud storage, as last seen",
 )
 
 # Collectors of this process whose queue the gauges show: {collector: platform}. Their counts
