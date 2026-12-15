@@ -158,9 +158,13 @@ class Collector:
     def move_files(self):
         """Cloud mode: place old downloaded files by the site's layout and move them to the
         remote, batch after batch while old files are left (the first run moves the backlog),
-        then every OFFLOAD_SECONDS."""
+        then every OFFLOAD_SECONDS. A failed batch is tried again after minutes
+        (offload.retry_after), and a wait that spans a sleep of the machine ends when it wakes
+        (offload.rest)."""
+        failures = 0
         while not self.stopping.is_set():
             more = False
+            delay = offload.OFFLOAD_SECONDS
             try:
                 moved = offload.offload(
                     self.database,
@@ -172,6 +176,7 @@ class Collector:
                     site=self.site.name,
                 )
                 more = moved["more"]
+                failures = 0
                 if moved["moved"]:
                     log.info(
                         "%s moved %d files (%d bytes) to %s",
@@ -184,7 +189,15 @@ class Collector:
                 self.count("troubles")
                 log.warning("%s offload failed: %s", self.site.name, error)
                 trouble(self.directory, "offload", error)
-            self.stopping.wait(0 if more else offload.OFFLOAD_SECONDS)
+                failures += 1
+                delay = offload.retry_after(failures)
+            slept = offload.rest(self.stopping, 0 if more else delay)
+            if slept:
+                log.info(
+                    "%s offload: the machine slept about %d s, starting a batch now",
+                    self.site.name,
+                    slept,
+                )
 
     def summary(self):
         with self.lock:

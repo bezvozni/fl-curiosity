@@ -57,6 +57,17 @@ MODES = ("off", "local", "cloud")
 
 OFFLOAD_SECONDS = 3600
 
+# After a failed rclone run (a crash, a kill, Windows shutting it down) the next batch starts after
+# OFFLOAD_RETRY_SECONDS, doubling after each failure in a row up to OFFLOAD_SECONDS (issue #26).
+OFFLOAD_RETRY_SECONDS = 300
+
+# The wait between batches goes in steps of WAKE_STEP_SECONDS; a step that took longer than
+# WAKE_GAP_SECONDS more by the wall clock or the monotonic clock means the machine slept or
+# hibernated, and a batch starts at once (issue #26).
+WAKE_STEP_SECONDS = 60
+
+WAKE_GAP_SECONDS = 120
+
 MIN_AGE_SECONDS = 15 * 60  # a file this old is complete and its row is written
 
 PARTIAL = ".part"  # pages.save_media writes <name>.part first, then renames it
@@ -384,6 +395,36 @@ def offload(
     if stuck:
         raise OffloadError(f"{len(stuck)} files not renamed, e.g. {stuck[0]}")
     return result
+
+
+def retry_after(failures):
+    """Seconds to wait after failures failed batches in a row (at least 1)."""
+    return min(OFFLOAD_RETRY_SECONDS * 2 ** (failures - 1), OFFLOAD_SECONDS)
+
+
+def rest(
+    stopping,
+    seconds,
+    *,
+    step=WAKE_STEP_SECONDS,
+    gap=WAKE_GAP_SECONDS,
+    wall=time.time,
+    monotonic=time.monotonic,
+):
+    """Wait up to seconds, in steps of step, until stopping is set. Returns the seconds the
+    machine slept when a step lasted more than gap longer than planned by either clock (the
+    wait ends then, so the next batch starts at once); 0 after a full wait or a stop."""
+    left = seconds
+    while left > 0:
+        planned = min(step, left)
+        started = (wall(), monotonic())
+        if stopping.wait(planned):
+            return 0
+        spent = max(wall() - started[0], monotonic() - started[1])
+        if spent > planned + gap:
+            return spent - planned
+        left -= planned
+    return 0
 
 
 def run_rclone(command, *, timeout, echo):

@@ -138,7 +138,7 @@ the collectors (outside the repository), then restart the collectors:
 |---|---|
 | `off` | No file is downloaded. Media tasks wait in the queue and are downloaded when the mode changes. |
 | `local` (default) | Files stay in `downloads/<site>/` as `<sha256>.<ext>`. |
-| `cloud` | Files are downloaded to `downloads/<site>/`; every hour the ones older than 15 minutes are given readable paths and move to `FL_CURIOSITY_OFFLOAD/<site>` with rclone. The first run moves everything downloaded before, in batches. |
+| `cloud` | Files are downloaded to `downloads/<site>/`; every hour the ones older than 15 minutes are given readable paths and move to `FL_CURIOSITY_OFFLOAD/<site>` with rclone. The first run moves everything downloaded before, in batches. A failed upload is tried again after 5 minutes (doubling up to an hour), and the wait ends at once when the machine wakes from sleep. |
 
 `cloud` also needs `FL_CURIOSITY_OFFLOAD` (an rclone destination, e.g.
 `gdrive:earnings/fl-curiosity/downloads`) and `RCLONE_CONFIG` (rclone's configuration file,
