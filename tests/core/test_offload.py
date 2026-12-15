@@ -404,3 +404,107 @@ class RunRcloneTests(unittest.TestCase):
         self.assertEqual(done.returncode, -9)
         self.assertEqual(lines, ["started"])
         self.assertIn("killed after 1 s", done.stderr)
+
+
+class FakeClock:
+    """Wall and monotonic clocks a fake stop event moves; sleep adds a jump to one wait."""
+
+    def __init__(self, sleeps=None, *, stop_after=None):
+        self.wall = 1_000.0
+        self.monotonic = 5.0
+        self.sleeps = dict(sleeps or {})  # {wait number: (wall jump, monotonic jump)}
+        self.waits = []
+        self.stop_after = stop_after
+
+    def wait(self, seconds):
+        self.waits.append(seconds)
+        jump = self.sleeps.get(len(self.waits), (0, 0))
+        self.wall += seconds + jump[0]
+        self.monotonic += seconds + jump[1]
+        return self.stop_after is not None and len(self.waits) >= self.stop_after
+
+    def rest(self, seconds, **options):
+        return offload.rest(
+            self, seconds, wall=lambda: self.wall, monotonic=lambda: self.monotonic, **options
+        )
+
+
+class RestTests(unittest.TestCase):
+    """Issue #26: the wait between batches ends when the machine wakes from a sleep."""
+
+    def test_a_full_wait_goes_in_steps(self):
+        clock = FakeClock()
+        self.assertEqual(clock.rest(150, step=60), 0)
+        self.assertEqual(clock.waits, [60, 60, 30])
+
+    def test_a_sleep_seen_by_the_wall_clock_ends_the_wait(self):
+        clock = FakeClock({2: (7200, 0)})  # monotonic time that stops during sleep
+        self.assertEqual(clock.rest(3600, step=60), 7200)
+        self.assertEqual(len(clock.waits), 2)
+
+    def test_a_sleep_seen_by_the_monotonic_clock_ends_the_wait(self):
+        clock = FakeClock({1: (0, 900)})
+        self.assertEqual(clock.rest(3600, step=60), 900)
+
+    def test_a_small_delay_is_not_a_sleep(self):
+        clock = FakeClock({1: (100, 100)})
+        self.assertEqual(clock.rest(120, step=60, gap=120), 0)
+        self.assertEqual(clock.waits, [60, 60])
+
+    def test_a_stop_ends_the_wait(self):
+        clock = FakeClock(stop_after=1)
+        self.assertEqual(clock.rest(3600, step=60), 0)
+        self.assertEqual(clock.waits, [60])
+
+    def test_no_wait_waits_nothing(self):
+        clock = FakeClock()
+        self.assertEqual(clock.rest(0), 0)
+        self.assertEqual(clock.waits, [])
+
+    def test_retries_double_up_to_the_hour(self):
+        self.assertEqual(
+            [offload.retry_after(n) for n in range(1, 7)], [300, 600, 1200, 2400, 3600, 3600]
+        )
+
+
+class MoveFilesTests(unittest.TestCase):
+    """Issue #26: a failed batch is tried again within minutes; a good one resets that."""
+
+    def test_failures_retry_soon_and_a_success_waits_the_hour(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            saved = os.environ.get("FL_CURIOSITY_MEDIA")
+            os.environ["FL_CURIOSITY_MEDIA"] = "local"
+            try:
+                collector = Collector(fake_site(), root / "c.sqlite", root / "collect")
+            finally:
+                if saved is None:
+                    os.environ.pop("FL_CURIOSITY_MEDIA")
+                else:
+                    os.environ["FL_CURIOSITY_MEDIA"] = saved
+            collector.media = offload.Settings("cloud", "r:x/test", "rclone")
+            answers = [
+                offload.OffloadError("rclone exited -9"),
+                offload.OffloadError("rclone exited 1073807364"),
+                {"placed": 0, "moved": 0, "bytes": 0, "more": False},
+                offload.OffloadError("rclone exited 1"),
+            ]
+            waits = []
+
+            def batch(*_, **__):
+                answer = answers.pop(0)
+                if isinstance(answer, Exception):
+                    raise answer
+                return answer
+
+            def rest(stopping, seconds):
+                waits.append(seconds)
+                if not answers:
+                    stopping.set()
+                return 0
+
+            with mock.patch.object(offload, "offload", batch):
+                with mock.patch.object(offload, "rest", rest):
+                    collector.move_files()
+        self.assertEqual(waits, [300, 600, 3600, 300])
+        self.assertEqual(collector.totals["troubles"], 3)
