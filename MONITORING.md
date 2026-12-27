@@ -38,7 +38,7 @@ version sets `deployment.environment.name=test`.
 | `gateway.py:call` | POST to the gateway's `/v1/fetch` | automatic (urllib) | `POST` | set by the instrumentation, with a `traceparent` header |
 | `collector/pages.py:save` | parse the page with its kind | span | `parse page` | a parse error: exception and ERROR |
 | `collector/pages.py:save` | write to the database in one transaction | span | `save records` / `save file` | |
-| `collector/workers.py:Collector.step` | the gateway is unavailable, every worker waits | span | `wait gateway` | `parser.platform`, `parser.wait.reason=gateway_unavailable`, `parser.wait.seconds` |
+| `collector/workers.py:Collector.step` | the gateway said unavailable, the worker waits | span | `wait gateway` | `parser.platform`, `parser.wait.reason=gateway_unavailable`, `parser.wait.seconds` |
 | `collector/workers.py:Collector.idle` | no ready pages | span | `wait queue` | `parser.platform`, `parser.wait.reason=queue_empty`, `parser.wait.seconds` |
 | `telemetry.py:Work.end` | a page is finished | counter | `parser.tasks` | `parser.platform`, `parser.task.kind`, `parser.outcome`, `error.type` |
 | same | its time from taking to the end | histogram | `parser.task.duration` (s; buckets 0.05 … 128) | `parser.platform`, `parser.task.kind`, `parser.outcome` |

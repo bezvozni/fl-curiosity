@@ -14,8 +14,8 @@ are passed on. Every answer is one of three outcomes (gateway D-135, D-136):
 
 - page (HTTP 200): the site answered; its status is ours to judge (403, 404, 5xx are pages too);
 - unavailable (HTTP 503, or no gateway at all): GatewayBusy; wait retry_after and ask again,
-  no attempt of the URL is spent. The wait holds for the whole process (pause_left), and
-  each 503 is written to UNAVAILABLE_LOG. 429, pauses and cooldowns are the gateway's: rate_limited
+  no attempt of the URL is spent. The wait holds for the asking worker, or for the whole
+  process when the gateway is away or the site limits everybody (pause_left, ADR-0020); each 503 is written to UNAVAILABLE_LOG. 429, pauses and cooldowns are the gateway's: rate_limited
   comes here with one retry_after for every client of the site, so there are no pauses here;
 - failed: HTTP 400 is a mistake in our request (GatewayRejected), HTTP 502 is a URL to retry
   later (HTTPFailure).
@@ -187,23 +187,38 @@ def checked(status, url, body, headers, route=None, replaced=False):
     )
 
 
-# One pause for the whole process (gateway, 2026-12-07): after an unavailable answer no page
-# is asked for until its retry_after has passed, so parallel workers do not retry together.
+# Answers that hold for every request: the gateway itself is away (as when it does not answer at
+# all) or the site limits everybody. Any other unavailable answer is about one request: no new
+# session could be opened for it, or one IP rests. The gateway may still have open sessions, and
+# closes those nobody uses within 15 s, so the other workers go on (ADR-0020).
+FOR_EVERYONE = ("shutting_down", "gateway_unavailable", "rate_limited")
 PAUSE_LOCK = threading.Lock()
 paused_until = 0.0
-
-
-def pause_left():
-    """Seconds until the gateway may be asked again; 0 when there is no pause."""
-    with PAUSE_LOCK:
-        return max(0.0, paused_until - time.time())
-
-
 busy_in_row = 0
 
 
+class Own(threading.local):
+    """The pause of one worker thread after an answer about its own request."""
+
+    paused_until = 0.0
+    busy_in_row = 0
+
+
+own = Own()
+
+
+def pause_left():
+    """Seconds until this thread may ask the gateway again; 0 when there is no pause."""
+    with PAUSE_LOCK:
+        return max(0.0, paused_until - time.time(), own.paused_until - time.time())
+
+
 def pause(error):
-    """Pause every worker; without the gateway's retry_after the pause grows (BUSY_PAUSE)."""
+    """Pause every worker, or only this one (FOR_EVERYONE); without the gateway's retry_after
+    the pause grows (BUSY_PAUSE)."""
+    if error.answered and error.code not in FOR_EVERYONE:
+        pause_own(error)
+        return
     global paused_until, busy_in_row
     with PAUSE_LOCK:
         now = time.time()
@@ -213,7 +228,7 @@ def pause(error):
                 # pause grows once per outage, not once per worker in flight (issue #141).
                 error.retry_after_seconds = paused_until - now
                 return
-            error.retry_after_seconds = min(BUSY_PAUSE_MAX, BUSY_PAUSE * 2**busy_in_row)
+            error.retry_after_seconds = growing(busy_in_row)
             busy_in_row += 1
         if paused_until <= now:
             # One line per pause, not per worker that runs into it.
@@ -225,9 +240,26 @@ def pause(error):
         paused_until = max(paused_until, now + error.retry_after_seconds)
 
 
+def pause_own(error):
+    """Pause this worker thread only."""
+    if error.retry_after is None:
+        error.retry_after_seconds = growing(own.busy_in_row)
+        own.busy_in_row += 1
+    own.paused_until = time.time() + error.retry_after_seconds
+    log.warning(
+        "gateway unavailable (%s): one worker waits %d s", error.code, error.retry_after_seconds
+    )
+
+
+def growing(in_row):
+    """The pause after this many unavailable answers in a row without retry_after."""
+    return min(BUSY_PAUSE_MAX, BUSY_PAUSE * 2**in_row)
+
+
 def served():
     """A page came back: the next pause without retry_after starts short again."""
     global busy_in_row
+    own.busy_in_row = 0
     with PAUSE_LOCK:
         busy_in_row = 0
 

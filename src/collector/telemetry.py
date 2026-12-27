@@ -12,7 +12,7 @@ Traces: one per page, span ``collect page`` (url.full, parser.platform, parser.t
 parser.task.attempt, parser.outcome) with the steps ``take task``, ``fetch page`` (the
 gateway's POST comes from the urllib instrumentation, with traceparent), ``parse page`` and
 ``save records``; a file is ``fetch file`` and ``save file``. Waits are spans of their own:
-``wait gateway`` (the gateway said unavailable: every worker waits) and ``wait queue``
+``wait gateway`` (the gateway said unavailable: the worker waits) and ``wait queue``
 (nothing is ready yet).
 
 parser.outcome: done (saved, something new), unchanged (saved, nothing new: no new version),

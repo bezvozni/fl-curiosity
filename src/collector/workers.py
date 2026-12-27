@@ -244,7 +244,7 @@ class Collector:
                 return False
         left = pause_left()
         if left > 0:
-            # The gateway said unavailable: every worker waits, none retries meanwhile.
+            # The gateway said unavailable to this worker, or to all of them (gateway.pause).
             with telemetry.waiting(self.site.name, "gateway_unavailable", left):
                 self.stopping.wait(left)
             return True
@@ -316,7 +316,7 @@ class Collector:
             work.saved(save(self.site, self.database, task, body, time.time()))
         except GatewayBusy as error:
             # Nothing reached the site: the page waits the gateway's retry_after, no attempt
-            # spent; step() holds every worker until the gateway's pause is over.
+            # spent; step() holds this worker, or all, until the pause is over.
             work.gateway_busy(error)
             queue_later(self.database, task["url"], time.time() + error.retry_after_seconds)
             return False

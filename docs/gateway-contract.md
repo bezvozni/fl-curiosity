@@ -20,7 +20,7 @@ and only a site adapter `<site>/fetch.py` asks `gateway.py` for pages.
 | `outcome` | HTTP | Meaning for a collector |
 |---|---|---|
 | `page` | 200 | the site's answer, with the site's own status (206, 403, 404, 5xx are pages too); `replaced: true` means the key's session changed |
-| `unavailable` | 503, or no answer | `GatewayBusy`: nothing reached the site. The whole process waits the gateway's `retry_after` (without one: 30 s, 60 s, 120 s … at most 5 min, back to 30 s after a page), no attempt is spent. Each answer is one line in `data/gateway-unavailable.jsonl` (time, error, retry_after, site, the gateway's `http_status` and answer; no URL or body) |
+| `unavailable` | 503, or no answer | `GatewayBusy`: nothing reached the site. The worker that asked waits the gateway's `retry_after`; the whole process does when the gateway does not answer or says `shutting_down`, `gateway_unavailable` or `rate_limited` ([ADR-0020](adr/0020-one-refused-request-pauses-one-worker.md)) (without one: 30 s, 60 s, 120 s … at most 5 min, back to 30 s after a page), no attempt is spent. Each answer is one line in `data/gateway-unavailable.jsonl` (time, error, retry_after, site, the gateway's `http_status` and answer; no URL or body) |
 | `failed` | 400 | `GatewayRejected`: our request is wrong; a retry does not help |
 | `failed` | 502 | `HTTPFailure("Gateway: <code>")`: the page is retried by the one retry rule ([ADR-0008](adr/0008-one-retry-rule.md)) |
 
