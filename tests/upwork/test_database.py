@@ -264,6 +264,38 @@ class UpworkDatabaseTests(unittest.TestCase):
             fields = parse_dom_detail(dict(page, main_text=text % shown), strict_id=False)
             self.assertEqual(expected, fields["preferred_qualifications_raw"])
 
+    def test_jobs_collected_before_the_rule_get_their_second_reading(self):
+        recent = "2026-12-27T10:00:00Z"
+        late = "2027-01-05T10:00:00+00:00"
+        jobs = {
+            "~01": (recent, "2026-12-27T12:00:00+00:00"),  # due 03.01
+            "~02": ("2026-12-20T10:00:00Z", "2026-12-27T12:00:00+00:00"),  # before COLLECT_FROM
+            "~03": (recent, late),  # had its second reading
+        }
+        never = time.time() + NEVER
+        for identity, (published, read) in jobs.items():
+            url = parser.BASE + "/jobs/" + identity
+            body = job_body(identity=identity).replace(b"2026-12-05T10:00:00Z", published.encode())
+            self.save(url, body, read, "detail")
+            with transaction(self.database) as db:
+                db.execute(
+                    "INSERT INTO queue VALUES(?,'job','done',0,?,NULL,?,?)",
+                    (url, never, read, read),
+                )
+        for _ in range(2):  # a second start changes nothing
+            collect.prepare_jobs(self.database)
+            ready = dict(self.rows("SELECT substr(url,-3), ready_at FROM queue"))
+            self.assertEqual({"~01": 1798970400.0, "~02": never, "~03": never}, ready)
+
+    def test_the_outcome_of_a_job_is_its_first_and_last_reading(self):
+        self.save(JOB, job_body(applicants=3), "2026-12-05T11:00:00+00:00", "detail")
+        self.assertEqual([], self.rows("SELECT * FROM job_outcome"))
+        self.save(JOB, job_body(applicants=40), "2026-12-12T11:00:00+00:00", "detail")
+        outcome = "SELECT first_proposals, last_proposals, last_availability FROM job_outcome"
+        self.assertEqual([(3, 40, "available")], self.rows(outcome))
+        self.save(JOB, GONE, "2026-12-13T11:00:00+00:00", "detail")
+        self.assertEqual([(3, None, "no_longer_available")], self.rows(outcome))
+
     def test_a_real_job_page_fills_columns_and_names_what_it_cannot(self):
         # A real visitor job page (sample from 07.12.2026, issue #141): client facts and
         # segments are columns and rows; there is no JSON column; fields without a column
@@ -435,10 +467,17 @@ class UpworkCollectTests(unittest.TestCase):
         self.assertEqual(collect.DAY, collect.refresh("search", {"page": 1}))
         self.assertEqual(NEVER, collect.refresh("search", {"page": 2}))
         self.assertEqual(NEVER, collect.refresh("head", {"page": 2}))
-        # A job page is read once, however young the job (issue #141).
-        just_now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 60))
-        fresh = {"availability": "available", "published_at": just_now}
-        self.assertEqual(NEVER, collect.refresh("job", fresh))
+
+    def test_a_job_page_is_read_again_once_a_week_after_publication(self):
+        # ADR-0022: how the job ended.
+        def pause(days):
+            at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * collect.DAY))
+            return collect.refresh(
+                "job", {"availability": "available", "published_at": at, "data": {}}
+            )
+
+        self.assertAlmostEqual(6 * collect.DAY, pause(1), delta=5)
+        self.assertEqual(NEVER, pause(7.01))
         self.assertEqual(NEVER, collect.refresh("job", {"availability": "private"}))
 
     def test_head_pause_follows_the_rate_of_new_jobs(self):

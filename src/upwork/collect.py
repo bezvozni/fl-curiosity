@@ -13,19 +13,21 @@ One database (upwork.sqlite, layout of storage) holds the jobs and the queue. Th
   first walk of a search goes down to COLLECT_FROM, past jobs its parent has seen (issue #148);
 - a search the site pages short of its own total queues finer searches (kinds/search.py:
   splits), and each walks its pages the same way; first pages are read again daily;
-- a job page is read once (only jobs new to the database are collected; issue
-  #141 removed the re-reads by age, which took most requests); a new page of a kind goes before
+- a job page is read when the job is new and once more a week after it was published, to learn how
+  it ended: proposals, hires, closed or not (ADR-0022, issue #48); a new page of a kind goes before
   the refreshes of that kind (storage.queue_take).
 
     python -X utf8 -B run.py --module upwork.collect --workers 8
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from statistics import median
+import time
 
 from collector import platform_cli as collector_cli
 from collector.site import DAY, NEVER, Follow, Site
 from collector.paths import UPWORK_DATA, UPWORK_DB
+from collector.storage import transaction
 from collector.storage.walk import Page
 from . import fetch, kinds
 from .db import rules
@@ -42,6 +44,8 @@ HEAD_POLL = 300
 # The first walk of a search ends at jobs published before this: the owner collects from
 # 27.12.2026 (Kyiv time) and leaves the outage before it alone (issue #28).
 COLLECT_FROM = "2026-12-26T22:00:00+00:00"
+# A job page is read for the second and last time this long after the job was published.
+READ_AGAIN = 7 * DAY
 # The newest jobs (every page of that search) first, then job pages, then the rest of the searches.
 ORDER = ("head", "job", "search")
 
@@ -66,11 +70,47 @@ def head_pause(data):
     return min(max(gap * (len(times) - 1) / 2, HEAD_MIN), HEAD_MAX)
 
 
+def job_pause(data):
+    """Seconds until a job page is read again: once, a week after publication; else never."""
+    if data["availability"] != "available":
+        return NEVER
+    job = (data["data"].get("server_detail") or {}).get("job") or {}
+    published = job.get("publishTime") or data["published_at"]
+    if not published:
+        return NEVER
+    moment = datetime.fromisoformat(published.replace("Z", "+00:00"))
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    left = moment.timestamp() + READ_AGAIN - time.time()
+    return left if left > 0 else NEVER
+
+
+# Open jobs read before their second reading was due and queued for never (the rule before
+# ADR-0022) get it. Jobs published before COLLECT_FROM are left alone.
+SECOND_READING = """
+SELECT CAST(strftime('%s', j.published_at) AS REAL) + :week AS due, q.url
+FROM job_current AS j CROSS JOIN queue AS q ON q.url = 'https://www.upwork.com/jobs/' || j.job_id
+WHERE j.availability='available' AND j.published_at >= :start
+  AND q.kind='job' AND q.status='done' AND q.ready_at > :never
+  AND CAST(strftime('%s', q.done_at) AS REAL) < due
+"""
+
+
+def prepare_jobs(database):
+    prepare(database)
+    with transaction(database) as db:
+        limits = {"week": READ_AGAIN, "start": COLLECT_FROM, "never": time.time() + NEVER / 2}
+        due = db.execute(SECOND_READING, limits).fetchall()
+        db.executemany("UPDATE queue SET ready_at=? WHERE url=?", due)
+
+
 def refresh(kind, data):
     if kind == "head":
         return head_pause(data) if data.get("page", 1) == 1 else NEVER
     if kind == "search":
         return DAY if data["page"] == 1 else NEVER
+    if kind == "job":
+        return job_pause(data)
     return NEVER
 
 
@@ -105,7 +145,7 @@ def walk(kind, data, created):
 def site(page=fetch.get):
     return Site(
         name="upwork",
-        prepare=prepare,
+        prepare=prepare_jobs,
         integrity=rules,
         kinds=kinds,
         seeds=(SOURCE,),

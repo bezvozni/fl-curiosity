@@ -22,7 +22,7 @@ empty, so client facts are the `client_*` columns of the job version at the time
 
 - `job` and `job_version`: a job page by Upwork's id (`~0…`): terms, budget in cents, level,
   category, activity (proposals, interviews, invites), client facts and requirements. A job page
-  is read once; a closed or private job is a version with `availability` `no_longer_available` (also when
+  is read twice, the second time a week after publication; a closed or private job is a version with `availability` `no_longer_available` (also when
   Upwork sends the address of a removed job to a topic page) or `private`.
 - Lists of a version: `job_skill`, `job_segment`, `job_tool`, `job_allowed_country`,
   `job_requirement` (countries, languages, time zones the client prefers), `job_deliverable`.
@@ -56,7 +56,8 @@ WHERE j.availability = 'private' ORDER BY c.published_at DESC;
   ([ADR-0021](../../docs/adr/0021-a-walk-page-joins-the-one-above.md)).
 - A search the site cuts short (or with more than 500 pages) queues partitions by category,
   subcategory and the site's filters; the first page of every search is re-read daily.
-- A job page is read once.
+- A job page is read when the job is new and once more a week after publication
+  ([ADR-0022](../../docs/adr/0022-a-second-reading-after-a-week.md)); the view `job_outcome` puts the two side by side.
 
 ```bash
 fl-curiosity collect upwork --workers 8
