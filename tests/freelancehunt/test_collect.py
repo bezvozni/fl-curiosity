@@ -16,6 +16,7 @@ from collector import workers as shared
 from collector import samples
 from collector.site import NEVER
 from freelancehunt import collect, urls
+from freelancehunt.db.core import prepare
 from freelancehunt.fields import money, unit, utc
 from freelancehunt.kinds import BY_KIND, kind_of
 from collector.gateway import HTTPFailure, Response
@@ -120,9 +121,50 @@ class FeedTest(Database):
             first = BY_KIND["feed"].save(db, data, "2026-12-07T00:00:00+00:00")
         with transaction(self.database) as db:
             again = BY_KIND["feed"].save(db, data, "2026-12-07T01:00:00+00:00")
-        self.assertEqual((26, 26), (first["new"], first["versions"]))
+        employers = self.one("SELECT count(*) FROM employer_feed")[0]
+        # A project, its feed counters, and each employer's summary.
+        self.assertEqual((52 + employers,) * 2, (first["new"], first["versions"]))
         self.assertEqual((0, 0), (again["new"], again["versions"]))
         self.assertEqual(26, self.one("SELECT count(*) FROM project_version")[0])
+
+    def test_the_feed_gives_the_bid_counter_and_the_employers_summary(self):
+        self.queue(FEED["url"])
+        self.run_site(Site(FEED))
+        row = self.one(
+            "SELECT f.bids_count,e.rating,e.average_grade,e.positive_reviews,e.negative_reviews,"
+            "e.projects_completed,e.profile_id FROM project_current p"
+            " JOIN project_feed_current f USING(project_id)"
+            " JOIN employer_feed_current e ON e.login=p.employer_login"
+            " WHERE p.project_id=1657803"
+        )
+        self.assertEqual((21, 40, None, 0, 0, 0, 2049389), row)
+        # The API grades out of 10.
+        self.assertEqual(10, self.one("SELECT max(average_grade) FROM employer_feed_current")[0])
+
+    def test_a_new_bid_adds_a_feed_version_and_leaves_the_project_as_it_is(self):
+        payload = json.loads(samples.body_of(FEED))
+        for moment, bids in (("2026-12-07T00:00:00+00:00", 21), ("2026-12-07T01:00:00+00:00", 22)):
+            payload["data"][0]["attributes"]["bid_count"] = bids
+            data = BY_KIND["feed"].parse(json.dumps(payload).encode(), FEED["url"])
+            with transaction(self.database) as db:
+                saved = BY_KIND["feed"].save(db, data, moment)
+        self.assertEqual((0, 1), (saved["new"], saved["versions"]))
+        history = self.db.execute(
+            "SELECT bids_count FROM project_feed_version WHERE project_id=1657803 ORDER BY observed_at"
+        ).fetchall()
+        self.assertEqual([(21,), (22,)], history)
+        self.assertEqual(26, self.one("SELECT count(*) FROM project_version")[0])
+
+    def test_a_database_without_the_feed_tables_gets_them_when_opened(self):
+        for table in ("project_feed", "employer_feed"):
+            self.db.execute(f"DROP VIEW {table}_current")
+            self.db.execute(f"UPDATE {table} SET current_version_id=NULL")
+            self.db.execute(f"DROP TABLE {table}_version")
+            self.db.execute(f"DROP TABLE {table}")
+        self.db.commit()
+        prepare(self.database)
+        self.assertEqual(0, self.one("SELECT count(*) FROM project_feed_current")[0])
+        self.assertEqual(0, self.one("SELECT count(*) FROM employer_feed_current")[0])
 
     def test_a_lost_feed_page_is_read_again_when_the_page_before_names_it(self):
         following = json.loads(samples.body_of(FEED))

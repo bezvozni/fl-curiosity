@@ -2,6 +2,8 @@
 
 The API gives a project's facts in their native types (budget with currency, skills, tags,
 status, employer, dates), so a project row comes from here; the project page adds the bids.
+The feed also counts the bids and sums up the employer: these change while a project is open and
+have their own histories (project_feed, employer_feed), so the project's versions stay few.
 Each page leads to the next page of the feed (links.next).
 """
 
@@ -35,6 +37,21 @@ def location(value):
     return ", ".join(name for name in names if name) or None
 
 
+def employer_summary(value):
+    """What the feed says of a project's employer; None without a login."""
+    if not value.get("login"):
+        return None
+    return {
+        "login": value["login"],
+        "profile_id": value.get("id"),
+        "rating": value.get("rating"),
+        "average_grade": value.get("average_grade"),
+        "positive_reviews": value.get("positive_reviews"),
+        "negative_reviews": value.get("negative_reviews"),
+        "projects_completed": value.get("completed_projects"),
+    }
+
+
 def project(item):
     """One API project resource -> the facts the database keeps of it."""
     attributes = item.get("attributes")
@@ -64,7 +81,9 @@ def project(item):
         "is_remote_job": flag(attributes.get("is_remote_job")),
         "is_personal": flag(attributes.get("is_personal")),
         "location": location(attributes.get("location")),
+        "bids_count": attributes.get("bid_count"),
         "employer_login": employer.get("login"),
+        "employer": employer_summary(employer),
         "freelancer_login": freelancer.get("login"),
         "published_at": utc(attributes.get("published_at")),
         "expires_at": utc(attributes.get("expired_at")),
@@ -150,6 +169,10 @@ def records(data):
             ],
         }
         items.append(Seen("project", item["project_id"], row, lists))
+        items.append(Seen("project_feed", item["project_id"], {"bids_count": item["bids_count"]}))
+        if item["employer"]:
+            summary = dict(item["employer"])
+            items.append(Seen("employer_feed", summary.pop("login"), summary))
     return items
 
 
