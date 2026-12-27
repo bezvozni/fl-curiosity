@@ -9,7 +9,7 @@ empty, so client facts are the `client_*` columns of the job version at the time
 
 | File | What it does |
 |---|---|
-| `kinds/head.py` | the newest jobs of all Upwork (`/nx/search/jobs/?sort=recency&page=1`): the search page, taken first and on a floating pause from the median gap between new jobs |
+| `kinds/head.py` | the newest jobs of all Upwork (`/nx/search/jobs/?sort=recency`): every page of that search, taken first; page 1 on a floating pause from the median gap between new jobs |
 | `kinds/search.py` | a search page: cards (HTML and server state), the next page, and partitions (`splits`) of a search the site cuts short of its own total |
 | `kinds/job.py` | a job page: JSON-LD, visible text, server details; closed and private jobs |
 | `fields.py`, `nuxt.py`, `countries.py` | money, contract terms and client facts shared by cards and jobs; the Nuxt server state without running JavaScript; country names |
@@ -35,7 +35,7 @@ FROM job_current WHERE availability = 'available' ORDER BY published_at DESC;
 
 ## Collection rules (`collect.py`)
 
-- Order: the newest jobs page, then job pages, then other searches; within a kind a page never
+- Order: the newest jobs search (all its pages), then job pages, then other searches; within a kind a page never
   collected goes before refreshes.
 - A search page queues the page of every new job. Every search is walked from its first page down
   to the publication time its last finished walk covered, known jobs or not

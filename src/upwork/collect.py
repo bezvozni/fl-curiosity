@@ -2,7 +2,7 @@
 
 One database (upwork.sqlite, layout of storage) holds the jobs and the queue. The rules
 (a job already in the database is skipped, duplicates need no guard):
-- the newest jobs page (kinds/head.py) is read first of all, again after a floating pause
+- the newest jobs (kinds/head.py, all pages of that search) are read first of all, page 1 again after a floating pause
   (head_pause: speed is not critical, every new job must be collected): half
   the time its jobs took to appear, so a read finds about half a page of new jobs; few new jobs
   make the pause longer (up to a day), many make it shorter;
@@ -40,7 +40,7 @@ HEAD_POLL = 300
 # The first walk of a search ends at jobs published before this: the owner collects from
 # 27.12.2026 (Kyiv time) and leaves the outage before it alone (issue #28).
 COLLECT_FROM = "2026-12-26T22:00:00+00:00"
-# The newest jobs first, then job pages, then the rest of the searches.
+# The newest jobs (every page of that search) first, then job pages, then the rest of the searches.
 ORDER = ("head", "job", "search")
 
 
@@ -66,7 +66,7 @@ def head_pause(data):
 
 def refresh(kind, data):
     if kind == "head":
-        return head_pause(data)
+        return head_pause(data) if data.get("page", 1) == 1 else NEVER
     if kind == "search":
         return DAY if data["page"] == 1 else NEVER
     return NEVER

@@ -11,6 +11,10 @@ from .database import reading, transaction
 # A taken page returns to the queue after this long if its worker never finished it.
 IN_WORK = 600
 
+# A page whose request never reached the site waits no longer than this: the worker that was
+# refused pauses (gateway.pause), another one may take the page.
+BUSY_PAGE = 60
+
 # One retry rule for every page (ADR-0008): a failure waits 1 min, 5 min,
 # 30 min, 2 h and 1 day; after the last pause the page is given up as 'failed'. A page the
 # site says does not exist (HTTP 404/410) is 'gone' at once: removed on the site, not a fault.
@@ -43,7 +47,8 @@ ORDER BY ready_at LIMIT 1
 QUEUE_TAKE = "UPDATE queue SET ready_at=? WHERE url=?"
 
 QUEUE_WAKE = (
-    "UPDATE queue SET ready_at=min(ready_at, ?) WHERE url=? AND status IN ('pending','done')"
+    "UPDATE queue SET ready_at=min(ready_at, ?), kind=?"
+    " WHERE url=? AND status IN ('pending','done')"
 )
 
 QUEUE_REST = (
@@ -83,9 +88,10 @@ def queue_add(db, url, kind, now):
 
 
 def queue_wake(db, url, kind, now):
-    """Queue a page, or make a queued one ready now (a failed page stays failed)."""
+    """Queue a page, or make a queued one ready now, under this kind (a failed page
+    stays failed)."""
     db.execute(QUEUE_ADD, (url, kind, now, utc(now).isoformat()))
-    db.execute(QUEUE_WAKE, (now, url))
+    db.execute(QUEUE_WAKE, (now, kind, url))
 
 
 def queue_revive(db, url, now):
@@ -124,6 +130,11 @@ def queue_take(database, now, kinds):
 
 def queue_done(db, url, refresh_at, observed_at):
     db.execute(QUEUE_DONE, (refresh_at, observed_at, url))
+
+
+def queue_rename(db, url, kind):
+    """Give a queued page the kind its URL has now (a kind took over some of another's URLs)."""
+    db.execute("UPDATE queue SET kind=? WHERE url=?", (kind, url))
 
 
 def queue_later(database, url, ready_at):
