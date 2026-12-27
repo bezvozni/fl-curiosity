@@ -25,6 +25,7 @@ is not rewritten: a changed decision is a new record that supersedes the old one
 | [ADR-0018](0018-media-mode-and-offload.md) | Accepted | Media mode `FL_CURIOSITY_MEDIA` (off, local, cloud); cloud lays files out like the site, notes each in `file_place`, moves them with rclone | `tests/core/test_offload.py`, `tests/fiverr/test_places.py`, `tests/freelancehunt/test_places.py` |
 | [ADR-0019](0019-walk-to-a-time-not-a-known-entry.md) | Accepted | A newest-first listing is walked down to a stored publication time, not to a known entry | `tests/core/test_walk.py`, `tests/upwork/test_database.py`, `tests/freelancehunt/test_collect.py` |
 | [ADR-0020](0020-one-refused-request-pauses-one-worker.md) | Accepted | An unavailable answer pauses the worker that got it; all of them only when the gateway is away or the site limits everybody | `tests/core/test_gateway.py` |
+| [ADR-0021](0021-a-walk-page-joins-the-one-above.md) | Accepted | A page of a walk that does not join the page above is read again, it never ends the walk | `tests/core/test_walk.py`, `tests/upwork/test_database.py` |
 
 ## Rules
 

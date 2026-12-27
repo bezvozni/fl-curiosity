@@ -6,13 +6,25 @@ are not, so "known" says nothing about what lies below. The table ``walk`` keeps
 the time down to which it is covered; it moves on only when a walk is over. One walk of a
 listing runs at a time; a stopped one goes on from its next page, which by then holds newer
 entries, and still ends at the same boundary.
+
+The site sometimes answers with a page of an older listing (ADR-0021). Each page must join the
+one above it; one that does not is read again later instead of moving or ending the walk.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 import logging
 
 from .clock import utc
+
+# A page that does not join the one above is read again this many times, after this pause (s);
+# then the hole is the listing's own and the walk goes on.
+REREADS = 3
+REREAD_PAUSE = 600
+# The hole between two pages that is still ordinary: this many of the page's usual gaps between
+# neighbouring entries, and never less than JOIN_MIN.
+JOIN_GAPS = 10
+JOIN_MIN = timedelta(minutes=10)
 
 log = logging.getLogger("fl_curiosity.collector")
 
@@ -46,6 +58,45 @@ def reached(page, since):
     return times[len(times) // 4] <= since
 
 
+def joins_at(page):
+    """The page below must have an entry at least this new; None when the page cannot tell.
+
+    The usual gap is taken from the newer three quarters of the page, and the few entries far
+    older than the rest (see reached) are not its end.
+    """
+    times = sorted(map(moment, page.times), reverse=True)
+    middle = len(times) - 1 - len(times) // 4
+    if middle < 1:
+        return None
+    hole = max((times[0] - times[middle]) / middle * JOIN_GAPS, JOIN_MIN)
+    end = times[middle]
+    for time in times[middle + 1 :]:
+        if end - time > hole:
+            break
+        end = time
+    return end - hole
+
+
+def joined(page, bound):
+    """Whether the page goes on where the one above it ended."""
+    return bound is None or any(moment(time) >= moment(bound) for time in page.times)
+
+
+def upgrade(db):
+    """Add the columns of ADR-0021 to a database made before it, once.
+
+    Walks finished before pages had to join may have ended at a page of an older listing, so
+    their boundaries are dropped: each listing is walked down to its start again.
+    """
+    if any(row[1] == "joins_at" for row in db.execute("PRAGMA table_info(walk)").fetchall()):
+        return
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("ALTER TABLE walk ADD COLUMN joins_at TEXT")
+    db.execute("ALTER TABLE walk ADD COLUMN rereads INTEGER NOT NULL DEFAULT 0")
+    db.execute("UPDATE walk SET covered_at=NULL, since_at=NULL, newest_at=NULL, next_url=NULL")
+    db.commit()
+
+
 def running(db, next_url):
     """Whether a walk still has its next page in the queue (not given up, not gone)."""
     if next_url is None:
@@ -57,13 +108,14 @@ def running(db, next_url):
 def step(db, page, url, now):
     """Move the listing's walk on by this read page; returns the URL to read next, or None.
 
-    Runs in the transaction that saves the page, before the queue marks it done.
+    The same URL means the page is to be read again after REREAD_PAUSE. Runs in the transaction that saves the page, before the queue marks it done.
     """
     row = db.execute(
-        "SELECT covered_at, since_at, newest_at, next_url FROM walk WHERE listing=?",
+        "SELECT covered_at, since_at, newest_at, next_url, joins_at, rereads"
+        " FROM walk WHERE listing=?",
         (page.listing,),
     ).fetchone()
-    covered, since, newest, next_url = row or (None, None, None, None)
+    covered, since, newest, next_url, bound, rereads = row or (None, None, None, None, None, 0)
     if page.first:
         if running(db, next_url):
             return None  # what came after this walk began is left to the next one
@@ -73,6 +125,17 @@ def step(db, page, url, now):
         newest = top.isoformat()
     elif url != next_url:
         return None  # not the page this walk waits for
+    elif not joined(page, bound):
+        if rereads < REREADS:
+            db.execute("UPDATE walk SET rereads=rereads+1 WHERE listing=?", (page.listing,))
+            return url
+        log.warning(
+            "page does not join the one above (nothing as new as %s) after %d more reads,"
+            " going on: %s",
+            bound,
+            REREADS,
+            url,
+        )
     over = reached(page, moment(since))
     if not over and page.next_url is None:
         over = True
@@ -83,16 +146,22 @@ def step(db, page, url, now):
                 page.listing,
             )
     following = None if over else page.next_url
+    if over and covered is not None:
+        newest = max(covered, newest, key=moment)  # page 1 of an older listing
+    bound = None if over else joins_at(page)
     db.execute(
-        "INSERT INTO walk(listing,covered_at,since_at,newest_at,next_url) VALUES(?,?,?,?,?)"
+        "INSERT INTO walk(listing,covered_at,since_at,newest_at,next_url,joins_at)"
+        " VALUES(?,?,?,?,?,?)"
         " ON CONFLICT(listing) DO UPDATE SET covered_at=excluded.covered_at,"
-        " since_at=excluded.since_at, newest_at=excluded.newest_at, next_url=excluded.next_url",
+        " since_at=excluded.since_at, newest_at=excluded.newest_at, next_url=excluded.next_url,"
+        " joins_at=excluded.joins_at, rereads=0",
         (
             page.listing,
             newest if over else covered,
             None if over else since,
             None if over else newest,
             following,
+            None if bound is None else bound.isoformat(),
         ),
     )
     return following
