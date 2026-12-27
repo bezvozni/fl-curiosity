@@ -24,7 +24,9 @@ empty, so client facts are the `client_*` columns of the job version at the time
   category, activity (proposals, interviews, invites), client facts and requirements. A job page
   is read once; a closed or private job is a version with `availability` `no_longer_available` (also when
   Upwork sends the address of a removed job to a topic page) or `private`.
-- Lists of a version: `job_skill`, `job_segment`, `job_tool`, `job_allowed_country`.
+- Lists of a version: `job_skill`, `job_segment`, `job_tool`, `job_allowed_country`,
+  `job_requirement` (countries, languages, time zones the client prefers), `job_deliverable`.
+- `job_similar`, `similar_job`: the jobs a job page shows as similar; their pages are not read for it.
 - Lookups: `category`, `skill`. `job_card`: the first card of a job in a search, written once.
 - `job_brief`, `job_brief_skill`: the description and skills a search shows, written once. For a
   private listing (about every eighth job) they are all there is: its page shows a visitor nothing.

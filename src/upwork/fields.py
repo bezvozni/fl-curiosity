@@ -150,8 +150,11 @@ def parse_dom_detail(data, *, parser_version=DOM_VERSION, strict_id=True):
         "Skills and Expertise",
         ["Preferred qualifications", "Activity on this job", "About the client"],
     )
+    # Below the terms: clients write "Preferred qualifications" in the description too.
     qualification = section_between(
-        text, "Preferred qualifications", ["Activity on this job", "About the client"]
+        text.split("\nSummary\n", 1)[1][boundary:],
+        "Preferred qualifications",
+        ["Activity on this job", "About the client"],
     )
     screening = section_between(
         contract,

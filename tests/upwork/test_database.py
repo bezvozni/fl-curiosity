@@ -189,6 +189,81 @@ class UpworkDatabaseTests(unittest.TestCase):
     def test_the_walk_of_the_newest_jobs_is_the_one_the_database_restarts(self):
         self.assertEqual(NEWEST, search_key(SOURCE)[0])
 
+    def test_a_job_page_keeps_the_jobs_it_shows_as_similar(self):
+        url, body = self.sample("job-022129879465803935872")
+        first = self.save(url, body, "2026-12-07T14:00:00+00:00")
+        self.save(url, body, "2026-12-07T15:00:00+00:00")
+        self.assertEqual([("job", "~022129879465803935872")], first["created"])
+        rows = self.rows(
+            "SELECT s.position, t.similar_job_id, t.contract_type, t.budget_cents, t.created_at"
+            " FROM job_similar s JOIN similar_job t USING(similar_job_id) ORDER BY 1"
+        )
+        self.assertEqual(4, len(rows))
+        self.assertEqual(
+            (1, "~022125608174742262992", "fixed", 10000, "2026-11-25T15:10:55+0000"), rows[0]
+        )
+        self.assertEqual(1, self.rows("SELECT count(*) FROM job_version")[0][0])
+
+    def test_a_new_block_of_the_job_page_is_named(self):
+        url, real = self.sample("job-022129879465803935872")
+        self.save(url, real, "2026-12-07T14:00:00+00:00")
+        named = "SELECT field FROM unmapped_field WHERE field LIKE 'jobDetails.%'"
+        self.assertEqual([], self.rows(named))
+        details = dict(
+            job=dict(ciphertext="~01", postedOn="2026-12-05T09:59:00Z", type=2),
+            auth=dict(isVisitor=True),
+            bidRange=dict(low=10),
+            isNewFlag=False,
+        )
+        body = (
+            job_body().split(b'<script id="__NUXT_DATA__"')[0]
+            + nuxt(dict(vuex=dict(jobDetails=details))).encode()
+        )
+        self.save(JOB, body, "2026-12-05T10:00:00+00:00", "detail")
+        self.assertEqual([("jobDetails.bidRange",)], self.rows(named))
+
+    def test_requirements_and_deliverables_are_rows(self):
+        from upwork.kinds.job import lines, requirements
+
+        rules = {
+            "countries": ["Ukraine", {"name": "Poland", "id": 7}],
+            "languages": [{"code": "de", "level": 3}],
+            "timezones": [],
+            "location": {"city": "Kyiv", "country": "Ukraine"},
+            "localDescription": "0",
+            "localFlexibilityDescription": "Two days in the office",
+            "localMarket": True,
+        }
+        self.assertEqual(
+            [
+                ("country", "Ukraine"),
+                ("country", "Poland"),
+                ("language", "code: de; level: 3"),
+                ("location", "city: Kyiv; country: Ukraine"),
+                ("location_flexibility", "Two days in the office"),
+            ],
+            [(row["kind"], row["value"]) for row in requirements(rules)],
+        )
+        self.assertEqual([], requirements({}))
+        self.assertEqual(
+            [{"position": 1, "text": "A"}, {"position": 2, "text": "B"}], lines("A\n\nB", "text")
+        )
+
+    def test_qualifications_named_in_the_description_are_not_the_block(self):
+        # 28 jobs had their skills and terms in job_qualification (issue #43).
+        from upwork.fields import parse_dom_detail
+
+        text = (
+            "Title\nSummary\nWe need help.\nPreferred qualifications\nPython\n$150.00\n"
+            "Fixed-price\nExpert\nExperience Level\nSkills and Expertise\nSQL\n%s"
+            "Activity on this job\nProposals:\n5 to 10\nAbout the client\nMember since Jul 2, 2012"
+        )
+        block = "Preferred qualifications\nJob Success Score: At least 90%\n"
+        page = {"job_id": "~01", "title": "Title", "url": JOB, "method": "hub_http_html"}
+        for shown, expected in (("", None), (block, "Job Success Score: At least 90%")):
+            fields = parse_dom_detail(dict(page, main_text=text % shown), strict_id=False)
+            self.assertEqual(expected, fields["preferred_qualifications_raw"])
+
     def test_a_real_job_page_fills_columns_and_names_what_it_cannot(self):
         # A real visitor job page (sample from 07.12.2026, issue #141): client facts and
         # segments are columns and rows; there is no JSON column; fields without a column

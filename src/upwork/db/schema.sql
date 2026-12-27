@@ -143,6 +143,46 @@ CREATE TABLE IF NOT EXISTS job_allowed_country (
     PRIMARY KEY(version_id, country)
 );
 
+CREATE TABLE IF NOT EXISTS job_requirement (
+    version_id INTEGER NOT NULL REFERENCES job_version(version_id),
+    position INTEGER NOT NULL,             -- from 1, over all kinds
+    kind TEXT NOT NULL,                    -- which preference of the client: 'country', 'region',
+                                           -- 'state', 'timezone', 'language', 'location',
+                                           -- 'location_note', 'location_flexibility'
+    value TEXT NOT NULL,                   -- as the page's data writes it
+    PRIMARY KEY(version_id, position)
+);
+
+CREATE TABLE IF NOT EXISTS job_deliverable (
+    version_id INTEGER NOT NULL REFERENCES job_version(version_id),
+    position INTEGER NOT NULL,             -- one line of job.deliverables, from 1
+    text TEXT NOT NULL,                    -- a result the client expects
+    PRIMARY KEY(version_id, position)
+);
+
+-- Jobs a job page shows under 'Explore similar jobs' (up to 4), often months old. Their own pages
+-- are not read for it; similar_job_id is in job only when a search showed that job too.
+CREATE TABLE IF NOT EXISTS similar_job (
+    similar_job_id TEXT PRIMARY KEY,       -- '~02...', as job.job_id
+    title TEXT,
+    description TEXT,
+    contract_type TEXT CHECK(contract_type IN ('fixed','hourly')),
+    budget_cents INTEGER,                  -- fixed price
+    hourly_min_cents INTEGER,
+    hourly_max_cents INTEGER,
+    experience_level TEXT,
+    duration_label TEXT,
+    workload TEXT,                         -- 'Less than 30 hrs/week' ...
+    created_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS job_similar (
+    job_id TEXT NOT NULL REFERENCES job(job_id),
+    similar_job_id TEXT NOT NULL REFERENCES similar_job(similar_job_id),
+    position INTEGER NOT NULL,             -- order on the page, from 1
+    PRIMARY KEY(job_id, similar_job_id)
+);
+
 CREATE TABLE IF NOT EXISTS job_card (
     job_id TEXT PRIMARY KEY REFERENCES job(job_id),  -- the job's first card in search results
     first_seen_at TEXT NOT NULL,
