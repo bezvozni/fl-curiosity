@@ -14,7 +14,7 @@ is not rewritten: a changed decision is a new record that supersedes the old one
 | [ADR-0007](0007-retry-unknown-captcha-outcomes.md) | Superseded by 0008, 0009 | Unknown CAPTCHA outcomes are ordinary errors | `tests/fiverr/test_collect.py` |
 | [ADR-0008](0008-one-retry-rule.md) | Accepted | One retry rule: 1 min … 1 day, then given up; 404/410 final | `tests/fiverr/test_collect.py` |
 | [ADR-0009](0009-captcha-belongs-to-the-gateway.md) | Accepted | CAPTCHA belongs to the gateway | `tests/core/test_gateway.py` |
-| [ADR-0010](0010-site-adapters.md) | Accepted | Three layers: gateway, site adapter, parser | `tests/guards.py`, `tests/core/test_gateway.py` |
+| [ADR-0010](0010-site-adapters.md) | Accepted, pause scope superseded by 0020 | Three layers: gateway, site adapter, parser | `tests/guards.py`, `tests/core/test_gateway.py` |
 | [ADR-0011](0011-one-results-layout.md) | Accepted | One result layout and one collector for every site | `tests/fiverr/test_database.py`, `tests/upwork/test_database.py` |
 | [ADR-0012](0012-relational-results.md) | Accepted | Typed tables for every entity, no JSON | `tests/fiverr/test_database.py`, `tests/core/test_entity_map.py` |
 | [ADR-0013](0013-freelancehunt-on-the-shared-collector.md) | Accepted | Freelancehunt on the shared collector | `tests/freelancehunt/test_collect.py` |
@@ -24,6 +24,7 @@ is not rewritten: a changed decision is a new record that supersedes the old one
 | [ADR-0017](0017-production-from-main.md) | Accepted | Production runs only commits from `main`, from the run copy `fl-curiosity.run/prod` | `tests/scripts/test_deploy.py`, `tests/scripts/test_deploy_hooks.py` |
 | [ADR-0018](0018-media-mode-and-offload.md) | Accepted | Media mode `FL_CURIOSITY_MEDIA` (off, local, cloud); cloud lays files out like the site, notes each in `file_place`, moves them with rclone | `tests/core/test_offload.py`, `tests/fiverr/test_places.py`, `tests/freelancehunt/test_places.py` |
 | [ADR-0019](0019-walk-to-a-time-not-a-known-entry.md) | Accepted | A newest-first listing is walked down to a stored publication time, not to a known entry | `tests/core/test_walk.py`, `tests/upwork/test_database.py`, `tests/freelancehunt/test_collect.py` |
+| [ADR-0020](0020-one-refused-request-pauses-one-worker.md) | Accepted | An unavailable answer pauses the worker that got it; all of them only when the gateway is away or the site limits everybody | `tests/core/test_gateway.py` |
 
 ## Rules
 

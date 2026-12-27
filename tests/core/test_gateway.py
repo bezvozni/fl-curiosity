@@ -1,5 +1,6 @@
 """The gateway client: /v1/fetch with headers, its three outcomes and the proxy stub."""
 
+from concurrent.futures import ThreadPoolExecutor
 import io
 import json
 from pathlib import Path
@@ -41,6 +42,7 @@ class FetchTests(unittest.TestCase):
             ("UNAVAILABLE_LOG", self.log),
             ("paused_until", 0.0),
             ("busy_in_row", 0),
+            ("own", gateway.Own()),
         ):
             patcher = patch.object(gateway, name, value)
             patcher.start()
@@ -155,6 +157,7 @@ class FetchTests(unittest.TestCase):
         for answer, code, seconds in cases:
             gateway.paused_until = 0.0
             gateway.busy_in_row = 0
+            gateway.own = gateway.Own()
             with self.subTest(code=code), self.assertRaises(GatewayBusy) as caught:
                 self.fetch(answer)
             self.assertEqual(code, caught.exception.code)
@@ -168,12 +171,12 @@ class FetchTests(unittest.TestCase):
 
         waits = []
         for _ in range(6):
-            gateway.paused_until = 0.0
+            gateway.own.paused_until = 0.0
             with self.assertRaises(GatewayBusy) as caught:
                 self.fetch(busy())
             waits.append(caught.exception.retry_after_seconds)
         self.assertEqual([30, 60, 120, 240, 300, 300], waits)
-        gateway.paused_until = 0.0
+        gateway.own.paused_until = 0.0
         self.fetch({"status": 200, "url": "https://www.upwork.com/", "text": "ok"})
         with self.assertRaises(GatewayBusy) as caught:
             self.fetch(busy())
@@ -194,13 +197,40 @@ class FetchTests(unittest.TestCase):
         self.assertEqual([30] * 8, waits)
         self.assertEqual(1, gateway.busy_in_row)
 
-    def test_unavailable_pauses_every_worker_and_is_logged_without_url(self):
+    def left_for_another_worker(self):
+        with ThreadPoolExecutor(1) as pool:
+            return pool.submit(gateway.pause_left).result()
+
+    def test_an_answer_about_one_request_pauses_only_its_worker(self):
+        # ADR-0020: the others use the sessions the gateway has open.
+        with patch.object(gateway.time, "time", return_value=1000.0):
+            for code in ("capsolver_task_rejected", "route_resting"):
+                with self.assertRaises(GatewayBusy):
+                    self.fetch(refusal(503, {"error": code, "outcome": "unavailable"}))
+                self.assertGreater(gateway.pause_left(), 0)
+                self.assertEqual(0, self.left_for_another_worker())
+                gateway.own.paused_until = 0.0
+
+    def test_a_gateway_that_is_away_or_a_limited_site_pauses_every_worker(self):
+        answers = [TimeoutError(), urllib.error.URLError(ConnectionRefusedError())]
+        answers += [
+            refusal(503, {"error": code, "outcome": "unavailable", "retry_after": 30})
+            for code in gateway.FOR_EVERYONE
+        ]
+        with patch.object(gateway.time, "time", return_value=1000.0):
+            for answer in answers:
+                gateway.paused_until, gateway.busy_in_row = 0.0, 0
+                with self.assertRaises(GatewayBusy):
+                    self.fetch(answer)
+                self.assertEqual(30, self.left_for_another_worker())
+
+    def test_an_unavailable_answer_holds_its_worker_and_is_logged_without_url(self):
         busy = {"error": "managed_lease_too_short", "outcome": "unavailable", "retry_after": 42}
         with patch.object(gateway.time, "time", return_value=1000.0):
             with self.assertRaises(GatewayBusy):
                 self.fetch(refusal(503, busy))
             self.assertEqual(42, gateway.pause_left())
-            # Another worker in the pause: nothing goes to the gateway, no attempt is spent.
+            # The worker asks again in its pause: nothing goes to the gateway, no attempt is spent.
             with self.assertRaises(GatewayBusy) as caught:
                 self.fetch(AssertionError("asked the gateway in its pause"))
             self.assertEqual(
@@ -212,7 +242,7 @@ class FetchTests(unittest.TestCase):
             with self.assertRaises(GatewayBusy):
                 self.fetch(refusal(503, {"error": "pool_busy", "outcome": "unavailable"}))
         with patch.object(gateway.time, "time", return_value=1102.0):
-            gateway.paused_until = 0.0
+            gateway.own.paused_until = 0.0
             with self.assertRaises(GatewayBusy):
                 self.fetch(TimeoutError())  # no answer: paused, but not a 503 to log
         with patch.object(gateway.time, "time", return_value=1500.0):
