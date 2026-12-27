@@ -9,7 +9,7 @@ import time
 import unittest
 
 from collector import workers
-from collector.site import DAY, NEVER
+from collector.site import NEVER
 from collector.gateway import HTTPFailure, Response
 from collector.storage import RETRY_PAUSES
 from upwork import collect, parser
@@ -312,10 +312,10 @@ class UpworkCollectTests(unittest.TestCase):
         self.assertEqual(600, collect.refresh("head", page([0, 5, 20])))
         # Many new jobs: never sooner than HEAD_MIN.
         self.assertEqual(collect.HEAD_MIN, collect.refresh("head", page([0, 0, 1])))
-        # Few new jobs: the pause grows, up to a day.
+        # Few new jobs: the pause grows, up to HEAD_MAX (also on a page of an older listing, issue #36).
         days = {"cards": [{"published_at": "2026-12-08T10:00:00Z"}]}
         days["cards"].append({"published_at": "2026-12-01T10:00:00+00:00"})
-        self.assertEqual(DAY, collect.refresh("head", days))
+        self.assertEqual(collect.HEAD_MAX, collect.refresh("head", days))
         # An old job among fresh ones (issue #162): 10 jobs a minute apart and 3 from days
         # before; the pause follows the fresh jobs, not the whole span.
         mixed = page(range(10))
