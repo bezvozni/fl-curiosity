@@ -64,6 +64,10 @@ def start(site, database):
         add(site, db, site.seeds, now)
         for url in site.seed_urls():
             queue_revive(db, url, now)
+        if site.walk is not None:
+            # The listing grew while the collector was off: its first page does not wait for a
+            # time set before (issue #46).
+            add(site, db, site.seed_urls(), now, wake=True)
         for (url,) in db.execute("SELECT next_url FROM walk WHERE next_url IS NOT NULL").fetchall():
             # The page a walk waits for, queued under the kind it had before.
             queue_rename(db, url, site.key(url)[1])
