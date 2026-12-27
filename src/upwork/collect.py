@@ -5,13 +5,13 @@ One database (upwork.sqlite, layout of storage) holds the jobs and the queue. Th
 - the newest jobs page (kinds/head.py) is read first of all, again after a floating pause
   (head_pause: speed is not critical, every new job must be collected): half
   the time its jobs took to appear, so a read finds about half a page of new jobs; few new jobs
-  make the pause longer (up to a day), many make it shorter; when its last card is new, its
-  next pages are read until a known job (follow), so no job is lost however long the pause;
-- a search page queues the job page of every job it shows for the first time; its next page
-  is queued once, so the first walk of a search reads all its pages (issue #148: a search
-  split late starts on jobs its parent has seen); a read page wakes its next page again only
-  when its last (oldest) card was new, because past a known job everything is known on a
-  newest-first list; a search split at once leaves its pages to its finer searches;
+  make the pause longer (up to a day), many make it shorter;
+- every search is walked from its first page down to the time it was covered to by the walk
+  before (storage/walk.py, ADR-0019), known jobs or not, so no job is lost however long the
+  pause or the time the computer was off, also when it stops in the middle of catching up;
+- a search page queues the job page of every job it shows for the first time; a search read
+  for the first time is walked to its end (issue #148: a search split late starts on jobs its
+  parent has seen), and one split at once leaves that first walk to its finer searches;
 - a search the site pages short of its own total queues finer searches (kinds/search.py:
   splits), and each walks its pages the same way; first pages are read again daily;
 - a job page is read once (only jobs new to the database are collected; issue
@@ -27,10 +27,12 @@ from statistics import median
 from collector import platform_cli as collector_cli
 from collector.site import DAY, NEVER, Follow, Site
 from collector.paths import UPWORK_DATA, UPWORK_DB
+from collector.storage.walk import Page
 from . import fetch, kinds
 from .db import rules
 from .db.core import prepare
 from .kinds.head import SOURCE
+from .kinds.search import PER_PAGE, RESULT_LIMIT
 
 # The floating pause of the newest jobs page: never shorter than HEAD_MIN, never longer than
 # a day; HEAD_POLL when the page names fewer than two publication times.
@@ -47,7 +49,7 @@ def head_pause(data):
     gaps about half a page is new. The gap is the median one between neighbouring publication
     times: the recency page sometimes carries a job published hours or days before the rest
     (issue #162), and the whole span would stretch the pause to hours. Missed jobs are not the
-    price of a long pause: the next pages are read while their last card is new (follow).
+    price of a long pause: the next pages are read down to the time covered before (walk).
     """
     times = []
     for card in data.get("cards", []):
@@ -72,19 +74,29 @@ def follow(kind, data, created):
     if kind.kind == "job":
         return Follow()
     new = {key for name, key in created if name == "job"}
-    jobs = [card["url"] for card in data["cards"] if card["job_id"] in new]
-    splits = list(data.get("splits", []))
-    following = Follow(add=jobs + splits)
-    following_page = data.get("next_url")
-    if following_page and not splits:
-        # The first walk of a search reads each of its pages once, known jobs or not: a
-        # search split late starts on jobs its parent has seen, and its older pages are the
-        # reason it exists (issue #148). A search split at once is covered by its splits.
-        following.add.append(following_page)
-    if following_page and data["cards"] and data["cards"][-1]["job_id"] in new:
-        # A re-read goes on only past a new last card: beyond a known job all is known.
-        following.wake.append(following_page)
-    return following
+    # A finer search given up would hide its whole category: it starts again.
+    return Follow(
+        add=[card["url"] for card in data["cards"] if card["job_id"] in new],
+        revive=list(data.get("splits", [])),
+    )
+
+
+def walk(kind, data, created):
+    """The search page as a step of its walk down to the time covered before (ADR-0019)."""
+    if kind == "job" or f"per_page={PER_PAGE}" not in data["search_url"]:
+        return None  # searches of 10 jobs a page, queued before issue #148, have a 50 twin
+    shown = data["page"] * (data["per_page"] or 0)
+    splits = bool(data.get("splits"))
+    return Page(
+        listing=data["search_url"],
+        first=data["page"] == 1,
+        times=tuple(card["published_at"] for card in data["cards"] if card["published_at"]),
+        new=any(name == "job" for name, _ in created),
+        # Upwork pages a search up to RESULT_LIMIT jobs.
+        next_url=data.get("next_url") if shown < RESULT_LIMIT else None,
+        cut=not splits and (data["total"] or 0) > shown,
+        split=splits,
+    )
 
 
 def site(page=fetch.get):
@@ -98,6 +110,7 @@ def site(page=fetch.get):
         refresh=refresh,
         page=page,
         follow=follow,
+        walk=walk,
     )
 
 

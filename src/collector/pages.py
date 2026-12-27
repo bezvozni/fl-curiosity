@@ -5,7 +5,7 @@ from pathlib import Path
 import time
 
 from . import telemetry
-from .storage import save_file, transaction, utc
+from .storage import save_file, transaction, utc, walk
 from .storage.queue import queue_add, queue_done, queue_due, queue_rest, queue_revive, queue_wake
 from .site import MEDIA, NEVER
 
@@ -39,6 +39,15 @@ def add(site, db, urls, now, *, wake=False, kind=None):
     return added
 
 
+def revive(site, db, urls, now):
+    """Queue pages, and start given-up and gone ones again; returns the new ones."""
+    for url in urls:
+        address, _ = site.key(url)
+        if address is not None:
+            queue_revive(db, address, now)
+    return add(site, db, urls, now)
+
+
 def start(site, database):
     """Prepare the database and seed it; a seed given up before is ready again (issue #148)."""
     site.prepare(database)
@@ -57,9 +66,16 @@ def save(site, database, task, body, now):
     observed_at = utc(now).isoformat()
     with telemetry.step("save records"), transaction(database) as db:
         saved = dict(kind.save(db, data, observed_at))
-        following = site.follow(kind, data, saved.pop("created", []))
+        created = saved.pop("created", [])
+        following = site.follow(kind, data, created)
         saved["queued"] = add(site, db, following.add, now)
         add(site, db, following.wake, now, wake=True)
+        saved["queued"] += revive(site, db, following.revive, now)
+        page = site.walk(kind.kind, data, created) if site.walk is not None else None
+        below = walk.step(db, page, task["url"], now) if page is not None else None
+        if below is not None:
+            revive(site, db, [below], now)
+            add(site, db, [below], now, wake=True)
         for prefix, seconds in following.rest.items():
             queue_rest(db, prefix, now + seconds)
         for prefix, seconds in following.due.items():

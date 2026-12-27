@@ -322,34 +322,111 @@ class UpworkCollectTests(unittest.TestCase):
         self.assertEqual(collect.HEAD_POLL, collect.refresh("head", page([0])))
         self.assertEqual(collect.HEAD_POLL, collect.refresh("head", {"cards": [{}, {}]}))
 
-    def test_follow_wakes_the_next_page_only_after_a_new_last_card(self):
-        kind = kind_of(SEARCH)
-        data = kind.parse(search_body(["~01", "~02"]), SEARCH)
-        data["next_url"] = page_url(2)
-        both = collect.follow(kind, data, [("job", "~01"), ("job", "~02")])
-        self.assertEqual([page_url(2)], both.wake)
-        self.assertEqual(3, len(both.add))
-        first_only = collect.follow(kind, data, [("job", "~01")])
-        self.assertEqual([], first_only.wake)
-        # The first walk still reads the next page once (queued once, not woken).
-        self.assertEqual([JOB, page_url(2)], first_only.add)
-
-    def test_a_search_split_late_walks_past_known_jobs_once(self):
-        # Issue #148: a finer search starts on jobs its parent has seen; its older pages are
-        # read on the first walk, a re-read stops at a known job.
-        kind = kind_of(SEARCH)
-        data = kind.parse(search_body(["~01", "~02"]), SEARCH)
-        data["next_url"] = page_url(2)
-        known = collect.follow(kind, data, [])
-        self.assertEqual(([page_url(2)], []), (known.add, known.wake))
-
-    def test_a_search_split_at_once_leaves_its_pages_to_the_splits(self):
+    def test_follow_queues_new_jobs_and_starts_lost_finer_searches_again(self):
         kind = kind_of(SEARCH)
         data = kind.parse(search_body(["~01", "~02"]), SEARCH)
         data["next_url"] = page_url(2)
         data["splits"] = [SEARCH + "&t=0"]
-        split = collect.follow(kind, data, [])
-        self.assertEqual([SEARCH + "&t=0"], split.add)
+        following = collect.follow(kind, data, [("job", "~01")])
+        self.assertEqual(([JOB], []), (following.add, following.wake))
+        self.assertEqual([SEARCH + "&t=0"], following.revive)
+
+    def test_a_search_page_as_a_step_of_a_walk(self):
+        data = kind_of(SEARCH).parse(search_body(["~01", "~02"]), SEARCH)
+        data["next_url"] = page_url(2)
+        page = collect.walk("head", data, [])
+        self.assertEqual((True, False, False), (page.first, page.new, page.split))
+        self.assertEqual((page_url(2), True), (page.next_url, page.cut))
+        # A finer search covers what this one does not reach.
+        self.assertFalse(collect.walk("head", dict(data, splits=[SEARCH]), []).cut)
+        # Upwork shows 5000 jobs of a search, whatever its last page links to.
+        self.assertIsNone(collect.walk("search", dict(data, page=500), []).next_url)
+        self.assertIsNone(collect.walk("job", {}, []))
+        # A search of 10 jobs a page (before issue #148) has a twin of 50, which is walked.
+        old = data["search_url"].replace("per_page=50&", "")
+        self.assertIsNone(collect.walk("head", dict(data, search_url=old), []))
+
+
+class Listing:
+    """A fake Upwork whose newest-first search grows: job N was published at minute N."""
+
+    SIZE = 10
+
+    def __init__(self):
+        self.count = 0
+        self.broken = set()
+
+    def get(self, url):
+        if "/jobs/~" in url:
+            return Response(200, url, job_body(identity=url.rsplit("/", 1)[1]), {})
+        number = int(url.rsplit("page=", 1)[1])
+        if number in self.broken:
+            raise HTTPFailure("HTTP 404", body=b"gone", status_code=404)
+        newest = self.count - (number - 1) * self.SIZE
+        shown = range(newest, max(newest - self.SIZE, 0), -1)
+        jobs = [
+            dict(
+                ciphertext=f"~0{n}",
+                title=f"Job {n}",
+                description=f"Description {n}",
+                publishedOn=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(1.79e9 + n * 60)),
+            )
+            for n in shown
+        ]
+        search = dict(
+            jobs=jobs,
+            paging=dict(total=self.count, offset=(number - 1) * self.SIZE, count=self.SIZE),
+            jobsPerPage=self.SIZE,
+            searchQueryCache=dict(sort="recency", per_page="50", page=str(number)),
+        )
+        following = page_url(number + 1).replace("&", "&amp;")
+        link = f'<a rel="next" href="{following}">Next</a>' if shown and shown[-1] > 1 else ""
+        body = "<main>" + link + "</main>" + nuxt(dict(vuex=dict(jobsSearch=search)))
+        return Response(200, url, body.encode(), {})
+
+
+class OutageTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.database = self.folder / "upwork.sqlite"
+        self.upwork = Listing()
+
+    def run_after(self, new_jobs, max_requests=None):
+        """The computer is off while new_jobs appear, then the collector runs (and is stopped
+        after max_requests)."""
+        self.upwork.count += new_jobs
+        if self.database.exists():
+            with transaction(self.database) as db:
+                db.execute("UPDATE queue SET ready_at=0 WHERE url=?", (collect.SOURCE,))
+        run = workers.Collector(
+            collect.site(page=self.upwork.get), self.database, self.folder / "state", workers=1
+        )
+        run.run(until_idle=True, max_requests=max_requests)
+
+    def missing(self):
+        with transaction(self.database) as db:
+            rows = db.execute("SELECT job_id FROM job WHERE current_version_id IS NOT NULL")
+            known = {row[0] for row in rows}
+        return [n for n in range(1, self.upwork.count + 1) if f"~0{n}" not in known]
+
+    def test_a_stop_while_catching_up_leaves_no_gap(self):
+        self.run_after(30)
+        self.assertEqual([], self.missing())
+        self.run_after(60, max_requests=22)  # off again after two pages and their jobs
+        self.assertEqual(40, len(self.missing()))
+        self.run_after(70)
+        self.run_after(0)
+        self.assertEqual([], self.missing())
+
+    def test_a_page_lost_in_an_earlier_walk_is_read_again(self):
+        self.upwork.broken = {2}
+        self.run_after(30)
+        self.assertEqual(20, len(self.missing()))
+        self.upwork.broken = set()
+        self.run_after(5)
+        self.assertEqual([], self.missing())
 
 
 if __name__ == "__main__":

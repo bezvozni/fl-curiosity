@@ -20,11 +20,14 @@ def no_media(kind, data):
 class Follow:
     """Pages a saved page leads to: add queues new URLs only; wake also makes known ones ready;
     rest maps URL prefixes not wanted now to the seconds every queued URL that starts with one
-    waits (nothing new is queued); due maps URL prefixes to the seconds by which every queued
-    URL that starts with one is ready (a page wanted again after a rest)."""
+    waits (nothing new is queued); revive queues new URLs and starts given-up and gone ones
+    again (a page still named by the site must not stay lost); due maps URL prefixes to the
+    seconds by which every queued URL that starts with one is ready (a page wanted again after a
+    rest)."""
 
     add: list = field(default_factory=list)
     wake: list = field(default_factory=list)
+    revive: list = field(default_factory=list)
     rest: dict = field(default_factory=dict)
     due: dict = field(default_factory=dict)
 
@@ -45,6 +48,9 @@ class Site:
     page: Callable  # the site adapter: page(url) -> gateway.Response
     queue_url: Callable | None = None  # queue_url(url) -> (url, kind name) or (None, None)
     follow: Callable = follow_leads  # follow(kind, data, created) -> Follow
+    # walk(kind_name, data, created) -> storage.walk.Page of a newest-first listing, or None:
+    # its next pages are read down to the time the listing was covered to (ADR-0019).
+    walk: Callable | None = None
     media_wanted: Callable = no_media  # media_wanted(kind_name, data) -> file URLs
     media: Callable | None = None  # media(url) -> (bytes, content type)
     # places(db) -> Place rows for the URLs in the TEMP table placing(url): where each
