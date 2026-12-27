@@ -3,7 +3,8 @@
 /nx/search/jobs/?...&page=N (newest first) is the fresh-jobs source (server Nuxt state plus
 visible cards). A card is kept only
 the first time its job is seen (a job already in the database is skipped);
-its job page is the job's data. A search whose paging stops short of the site's total is
+its job page is the job's data. The card's description and skills are kept too (job_brief): the
+page of a private listing shows a visitor nothing. A search whose paging stops short of the site's total is
 split by the site's own categories and filters (splits), so every job stays reachable.
 """
 
@@ -14,7 +15,7 @@ from bs4 import BeautifulSoup
 
 from collector.kind import Kind
 from collector.model import ParseError, Record
-from collector.storage import Seen, saving
+from collector.storage import Ref, Seen, saving, unmapped
 from ..fields import FIELD_VERSION, contract_terms, parse_dom_card
 from ..nuxt import state, timestamp
 from ..urls import BASE, DOMAINS, job_link
@@ -423,6 +424,75 @@ def card_row(card, search_url, page, position):
     }
 
 
+# Fields of a card's server state that a column takes or that only drive the page; any other
+# non-empty one is named in unmapped_field. A visitor's card leaves the client empty and says
+# isPaymentVerified false of everybody (07.12.2026).
+CARD_MAPPED = {
+    "uid",
+    "ciphertext",
+    "title",
+    "description",
+    "createdOn",
+    "publishedOn",
+    "type",
+    "durationLabel",
+    "engagement",
+    "amount",
+    "hourlyBudget",
+    "weeklyBudget",
+    "tierText",
+    "premium",
+    "attrs",
+    "client",
+    "relevanceEncoded",
+    "isApplied",
+}
+CLIENT_MAPPED = {"isPaymentVerified", "totalReviews", "location"}
+WORKLOADS = {"partTime": "part_time", "fullTime": "full_time", "notSure": "not_sure"}
+
+
+def workload(text):
+    """'usnuxt_Engagement_421.partTime' -> 'part_time'; a name not known stays as it is."""
+    if not isinstance(text, str) or not text:
+        return None
+    name = text.rsplit(".", 1)[-1]
+    return WORKLOADS.get(name, name)
+
+
+def brief(card):
+    """job_brief of one card, its skills, and the fields no column takes."""
+    native = card["data"].get("server_source") or {}
+    row = {
+        "description": native.get("description") or card["description"] or None,
+        "created_at": native.get("createdOn"),
+        "workload": workload(native.get("engagement")),
+    }
+    items: list = [Seen("job_brief", card["job_id"], row, once=True)]
+    uids: list = []
+    for skill in native.get("attrs") or []:
+        uid = str(skill.get("uid") or "")
+        if not uid or uid in uids:
+            continue
+        uids.append(uid)
+        name = skill.get("prefLabel") or skill.get("prettyName") or skill.get("freeText")
+        items.append(Ref("skill", {"skill_uid": uid, "name": name}))
+        items.append(
+            Ref(
+                "job_brief_skill",
+                {"job_id": card["job_id"], "skill_uid": uid, "position": len(uids)},
+            )
+        )
+    client = native.get("client") or {}
+    fields = {name: value for name, value in native.items() if name not in CARD_MAPPED}
+    fields["client.country"] = (client.get("location") or {}).get("country")
+    fields["weeklyBudget"] = (native.get("weeklyBudget") or {}).get("amount") or None
+    for name, value in client.items():
+        if name not in CLIENT_MAPPED:
+            fields["client." + name] = value
+    items.extend(unmapped("job_brief", {k: v for k, v in fields.items() if v is not False}))
+    return items
+
+
 def records(data):
     items = []
     where = data.get("search_url") or data.get("category_url")
@@ -430,6 +500,7 @@ def records(data):
         row = card_row(card, where, data.get("page"), position)
         items.append(Seen("job", card["job_id"]))
         items.append(Seen("job_card", card["job_id"], row, once=True))
+        items.extend(brief(card))
     return items
 
 

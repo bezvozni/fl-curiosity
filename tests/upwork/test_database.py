@@ -16,8 +16,9 @@ from upwork import collect, parser
 from collector.storage import transaction
 from collector.storage.walk import REREAD_PAUSE
 from collector.storage.queue import queue_take
-from upwork.db.core import prepare
+from upwork.db.core import NEWEST, prepare
 from upwork.kinds import kind_of
+from upwork.kinds.head import SOURCE
 from upwork.kinds.search import search_key
 from tests.paths import REPO_ROOT
 from tests.upwork.test_server_data import nuxt
@@ -121,6 +122,72 @@ class UpworkDatabaseTests(unittest.TestCase):
             " WHERE job_id='~01'"
         )[0]
         self.assertEqual(("Job", "available", 1), row)
+
+    def sample(self, name):
+        """(URL, body) of a saved real page."""
+        folder = REPO_ROOT / "tests/fixtures"
+        meta = json.loads((folder / f"upwork/samples/{name}.json").read_text(encoding="utf-8"))
+        return meta["url"], gzip.decompress((folder / meta["body"]).read_bytes())
+
+    def test_a_private_job_keeps_the_description_and_skills_of_its_card(self):
+        # Issue #40: the page of a private listing says nothing, the search says it all.
+        url, body = self.sample("head-newest")
+        self.save(url, body, "2026-12-07T14:21:00+00:00")
+        identity = "~022129927004147399410"
+        private = (
+            b'<div class="unavailable-reason"><div class="reason-text">'
+            b"<h4>This job is a private listing.</h4></div></div>"
+        )
+        self.save(parser.BASE + "/jobs/" + identity, private, "2026-12-07T14:22:00+00:00")
+        row = self.rows(
+            "SELECT j.availability, b.description, b.created_at, b.workload FROM job_current j"
+            " JOIN job_brief b USING(job_id) WHERE job_id=?",
+            identity,
+        )[0]
+        self.assertEqual("private", row[0])
+        self.assertTrue(row[1].startswith("We are looking for somebody from US/Europe"))
+        self.assertEqual(("2026-12-07T13:12:24.973Z", None), row[2:])
+        self.assertEqual(
+            [("AI Evaluation",)],
+            self.rows(
+                "SELECT name FROM job_brief_skill JOIN skill USING(skill_uid) WHERE job_id=?",
+                identity,
+            ),
+        )
+        self.assertEqual(10, self.rows("SELECT count(*) FROM job_brief")[0][0])
+        self.assertLessEqual(
+            {("part_time",), ("full_time",)},
+            set(self.rows("SELECT DISTINCT workload FROM job_brief")),
+        )
+        self.assertEqual([], self.rows("SELECT field FROM unmapped_field WHERE entity='job_brief'"))
+
+    def test_jobs_from_before_the_briefs_get_theirs_from_one_more_walk(self):
+        self.save(SEARCH, search_body(["~01"]), "2026-12-27T10:01:00+00:00")
+        category = "https://www.upwork.com/nx/search/jobs/?category2_uid=1&per_page=50&sort=recency"
+        with transaction(self.database) as db:
+            db.execute("DROP TABLE job_brief_skill")
+            db.execute("DROP TABLE job_brief")
+            for listing in (NEWEST, category):
+                db.execute(
+                    "INSERT INTO walk(listing, covered_at) VALUES(?, '2026-12-27T09:00:00+00:00')",
+                    (listing,),
+                )
+        covered = "SELECT covered_at IS NULL FROM walk WHERE listing=?"
+        prepare(self.database)
+        self.assertEqual([(1,)], self.rows(covered, NEWEST))
+        self.assertEqual([(0,)], self.rows(covered, category))
+        self.assertEqual(1, self.rows("SELECT count(*) FROM job_card")[0][0])
+        again = self.save(SEARCH, search_body(["~01"]), "2026-12-27T10:31:00+00:00")
+        self.assertEqual([("job_brief", "~01")], again["created"])
+        self.assertEqual([("Description ~01",)], self.rows("SELECT description FROM job_brief"))
+        # Only once: the next start leaves the walk alone.
+        with transaction(self.database) as db:
+            db.execute("UPDATE walk SET covered_at='2026-12-27T10:00:00+00:00'")
+        prepare(self.database)
+        self.assertEqual([(0,)], self.rows(covered, NEWEST))
+
+    def test_the_walk_of_the_newest_jobs_is_the_one_the_database_restarts(self):
+        self.assertEqual(NEWEST, search_key(SOURCE)[0])
 
     def test_a_real_job_page_fills_columns_and_names_what_it_cannot(self):
         # A real visitor job page (sample from 07.12.2026, issue #141): client facts and

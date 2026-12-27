@@ -26,11 +26,18 @@ empty, so client facts are the `client_*` columns of the job version at the time
   Upwork sends the address of a removed job to a topic page) or `private`.
 - Lists of a version: `job_skill`, `job_segment`, `job_tool`, `job_allowed_country`.
 - Lookups: `category`, `skill`. `job_card`: the first card of a job in a search, written once.
+- `job_brief`, `job_brief_skill`: the description and skills a search shows, written once. For a
+  private listing (about every eighth job) they are all there is: its page shows a visitor nothing.
 
 ```sql
 SELECT job_id, title, contract_type, budget_cents, hourly_min_cents, experience_level,
        proposals, client_country, client_spent_cents, published_at
 FROM job_current WHERE availability = 'available' ORDER BY published_at DESC;
+
+-- Private listings, from the search alone.
+SELECT job_id, c.title, b.description, c.budget_cents, c.published_at
+FROM job_current j JOIN job_card c USING (job_id) JOIN job_brief b USING (job_id)
+WHERE j.availability = 'private' ORDER BY c.published_at DESC;
 ```
 
 ## Collection rules (`collect.py`)

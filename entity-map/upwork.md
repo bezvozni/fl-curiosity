@@ -12,9 +12,9 @@ One page kind is one module `kinds/<kind>.py` and one line in `ENTITIES` (their 
 
 | Page | Module | Queue task | Versions | Id only | Lists | Lookups | Leads to | Samples |
 |---|---|---|---|---|---|---|---|---|
-| `head` | [upwork/kinds/head.py](../src/upwork/kinds/head.py) | `listing` | `job_card` | `job` | — | — | `job`, `search` | 1 |
+| `head` | [upwork/kinds/head.py](../src/upwork/kinds/head.py) | `listing` | `job_brief`, `job_card` | `job` | — | `job_brief_skill`, `skill` | `job`, `search` | 1 |
 | `job` | [upwork/kinds/job.py](../src/upwork/kinds/job.py) | `detail` | `job` | — | `job_allowed_country`, `job_qualification`, `job_question`, `job_segment`, `job_skill`, `job_tool` | `category`, `skill`, `unmapped_field` | — | 4 |
-| `search` | [upwork/kinds/search.py](../src/upwork/kinds/search.py) | `listing` | `job_card` | `job` | — | — | `job`, `search` | 2 |
+| `search` | [upwork/kinds/search.py](../src/upwork/kinds/search.py) | `listing` | `job_brief`, `job_card` | `job` | — | `job_brief_skill`, `skill` | `job`, `search` | 2 |
 
 - **`head`** — The newest jobs of all Upwork (/nx/search/jobs/?sort=recency), every page of that search.
 - **`job`** — Job page (/jobs/~id): the job, its terms, the client block and the page's server state.
@@ -35,3 +35,5 @@ One page kind is one module `kinds/<kind>.py` and one line in `ENTITIES` (their 
 | `job_qualification` | version_id, position, text |
 | `job_allowed_country` | version_id, country |
 | `job_card` | job_id, first_seen_at, last_seen_at, search_url, page, position, title, published_at, contract_type, budget_cents, hourly_min_cents, hourly_max_cents, duration_label, experience_level, client_payment_verified, client_reviews, premium |
+| `job_brief` | job_id, first_seen_at, last_seen_at, description, created_at, workload |
+| `job_brief_skill` | job_id, skill_uid, position |

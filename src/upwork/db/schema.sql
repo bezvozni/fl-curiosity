@@ -162,3 +162,24 @@ CREATE TABLE IF NOT EXISTS job_card (
     client_reviews INTEGER,
     premium INTEGER
 );
+
+-- What a search says of a job itself. It costs no request of its own and is the only source for
+-- a private listing (about every eighth job): its page shows a visitor nothing. Written once,
+-- the first time a search shows the job after this table appeared (issue #40).
+CREATE TABLE IF NOT EXISTS job_brief (
+    job_id TEXT PRIMARY KEY REFERENCES job(job_id),
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    description TEXT,                      -- the whole text, not a cut one
+    created_at TEXT,                       -- when the client began it; published_at is in job_card
+    workload TEXT                          -- 'part_time', 'full_time', 'not_sure'; NULL: fixed price
+);
+
+CREATE TABLE IF NOT EXISTS job_brief_skill (
+    job_id TEXT NOT NULL REFERENCES job(job_id),
+    skill_uid TEXT NOT NULL REFERENCES skill(skill_uid),
+    position INTEGER NOT NULL,             -- order on the card, from 1
+    PRIMARY KEY(job_id, skill_uid)
+);
+
+CREATE INDEX IF NOT EXISTS job_brief_skill_skill ON job_brief_skill(skill_uid);
