@@ -52,8 +52,9 @@ WHERE j.availability = 'private' ORDER BY c.published_at DESC;
   also in the middle of catching up, no gap is left. The first walk of a search goes down to
   `COLLECT_FROM`. What is caught up is in the table `walk`:
   `covered_at` per search, `since_at` and `next_url` of a walk still running. Upwork
-  sometimes answers with a page of an older listing; it is read again and does not end the walk
-  ([ADR-0021](../../docs/adr/0021-a-walk-page-joins-the-one-above.md)).
+  sometimes answers with a page of an older listing or of a small part of it (`total` tells); it is read
+  again and does not end the walk ([ADR-0021](../../docs/adr/0021-a-walk-page-joins-the-one-above.md),
+  [ADR-0023](../../docs/adr/0023-a-part-of-a-listing-is-not-the-listing.md)).
 - A search the site cuts short (or with more than 500 pages) queues partitions by category,
   subcategory and the site's filters; the first page of every search is re-read daily.
 - A job page is read when the job is new and once more a week after publication
