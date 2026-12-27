@@ -539,6 +539,7 @@ class Listing:
     def __init__(self):
         self.count = 0
         self.broken = set()
+        self.part = None  # the only jobs the site shows, a part of the listing
         self.stale = {}  # page number -> how many jobs the listing it is answered from has
 
     def get(self, url):
@@ -549,7 +550,8 @@ class Listing:
             raise HTTPFailure("HTTP 404", body=b"gone", status_code=404)
         count = self.stale.pop(number, self.count)
         newest = count - (number - 1) * self.SIZE
-        shown = range(newest, max(newest - self.SIZE, 0), -1)
+        shown = self.part or range(newest, max(newest - self.SIZE, 0), -1)
+        total = len(self.part) if self.part else self.count
         jobs = [
             dict(
                 ciphertext=f"~0{n}",
@@ -561,12 +563,16 @@ class Listing:
         ]
         search = dict(
             jobs=jobs,
-            paging=dict(total=self.count, offset=(number - 1) * self.SIZE, count=self.SIZE),
+            paging=dict(total=total, offset=(number - 1) * self.SIZE, count=self.SIZE),
             jobsPerPage=self.SIZE,
             searchQueryCache=dict(sort="recency", per_page="50", page=str(number)),
         )
         following = page_url(number + 1).replace("&", "&amp;")
-        link = f'<a rel="next" href="{following}">Next</a>' if shown and shown[-1] > 1 else ""
+        link = (
+            f'<a rel="next" href="{following}">Next</a>'
+            if shown and shown[-1] > 1 and not self.part
+            else ""
+        )
         body = "<main>" + link + "</main>" + nuxt(dict(vuex=dict(jobsSearch=search)))
         return Response(200, url, body.encode(), {})
 
@@ -623,6 +629,16 @@ class OutageTests(unittest.TestCase):
         task = queue_take(self.database, time.time(), collect.ORDER)
         self.assertEqual((collect.SOURCE, "head"), (task["url"], task["kind"]))
         self.assertIsNone(queue_take(self.database, time.time(), collect.ORDER))
+
+    def test_a_part_of_the_search_leaves_no_gap(self):
+        # The same address showed 6688 jobs instead of 72380: a fresh one, then old ones.
+        self.run_after(300)
+        self.upwork.part = [380, 200, 150, 100, 50]
+        self.run_after(80)
+        self.assertEqual(79, len(self.missing()))
+        self.upwork.part = None
+        self.run_after(0)
+        self.assertEqual([], self.missing())
 
     def test_a_page_of_an_older_search_leaves_no_gap(self):
         self.run_after(60)

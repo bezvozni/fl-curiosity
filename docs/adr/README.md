@@ -27,6 +27,7 @@ is not rewritten: a changed decision is a new record that supersedes the old one
 | [ADR-0020](0020-one-refused-request-pauses-one-worker.md) | Accepted | An unavailable answer pauses the worker that got it; all of them only when the gateway is away or the site limits everybody | `tests/core/test_gateway.py` |
 | [ADR-0021](0021-a-walk-page-joins-the-one-above.md) | Accepted | A page of a walk that does not join the page above is read again, it never ends the walk | `tests/core/test_walk.py`, `tests/upwork/test_database.py` |
 | [ADR-0022](0022-a-second-reading-after-a-week.md) | Accepted | An Upwork job page is read a second and last time a week after publication | `tests/upwork/test_database.py` |
+| [ADR-0023](0023-a-part-of-a-listing-is-not-the-listing.md) | Accepted | A page naming less than half of a listing's usual total is read again, it never moves the walk | `tests/core/test_walk.py`, `tests/upwork/test_database.py` |
 
 ## Rules
 

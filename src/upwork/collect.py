@@ -139,6 +139,8 @@ def walk(kind, data, created):
         next_url=data.get("next_url") if shown < RESULT_LIMIT else None,
         start=COLLECT_FROM,
         cut=not data.get("splits") and (data["total"] or 0) > shown,
+        # A page without jobs is past the end of what the site showed here: a part, if any.
+        total=data["total"] if data["cards"] else 0,
     )
 
 

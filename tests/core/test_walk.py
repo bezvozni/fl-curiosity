@@ -1,4 +1,4 @@
-"""A newest-first listing is walked to a stored time, not to a known entry (ADR-0019, 0021)."""
+"""A newest-first listing is walked to a stored time, not to a known entry (ADR-0019, 0021, 0023)."""
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -55,9 +55,9 @@ class WalkTest(unittest.TestCase):
                 queue_wake(db, following, "list", 0)
         return None if following is None else int(following.rsplit("=", 1)[1])
 
-    def walk_from(self, number):
+    def walk_from(self, number, **options):
         while number is not None:
-            number = self.read(number)
+            number = self.read(number, **options)
 
     def sql(self, sql, *values):
         with transaction(self.database) as db:
@@ -120,16 +120,51 @@ class WalkTest(unittest.TestCase):
             self.walk_from(1)
         self.assertEqual(set(self.hours), self.seen)
 
+    def test_a_part_of_the_listing_does_not_end_or_move_a_walk(self):
+        # 27.12: page 1 named 6688 jobs instead of 72380 and showed 5 of the last hour's 60.
+        self.hours = list(range(40))
+        self.walk_from(1, total=1000)
+        self.hours += range(40, 80)
+        sparse = [0, 3, 9, 79]
+        self.assertEqual(1, self.read(1, sparse, total=90))
+        self.assertEqual((at(39),), self.sql("SELECT covered_at FROM walk"))
+        self.assertEqual(2, self.read(1, total=1040))
+        self.assertEqual(2, self.read(2, [*sparse, 76, 77, 78, 79], total=90))
+        self.walk_from(2, total=1040)
+        self.assertEqual(set(self.hours), self.seen)
+        self.assertEqual((at(79), 1040), self.sql("SELECT covered_at,total FROM walk"))
+
+    def test_the_whole_listing_after_a_part_is_walked_from_the_start(self):
+        self.start = at(0)
+        self.hours = list(range(40))
+        self.read(1, [0, 39], total=90)
+        self.assertEqual((at(39),), self.sql("SELECT covered_at FROM walk"))
+        self.walk_from(1, total=1000)
+        self.assertEqual(set(self.hours), self.seen)
+
+    def test_a_walk_begun_on_a_part_begins_again_on_the_whole_listing(self):
+        self.hours = list(range(40))
+        self.assertEqual(2, self.read(1, [10, 20, 30, 35, 36, 39], total=90))
+        self.assertIsNone(self.read(2, total=1000))
+        self.walk_from(1, total=1000)
+        self.assertEqual(set(self.hours), self.seen)
+
+    def test_a_listing_that_has_shrunk_is_walked_after_all(self):
+        self.walk_from(1, total=1000)
+        self.hours += range(12, 20)
+        with self.assertLogs("fl_curiosity.collector", "WARNING"):
+            self.walk_from(1, total=90)
+        self.assertEqual(set(self.hours), self.seen)
+
     def test_old_entries_are_not_the_end_of_a_page(self):
         times = (*(at(hour) for hour in range(20, 30)), at(0), at(1))
         page = walk.Page("list", True, times, True, url(2), at(0))
         self.assertEqual(walk.moment(at(20 - walk.JOIN_GAPS)), walk.joins_at(page))
 
-    def test_boundaries_from_before_pages_had_to_join_are_dropped_once(self):
+    def test_boundaries_from_before_the_checks_are_dropped_once(self):
         self.walk_from(1)
         with transaction(self.database) as db:
-            db.execute("ALTER TABLE walk DROP COLUMN joins_at")
-            db.execute("ALTER TABLE walk DROP COLUMN rereads")
+            db.execute("ALTER TABLE walk DROP COLUMN total")
         database.prepare(self.database, "")
         self.assertEqual((None,), self.sql("SELECT covered_at FROM walk"))
         self.walk_from(1)

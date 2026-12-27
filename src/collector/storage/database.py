@@ -78,7 +78,8 @@ CREATE INDEX IF NOT EXISTS queue_ready ON queue(kind, ready_at) WHERE status IN 
 CREATE INDEX IF NOT EXISTS queue_new ON queue(kind, ready_at)
     WHERE status='pending' AND done_at IS NULL;
 
--- Newest-first listings and the publication time each is covered down to (walk.py, ADR-0019, 0021).
+-- Newest-first listings and the publication time each is covered down to (walk.py,
+-- ADR-0019, 0021, 0023).
 CREATE TABLE IF NOT EXISTS walk (
     listing TEXT PRIMARY KEY,        -- the listing's address without the page number
     covered_at TEXT,                 -- everything published before it was walked; NULL: first walk
@@ -86,8 +87,9 @@ CREATE TABLE IF NOT EXISTS walk (
     newest_at TEXT,                  -- running walk: covered_at once it is over
     next_url TEXT,                   -- running walk: the page it reads next; NULL: none runs
     joins_at TEXT,                   -- running walk: next_url must show an entry at least this new
-    rereads INTEGER NOT NULL DEFAULT 0
+    rereads INTEGER NOT NULL DEFAULT 0,
                                      -- running walk: times next_url did not and was read again
+    total INTEGER                    -- entries of the listing by the site's count (ADR-0023)
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS unmapped_field (
