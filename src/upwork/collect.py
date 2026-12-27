@@ -5,7 +5,7 @@ One database (upwork.sqlite, layout of storage) holds the jobs and the queue. Th
 - the newest jobs (kinds/head.py, all pages of that search) are read first of all, page 1 again after a floating pause
   (head_pause: speed is not critical, every new job must be collected): half
   the time its jobs took to appear, so a read finds about half a page of new jobs; few new jobs
-  make the pause longer (up to a day), many make it shorter;
+  make the pause longer (up to HEAD_MAX), many make it shorter;
 - every search is walked from its first page down to the time it was covered to by the walk
   before (storage/walk.py, ADR-0019), known jobs or not, so no job is lost however long the
   pause or the time the computer was off, also when it stops in the middle of catching up;
@@ -34,8 +34,10 @@ from .kinds.head import SOURCE
 from .kinds.search import PER_PAGE, RESULT_LIMIT
 
 # The floating pause of the newest jobs page: never shorter than HEAD_MIN, never longer than
-# a day; HEAD_POLL when the page names fewer than two publication times.
+# HEAD_MAX: one page of an older listing (ADR-0021) once stretched it to three hours (issue #36).
+# HEAD_POLL when the page names fewer than two publication times.
 HEAD_MIN = 60
+HEAD_MAX = 1800
 HEAD_POLL = 300
 # The first walk of a search ends at jobs published before this: the owner collects from
 # 27.12.2026 (Kyiv time) and leaves the outage before it alone (issue #28).
@@ -61,7 +63,7 @@ def head_pause(data):
         return HEAD_POLL
     times.sort()
     gap = median((b - a).total_seconds() for a, b in zip(times, times[1:]))
-    return min(max(gap * (len(times) - 1) / 2, HEAD_MIN), DAY)
+    return min(max(gap * (len(times) - 1) / 2, HEAD_MIN), HEAD_MAX)
 
 
 def refresh(kind, data):
