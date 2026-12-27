@@ -88,24 +88,20 @@ def job_pause(data):
 # Open jobs read before their second reading was due and queued for never (the rule before
 # ADR-0022) get it. Jobs published before COLLECT_FROM are left alone.
 SECOND_READING = """
-WITH due AS (
-    SELECT 'https://www.upwork.com/jobs/' || job_id AS url,
-           CAST(strftime('%s', published_at) AS REAL) + :week AS at
-    FROM job_current WHERE availability='available' AND published_at >= :start
-)
-UPDATE queue SET ready_at=(SELECT at FROM due WHERE due.url=queue.url)
-WHERE kind='job' AND status='done' AND ready_at > :never
-  AND CAST(strftime('%s', done_at) AS REAL) < (SELECT at FROM due WHERE due.url=queue.url)
+SELECT CAST(strftime('%s', j.published_at) AS REAL) + :week AS due, q.url
+FROM job_current AS j CROSS JOIN queue AS q ON q.url = 'https://www.upwork.com/jobs/' || j.job_id
+WHERE j.availability='available' AND j.published_at >= :start
+  AND q.kind='job' AND q.status='done' AND q.ready_at > :never
+  AND CAST(strftime('%s', q.done_at) AS REAL) < due
 """
 
 
 def prepare_jobs(database):
     prepare(database)
     with transaction(database) as db:
-        db.execute(
-            SECOND_READING,
-            {"week": READ_AGAIN, "start": COLLECT_FROM, "never": time.time() + NEVER / 2},
-        )
+        limits = {"week": READ_AGAIN, "start": COLLECT_FROM, "never": time.time() + NEVER / 2}
+        due = db.execute(SECOND_READING, limits).fetchall()
+        db.executemany("UPDATE queue SET ready_at=? WHERE url=?", due)
 
 
 def refresh(kind, data):
