@@ -4,7 +4,7 @@
 -- zero. Read the *_current views for the latest state: one row per id.
 --
 -- Where the facts come from: the projects feed of the public API (api.freelancehunt.com/v2/
--- projects) gives project; the project page gives project_page, bid and project_attachment;
+-- projects) gives project, project_feed and employer_feed; the project page gives project_page, bid and project_attachment;
 -- profile pages give employer and freelancer; the reviews endpoint of a profile gives review;
 -- a portfolio work page gives work. Relative times of the site ("visited 3 hours ago") are not
 -- kept: they change on every read and are not facts.
@@ -60,6 +60,29 @@ CREATE TABLE IF NOT EXISTS employer_version (
     grade_contact REAL,
     reviews_count INTEGER,                 -- the Reviews tab counter
     freelancer_login TEXT REFERENCES freelancer(login)  -- the same person's freelancer profile
+);
+
+-- What the projects feed says of an employer. It needs no CAPTCHA, so it is there for every
+-- project of the feed, also when the profile page (employer) was never read.
+CREATE TABLE IF NOT EXISTS employer_feed (
+    login TEXT PRIMARY KEY REFERENCES employer(login),
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    current_version_id INTEGER REFERENCES employer_feed_version(version_id)
+);
+
+CREATE TABLE IF NOT EXISTS employer_feed_version (
+    version_id INTEGER PRIMARY KEY,
+    login TEXT NOT NULL REFERENCES employer_feed(login),
+    observed_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    profile_id INTEGER,                    -- the API's employer id
+    rating INTEGER,                        -- Freelancehunt rating points
+    average_grade REAL,                    -- out of 10, unlike employer_version (1..5)
+    positive_reviews INTEGER,
+    negative_reviews INTEGER,
+    projects_completed INTEGER             -- the API's completed_projects
 );
 
 CREATE TABLE IF NOT EXISTS freelancer (
@@ -212,6 +235,23 @@ CREATE TABLE IF NOT EXISTS project_update (
     published_at TEXT,
     description TEXT NOT NULL,
     PRIMARY KEY (version_id, position)
+);
+
+-- The feed's bid counter: a version per change, so the versions are the project's bids over time.
+CREATE TABLE IF NOT EXISTS project_feed (
+    project_id INTEGER PRIMARY KEY REFERENCES project(project_id),
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    current_version_id INTEGER REFERENCES project_feed_version(version_id)
+);
+
+CREATE TABLE IF NOT EXISTS project_feed_version (
+    version_id INTEGER PRIMARY KEY,
+    project_id INTEGER NOT NULL REFERENCES project_feed(project_id),
+    observed_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    bids_count INTEGER                     -- the API's bid_count
 );
 
 CREATE TABLE IF NOT EXISTS project_page (

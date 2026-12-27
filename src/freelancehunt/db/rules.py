@@ -15,6 +15,14 @@ RULES = (
         "budget_cents > 0 AND currency IS NOT NULL" " OR budget_cents IS NULL",
     ),
     Rule("project_page_version", "counts", "bids_count >= 0 AND bids_shown >= 0 AND views >= 0"),
+    Rule("project_feed_version", "counts", "bids_count >= 0"),
+    # The API grades out of 10, the profile page out of 5.
+    Rule("employer_feed_version", "grade", "average_grade BETWEEN 0 AND 10"),
+    Rule(
+        "employer_feed_version",
+        "counts",
+        "positive_reviews >= 0 AND negative_reviews >= 0 AND projects_completed >= 0",
+    ),
     Rule("bid_version", "amount", "amount_cents >= 0"),
     # Old reviews keep their 10-point grade as given (schema.sql).
     Rule("review_version", "grade", "grade BETWEEN 1 AND 10"),

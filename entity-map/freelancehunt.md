@@ -12,7 +12,7 @@ One page kind is one module `kinds/<kind>.py` and one line in `ENTITIES` (their 
 
 | Page | Module | Queue task | Versions | Id only | Lists | Lookups | Leads to | Samples |
 |---|---|---|---|---|---|---|---|---|
-| `feed` | [freelancehunt/kinds/feed.py](../src/freelancehunt/kinds/feed.py) | `listing` | `project` | — | `project_skill`, `project_tag`, `project_update` | `project_status`, `skill`, `tag` | `employer`, `project` | 1 |
+| `feed` | [freelancehunt/kinds/feed.py](../src/freelancehunt/kinds/feed.py) | `listing` | `employer_feed`, `project`, `project_feed` | — | `project_skill`, `project_tag`, `project_update` | `project_status`, `skill`, `tag` | `employer`, `project` | 1 |
 | `project` | [freelancehunt/kinds/project.py](../src/freelancehunt/kinds/project.py) | `detail` | `bid`, `project_page` | — | `bid_work`, `project_attachment` | — | `employer`, `freelancer` | 2 |
 | `employer` | [freelancehunt/kinds/employer.py](../src/freelancehunt/kinds/employer.py) | `detail` | `employer` | — | — | — | `reviews` | 1 |
 | `freelancer` | [freelancehunt/kinds/freelancer.py](../src/freelancehunt/kinds/freelancer.py) | `detail` | `freelancer` | — | `freelancer_compliment`, `freelancer_language`, `freelancer_skill`, `freelancer_specialization`, `freelancer_tag`, `freelancer_work` | — | `reviews`, `work` | 1 |
@@ -35,6 +35,8 @@ One page kind is one module `kinds/<kind>.py` and one line in `ENTITIES` (their 
 | `project_status` | status_id, name |
 | `employer` | login, first_seen_at, last_seen_at, current_version_id |
 | `employer_version` | version_id, login, observed_at, last_seen_at, content_hash, profile_id, name, location, company, company_url, is_verified, has_plus, projects, average_grade, rating, projects_completed, freelancers_hired, member_for, safe_projects, arbitrations, grade_payment, grade_task, grade_requirements, grade_contact, reviews_count, freelancer_login |
+| `employer_feed` | login, first_seen_at, last_seen_at, current_version_id |
+| `employer_feed_version` | version_id, login, observed_at, last_seen_at, content_hash, profile_id, rating, average_grade, positive_reviews, negative_reviews, projects_completed |
 | `freelancer` | login, first_seen_at, last_seen_at, current_version_id |
 | `freelancer_version` | version_id, login, observed_at, last_seen_at, content_hash, profile_id, name, location, availability, is_verified, has_plus, positive_reviews, negative_reviews, projects, average_grade, rating, bids_two_weeks, clients, responsiveness, headline, resume, safe_projects, success_rate, arbitrations, grade_professionalism, grade_quality, grade_price, grade_contact, grade_schedule, portfolio_count, reviews_count, employer_login |
 | `freelancer_skill` | version_id, position, skill_group, skill_slug, name, price_cents, currency, price_unit |
@@ -48,6 +50,8 @@ One page kind is one module `kinds/<kind>.py` and one line in `ENTITIES` (their 
 | `project_skill` | version_id, position, skill_id |
 | `project_tag` | version_id, position, tag_id |
 | `project_update` | version_id, position, published_at, description |
+| `project_feed` | project_id, first_seen_at, last_seen_at, current_version_id |
+| `project_feed_version` | version_id, project_id, observed_at, last_seen_at, content_hash, bids_count |
 | `project_page` | project_id, first_seen_at, last_seen_at, current_version_id |
 | `project_page_version` | version_id, project_id, observed_at, last_seen_at, content_hash, title, budget_cents, currency, category, status_id, views, bids_count, bids_shown, bids_hidden_notice, employer_login |
 | `project_attachment` | version_id, position, url, name |
