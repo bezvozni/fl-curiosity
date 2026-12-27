@@ -576,6 +576,15 @@ class OutageTests(unittest.TestCase):
         task = queue_take(self.database, time.time(), collect.ORDER)
         self.assertEqual((page_url(2), "head"), (task["url"], task["kind"]))
 
+    def test_a_start_reads_the_newest_jobs_whatever_was_planned(self):
+        self.run_after(30)
+        with transaction(self.database) as db:
+            db.execute("UPDATE queue SET ready_at=?", (time.time() + 86400,))
+        workers.start(collect.site(), self.database)
+        task = queue_take(self.database, time.time(), collect.ORDER)
+        self.assertEqual((collect.SOURCE, "head"), (task["url"], task["kind"]))
+        self.assertIsNone(queue_take(self.database, time.time(), collect.ORDER))
+
     def test_a_page_of_an_older_search_leaves_no_gap(self):
         self.run_after(60)
         self.upwork.stale = {2: 60}
