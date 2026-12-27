@@ -1,9 +1,10 @@
-"""The newest jobs of all Upwork (/nx/search/jobs/?sort=recency&page=1), floating pause.
+"""The newest jobs of all Upwork (/nx/search/jobs/?sort=recency), every page of that search.
 
 The same page as kinds/search.py, kept as a kind of its own so the queue takes it before
-everything else and reads it again after a pause that follows the rate of new jobs
-(upwork/collect.py: head_pause): new jobs are found here first. Its next pages and
-finer searches are ordinary searches.
+everything else: new jobs are found here first, 50 on a page, also when the gateway lets few
+pages through. Page 1 is read again after a pause that follows the rate of new jobs
+(upwork/collect.py: head_pause), the next pages when a walk comes to them. Finer searches are
+ordinary searches.
 """
 
 from urllib.parse import parse_qs, urlsplit
@@ -17,6 +18,8 @@ SOURCE = search.search_url({})
 def matches(url):
     parts = urlsplit(url)
     query = {key: values[0] for key, values in parse_qs(parts.query).items()}
+    if query.get("per_page") == search.PER_PAGE and query.get("page", "1").isdigit():
+        query.pop("page", None)
     return (
         search.matches(url)
         and parts.path.rstrip("/") == "/nx/search/jobs"
@@ -24,7 +27,6 @@ def matches(url):
         in (
             {"sort": "recency", "page": "1"},
             {"sort": "recency"},
-            {"sort": "recency", "per_page": search.PER_PAGE, "page": "1"},
             {"sort": "recency", "per_page": search.PER_PAGE},
         )
     )

@@ -399,6 +399,11 @@ class CollectTest(Database):
         status, attempts, _, _ = self.row(GIG)
         self.assertEqual(("pending", 0), (status, attempts))
 
+    def test_a_refused_page_waits_a_minute_not_the_whole_pause_of_its_worker(self):
+        self.queue(GIG)
+        self.run_site(Site({}, GatewayBusy("capsolver_task_rejected", 300)), max_requests=1)
+        self.assertIsNotNone(queue_take(self.database, time.time() + 60, collect.ORDER))
+
     def test_a_taken_page_returns_by_itself_when_its_worker_never_finished(self):
         self.queue(GIG)
         now = time.time()

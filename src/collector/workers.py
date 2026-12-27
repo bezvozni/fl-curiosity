@@ -32,7 +32,14 @@ from .artifacts import write_json
 from .gateway import GatewayBusy, HTTPFailure, is_binary, pause_left
 from .storage import GONE_STATUSES, connect, given_up, integrity
 from .storage.clock import utc
-from .storage.queue import queue_counts, queue_fail, queue_later, queue_next_ready, queue_take
+from .storage.queue import (
+    BUSY_PAGE,
+    queue_counts,
+    queue_fail,
+    queue_later,
+    queue_next_ready,
+    queue_take,
+)
 from .incidents import incident, trouble
 from .pages import add, save, save_media, start
 from .site import MEDIA
@@ -315,10 +322,12 @@ class Collector:
             self.count("fetched")
             work.saved(save(self.site, self.database, task, body, time.time()))
         except GatewayBusy as error:
-            # Nothing reached the site: the page waits the gateway's retry_after, no attempt
+            # Nothing reached the site: the page waits a minute at most, no attempt
             # spent; step() holds this worker, or all, until the pause is over.
             work.gateway_busy(error)
-            queue_later(self.database, task["url"], time.time() + error.retry_after_seconds)
+            queue_later(
+                self.database, task["url"], time.time() + min(error.retry_after_seconds, BUSY_PAGE)
+            )
             return False
         except HTTPFailure as error:
             body = error.body if error.body is not None else body

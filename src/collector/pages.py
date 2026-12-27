@@ -6,7 +6,15 @@ import time
 
 from . import telemetry
 from .storage import save_file, transaction, utc, walk
-from .storage.queue import queue_add, queue_done, queue_due, queue_rest, queue_revive, queue_wake
+from .storage.queue import (
+    queue_add,
+    queue_done,
+    queue_due,
+    queue_rename,
+    queue_rest,
+    queue_revive,
+    queue_wake,
+)
 from .site import MEDIA, NEVER
 
 EXTENSIONS = {
@@ -56,6 +64,9 @@ def start(site, database):
         add(site, db, site.seeds, now)
         for url in site.seed_urls():
             queue_revive(db, url, now)
+        for (url,) in db.execute("SELECT next_url FROM walk WHERE next_url IS NOT NULL").fetchall():
+            # The page a walk waits for, queued under the kind it had before.
+            queue_rename(db, url, site.key(url)[1])
 
 
 def save(site, database, task, body, now):

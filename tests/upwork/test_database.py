@@ -14,6 +14,7 @@ from collector.gateway import HTTPFailure, Response
 from collector.storage import RETRY_PAUSES
 from upwork import collect, parser
 from collector.storage import transaction
+from collector.storage.queue import queue_take
 from upwork.db.core import prepare
 from upwork.kinds import kind_of
 from upwork.kinds.search import search_key
@@ -95,7 +96,7 @@ class UpworkDatabaseTests(unittest.TestCase):
 
     def test_urls_choose_their_kind(self):
         self.assertEqual(kind_of(SEARCH).kind, "head")
-        self.assertEqual(kind_of(SEARCH.replace("page=1", "page=2")).kind, "search")
+        self.assertEqual(kind_of(SEARCH.replace("&page=1", "&page=2")).kind, "head")
         self.assertEqual(kind_of(SEARCH + "&category2_uid=1").kind, "search")
         self.assertEqual(kind_of(JOB).kind, "job")
         self.assertEqual(
@@ -290,6 +291,7 @@ class UpworkCollectTests(unittest.TestCase):
         self.assertEqual(collect.HEAD_POLL, collect.refresh("head", {"cards": []}))
         self.assertEqual(collect.DAY, collect.refresh("search", {"page": 1}))
         self.assertEqual(NEVER, collect.refresh("search", {"page": 2}))
+        self.assertEqual(NEVER, collect.refresh("head", {"page": 2}))
         # A job page is read once, however young the job (issue #141).
         just_now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 60))
         fresh = {"availability": "available", "published_at": just_now}
@@ -414,11 +416,20 @@ class OutageTests(unittest.TestCase):
     def test_a_stop_while_catching_up_leaves_no_gap(self):
         self.run_after(30)
         self.assertEqual([], self.missing())
-        self.run_after(60, max_requests=22)  # off again after two pages and their jobs
-        self.assertEqual(40, len(self.missing()))
+        self.run_after(60, max_requests=2)  # off again after two pages
+        self.assertEqual(60, len(self.missing()))
         self.run_after(70)
         self.run_after(0)
         self.assertEqual([], self.missing())
+
+    def test_the_next_page_of_new_jobs_is_read_before_waiting_job_pages(self):
+        # On 27.12 page 2 waited behind 410 jobs, under the kind it had before.
+        self.run_after(30, max_requests=1)
+        with transaction(self.database) as db:
+            db.execute("UPDATE queue SET kind='search' WHERE url=?", (page_url(2),))
+        workers.start(collect.site(), self.database)
+        task = queue_take(self.database, time.time(), collect.ORDER)
+        self.assertEqual((page_url(2), "head"), (task["url"], task["kind"]))
 
     def test_a_page_lost_in_an_earlier_walk_is_read_again(self):
         self.upwork.broken = {2}
