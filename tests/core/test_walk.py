@@ -30,6 +30,7 @@ class WalkTest(unittest.TestCase):
         database.prepare(self.database, "")
         self.hours = list(range(12))
         self.seen = set()
+        self.start = at(-1)
 
     def read(self, number, **options):
         """Save page `number` as the collector does; returns the page to read next."""
@@ -40,6 +41,7 @@ class WalkTest(unittest.TestCase):
             times=tuple(map(at, shown)),
             new=not self.seen.issuperset(shown),
             next_url=url(number + 1) if number * SIZE < len(self.hours) else None,
+            start=self.start,
             **options,
         )
         self.seen.update(shown)
@@ -94,23 +96,16 @@ class WalkTest(unittest.TestCase):
 
     def test_a_few_old_entries_on_a_page_do_not_end_a_walk(self):
         fresh = [at(hour) for hour in range(20, 30)]
-        page = walk.Page("list", True, (*fresh, at(0), at(1)), True, url(2))
+        page = walk.Page("list", True, (*fresh, at(0), at(1)), True, url(2), at(0))
         self.assertFalse(walk.reached(page, walk.moment(at(10))))
         self.assertTrue(walk.reached(page, walk.moment(at(22))))
 
-    def test_a_listing_read_before_walks_goes_back_before_its_last_read(self):
-        with transaction(self.database) as db:
-            queue_add(db, url(1), "list", 0)
-            db.execute("UPDATE queue SET status='done', done_at=?", (at(0),))
-        self.hours = list(range(-24 * 20, 48))
+    def test_the_first_walk_ends_at_the_start(self):
+        self.start = at(100)
+        self.hours = list(range(200))
         self.walk_from(1)
-        self.assertLessEqual(min(self.seen), -24 * 14)
-        self.assertGreater(min(self.seen), -24 * 15)
-
-    def test_a_listing_split_at_once_leaves_its_first_walk_to_the_finer_ones(self):
-        self.assertIsNone(self.read(1, split=True))
-        self.hours += range(12, 24)
-        self.assertEqual(2, self.read(1, split=True))
+        self.assertLessEqual(min(self.seen), 100)
+        self.assertGreater(min(self.seen), 100 - 2 * SIZE)
 
     def test_a_listing_cut_before_the_boundary_says_so(self):
         self.walk_from(1)

@@ -25,8 +25,8 @@ search had just saved. A search page once given up ended every later walk that c
 4. A walk whose page was given up begins again from the first page with the same boundary. A page
    the site still names (the next page, a finer search, the next Freelancehunt feed page) is
    started again when it was given up or gone.
-5. A search read before this decision has no boundary; its first walk goes back to 14 days before
-   its last read.
+5. The first walk of a search ends at `COLLECT_FROM` (`upwork/collect.py`), 27.12.2026: the owner
+   decided to collect from that day and not to catch up the outage of 15.12-27.12.
 
 ## Consequences
 

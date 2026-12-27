@@ -335,8 +335,8 @@ class UpworkCollectTests(unittest.TestCase):
         data = kind_of(SEARCH).parse(search_body(["~01", "~02"]), SEARCH)
         data["next_url"] = page_url(2)
         page = collect.walk("head", data, [])
-        self.assertEqual((True, False, False), (page.first, page.new, page.split))
-        self.assertEqual((page_url(2), True), (page.next_url, page.cut))
+        self.assertEqual((True, False, True), (page.first, page.new, page.cut))
+        self.assertEqual(page_url(2), page.next_url)
         # A finer search covers what this one does not reach.
         self.assertFalse(collect.walk("head", dict(data, splits=[SEARCH]), []).cut)
         # Upwork shows 5000 jobs of a search, whatever its last page links to.
@@ -369,7 +369,7 @@ class Listing:
                 ciphertext=f"~0{n}",
                 title=f"Job {n}",
                 description=f"Description {n}",
-                publishedOn=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(1.79e9 + n * 60)),
+                publishedOn=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(1.7984e9 + n * 60)),
             )
             for n in shown
         ]

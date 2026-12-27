@@ -40,7 +40,8 @@ FROM job_current WHERE availability = 'available' ORDER BY published_at DESC;
 - A search page queues the page of every new job. Every search is walked from its first page down
   to the publication time its last finished walk covered, known jobs or not
   ([ADR-0019](../../docs/adr/0019-walk-to-a-time-not-a-known-entry.md)): after the computer was off,
-  also in the middle of catching up, no gap is left. What is caught up is in the table `walk`:
+  also in the middle of catching up, no gap is left. The first walk of a search goes down to
+  `COLLECT_FROM`. What is caught up is in the table `walk`:
   `covered_at` per search, `since_at` and `next_url` of a walk still running.
 - A search the site cuts short (or with more than 500 pages) queues partitions by category,
   subcategory and the site's filters; the first page of every search is re-read daily.

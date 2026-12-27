@@ -9,14 +9,10 @@ entries, and still ends at the same boundary.
 """
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 import logging
 
 from .clock import utc
-
-# A listing read before walks were kept has no boundary: its first walk goes back this far
-# before its last read, over the gaps older stops may have left.
-BEFORE_WALKS = timedelta(days=14)
 
 log = logging.getLogger("fl_curiosity.collector")
 
@@ -30,8 +26,8 @@ class Page:
     times: tuple  # publication times of its entries, ISO 8601; empty when it names none
     new: bool  # it named an entry the database did not have
     next_url: str | None  # the page below, None at the end of what the site shows
+    start: str  # the boundary of the listing's first walk: nothing older is looked for
     cut: bool = False  # the site ends here though the listing goes on, nothing finer is queued
-    split: bool = False  # finer listings cover this one
 
 
 def moment(text):
@@ -44,8 +40,6 @@ def reached(page, since):
     A quarter of its entries must: a recency page sometimes carries a few entries published
     days before the rest (issue #162), and those must not end a walk.
     """
-    if since is None:
-        return False
     if not page.times:
         return not page.new
     times = sorted(map(moment, page.times))
@@ -74,21 +68,15 @@ def step(db, page, url, now):
         if running(db, next_url):
             return None  # what came after this walk began is left to the next one
         if next_url is None:  # else a walk whose page was given up begins again
-            since = covered
-            if row is None:
-                last = db.execute("SELECT done_at FROM queue WHERE url=?", (url,)).fetchone()
-                if last is not None and last[0] is not None:
-                    since = (moment(last[0]) - BEFORE_WALKS).isoformat()
+            since = covered or page.start
         top = max(map(moment, page.times)) if page.times else utc(now)
         newest = top.isoformat()
     elif url != next_url:
         return None  # not the page this walk waits for
-    boundary = None if since is None else moment(since)
-    # A listing never read before and split at once is walked by its finer listings.
-    over = reached(page, boundary) or (since is None and page.split)
+    over = reached(page, moment(since))
     if not over and page.next_url is None:
         over = True
-        if page.cut and since is not None:
+        if page.cut:
             log.warning(
                 "listing ends before the walk's boundary %s, older entries are lost: %s",
                 since,

@@ -9,9 +9,8 @@ One database (upwork.sqlite, layout of storage) holds the jobs and the queue. Th
 - every search is walked from its first page down to the time it was covered to by the walk
   before (storage/walk.py, ADR-0019), known jobs or not, so no job is lost however long the
   pause or the time the computer was off, also when it stops in the middle of catching up;
-- a search page queues the job page of every job it shows for the first time; a search read
-  for the first time is walked to its end (issue #148: a search split late starts on jobs its
-  parent has seen), and one split at once leaves that first walk to its finer searches;
+- a search page queues the job page of every job it shows for the first time; the
+  first walk of a search goes down to COLLECT_FROM, past jobs its parent has seen (issue #148);
 - a search the site pages short of its own total queues finer searches (kinds/search.py:
   splits), and each walks its pages the same way; first pages are read again daily;
 - a job page is read once (only jobs new to the database are collected; issue
@@ -38,6 +37,9 @@ from .kinds.search import PER_PAGE, RESULT_LIMIT
 # a day; HEAD_POLL when the page names fewer than two publication times.
 HEAD_MIN = 60
 HEAD_POLL = 300
+# The first walk of a search ends at jobs published before this: the owner collects from
+# 27.12.2026 (Kyiv time) and leaves the outage before it alone (issue #28).
+COLLECT_FROM = "2026-12-26T22:00:00+00:00"
 # The newest jobs first, then job pages, then the rest of the searches.
 ORDER = ("head", "job", "search")
 
@@ -86,7 +88,6 @@ def walk(kind, data, created):
     if kind == "job" or f"per_page={PER_PAGE}" not in data["search_url"]:
         return None  # searches of 10 jobs a page, queued before issue #148, have a 50 twin
     shown = data["page"] * (data["per_page"] or 0)
-    splits = bool(data.get("splits"))
     return Page(
         listing=data["search_url"],
         first=data["page"] == 1,
@@ -94,8 +95,8 @@ def walk(kind, data, created):
         new=any(name == "job" for name, _ in created),
         # Upwork pages a search up to RESULT_LIMIT jobs.
         next_url=data.get("next_url") if shown < RESULT_LIMIT else None,
-        cut=not splits and (data["total"] or 0) > shown,
-        split=splits,
+        start=COLLECT_FROM,
+        cut=not data.get("splits") and (data["total"] or 0) > shown,
     )
 
 
