@@ -1,7 +1,8 @@
 """Job page (/jobs/~id): the job, its terms, the client block and the page's server state.
 
 read() takes the JSON-LD JobPosting, the visible main text (fields.py) and the server (Nuxt)
-job details. A page that says the job is no longer available, or that it is private, is a
+job details. A page that says the job is no longer available (or the topic page Upwork sends a
+removed job to), or that it is private, is a
 version of its own ({"availability": ...}); the earlier versions stay.
 """
 
@@ -16,7 +17,7 @@ from collector.storage import Ref, Seen, flag, saving, unmapped
 from ..countries import country_code
 from ..fields import FIELD_VERSION, contract_terms, parse_dom_detail
 from ..nuxt import state, timestamp
-from ..urls import job_link
+from ..urls import job_link, section_link
 
 JOB_UNAVAILABLE = "upwork_job_no_longer_available"
 JOB_PRIVATE = "upwork_job_private_listing"
@@ -57,6 +58,8 @@ def read(soup, url):
         raise ParseError(JOB_PRIVATE)
     identity, canonical_url = job_link(url)
     canonical = soup.select_one('link[rel="canonical"]')
+    if canonical and section_link(canonical.get("href", "")):
+        raise ParseError(JOB_UNAVAILABLE)
     if canonical and job_link(canonical.get("href", ""))[0] != identity:
         raise ParseError("upwork_project_identity_mismatch")
     sources = []

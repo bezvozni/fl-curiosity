@@ -41,3 +41,14 @@ def job_link(value):
     ):
         raise ParseError("invalid_upwork_job_url")
     return match[1], BASE + "/jobs/" + match[1]
+
+
+def section_link(value):
+    """Whether this is a page of open jobs by topic (/freelance-jobs/, /freelance-jobs/graphic-design/).
+
+    Upwork sends the address of a removed job there with HTTP 200 (18 jobs on 27.12.2026,
+    issue #39)."""
+    parsed = urlsplit(urljoin(BASE, value))
+    return parsed.hostname in DOMAINS and bool(
+        re.fullmatch(r"/freelance-jobs(?:/(?!apply(?:/|$))[a-z0-9-]+)*/?", parsed.path)
+    )
