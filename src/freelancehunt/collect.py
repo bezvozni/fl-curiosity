@@ -14,7 +14,7 @@ One database (freelancehunt.sqlite, layout of storage) holds the results and the
 """
 
 from collector import platform_cli as collector_cli
-from collector.site import DAY, NEVER, Site
+from collector.site import DAY, NEVER, Follow, Site
 from collector.paths import FREELANCEHUNT_DATA, FREELANCEHUNT_DB, FREELANCEHUNT_FILES
 from . import fetch, kinds
 from .db import places, rules
@@ -54,6 +54,15 @@ def refresh(kind, data):
     return REFRESH[kind]
 
 
+def follow(kind, data, created):
+    """Every page the kind leads to; the next feed page also when it was given up or gone: the
+    feed grows and shrinks, and a lost feed page would hide 50 projects at every pass."""
+    leads = list(kind.leads_to(data))
+    if kind.kind != "feed" or not data["next_url"]:
+        return Follow(add=leads)
+    return Follow(add=leads, revive=[data["next_url"]])
+
+
 def media_wanted(kind, data):
     if kind == "project":
         return [item["url"] for item in data["attachments"]]
@@ -73,6 +82,7 @@ def site(page=fetch.get, media=fetch.media):
         refresh=refresh,
         page=page,
         queue_url=queue_url,
+        follow=follow,
         media_wanted=media_wanted,
         media=media,
         places=places.places,

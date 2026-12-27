@@ -180,7 +180,7 @@ def parse(body, url):
     if card is None or card.select_one(".profile-details .name") is None:
         raise ParseError("freelancehunt_freelancer_profile_without_card")
     shown = card.select_one('.profile-details .name a[href*="/freelancer/"]')
-    if shown is None or profile_url(urljoin(url, shown["href"]), "freelancer")[2] != login:
+    if shown is None or profile_url(urljoin(url, str(shown["href"])), "freelancer")[2] != login:
         raise ParseError("freelancehunt_freelancer_profile_identity_mismatch")
     data = {"login": login, "url": url, **profile_card(card)}
     for block in soup.select(INDICATORS):

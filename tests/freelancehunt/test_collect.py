@@ -124,6 +124,18 @@ class FeedTest(Database):
         self.assertEqual((0, 0), (again["new"], again["versions"]))
         self.assertEqual(26, self.one("SELECT count(*) FROM project_version")[0])
 
+    def test_a_lost_feed_page_is_read_again_when_the_page_before_names_it(self):
+        following = json.loads(samples.body_of(FEED))
+        following["links"]["next"] = urls.FEED + "&page%5Bnumber%5D=2"
+        self.queue(following["links"]["next"])
+        self.db.execute("UPDATE queue SET status='gone' WHERE url=?", (following["links"]["next"],))
+        self.db.commit()
+        self.queue(FEED["url"])
+        site = Site(FEED)
+        site.pages[FEED["url"]] = json.dumps(following).encode()
+        self.run_site(site)
+        self.assertIn(following["links"]["next"], site.requests)
+
 
 class PagesTest(Database):
     def test_project_page_saves_bids_attachments_and_leads_to_people(self):

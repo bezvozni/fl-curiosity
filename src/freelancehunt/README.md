@@ -20,5 +20,9 @@ Refresh: feed page 1 every minute, other pages hourly; an open project every 6 h
 never; profiles and reviews weekly; works monthly. Attachment and portfolio files go to
 `downloads/freelancehunt/`.
 
+After the computer was off, the whole feed is read again page by page, known projects or not; a
+feed page given up or gone starts again when the page before names it. The feed lists only open
+projects: one opened and closed while the collector was off is not in it.
+
 Incompleteness is explicit: a guest does not see every bid (`project_page_version.bids_shown`
 against `bids_count`), YouTube videos are not downloaded (their links stay in `work_media`).

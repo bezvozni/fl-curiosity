@@ -67,7 +67,7 @@ def parse(body, url):
     if card is None or card.select_one(".profile-details .name") is None:
         raise ParseError("freelancehunt_employer_profile_without_card")
     shown = card.select_one('.profile-details .name a[href*="/employer/"]')
-    if shown is None or profile_url(urljoin(url, shown["href"]), "employer")[2] != login:
+    if shown is None or profile_url(urljoin(url, str(shown["href"])), "employer")[2] != login:
         raise ParseError("freelancehunt_employer_profile_identity_mismatch")
     data = {"login": login, "url": url, **profile_card(card)}
     for block in soup.select(INDICATORS):
@@ -76,7 +76,7 @@ def parse(body, url):
         data[key] = integer(data.get(key))
     company = card.select_one(COMPANY)
     data["company"] = text(company)
-    data["company_url"] = urljoin(url, company["href"]) if company is not None else None
+    data["company_url"] = urljoin(url, str(company["href"])) if company is not None else None
     data.update(grades(soup))
     data["profile_id"] = reviews_profile(soup, "employer")
     data["reviews_count"] = tab_count(soup, "tab-reviews")

@@ -137,7 +137,7 @@ def parse(body, url):
     employer_login = None
     if employer is not None:
         try:
-            employer_login = profile_url(urljoin(url, employer["href"]), "employer")[2]
+            employer_login = profile_url(urljoin(url, str(employer["href"])), "employer")[2]
         except ValueError:
             pass
     views = soup.select_one(VIEWS_ICON)
