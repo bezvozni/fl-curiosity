@@ -29,6 +29,19 @@ class FetchTests(unittest.TestCase):
         self.assertFalse(job.private_listing(PRIVATE, SOURCE))
         self.assertFalse(job.private_listing(b"<h4>This job is a private listing.</h4>", JOB))
 
+    def test_a_removed_job_sent_to_a_topic_page_is_no_longer_available(self):
+        # Issue #39: /jobs/~id of a removed job answers 200 with a page of other jobs.
+        for path in ("/freelance-jobs/", "/freelance-jobs/graphic-design/"):
+            page = f'<link rel="canonical" href="https://www.upwork.com{path}"><main>Jobs</main>'
+            self.assertEqual(
+                "no_longer_available", job.parse(page.encode(), JOB)["availability"], path
+            )
+        # A redirect anywhere else, or to another job, stays an error.
+        for path in ("/nx/find-work/", "/freelance-jobs/apply/", "/freelance-jobs/apply/A_~02/"):
+            page = f'<link rel="canonical" href="https://www.upwork.com{path}"><main>Jobs</main>'
+            with self.assertRaises(ParseError, msg=path):
+                job.parse(page.encode(), JOB)
+
     def test_other_403_stays_an_ordinary_http_failure(self):
         original = HTTPFailure("HTTP 403", body=b"<title>Denied</title>", status_code=403)
         with patch.object(fetch, "fetch", side_effect=original):
