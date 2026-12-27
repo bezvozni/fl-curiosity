@@ -168,6 +168,58 @@ def read(soup, url):
     return record
 
 
+# Keys of vuex.jobDetails that only drive the page or speak of the visitor (real pages of
+# 07.12.2026); a key neither here nor in PAYLOAD is new, and unmapped_field names it.
+PAGE_ONLY = {
+    "acceptTermsPreferenceLoaded",
+    "aiInterviewJoinLimitReached",
+    "aiInterviewLinkSent",
+    "aiInterviewModalPrimaryAction",
+    "aiInterviewPracticeJoinLimitReached",
+    "aiInterviewRoomId",
+    "aiInterviewStatus",
+    "aiInterviewStream",
+    "applicationContext",
+    "auth",
+    "bonusConnectsContractAmount",
+    "bonusConnectsInterviewAmount",
+    "cache",
+    "connects",
+    "currentUserInfo",
+    "errorResponse",
+    "hasAcceptedFreelancerTerms",
+    "hasCompletedInterview",
+    "hireMeNowTs",
+    "isAIInterviewApplyModalShown",
+    "isApplyBlocked",
+    "isClientSignalsTreatment",
+    "jobSlug",
+    "prefillWith",
+    "profileMatchServiceUid",
+    "proposalPermissions",
+    "seo",
+    "submitProposalGate",
+    "submitProposalGateLoaded",
+    "upworkNowCtaResolved",
+    "upworkNowFastFollowsTreatment",
+    "upworkNowTreatment",
+    "videoInterviewHelpModalSmfUid",
+}
+PAYLOAD = (
+    "job",
+    "buyer",
+    "openJobs",
+    "similarJobs",
+    "workHistory",
+    "applicants",
+    "sands",
+    "enterpriseJobAdditionalInfo",
+    "teamUid",
+    "isPhoneVerified",
+    "clientSignals",
+)
+
+
 def server_detail(soup, identity):
     """The job's server state (vuex.jobDetails), checked to be this job; None without it."""
     root = state(soup)
@@ -182,23 +234,14 @@ def server_detail(soup, identity):
         raise ParseError("upwork_server_detail_identity_mismatch")
     # No visitor/auth/session/tracking state. All returned values come from the
     # job response; empty history/applicants is not evidence of a complete list.
-    result = {
-        key: payload[key]
-        for key in (
-            "job",
-            "buyer",
-            "openJobs",
-            "similarJobs",
-            "workHistory",
-            "applicants",
-            "sands",
-            "enterpriseJobAdditionalInfo",
-            "teamUid",
-            "isPhoneVerified",
-            "clientSignals",
-        )
-        if key in payload
+    result = {key: payload[key] for key in PAYLOAD if key in payload}
+    unknown = {
+        key: value
+        for key, value in payload.items()
+        if key not in PAGE_ONLY and key not in PAYLOAD and value not in (None, False, "", [], {})
     }
+    if unknown:
+        result["unknown"] = unknown
     result["availability"] = {
         "history_complete": False,
         "applicant_identities_complete": False,
@@ -287,6 +330,75 @@ def lines(text, column):
     return [{"position": n, column: line} for n, line in enumerate(rows, 1)]
 
 
+# The client's preferences the page gives as lists or notes: field of job.qualifications -> kind.
+REQUIREMENTS = {
+    "countries": "country",
+    "regions": "region",
+    "states": "state",
+    "timezones": "timezone",
+    "languages": "language",
+    "location": "location",
+    "locations": "location",
+    "localDescription": "location_note",
+    "localFlexibilityDescription": "location_flexibility",
+}
+
+
+def plain(value):
+    """A value of the page's data as text: a named thing by its name, any other with all it says."""
+    if isinstance(value, dict):
+        said = {key: plain(item) for key, item in value.items() if key not in ("id", "uid")}
+        said = {key: text for key, text in said.items() if text}
+        if set(said) == {"name"}:
+            return said["name"]
+        return "; ".join(f"{key}: {text}" for key, text in said.items()) or None
+    if isinstance(value, list):
+        return ", ".join(text for text in map(plain, value) if text) or None
+    if value is None or isinstance(value, bool) or value == "":
+        return None
+    return str(value)
+
+
+def requirements(rules):
+    """job_requirement rows of job.qualifications."""
+    rows: list = []
+    for field, kind in REQUIREMENTS.items():
+        value = rules.get(field)
+        for item in value if isinstance(value, list) else [value]:
+            text = plain(item)
+            # The notes come as "0" where the client wrote none (unmapped_field, 27.12.2026).
+            if text and not (kind.startswith("location_") and text == "0"):
+                rows.append({"position": len(rows) + 1, "kind": kind, "value": text})
+    return rows
+
+
+def similar(job_id, jobs):
+    """similar_job and job_similar rows of the jobs a job page shows as similar."""
+    items: list = []
+    for position, item in enumerate(jobs or [], 1):
+        identity = item.get("ciphertext") if isinstance(item, dict) else None
+        if not identity:
+            continue
+        contract = TYPES.get(item.get("type"))
+        row = {
+            "similar_job_id": identity,
+            "title": item.get("title"),
+            "description": item.get("description"),
+            "contract_type": contract,
+            "budget_cents": price(item.get("amount")) if contract == "fixed" else None,
+            "hourly_min_cents": price(item.get("hourlyBudgetMin")),
+            "hourly_max_cents": price(item.get("hourlyBudgetMax")),
+            "experience_level": experience(item.get("contractorTier")),
+            "duration_label": item.get("durationLabel"),
+            "workload": item.get("engagement"),
+            "created_at": item.get("createdOn"),
+        }
+        items.append(Ref("similar_job", row))
+        link = {"job_id": job_id, "similar_job_id": identity, "position": position}
+        items.append(Ref("job_similar", link))
+    return items
+
+
 def tool_name(item):
     if isinstance(item, str):
         return item or None
@@ -297,7 +409,7 @@ def tool_name(item):
 
 # Fields of the job page's server state that columns above take or that only drive the
 # page (ids, UI flags); any other non-empty field is named in unmapped_field for a parser
-# fix (issue #141). questions, deliverables and deadline come empty to a visitor so far.
+# fix (issue #141). questions and deadline come empty to a visitor so far.
 MAPPED = {
     "job": {
         "budget",
@@ -307,6 +419,7 @@ MAPPED = {
         "clientActivity",
         "contractorTier",
         "deadline",
+        "deliverables",
         "description",
         "durationLabel",
         "engagementDuration",
@@ -352,6 +465,7 @@ MAPPED = {
         "locationCheckRequired",
         "minHoursWeek",
         "type",
+        *REQUIREMENTS,
     },
 }
 
@@ -371,6 +485,10 @@ def unmapped_fields(server):
                 fields[f"{name}.{key}"] = value
     for key in ("workHistory", "openJobs", "clientSignals", "teamUid"):
         fields[key] = server.get(key)
+    for key in ("applicants", "enterpriseJobAdditionalInfo"):
+        fields[key] = server.get(key)
+    for key, value in (server.get("unknown") or {}).items():
+        fields["jobDetails." + key] = value
     company = buyer.get("company") or {}
     for key in ("companyId", "name"):
         fields["buyer.company." + key] = company.get(key)
@@ -516,6 +634,8 @@ def columns(data):
     lists = {
         "job_question": lines(seen.get("screening_questions_raw"), "question"),
         "job_qualification": lines(seen.get("preferred_qualifications_raw"), "text"),
+        "job_requirement": requirements(rules),
+        "job_deliverable": lines(job.get("deliverables"), "text"),
         "job_skill": skills,
         "job_segment": segments,
         "job_tool": tools,
@@ -529,7 +649,8 @@ def records(data):
         row = {"availability": data["availability"], "url": data["url"]}
         return [Seen("job", data["job_id"], row)]
     refs, row, lists = columns(data)
-    return [*refs, Seen("job", data["job_id"], row, lists)]
+    alike = (data["data"].get("server_detail") or {}).get("similarJobs")
+    return [*refs, Seen("job", data["job_id"], row, lists), *similar(data["job_id"], alike)]
 
 
 save = saving(records)
