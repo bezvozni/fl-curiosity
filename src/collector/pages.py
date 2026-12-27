@@ -84,7 +84,10 @@ def save(site, database, task, body, now):
         saved["queued"] += revive(site, db, following.revive, now)
         page = site.walk(kind.kind, data, created) if site.walk is not None else None
         below = walk.step(db, page, task["url"], now) if page is not None else None
-        if below is not None:
+        refresh = site.refresh(kind.kind, data)
+        if below == task["url"]:
+            refresh = walk.REREAD_PAUSE
+        elif below is not None:
             revive(site, db, [below], now)
             add(site, db, [below], now, wake=True)
         for prefix, seconds in following.rest.items():
@@ -93,7 +96,7 @@ def save(site, database, task, body, now):
             queue_due(db, prefix, now + seconds)
         saved["media_queued"] = add(site, db, site.media_wanted(kind.kind, data), now, kind=MEDIA)
         saved["complete"] = bool(kind.complete(data))
-        queue_done(db, task["url"], now + site.refresh(kind.kind, data), observed_at)
+        queue_done(db, task["url"], now + refresh, observed_at)
     return saved
 
 

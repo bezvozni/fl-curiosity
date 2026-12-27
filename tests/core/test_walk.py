@@ -1,4 +1,4 @@
-"""A newest-first listing is walked to a stored time, not to a known entry (ADR-0019)."""
+"""A newest-first listing is walked to a stored time, not to a known entry (ADR-0019, 0021)."""
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -32,9 +32,12 @@ class WalkTest(unittest.TestCase):
         self.seen = set()
         self.start = at(-1)
 
-    def read(self, number, **options):
-        """Save page `number` as the collector does; returns the page to read next."""
-        shown = sorted(self.hours, reverse=True)[(number - 1) * SIZE : number * SIZE]
+    def read(self, number, hours=None, **options):
+        """Save page `number` as the collector does; returns the page to read next.
+        hours: the entries of an older listing the site answers from."""
+        shown = sorted(self.hours if hours is None else hours, reverse=True)[
+            (number - 1) * SIZE : number * SIZE
+        ]
         page = walk.Page(
             listing="list",
             first=number == 1,
@@ -93,6 +96,45 @@ class WalkTest(unittest.TestCase):
         self.hours += range(40, 44)
         self.walk_from(1)
         self.assertEqual(set(self.hours), self.seen)
+
+    def test_a_page_of_an_older_listing_is_read_again_and_does_not_end_the_walk(self):
+        # 27.12: page 4 showed the listing of a day before, the walk took it for its boundary.
+        self.walk_from(1)
+        old = list(self.hours)
+        self.hours += range(12, 60)
+        self.assertEqual(2, self.read(1))
+        self.assertEqual(2, self.read(2, old))
+        self.assertEqual((at(11),), self.sql("SELECT covered_at FROM walk"))
+        self.walk_from(2)
+        self.assertEqual(set(self.hours), self.seen)
+        self.assertEqual((at(59), 0), self.sql("SELECT covered_at,rereads FROM walk"))
+
+    def test_page_1_of_an_older_listing_does_not_move_the_boundary_back(self):
+        self.walk_from(1)
+        self.assertIsNone(self.read(1, range(5)))
+        self.assertEqual((at(11),), self.sql("SELECT covered_at FROM walk"))
+
+    def test_a_hole_of_the_listing_itself_does_not_stop_the_walk(self):
+        self.hours = [*range(12), *range(100, 104)]
+        with self.assertLogs("fl_curiosity.collector", "WARNING"):
+            self.walk_from(1)
+        self.assertEqual(set(self.hours), self.seen)
+
+    def test_old_entries_are_not_the_end_of_a_page(self):
+        times = (*(at(hour) for hour in range(20, 30)), at(0), at(1))
+        page = walk.Page("list", True, times, True, url(2), at(0))
+        self.assertEqual(walk.moment(at(20 - walk.JOIN_GAPS)), walk.joins_at(page))
+
+    def test_boundaries_from_before_pages_had_to_join_are_dropped_once(self):
+        self.walk_from(1)
+        with transaction(self.database) as db:
+            db.execute("ALTER TABLE walk DROP COLUMN joins_at")
+            db.execute("ALTER TABLE walk DROP COLUMN rereads")
+        database.prepare(self.database, "")
+        self.assertEqual((None,), self.sql("SELECT covered_at FROM walk"))
+        self.walk_from(1)
+        database.prepare(self.database, "")
+        self.assertEqual((at(11),), self.sql("SELECT covered_at FROM walk"))
 
     def test_a_few_old_entries_on_a_page_do_not_end_a_walk(self):
         fresh = [at(hour) for hour in range(20, 30)]

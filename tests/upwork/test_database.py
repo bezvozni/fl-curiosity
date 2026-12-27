@@ -14,6 +14,7 @@ from collector.gateway import HTTPFailure, Response
 from collector.storage import RETRY_PAUSES
 from upwork import collect, parser
 from collector.storage import transaction
+from collector.storage.walk import REREAD_PAUSE
 from collector.storage.queue import queue_take
 from upwork.db.core import prepare
 from upwork.kinds import kind_of
@@ -357,6 +358,7 @@ class Listing:
     def __init__(self):
         self.count = 0
         self.broken = set()
+        self.stale = {}  # page number -> how many jobs the listing it is answered from has
 
     def get(self, url):
         if "/jobs/~" in url:
@@ -364,7 +366,8 @@ class Listing:
         number = int(url.rsplit("page=", 1)[1])
         if number in self.broken:
             raise HTTPFailure("HTTP 404", body=b"gone", status_code=404)
-        newest = self.count - (number - 1) * self.SIZE
+        count = self.stale.pop(number, self.count)
+        newest = count - (number - 1) * self.SIZE
         shown = range(newest, max(newest - self.SIZE, 0), -1)
         jobs = [
             dict(
@@ -430,6 +433,18 @@ class OutageTests(unittest.TestCase):
         workers.start(collect.site(), self.database)
         task = queue_take(self.database, time.time(), collect.ORDER)
         self.assertEqual((page_url(2), "head"), (task["url"], task["kind"]))
+
+    def test_a_page_of_an_older_search_leaves_no_gap(self):
+        self.run_after(60)
+        self.upwork.stale = {2: 60}
+        self.run_after(100)
+        with transaction(self.database) as db:
+            ready = db.execute("SELECT ready_at FROM queue WHERE url=?", (page_url(2),)).fetchone()
+            self.assertAlmostEqual(time.time() + REREAD_PAUSE, ready[0], delta=60)
+            db.execute("UPDATE queue SET ready_at=0 WHERE url=?", (page_url(2),))
+        self.assertNotEqual([], self.missing())
+        self.run_after(0)
+        self.assertEqual([], self.missing())
 
     def test_a_page_lost_in_an_earlier_walk_is_read_again(self):
         self.upwork.broken = {2}

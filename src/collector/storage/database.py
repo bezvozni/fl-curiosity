@@ -10,7 +10,7 @@ from pathlib import Path
 import sqlite3
 
 from .. import instance
-from . import integrity
+from . import integrity, walk
 from .records import IDENTITY, Schema
 
 LAYOUT = 8  # PRAGMA user_version of this layout
@@ -78,13 +78,16 @@ CREATE INDEX IF NOT EXISTS queue_ready ON queue(kind, ready_at) WHERE status IN 
 CREATE INDEX IF NOT EXISTS queue_new ON queue(kind, ready_at)
     WHERE status='pending' AND done_at IS NULL;
 
--- Newest-first listings and the publication time each is covered down to (walk.py, ADR-0019).
+-- Newest-first listings and the publication time each is covered down to (walk.py, ADR-0019, 0021).
 CREATE TABLE IF NOT EXISTS walk (
     listing TEXT PRIMARY KEY,        -- the listing's address without the page number
     covered_at TEXT,                 -- everything published before it was walked; NULL: first walk
     since_at TEXT,                   -- running walk: it ends at entries published before this
     newest_at TEXT,                  -- running walk: covered_at once it is over
-    next_url TEXT                    -- running walk: the page it reads next; NULL: none runs
+    next_url TEXT,                   -- running walk: the page it reads next; NULL: none runs
+    joins_at TEXT,                   -- running walk: next_url must show an entry at least this new
+    rereads INTEGER NOT NULL DEFAULT 0
+                                     -- running walk: times next_url did not and was read again
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS unmapped_field (
@@ -143,6 +146,7 @@ def prepare(database, schema, rules=()):
             raise ValueError(f"not a layout {LAYOUT} result database: {database}")
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript(SHARED + schema)
+        walk.upgrade(db)
         current_views(db)
         integrity.install(db, rules)
         db.execute(f"PRAGMA user_version={LAYOUT}")
