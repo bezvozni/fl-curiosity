@@ -223,3 +223,20 @@ CREATE TABLE IF NOT EXISTS job_brief_skill (
 );
 
 CREATE INDEX IF NOT EXISTS job_brief_skill_skill ON job_brief_skill(skill_uid);
+
+-- How a job ended: its first reading beside its last one, a week after publication (ADR-0022).
+-- A job closed by then is 'no_longer_available' and its page no longer shows proposals or hires.
+CREATE VIEW IF NOT EXISTS job_outcome AS
+SELECT
+    f.job_id, f.title, f.published_at, f.contract_type, f.budget_cents, f.category_slug,
+    f.observed_at AS first_read_at, f.proposals AS first_proposals, f.hired AS first_hired,
+    l.observed_at AS last_read_at, l.availability AS last_availability,
+    l.proposals AS last_proposals, l.interviewing AS last_interviewing, l.hired AS last_hired
+FROM job AS j
+JOIN job_version AS l ON l.version_id = j.current_version_id
+JOIN job_version AS f ON f.version_id = (
+    SELECT version_id FROM job_version
+    WHERE job_id = j.job_id AND availability = 'available'
+    ORDER BY observed_at LIMIT 1
+)
+WHERE l.version_id <> f.version_id;
