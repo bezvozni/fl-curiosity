@@ -86,7 +86,9 @@ NAME_LIMIT = 60  # characters of the original file name in a placed name
 
 RCLONE_MINUTES = 50  # rclone starts no new upload after this (--max-duration, soft cutoff)
 
-RCLONE_KILL_MINUTES = 10  # then it is killed if it still runs
+# Then it is killed if it still runs. The uploads in flight at the soft limit need this long on a
+# slow link: at ~100 KB/s they did not finish in 10 minutes and were lost (issue #52).
+RCLONE_KILL_MINUTES = 30
 
 DURATION_EXCEEDED = 10  # rclone's exit code when --max-duration stopped it: not a failure
 

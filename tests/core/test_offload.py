@@ -231,7 +231,7 @@ class OffloadTests(unittest.TestCase):
         self.assertEqual(command[command.index("--stats") + 1], "1m")
         self.assertEqual(command[command.index("--max-duration") + 1], "50m")
         self.assertEqual(command[command.index("--cutoff-mode") + 1], "soft")
-        self.assertEqual(seen["timeout"], 60 * 60)
+        self.assertEqual(seen["timeout"], 80 * 60)  # 50 min soft limit, 30 min to finish
         text = "\n".join(logs.output)
         self.assertIn("test offload: 1 files placed, uploading 1 (5 bytes) to r:x/test", text)
         self.assertIn("test rclone: Transferred: 1 / 1, 100%", text)
